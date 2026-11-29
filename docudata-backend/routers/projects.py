@@ -14,6 +14,8 @@ from models.schemas import (
     ConfiguracaoHistoricoResponse,
     WipConfigUpdate,
     MigrarModoRequest,
+    AgendamentoModoRequest,
+    AgendamentoModoResponse,
     GerenteVinculoCreate,
 )
 from core.observability import falha_externa
@@ -563,11 +565,29 @@ async def aplicar_migrar_modo(
     data: MigrarModoRequest,
     pessoa: dict = Depends(require_not_operacional),
 ):
-    """RF-M1..M8 (Entrega 3): aplica a migração de modo. Nunca escreve em
-    task_transicoes/task_reaberturas (RF-M3) — reclassificação estrutural,
-    não movimento de Kanban."""
+    """RF-M1..M8 (Entrega 3): aplica a migração de modo agora, inclusive para a
+    sprint em andamento. Para só começar numa sprint futura, ver
+    PUT /projects/{id}/agendamento-modo."""
     client = get_client()
     await require_project_access(project_id, pessoa)
+    return aplicar_migracao_modo(client, project_id, data.para, pessoa["email"], pessoa["id"])
+
+
+def aplicar_migracao_modo(
+    client,
+    project_id: str,
+    para: str,
+    usuario_email: str,
+    usuario_id: str,
+    ajustar_sprint_atual: bool = True,
+) -> dict:
+    """RF-M1..M8 (Entrega 3): aplica a migração de modo. Nunca escreve em
+    task_transicoes/task_reaberturas (RF-M3) — reclassificação estrutural,
+    não movimento de Kanban.
+
+    ajustar_sprint_atual=False é usado pelo início de uma sprint agendada
+    (services/sprints.py): ali a sprint que começa herda o modo novo ao tirar a
+    foto, e a sprint anterior não pode ser tocada."""
     proj = client.table("projects").select("id, name, modo_trabalho").eq("id", project_id).execute()
     if not proj.data:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -578,27 +598,27 @@ async def aplicar_migrar_modo(
     # configuracao_historico — mesmo formato que update_modos já usa para
     # esse campo (o histórico geral que outras telas leem), independente do
     # registro mais rico e migração-específico em migracoes_modo logo abaixo.
-    if de_modo != data.para:
+    if de_modo != para:
         client.table("configuracao_historico").insert({
             "project_id": project_id,
             "campo": "modo_trabalho",
             "valor_anterior": de_modo,
-            "valor_novo": data.para,
-            "usuario_email": pessoa["email"],
+            "valor_novo": para,
+            "usuario_email": usuario_email,
         }).execute()
 
     proj_update = client.table("projects").update({
-        "modo_trabalho": data.para,
-        "modo_avaliacao": _derivar_modo_avaliacao(data.para),
+        "modo_trabalho": para,
+        "modo_avaliacao": _derivar_modo_avaliacao(para),
     }).eq("id", project_id).execute()
 
     # RF-A5: entrar em PULL força WIP por pessoa = 1, mesmo vindo de uma
     # migração (não só de PATCH /modos) — sem isso um projeto migrado ficaria
     # em modo pull com WIP de atribuição, incoerente com a regra do modo.
     wip_atual = (proj_update.data[0].get("wip_config") if proj_update.data else None) or {}
-    if data.para == "PULL":
+    if para == "PULL":
         if de_modo != "PULL":
-            _guardar_wip_anterior(client, project_id, wip_atual, pessoa["email"])
+            _guardar_wip_anterior(client, project_id, wip_atual, usuario_email)
         novo_wip = {**wip_atual, "por_pessoa": 1}
         client.table("projects").update({"wip_config": novo_wip}).eq("id", project_id).execute()
     elif de_modo == "PULL":
@@ -615,18 +635,18 @@ async def aplicar_migrar_modo(
         if task.get("bloqueado"):
             # Mantém responsável e estado de bloqueio — nunca reclassifica.
             contagem["mantem_responsavel"] += 1
-        elif coluna == "planejado" and data.para == "PULL":
+        elif coluna == "planejado" and para == "PULL":
             updates = {
                 "operacional_id": None,
                 "entrou_na_fila_em": datetime.now(timezone.utc).isoformat(),
             }
             client.table("tasks").update(updates).eq("id", task["id"]).execute()
             contagem["entrando_na_fila"] += 1
-        elif coluna == "planejado" and data.para == "ATRIBUICAO":
+        elif coluna == "planejado" and para == "ATRIBUICAO":
             client.table("tasks").update({"entrou_na_fila_em": None}).eq("id", task["id"]).execute()
             contagem["sem_alteracao"] += 1
         elif coluna == "em_andamento":
-            if data.para == "PULL":
+            if para == "PULL":
                 client.table("tasks").update({"pull_em": datetime.now(timezone.utc).isoformat()}).eq("id", task["id"]).execute()
             contagem["mantem_responsavel"] += 1
         else:
@@ -635,13 +655,15 @@ async def aplicar_migrar_modo(
     client.table("migracoes_modo").insert({
         "project_id": project_id,
         "de_modo": de_modo,
-        "para_modo": data.para,
+        "para_modo": para,
         "contagem": contagem,
-        "aplicado_por": pessoa["id"],
+        "aplicado_por": usuario_id,
     }).execute()
 
-    sprint_ativa_id = get_current_sprint_id(client, project_id)
-    if sprint_ativa_id and de_modo != data.para:
+    # Migração disparada pelo início de uma sprint agendada não mexe na sprint
+    # anterior: a sprint que está começando ainda nem tirou a foto do modo.
+    sprint_ativa_id = get_current_sprint_id(client, project_id) if ajustar_sprint_atual else None
+    if sprint_ativa_id and de_modo != para:
         sprint_update = {"hibrida": True}
         # Sprint já iniciada e ainda não fechada: a foto do modo (gravada no
         # início) passa a valer o novo modo, senão o fechamento avaliaria pelo
@@ -649,14 +671,107 @@ async def aplicar_migrar_modo(
         sprint = (client.table("sprints").select("iniciada").eq("id", sprint_ativa_id).execute().data or [{}])[0]
         fechada = client.table("pontuacao_operacional_sprint").select("id").eq("sprint_id", sprint_ativa_id).execute().data
         if sprint.get("iniciada") and not fechada:
-            sprint_update["modo_trabalho"] = data.para
-            sprint_update["modo_avaliacao"] = _derivar_modo_avaliacao(data.para)
+            sprint_update["modo_trabalho"] = para
+            sprint_update["modo_avaliacao"] = _derivar_modo_avaliacao(para)
         client.table("sprints").update(sprint_update).eq("id", sprint_ativa_id).execute()
 
-    if de_modo != data.para and data.para == "PULL":
+    if de_modo != para and para == "PULL":
         _avisar_mudanca_para_pull(client, project_id, projeto_nome)
 
-    return {"de_modo": de_modo, "para_modo": data.para, "contagem": contagem}
+    _limpar_agendamento_se_cumprido(client, project_id, para)
+
+    return {"de_modo": de_modo, "para_modo": para, "contagem": contagem}
+
+
+def _limpar_agendamento_se_cumprido(client, project_id: str, modo_atual: str) -> None:
+    """Zera o agendamento quando o projeto já está no modo agendado (alguém
+    migrou na mão). Tolera a coluna ausente: a migração v21 é manual."""
+    try:
+        linha = (
+            client.table("projects").select("modo_agendado").eq("id", project_id).execute().data or [{}]
+        )[0]
+        if linha.get("modo_agendado") == modo_atual:
+            client.table("projects").update(
+                {"modo_agendado": None, "modo_agendado_sprint": None}
+            ).eq("id", project_id).execute()
+    except Exception as exc:
+        _LOG.warning("agendamento de modo: não consegui limpar (%s)", exc)
+
+
+def _coluna_agendamento_ausente(exc: Exception) -> bool:
+    return "modo_agendado" in str(exc)
+
+
+def _maior_sprint_iniciada(client, project_id: str) -> int:
+    linhas = client.table("sprints").select("numero, iniciada").eq("project_id", project_id).execute().data or []
+    return max((l["numero"] for l in linhas if l.get("iniciada")), default=0)
+
+
+@router.get("/{project_id}/agendamento-modo", response_model=AgendamentoModoResponse)
+async def get_agendamento_modo(project_id: str, pessoa: dict = Depends(require_not_operacional)):
+    """Troca de modo agendada para o início de uma sprint (ou nulos, se não há)."""
+    client = get_client()
+    await require_project_access(project_id, pessoa)
+    try:
+        linha = (
+            client.table("projects").select("modo_agendado, modo_agendado_sprint").eq("id", project_id).execute().data
+        )
+    except Exception as exc:
+        if _coluna_agendamento_ausente(exc):
+            raise HTTPException(status_code=503, detail="Agendamento de modo indisponível: aplique a migração v21.")
+        raise
+    if not linha:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return {"para": linha[0].get("modo_agendado"), "a_partir_da_sprint": linha[0].get("modo_agendado_sprint")}
+
+
+@router.put("/{project_id}/agendamento-modo", response_model=AgendamentoModoResponse)
+async def agendar_modo(
+    project_id: str,
+    data: AgendamentoModoRequest,
+    pessoa: dict = Depends(require_not_operacional),
+):
+    """Agenda a troca de modo para o início da Sprint N. Nada muda agora: quando
+    a Sprint N (ou a primeira sprint com número maior) for iniciada, o projeto é
+    migrado e a sprint já nasce no modo novo. Só aceita sprint ainda não
+    iniciada, para não mexer em sprint em andamento ou fechada."""
+    client = get_client()
+    await require_project_access(project_id, pessoa)
+    proj = client.table("projects").select("id, modo_trabalho").eq("id", project_id).execute().data
+    if not proj:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if (proj[0].get("modo_trabalho") or "ATRIBUICAO") == data.para:
+        raise HTTPException(status_code=422, detail="O projeto já está nesse modo.")
+    ultima = _maior_sprint_iniciada(client, project_id)
+    if data.a_partir_da_sprint <= ultima:
+        raise HTTPException(
+            status_code=422,
+            detail=f"A Sprint {ultima} já foi iniciada. Agende a partir da Sprint {ultima + 1} ou use Migrar de modo para valer agora.",
+        )
+    try:
+        client.table("projects").update(
+            {"modo_agendado": data.para, "modo_agendado_sprint": data.a_partir_da_sprint}
+        ).eq("id", project_id).execute()
+    except Exception as exc:
+        if _coluna_agendamento_ausente(exc):
+            raise HTTPException(status_code=503, detail="Agendamento de modo indisponível: aplique a migração v21.")
+        raise
+    client.table("configuracao_historico").insert({
+        "project_id": project_id,
+        "campo": "modo_trabalho",
+        "valor_anterior": proj[0].get("modo_trabalho") or "ATRIBUICAO",
+        "valor_novo": f"{data.para} (agendado: Sprint {data.a_partir_da_sprint})",
+        "usuario_email": pessoa["email"],
+    }).execute()
+    return {"para": data.para, "a_partir_da_sprint": data.a_partir_da_sprint}
+
+
+@router.delete("/{project_id}/agendamento-modo", response_model=AgendamentoModoResponse)
+async def cancelar_agendamento_modo(project_id: str, pessoa: dict = Depends(require_not_operacional)):
+    client = get_client()
+    await require_project_access(project_id, pessoa)
+    client.table("projects").update({"modo_agendado": None, "modo_agendado_sprint": None}).eq("id", project_id).execute()
+    return {"para": None, "a_partir_da_sprint": None}
 
 
 @router.post("/{project_id}/desvincular-planejado")

@@ -62,6 +62,10 @@ import {
   updateProjectModos,
   previewMigrarModo,
   aplicarMigrarModo,
+  agendarModo,
+  cancelarAgendamentoModo,
+  getAgendamentoModo,
+  type AgendamentoModo,
   type MigracaoPreview,
   getModosHistorico,
   updateWipConfig,
@@ -551,6 +555,10 @@ function MigrarModoModal({
           O modo de avaliação da Entrega também muda junto, para{" "}
           <strong>{derivarModoAvaliacaoLabel(para)}</strong>.
         </p>
+        <p style={{ fontSize: 12, color: "#ffb86b", margin: "0 0 16px", lineHeight: 1.5 }}>
+          A troca vale <strong>agora</strong>, inclusive para a sprint em andamento. Para só começar numa
+          sprint futura, cancele e use <strong>Agendar troca de modo</strong>.
+        </p>
 
         {loadingPreview ? (
           <p style={{ fontSize: 13, color: "#8a948e" }}>Calculando impacto...</p>
@@ -601,8 +609,17 @@ function ModosTrabalhoSection({
   const [savingWip, setSavingWip] = useState(false);
   const [wipMsg, setWipMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const [agendamento, setAgendamento] = useState<AgendamentoModo | null>(null);
+  const [agendarSprint, setAgendarSprint] = useState("");
+  const [agendando, setAgendando] = useState(false);
+  const [agendaMsg, setAgendaMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
   const [historico, setHistorico] = useState<ConfiguracaoHistoricoEntry[]>([]);
   const [loadingHistorico, setLoadingHistorico] = useState(true);
+
+  useEffect(() => {
+    getAgendamentoModo(projectId).then(setAgendamento).catch(() => setAgendamento(null));
+  }, [projectId]);
 
   useEffect(() => {
     getModosHistorico(projectId)
@@ -635,6 +652,38 @@ function ModosTrabalhoSection({
       setModosMsg({ ok: false, text: err instanceof Error ? err.message : "Erro ao salvar." });
     } finally {
       setSavingModos(false);
+    }
+  }
+
+  async function handleAgendar() {
+    const numero = Number(agendarSprint);
+    if (!Number.isInteger(numero) || numero < 1) {
+      setAgendaMsg({ ok: false, text: "Informe o número da sprint." });
+      return;
+    }
+    setAgendando(true);
+    setAgendaMsg(null);
+    try {
+      const destino: ModoTrabalho = project.modo_trabalho === "PULL" ? "ATRIBUICAO" : "PULL";
+      setAgendamento(await agendarModo(projectId, destino, numero));
+      setAgendarSprint("");
+      getModosHistorico(projectId).then(setHistorico).catch(() => {});
+    } catch (err) {
+      setAgendaMsg({ ok: false, text: err instanceof Error ? err.message : "Erro ao agendar." });
+    } finally {
+      setAgendando(false);
+    }
+  }
+
+  async function handleCancelarAgendamento() {
+    setAgendando(true);
+    setAgendaMsg(null);
+    try {
+      setAgendamento(await cancelarAgendamentoModo(projectId));
+    } catch (err) {
+      setAgendaMsg({ ok: false, text: err instanceof Error ? err.message : "Erro ao cancelar." });
+    } finally {
+      setAgendando(false);
     }
   }
 
@@ -704,6 +753,58 @@ function ModosTrabalhoSection({
           }}
         />
       )}
+
+      <div style={{ marginBottom: 16, padding: "12px 14px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.08)" }}>
+        <h3 style={{ fontSize: 13, fontWeight: 700, color: "#f2f5f3", margin: "0 0 6px" }}>Agendar troca de modo</h3>
+        {agendamento?.para && agendamento.a_partir_da_sprint ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 13, color: "#c3cbc6" }}>
+              Troca para <strong>{agendamento.para === "PULL" ? "Puxada (pull)" : "Atribuição"}</strong> agendada
+              para o início da <strong>Sprint {agendamento.a_partir_da_sprint}</strong>. Até lá nada muda.
+            </span>
+            <button
+              type="button"
+              onClick={handleCancelarAgendamento}
+              disabled={agendando}
+              className={buttonClass("secondary")} style={{ ...btnSecondary, opacity: agendando ? 0.5 : 1 }}
+            >
+              Cancelar agendamento
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
+            <p style={{ fontSize: 12, color: "#8a948e", margin: 0, maxWidth: 360, lineHeight: 1.5 }}>
+              Passa para {modoTrabalho === "PULL" ? "Atribuição" : "Puxada (pull)"} só quando a sprint escolhida for
+              iniciada. Sprints anteriores não são tocadas.
+            </p>
+            <div>
+              <label htmlFor="project-agendar-sprint" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 4 }}>
+                A partir da sprint
+              </label>
+              <input
+                id="project-agendar-sprint"
+                type="number"
+                min={1}
+                value={agendarSprint}
+                onChange={(e) => { setAgendarSprint(e.target.value); setAgendaMsg(null); }}
+                disabled={agendando}
+                style={{ ...inputStyle, width: 90 }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleAgendar}
+              disabled={agendando || !agendarSprint}
+              className={buttonClass("secondary")} style={{ ...btnSecondary, opacity: agendando || !agendarSprint ? 0.5 : 1 }}
+            >
+              {agendando ? "Agendando..." : "Agendar"}
+            </button>
+          </div>
+        )}
+        {agendaMsg && (
+          <p style={{ fontSize: 12, color: agendaMsg.ok ? "#3ee06f" : "#ff6b6b", margin: "8px 0 0" }}>{agendaMsg.text}</p>
+        )}
+      </div>
 
       {modoAvaliacao === "PONTOS_RELATIVO" && (
         <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 16 }}>

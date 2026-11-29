@@ -1567,3 +1567,13 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ============================================================
 -- ALTER TABLE backlog_pessoal ADD COLUMN IF NOT EXISTS ordem integer NOT NULL DEFAULT 0;
 -- Rollback: ALTER TABLE backlog_pessoal DROP COLUMN IF EXISTS ordem;
+
+-- ============================================================
+-- v21 (2026-11-29): troca de modo de trabalho agendada para o início de uma sprint
+-- (ex.: Pull só a partir da Sprint 2). Aplique ANTES do deploy: sem as colunas, a tela de
+-- agendamento responde 503 e o início de sprint só avisa no log (não quebra).
+-- ============================================================
+-- ALTER TABLE projects ADD COLUMN IF NOT EXISTS modo_agendado text
+--     CHECK (modo_agendado IN ('ATRIBUICAO','PULL'));
+-- ALTER TABLE projects ADD COLUMN IF NOT EXISTS modo_agendado_sprint integer;
+-- Rollback: ALTER TABLE projects DROP COLUMN IF EXISTS modo_agendado_sprint, DROP COLUMN IF EXISTS modo_agendado;

@@ -538,6 +538,42 @@ export async function aplicarMigrarModo(
   return res.json();
 }
 
+export interface AgendamentoModo {
+  para: "ATRIBUICAO" | "PULL" | null;
+  a_partir_da_sprint: number | null;
+}
+
+async function respostaAgendamento(res: Response, padrao: string): Promise<AgendamentoModo> {
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? padrao);
+  }
+  return res.json();
+}
+
+export async function getAgendamentoModo(projectId: string): Promise<AgendamentoModo> {
+  const res = await apiFetch(`${API}/projects/${projectId}/agendamento-modo`);
+  return respostaAgendamento(res, "Erro ao carregar agendamento de modo");
+}
+
+export async function agendarModo(
+  projectId: string,
+  para: "ATRIBUICAO" | "PULL",
+  aPartirDaSprint: number
+): Promise<AgendamentoModo> {
+  const res = await apiFetch(`${API}/projects/${projectId}/agendamento-modo`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ para, a_partir_da_sprint: aPartirDaSprint }),
+  });
+  return respostaAgendamento(res, "Erro ao agendar troca de modo");
+}
+
+export async function cancelarAgendamentoModo(projectId: string): Promise<AgendamentoModo> {
+  const res = await apiFetch(`${API}/projects/${projectId}/agendamento-modo`, { method: "DELETE" });
+  return respostaAgendamento(res, "Erro ao cancelar agendamento de modo");
+}
+
 export async function getModosHistorico(projectId: string): Promise<ConfiguracaoHistoricoEntry[]> {
   const res = await apiFetch(`${API}/projects/${projectId}/modos-historico`);
   if (!res.ok) throw new Error("Erro ao buscar histórico de configuração");

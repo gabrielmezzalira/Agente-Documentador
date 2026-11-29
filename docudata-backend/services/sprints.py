@@ -186,6 +186,48 @@ def compute_planejado_vs_entregue(client, project_id: str, numero: int) -> list[
     ]
 
 
+def aplicar_agendamento_de_modo(client, sprint_id: str) -> Optional[str]:
+    """Se o projeto tem troca de modo agendada para esta sprint (ou uma anterior
+    que nunca foi iniciada), aplica a migração. Devolve o modo aplicado ou None.
+
+    Sem coluna de agendamento (migração v21 ainda não aplicada) ou sem
+    agendamento, não faz nada."""
+    sprint = (client.table("sprints").select("project_id, numero").eq("id", sprint_id).execute().data or [None])[0]
+    if not sprint or not sprint.get("project_id") or sprint.get("numero") is None:
+        return None
+    try:
+        projeto = (
+            client.table("projects")
+            .select("modo_trabalho, modo_agendado, modo_agendado_sprint")
+            .eq("id", sprint["project_id"])
+            .execute()
+            .data
+            or [{}]
+        )[0]
+    except Exception as exc:
+        if "modo_agendado" in str(exc):
+            print(f"[sprints] Aviso: agendamento de modo indisponível ({exc}) — aplique a migração v21")
+            return None
+        raise
+    destino = projeto.get("modo_agendado")
+    desde = projeto.get("modo_agendado_sprint")
+    if not destino or desde is None or sprint["numero"] < desde:
+        return None
+    if (projeto.get("modo_trabalho") or "ATRIBUICAO") == destino:
+        client.table("projects").update(
+            {"modo_agendado": None, "modo_agendado_sprint": None}
+        ).eq("id", sprint["project_id"]).execute()
+        return None
+
+    # Import tardio: routers.projects importa este módulo.
+    from routers.projects import aplicar_migracao_modo
+
+    aplicar_migracao_modo(
+        client, sprint["project_id"], destino, "agendamento@docudata", None, ajustar_sprint_atual=False
+    )
+    return destino
+
+
 def iniciar_sprint_e_ancorar_tasks(client, sprint_id: str) -> None:
     """Marca a sprint como iniciada e ancora o relógio de travamento automático
     (ALERT-01) das tasks que já estavam nela (planejado ou em_andamento) e ainda
@@ -209,6 +251,12 @@ def iniciar_sprint_e_ancorar_tasks(client, sprint_id: str) -> None:
     ja_iniciada = bool(
         (client.table("sprints").select("iniciada").eq("id", sprint_id).execute().data or [{}])[0].get("iniciada")
     )
+    # Troca de modo agendada para esta sprint: migra antes de qualquer outra
+    # coisa, para a foto do previsto, a âncora e o snapshot do modo já saírem
+    # no modo novo. Se falhar, a sprint não inicia (erro sobe) em vez de
+    # começar no modo errado; o agendamento continua pendente.
+    if not ja_iniciada:
+        aplicar_agendamento_de_modo(client, sprint_id)
     client.table("sprints").update({
         "iniciada": True,
         "updated_at": datetime.now(timezone.utc).isoformat(),

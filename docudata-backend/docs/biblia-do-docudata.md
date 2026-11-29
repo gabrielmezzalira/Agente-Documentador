@@ -359,6 +359,16 @@ Efeitos da migração:
 - A migração é uma reclassificação estrutural, não um movimento de Kanban: não conta como transição nem como reabertura de task.
 - Ao migrar para Pull, o sistema envia um e-mail avisando todos os operacionais ativos do projeto e todos os gerentes e líderes.
 
+#### Agendar a troca para uma sprint futura
+
+Em vez de migrar na hora, dá para **agendar** a troca para o início de uma sprint (ex.: Pull a partir da Sprint 2), na mesma seção de modos do projeto. Nada muda até lá. Ao iniciar a sprint agendada (pelo botão ou pela confirmação da Avaliação Semanal da anterior), o sistema migra o projeto antes de tirar a foto do previsto e do modo, então a sprint já nasce no modo novo. A sprint anterior não é tocada.
+
+- Só aceita sprint **ainda não iniciada**: se a Sprint 1 já começou, não dá para agendar "a partir da Sprint 1".
+- Se o projeto já estiver no modo agendado (alguém migrou na mão), o agendamento é só descartado.
+- Se a migração falhar no início da sprint, a sprint **não inicia** e o agendamento continua pendente, em vez de começar no modo errado.
+- Dá para cancelar o agendamento a qualquer momento antes do início da sprint.
+- Requer a migração v21 (colunas `modo_agendado` e `modo_agendado_sprint`); sem ela a tela de agendamento responde 503 e o início de sprint segue normal.
+
 Existe ainda uma ação à parte, **desvincular planejado**, que tira o responsável das tasks planejadas da sprint atual para abrir a fila sem migrar o projeto inteiro.
 
 #### Tipo de projeto

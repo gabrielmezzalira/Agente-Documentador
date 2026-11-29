@@ -94,6 +94,17 @@ class MigrarModoRequest(BaseModel):
     para: ModoTrabalho
 
 
+class AgendamentoModoRequest(BaseModel):
+    """PUT /projects/{id}/agendamento-modo — troca de modo no início da Sprint N."""
+    para: ModoTrabalho
+    a_partir_da_sprint: int = Field(ge=1)
+
+
+class AgendamentoModoResponse(BaseModel):
+    para: Optional[ModoTrabalho] = None
+    a_partir_da_sprint: Optional[int] = None
+
+
 class ConfiguracaoHistoricoResponse(BaseModel):
     id: str
     project_id: str
