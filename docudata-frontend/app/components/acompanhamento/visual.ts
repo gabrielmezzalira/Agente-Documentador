@@ -68,6 +68,20 @@ export const PENDENCIAS: Record<string, Pendencia> = {
   },
 };
 
+/** Próxima ação de cada sinal: o botão-resumo que aparece na coluna "Próxima ação" da lista. */
+export const ACAO: Record<string, string> = {
+  sem_meta: "Definir meta", sem_gerente: "Vincular gerente", travadas: "Destravar tasks", sem_planejamento: "Fazer planning",
+  sem_datas: "Preencher datas", sem_sprint: "Iniciar sprint", sem_funcionalidades: "Cadastrar o escopo",
+  spi_critico: "Ver ritmo", spi_caindo: "Ver ritmo", prazo: "Rever prazo", meta_ruim: "Rever a meta",
+};
+const SINAIS_DE_SITUACAO = new Set(["spi_critico", "prazo", "meta_ruim", "spi_caindo"]);
+
+/** O primeiro sinal acionável (como no protótipo, ritmo e prazo não são ações); sem nenhum, o primeiro sinal. */
+export function proximaAcao(sinais: AcompSinal[]): string | null {
+  const s = sinais.find((x) => !SINAIS_DE_SITUACAO.has(x.codigo)) ?? sinais[0];
+  return s ? (ACAO[s.codigo] ?? s.texto) : null;
+}
+
 export function pendencia(s: AcompSinal): { titulo: string; explicacao: string; quem: string; tom: Tone } {
   const p = PENDENCIAS[s.codigo];
   if (!p) return { titulo: s.texto, explicacao: s.texto, quem: "", tom: "neutral" };

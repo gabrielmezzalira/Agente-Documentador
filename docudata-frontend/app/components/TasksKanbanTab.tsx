@@ -59,18 +59,18 @@ interface Props {
 type Coluna = "planejado" | "em_andamento" | "pendente_aprovacao" | "concluida";
 
 const COLUNAS: { id: Coluna; label: string; color: string; bg: string }[] = [
-  { id: "planejado", label: "Planejado", color: "#8a948e", bg: "rgba(255,255,255,0.06)" },
-  { id: "em_andamento", label: "Em andamento", color: "#f2c14e", bg: "rgba(242,193,78,0.10)" },
-  { id: "pendente_aprovacao", label: "Pendente de aprovação", color: "#b197fc", bg: "rgba(177,151,252,0.10)" },
-  { id: "concluida", label: "Concluída", color: "#3ee06f", bg: "rgba(62,224,111,0.12)" },
+  { id: "planejado", label: "Planejado", color: "var(--ds-muted)", bg: "rgb(var(--ds-fg-rgb) / 0.06)" },
+  { id: "em_andamento", label: "Em andamento", color: "var(--ds-amber)", bg: "rgb(var(--ds-amber-rgb) / 0.10)" },
+  { id: "pendente_aprovacao", label: "Pendente de aprovação", color: "var(--ds-violet)", bg: "rgb(var(--ds-violet-rgb) / 0.10)" },
+  { id: "concluida", label: "Concluída", color: "var(--ds-green)", bg: "rgb(var(--ds-accent-rgb) / 0.12)" },
 ];
 
 /** Quantas tasks concluídas aparecem antes do "+ N tasks concluídas" (protótipo 06). */
 const CONCLUIDAS_VISIVEIS = 4;
 
 const card: React.CSSProperties = {
-  background: "rgba(62,224,111,0.055)",
-  border: "1px solid rgba(62,224,111,0.17)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
   borderRadius: 12,
   padding: 16,
   cursor: "pointer",
@@ -91,16 +91,16 @@ const chip: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
   whiteSpace: "nowrap",
-  border: "1px solid rgba(255,255,255,0.08)",
+  border: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
 };
 
 const inputSt: React.CSSProperties = {
   padding: "10px 14px",
-  border: "1px solid rgba(62,224,111,0.17)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
   borderRadius: 10,
   fontSize: 14,
-  color: "#f2f5f3",
-  background: "rgba(62,224,111,0.055)",
+  color: "var(--ds-text)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
   width: "100%",
   boxSizing: "border-box",
   fontFamily: "inherit",
@@ -122,7 +122,7 @@ const painelOverlayStyle: React.CSSProperties = {
 
 function painelStyle(expandido: boolean): React.CSSProperties {
   return {
-    position: "relative", background: "#0d1711", borderRadius: 16, padding: "28px 32px",
+    position: "relative", background: "var(--ds-modal-bg)", borderRadius: 16, padding: "28px 32px",
     width: "100%", maxWidth: expandido ? "min(1000px, calc(100vw - 32px))" : 520,
     maxHeight: expandido ? "94vh" : "90vh", overflowY: "auto",
     boxShadow: "0 20px 60px rgba(0,0,0,0.18)",
@@ -139,7 +139,7 @@ function BotaoExpandirPainel({ expandido, onToggle }: { expandido: boolean; onTo
       title={expandido ? "Reduzir painel" : "Expandir painel"}
       style={{
         position: "absolute", top: 12, right: 16, background: "transparent",
-        border: "1px solid rgba(255,255,255,0.12)", borderRadius: 8, color: "#9aa8a0",
+        border: "1px solid rgb(var(--ds-fg-rgb) / 0.12)", borderRadius: 8, color: "var(--ds-muted)",
         width: 30, height: 30, cursor: "pointer", fontSize: 14, lineHeight: 1,
       }}
     >
@@ -172,8 +172,8 @@ interface TaskModalProps {
 function estiloPontos(status?: string | null): React.CSSProperties {
   const pendente = status === "provisoria" || status === "em_revisao";
   return pendente
-    ? { background: "rgba(232,195,90,0.14)", color: "#e8c35a" }
-    : { background: "rgba(62,224,111,0.14)", color: "#3ee06f" };
+    ? { background: "rgb(var(--ds-amber-rgb) / 0.14)", color: "var(--ds-amber)" }
+    : { background: "rgb(var(--ds-accent-rgb) / 0.14)", color: "var(--ds-green)" };
 }
 
 function tituloPontos(task: TaskKanbanResponse): string {
@@ -223,9 +223,9 @@ function PorQueNivel({ taskId }: { taskId: string }) {
         {aberto ? "Ocultar justificativa" : "Por que esse nível?"}
       </button>
       {aberto && (
-        <div style={{ marginTop: 10, fontSize: 12.5, color: "#c3cbc6", lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 10 }}>
-          {carregando && <span style={{ color: "#8a948e" }}>Carregando…</span>}
-          {erro && <span style={{ color: "#f87171" }}>{erro}</span>}
+        <div style={{ marginTop: 10, fontSize: 12.5, color: "var(--ds-text-2)", lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 10 }}>
+          {carregando && <span style={{ color: "var(--ds-muted)" }}>Carregando…</span>}
+          {erro && <span style={{ color: "var(--ds-red)" }}>{erro}</span>}
           {classificacao && (
             <>
               {classificacao.motivo_revisao && (
@@ -241,7 +241,7 @@ function PorQueNivel({ taskId }: { taskId: string }) {
                     {sinais.map(([nome, s]) => (
                       <li key={nome}>
                         {ROTULO_SINAL[nome] ?? nome}: {s.nota}
-                        {s.evidencia ? <span style={{ color: "#8a948e" }}> — “{s.evidencia}”</span> : <span style={{ color: "#8a948e" }}> — sem trecho que comprove</span>}
+                        {s.evidencia ? <span style={{ color: "var(--ds-muted)" }}> — “{s.evidencia}”</span> : <span style={{ color: "var(--ds-muted)" }}> — sem trecho que comprove</span>}
                       </li>
                     ))}
                   </ul>
@@ -529,7 +529,7 @@ function TaskModal({
     >
       <div style={painelStyle(expandido)}>
         <BotaoExpandirPainel expandido={expandido} onToggle={() => setExpandido((v) => !v)} />
-        <h3 style={{ fontSize: 17, fontWeight: 800, color: "#f2f5f3", margin: "0 0 20px" }}>
+        <h3 style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ds-white)", margin: "0 0 20px" }}>
           {mode === "create" ? "Nova task" : "Editar task"}
         </h3>
 
@@ -548,7 +548,7 @@ function TaskModal({
           </div>
 
           {mode === "edit" && task && (
-            <p style={{ fontSize: 12.5, color: "#c3cbc6", margin: 0 }}>
+            <p style={{ fontSize: 12.5, color: "var(--ds-text-2)", margin: 0 }}>
               nível {task.pontos} · {task.classificacao_status === "provisoria" ? "provisório" : task.classificacao_status === "em_revisao" ? "em revisão" : origemNivel(task.classificacao_status)}
             </p>
           )}
@@ -567,7 +567,7 @@ function TaskModal({
               aria-describedby="task-descricao-ajuda"
               style={{ ...inputSt, resize: "vertical" }}
             />
-            <p id="task-descricao-ajuda" style={{ fontSize: 12, color: "#8a948e", margin: "6px 0 0" }}>
+            <p id="task-descricao-ajuda" style={{ fontSize: 12, color: "var(--ds-muted)", margin: "6px 0 0" }}>
               Descreva o que precisa ser feito, quais partes do sistema mexe e o que ainda não está claro. O nível é definido a partir disso.
             </p>
           </div>
@@ -596,13 +596,13 @@ function TaskModal({
                     setChecklist(copy);
                   }}
                 />
-                <span style={{ flex: 1, fontSize: 13, color: item.done ? "#8a948e" : "#f2f5f3", textDecoration: item.done ? "line-through" : "none" }}>
+                <span style={{ flex: 1, fontSize: 13, color: item.done ? "var(--ds-muted)" : "var(--ds-text)", textDecoration: item.done ? "line-through" : "none" }}>
                   {item.texto}
                 </span>
                 <button
                   type="button"
                   onClick={() => setChecklist((prev) => prev.filter((_, j) => j !== i))}
-                  style={{ background: "none", border: "none", cursor: "pointer", color: "#ff6b6b", fontSize: 14, padding: 0 }}
+                  style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ds-red)", fontSize: 14, padding: 0 }}
                 >
                   ×
                 </button>
@@ -621,15 +621,16 @@ function TaskModal({
           </div>
 
           {mode === "edit" && textoMudou && (
-            <p role="status" style={{ fontSize: 12, color: "#f2c14e", margin: 0 }}>
+            <p role="status" style={{ fontSize: 12, color: "var(--ds-amber)", margin: 0 }}>
               Editar o texto não muda o nível. Se a task mudou de escopo, peça reclassificação a um líder.
             </p>
           )}
 
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, padding: 14, border: "1px solid var(--ds-border)", borderRadius: 12, background: "rgb(var(--ds-fg-rgb) / 0.03)" }}>
           <div>
             <label style={labelSt} htmlFor="task-funcionalidade">Funcionalidade *</label>
             {funcionalidades.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 13, color: "#f2c14e", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ds-amber)", lineHeight: 1.5 }}>
                 Este projeto ainda não tem funcionalidades. Cadastre o escopo na aba Planejamento antes de criar tasks.
               </p>
             ) : (
@@ -655,7 +656,7 @@ function TaskModal({
           {modoTrabalho === "PULL" ? (
             <div>
               <label style={labelSt}>Operacional</label>
-              <p style={{ fontSize: 12, color: "#8a948e", margin: "4px 0 0", padding: "8px 10px", background: "rgba(62,224,111,0.055)", borderRadius: 8 }}>
+              <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "4px 0 0", padding: "8px 10px", background: "rgb(var(--ds-accent-rgb) / 0.055)", borderRadius: 8 }}>
                 {mode === "create" || !task?.operacional_id
                   ? "Atribuição via fila de puxar — não é definida manualmente em modo Pull."
                   : `Responsável atual: ${operacionais.find((o) => o.id === task.operacional_id)?.nome ?? "—"} (somente leitura em modo Pull).`}
@@ -675,7 +676,7 @@ function TaskModal({
                   <option key={o.id} value={o.id}>{o.nome}{o.papel ? ` — ${o.papel}` : ""}</option>
                 ))}
               </select>
-              <p id="task-responsavel-ajuda" style={{ fontSize: 12, lineHeight: 1.5, margin: "6px 0 0", color: operacionais.some((o) => o.ativo) ? "#8a948e" : "#f2c14e" }}>
+              <p id="task-responsavel-ajuda" style={{ fontSize: 12, lineHeight: 1.5, margin: "6px 0 0", color: operacionais.some((o) => o.ativo) ? "var(--ds-muted)" : "var(--ds-amber)" }}>
                 {operacionais.some((o) => o.ativo)
                   ? "Neste projeto o modo é Atribuição: toda task precisa de um responsável, definido por você ao criar."
                   : "Este projeto não tem ninguém ativo no time. Cadastre as pessoas em Configurações do projeto antes de criar tasks."}
@@ -683,23 +684,25 @@ function TaskModal({
             </div>
           )}
 
-          <div style={{ background: extra ? "rgba(62,224,111,0.12)" : "rgba(62,224,111,0.055)", border: `1px solid ${extra ? "rgba(62,224,111,0.35)" : "rgba(62,224,111,0.2)"}`, borderRadius: 8, padding: "10px 12px" }}>
+          </div>
+
+          <div style={{ background: extra ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-accent-rgb) / 0.055)", border: `1px solid ${extra ? "rgb(var(--ds-accent-rgb) / 0.35)" : "rgb(var(--ds-accent-rgb) / 0.2)"}`, borderRadius: 8, padding: "10px 12px" }}>
             <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
               <input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: "#c3cbc6" }}>Task extra</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ds-text-2)" }}>Task extra</span>
             </label>
-            <p style={{ fontSize: 11, color: "#8a948e", margin: "6px 0 0" }}>
+            <p style={{ fontSize: 11, color: "var(--ds-muted)", margin: "6px 0 0" }}>
               Trabalho concedido além do que a pessoa já tinha. Não entra no previsto
               da sprint e, se concluída antes do fechamento, vira bônus.
             </p>
           </div>
 
-          <div style={{ background: requerAprovacao ? "rgba(177,151,252,0.10)" : "rgba(62,224,111,0.055)", border: `1px solid ${requerAprovacao ? "rgba(177,151,252,0.30)" : "rgba(62,224,111,0.2)"}`, borderRadius: 8, padding: "10px 12px" }}>
+          <div style={{ background: requerAprovacao ? "rgb(var(--ds-violet-rgb) / 0.10)" : "rgb(var(--ds-accent-rgb) / 0.055)", border: `1px solid ${requerAprovacao ? "rgb(var(--ds-violet-rgb) / 0.30)" : "rgb(var(--ds-accent-rgb) / 0.2)"}`, borderRadius: 8, padding: "10px 12px" }}>
             <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
               <input type="checkbox" checked={requerAprovacao} onChange={(e) => setRequerAprovacao(e.target.checked)} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: "#c3cbc6" }}>Requer aprovação do gerente</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ds-text-2)" }}>Requer aprovação do gerente</span>
             </label>
-            <p style={{ fontSize: 11, color: "#8a948e", margin: "6px 0 0" }}>
+            <p style={{ fontSize: 11, color: "var(--ds-muted)", margin: "6px 0 0" }}>
               A task não pode ir direto de Em andamento pra Concluída — precisa passar por
               Pendente de aprovação primeiro.
             </p>
@@ -714,7 +717,7 @@ function TaskModal({
                   checked={nivelProprio}
                   onChange={(e) => { setNivelProprio(e.target.checked); if (!e.target.checked) setNivelGerente(""); }}
                 />
-                <span style={{ fontSize: 13, fontWeight: 600, color: "#c3cbc6" }}>Definir o nível eu mesmo</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ds-text-2)" }}>Definir o nível eu mesmo</span>
               </label>
               {nivelProprio && (
                 <div style={{ marginTop: 8 }}>
@@ -725,7 +728,7 @@ function TaskModal({
                       <option key={n} value={n}>{rotuloNivel(n)}</option>
                     ))}
                   </DsSelect>
-                  <p style={{ fontSize: 12, color: "#8a948e", margin: "6px 0 0" }}>
+                  <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "6px 0 0" }}>
                     O classificador não é consultado: o nível fica como você escolheu.
                   </p>
                 </div>
@@ -742,7 +745,7 @@ function TaskModal({
                   <option key={n} value={n}>{rotuloNivel(n)}</option>
                 ))}
               </DsSelect>
-              <p style={{ fontSize: 12, color: "#8a948e", margin: "6px 0 0" }}>
+              <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "6px 0 0" }}>
                 Não define o nível. É usada pelo classificador como mais uma referência.
               </p>
             </div>
@@ -750,7 +753,7 @@ function TaskModal({
 
           {mode === "edit" && task && ehLider && (
             task.nivel_travado_em ? (
-              <p style={{ fontSize: 12, color: "#8a948e", margin: 0 }}>
+              <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: 0 }}>
                 nível travado desde {new Date(task.nivel_travado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
               </p>
             ) : (
@@ -759,7 +762,7 @@ function TaskModal({
                   <button type="button" onClick={handleReclassificar} disabled={reclassificando || saving || edicaoPendente} className={buttonClass("secondary")} style={btnGhost}>
                     {reclassificando ? "Reclassificando…" : "Reclassificar"}
                   </button>
-                  {edicaoPendente && <span style={{ fontSize: 12, color: "#8a948e" }}>Salve antes de reclassificar</span>}
+                  {edicaoPendente && <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>Salve antes de reclassificar</span>}
                 </div>
               )
             )
@@ -779,7 +782,7 @@ function TaskModal({
                   {mudandoNivel ? "Salvando…" : "Mudar nível"}
                 </button>
               </div>
-              {edicaoPendente && <p style={{ fontSize: 12, color: "#8a948e", margin: "6px 0 0" }}>Salve as edições antes de mudar o nível</p>}
+              {edicaoPendente && <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "6px 0 0" }}>Salve as edições antes de mudar o nível</p>}
             </div>
           )}
 
@@ -799,7 +802,7 @@ function TaskModal({
                 ))}
               </DsSelect>
               {frenteOrigem && (
-                <p style={{ fontSize: 12, color: "#8a948e", margin: "6px 0 0" }}>
+                <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "6px 0 0" }}>
                   {frenteOrigem === "gerente" ? "definida pelo gerente" : "definida pela IA"}
                 </p>
               )}
@@ -816,7 +819,7 @@ function TaskModal({
                   checked={bloqueado}
                   onChange={(e) => setBloqueado(e.target.checked)}
                 />
-                <label htmlFor="bloqueado" style={{ fontSize: 13, fontWeight: 600, color: "#c3cbc6", cursor: "pointer" }}>
+                <label htmlFor="bloqueado" style={{ fontSize: 13, fontWeight: 600, color: "var(--ds-text-2)", cursor: "pointer" }}>
                   Bloqueada
                 </label>
               </div>
@@ -834,7 +837,7 @@ function TaskModal({
                     <option value="cliente">Dependência do cliente</option>
                   </select>
                   {bloqueioTipo === "cliente" && (
-                    <p style={{ fontSize: 12, color: "#8a948e", margin: "6px 0 0" }}>
+                    <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "6px 0 0" }}>
                       Se a sprint fechar com a task ainda esperando o cliente, ela não conta na Entrega de ninguém e o relógio de atraso fica pausado.
                     </p>
                   )}
@@ -881,8 +884,8 @@ function TaskModal({
 
               {/* Travamento automático — ALERT-03: alerta, nunca pontuação */}
               {task?.travado_automatico && !task?.travado_override && (
-                <div style={{ background: "rgba(242,193,78,0.10)", border: "1px solid rgba(242,193,78,0.30)", borderRadius: 8, padding: 10 }}>
-                  <p style={{ fontSize: 12, color: "#f2c14e", margin: "0 0 8px", fontWeight: 600 }}>
+                <div style={{ background: "rgb(var(--ds-amber-rgb) / 0.10)", border: "1px solid rgb(var(--ds-amber-rgb) / 0.30)", borderRadius: 8, padding: 10 }}>
+                  <p style={{ fontSize: 12, color: "var(--ds-amber)", margin: "0 0 8px", fontWeight: 600 }}>
                     ⏱ Task parada além do limiar esperado para {task.pontos} ponto(s)
                     (~{Math.round(task.pontos * 1.5)} dias).
                   </p>
@@ -906,8 +909,8 @@ function TaskModal({
               )}
 
               {task?.coluna_kanban === "pendente_aprovacao" && (
-                <div style={{ background: "rgba(177,151,252,0.10)", border: "1px solid rgba(177,151,252,0.30)", borderRadius: 8, padding: 12 }}>
-                  <p style={{ fontSize: 12, color: "#b197fc", margin: "0 0 10px", fontWeight: 600 }}>
+                <div style={{ background: "rgb(var(--ds-violet-rgb) / 0.10)", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)", borderRadius: 8, padding: 12 }}>
+                  <p style={{ fontSize: 12, color: "var(--ds-violet)", margin: "0 0 10px", fontWeight: 600 }}>
                     Esta task está esperando aprovação.
                   </p>
                   {!rejeitando ? (
@@ -962,20 +965,20 @@ function TaskModal({
                 <button
                   type="button"
                   onClick={() => setShowHist((v) => !v)}
-                  style={{ background: "none", border: "none", fontSize: 12, color: "#8a948e", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+                  style={{ background: "none", border: "none", fontSize: 12, color: "var(--ds-muted)", cursor: "pointer", textDecoration: "underline", padding: 0 }}
                 >
                   {showHist ? "Ocultar histórico" : "Ver histórico de transições"}
                 </button>
                 {showHist && (
                   <div style={{ marginTop: 10 }}>
                     {loadingHist ? (
-                      <p style={{ fontSize: 12, color: "#8a948e" }}>Carregando...</p>
+                      <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Carregando...</p>
                     ) : transicoes.length === 0 ? (
-                      <p style={{ fontSize: 12, color: "#8a948e" }}>Sem transições registradas.</p>
+                      <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Sem transições registradas.</p>
                     ) : (
                       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
                         <thead>
-                          <tr style={{ color: "#8a948e" }}>
+                          <tr style={{ color: "var(--ds-muted)" }}>
                             <th style={{ textAlign: "left", padding: "4px 6px" }}>Campo</th>
                             <th style={{ textAlign: "left", padding: "4px 6px" }}>De → Para</th>
                             <th style={{ textAlign: "left", padding: "4px 6px" }}>Quem</th>
@@ -991,14 +994,14 @@ function TaskModal({
                               return operacionais.find((o) => o.id === v)?.nome ?? v;
                             };
                             return (
-                            <tr key={t.id} style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-                              <td style={{ padding: "4px 6px", color: "#c3cbc6" }}>{t.campo}</td>
-                              <td style={{ padding: "4px 6px", color: "#f2f5f3" }}>{resolverValor(t.de)} → {resolverValor(t.para)}</td>
-                              <td style={{ padding: "4px 6px", color: "#c3cbc6" }}>{t.autor ?? "—"}</td>
-                              <td style={{ padding: "4px 6px", color: "#8a948e" }}>
+                            <tr key={t.id} style={{ borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
+                              <td style={{ padding: "4px 6px", color: "var(--ds-text-2)" }}>{t.campo}</td>
+                              <td style={{ padding: "4px 6px", color: "var(--ds-text)" }}>{resolverValor(t.de)} → {resolverValor(t.para)}</td>
+                              <td style={{ padding: "4px 6px", color: "var(--ds-text-2)" }}>{t.autor ?? "—"}</td>
+                              <td style={{ padding: "4px 6px", color: "var(--ds-muted)" }}>
                                 {t.timestamp ? new Date(t.timestamp).toLocaleString("pt-BR") : "—"}
                               </td>
-                              <td style={{ padding: "4px 6px", color: "#8a948e" }}>
+                              <td style={{ padding: "4px 6px", color: "var(--ds-muted)" }}>
                                 {t.duracao_fase_anterior_segundos != null
                                   ? formatDuration(t.duracao_fase_anterior_segundos)
                                   : "—"}
@@ -1015,12 +1018,12 @@ function TaskModal({
             </>
           )}
 
-          {err && <p style={{ fontSize: 12, color: "#ff6b6b", margin: 0 }}>{err}</p>}
+          {err && <p style={{ fontSize: 12, color: "var(--ds-red)", margin: 0 }}>{err}</p>}
 
           <div style={{ display: "flex", gap: 10, justifyContent: "space-between", marginTop: 4 }}>
             {mode === "edit" && (
               <button type="button" onClick={handleDelete} disabled={saving}
-                style={{ background: "none", border: "none", fontSize: 12, color: "#ff6b6b", cursor: "pointer", padding: 0, textDecoration: "underline" }}>
+                style={{ background: "none", border: "none", fontSize: 12, color: "var(--ds-red)", cursor: "pointer", padding: 0, textDecoration: "underline" }}>
                 Excluir
               </button>
             )}
@@ -1042,11 +1045,12 @@ function TaskModal({
 // checklist (cada marcação salva na hora, sem botão de Salvar separado).
 
 function TaskViewModal({
-  task, sprints, funcionalidades, onClose, onSaved, modoTrabalho, meuOperacionalId, onEditar, onReclassified,
+  task, sprints, funcionalidades, operacionais, onClose, onSaved, modoTrabalho, meuOperacionalId, onEditar, onReclassified,
 }: {
   task: TaskKanbanResponse;
   sprints: SprintWithStatus[];
   funcionalidades: FuncionalidadeResponse[];
+  operacionais: OperacionalResponse[];
   onClose: () => void;
   onSaved: (t: TaskKanbanResponse) => void;
   modoTrabalho: "ATRIBUICAO" | "PULL";
@@ -1107,25 +1111,35 @@ function TaskViewModal({
       <div style={painelStyle(expandido)}>
         <BotaoExpandirPainel expandido={expandido} onToggle={() => setExpandido((v) => !v)} />
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+          <span style={{ ...chip, background: "rgb(var(--ds-fg-rgb) / 0.07)", color: "var(--ds-text-2)" }}>{labelForColuna(task.coluna_kanban)}</span>
           <span style={{ ...chip, ...estiloPontos(task.classificacao_status) }} title={tituloPontos(task)}>{task.pontos}pt</span>
-          {sprint && <span style={{ ...chip, background: "rgba(177,151,252,0.10)", color: "#b197fc" }}>Sprint {sprint.numero}</span>}
-          {task.extra && <span style={{ ...chip, background: "rgba(62,224,111,0.12)", color: "#3ee06f" }}>+ extra</span>}
+          {sprint && <span style={{ ...chip, background: "rgb(var(--ds-violet-rgb) / 0.10)", color: "var(--ds-violet)" }}>Sprint {sprint.numero}</span>}
+          {task.extra && <span style={{ ...chip, background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)" }}>+ extra</span>}
           {task.bloqueado && (
-            <span style={{ ...chip, background: "rgba(255,107,107,0.10)", color: "#ff6b6b" }}>
+            <span style={{ ...chip, background: "rgb(var(--ds-red-rgb) / 0.10)", color: "var(--ds-red)" }}>
               {task.bloqueio_tipo === "cliente" ? "Aguardando cliente" : "Bloqueada"}{task.motivo_bloqueio ? `: ${task.motivo_bloqueio}` : ""}
             </span>
           )}
         </div>
 
-        <h3 style={{ fontSize: 17, fontWeight: 800, color: "#f2f5f3", margin: "0 0 6px" }}>{task.titulo}</h3>
-        {funcionalidade && (
-          <p style={{ fontSize: 12, color: "#8a948e", margin: "0 0 16px" }}>
-            {funcionalidade.id_funcional} — {funcionalidade.titulo}
-          </p>
-        )}
+        <h3 style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ds-white)", margin: "0 0 14px" }}>{task.titulo}</h3>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, padding: 14, margin: "0 0 20px", border: "1px solid var(--ds-border)", borderRadius: 12, background: "rgb(var(--ds-fg-rgb) / 0.03)" }}>
+          {[
+            ["Responsável", task.operacional_id ? (operacionais.find((o) => o.id === task.operacional_id)?.nome ?? "—") : "Sem responsável"],
+            ["Funcionalidade", funcionalidade ? `${funcionalidade.id_funcional} — ${funcionalidade.titulo}` : "—"],
+            ["Sprint", sprint ? `Sprint ${sprint.numero}` : "—"],
+            ["Pontos", String(task.pontos)],
+          ].map(([rotulo, valor]) => (
+            <div key={rotulo} style={{ minWidth: 0 }}>
+              <div style={{ ...labelSt, marginBottom: 4 }}>{rotulo}</div>
+              <div style={{ fontSize: 13, color: "var(--ds-text)", overflowWrap: "anywhere" }}>{valor}</div>
+            </div>
+          ))}
+        </div>
 
         {task.descricao && (
-          <div style={{ fontSize: 13, color: "#c3cbc6", lineHeight: 1.6, marginBottom: 20 }}>
+          <div style={{ fontSize: 13, color: "var(--ds-text-2)", lineHeight: 1.6, marginBottom: 20 }}>
             <ReactMarkdown>{task.descricao}</ReactMarkdown>
           </div>
         )}
@@ -1135,12 +1149,12 @@ function TaskViewModal({
         <div>
           <label style={labelSt}>Checklist{checklist.length > 0 ? ` (${done}/${checklist.length})` : ""}</label>
           {checklist.length === 0 ? (
-            <p style={{ fontSize: 13, color: "#8a948e", margin: 0 }}>Sem itens de checklist nesta task.</p>
+            <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0 }}>Sem itens de checklist nesta task.</p>
           ) : (
             checklist.map((item, i) => (
               <label key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, cursor: "pointer" }}>
                 <input type="checkbox" checked={item.done} disabled={saving} onChange={() => toggleItem(i)} />
-                <span style={{ flex: 1, fontSize: 13, color: item.done ? "#8a948e" : "#f2f5f3", textDecoration: item.done ? "line-through" : "none" }}>
+                <span style={{ flex: 1, fontSize: 13, color: item.done ? "var(--ds-muted)" : "var(--ds-text)", textDecoration: item.done ? "line-through" : "none" }}>
                   {item.texto}
                 </span>
               </label>
@@ -1148,24 +1162,24 @@ function TaskViewModal({
           )}
         </div>
 
-        {err && <p style={{ fontSize: 12, color: "#ff6b6b", marginTop: 10 }}>{err}</p>}
+        {err && <p style={{ fontSize: 12, color: "var(--ds-red)", marginTop: 10 }}>{err}</p>}
 
         {precisaReclassificar && (
           <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <button type="button" onClick={reclassificar} disabled={reclassificando} className={buttonClass("secondary")} style={btnGhost}>
               {reclassificando ? "Reclassificando…" : "Reclassificar"}
             </button>
-            <span style={{ fontSize: 12, color: "#8a948e" }}>O nível desta task ainda não foi confirmado pelo classificador.</span>
+            <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>O nível desta task ainda não foi confirmado pelo classificador.</span>
           </div>
         )}
 
         {onEditar && task.classificacao_status === "em_revisao" && (
-          <p style={{ fontSize: 12.5, color: "#e8c35a", margin: "10px 0 0", lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12.5, color: "var(--ds-amber)", margin: "10px 0 0", lineHeight: 1.5 }}>
             <strong>Em revisão:</strong> {task.motivo_revisao || "motivo não registrado."}
           </p>
         )}
         {onEditar && task.classificacao_status === "provisoria" && (
-          <p style={{ fontSize: 12.5, color: "#e8c35a", margin: "10px 0 0", lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12.5, color: "var(--ds-amber)", margin: "10px 0 0", lineHeight: 1.5 }}>
             <strong>Provisório:</strong> o classificador não respondeu. O sistema tenta de novo a cada 10 minutos.
           </p>
         )}
@@ -1256,14 +1270,14 @@ function ConfirmTransicaoModal({
       onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
       <div style={{
-        background: "#0d1711", borderRadius: 16, padding: "28px 32px",
+        background: "var(--ds-modal-bg)", borderRadius: 16, padding: "28px 32px",
         width: "100%", maxWidth: 420,
         boxShadow: "0 20px 60px rgba(0,0,0,0.18)",
       }}>
-        <h3 style={{ fontSize: 17, fontWeight: 800, color: "#f2f5f3", margin: "0 0 14px" }}>
+        <h3 style={{ fontSize: 17, fontWeight: 800, color: "var(--ds-text)", margin: "0 0 14px" }}>
           {modo === "aprovar" ? "Aprovar task" : isRejeicao ? "Rejeitar task" : "Confirmar mudança de status"}
         </h3>
-        <p style={{ fontSize: 14, color: "#c3cbc6", margin: "0 0 20px", lineHeight: 1.5 }}>
+        <p style={{ fontSize: 14, color: "var(--ds-text-2)", margin: "0 0 20px", lineHeight: 1.5 }}>
           {modo === "aprovar" ? (
             <>Aprovar <strong>{taskTitulo}</strong> e mover para <strong>{labelForColuna("concluida")}</strong>?</>
           ) : isRejeicao ? (
@@ -1324,7 +1338,7 @@ const labelSt: React.CSSProperties = {
   display: "block",
   fontSize: 11,
   fontWeight: 700,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   letterSpacing: "0.06em",
   textTransform: "uppercase",
   marginBottom: 4,
@@ -1365,10 +1379,10 @@ function TaskCard({
       className="ds-task-card"
       style={{
         ...card,
-        ...(task.bloqueado ? { borderColor: "rgba(255,107,107,0.30)", background: "rgba(255,107,107,0.06)" } : null),
+        ...(task.bloqueado ? { borderColor: "rgb(var(--ds-red-rgb) / 0.30)", background: "rgb(var(--ds-red-rgb) / 0.06)" } : null),
       }}
     >
-      <span style={{ fontSize: 14, fontWeight: 600, color: "#ffffff", lineHeight: 1.35 }}>
+      <span style={{ fontSize: 14, fontWeight: 600, color: "var(--ds-white)", lineHeight: 1.35 }}>
         {task.titulo}
       </span>
 
@@ -1380,34 +1394,34 @@ function TaskCard({
         {task.frente && <Chip>{rotuloFrente(task.frente)}</Chip>}
 
         {op && (
-          <span style={{ ...chip, background: "rgba(177,151,252,0.14)", color: "#b197fc", borderColor: "rgba(177,151,252,0.3)" }} title={op.nome}><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Avatar nome={op.nome} size={16} />{nomeCurto(op.nome)}</span></span>
+          <span style={{ ...chip, background: "rgb(var(--ds-violet-rgb) / 0.14)", color: "var(--ds-violet)", borderColor: "rgb(var(--ds-violet-rgb) / 0.3)" }} title={op.nome}><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Avatar nome={op.nome} size={16} />{nomeCurto(op.nome)}</span></span>
         )}
 
         {/* Fora da fila, task sem dono é anomalia (ninguém recebe o crédito): tem que aparecer. */}
         {!task.operacional_id && task.coluna_kanban !== "planejado" && (
-          <span style={{ ...chip, background: "rgba(242,193,78,0.10)", color: "#f2c14e", borderColor: "rgba(242,193,78,0.30)" }}>Sem responsável</span>
+          <span style={{ ...chip, background: "rgb(var(--ds-amber-rgb) / 0.10)", color: "var(--ds-amber)", borderColor: "rgb(var(--ds-amber-rgb) / 0.30)" }}>Sem responsável</span>
         )}
 
         {task.extra && (
-          <span style={{ ...chip, background: "rgba(62,224,111,0.12)", color: "#3ee06f", borderColor: "rgba(62,224,111,0.35)" }}>+ extra</span>
+          <span style={{ ...chip, background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)", borderColor: "rgb(var(--ds-accent-rgb) / 0.35)" }}>+ extra</span>
         )}
 
         {task.inovacao && <Chip tone="green">inovação</Chip>}
 
         {task.bloqueado && (
-          <span style={{ ...chip, background: "rgba(255,107,107,0.10)", color: "#ff6b6b", borderColor: "rgba(255,107,107,0.30)" }}>{task.bloqueio_tipo === "cliente" ? "Aguardando cliente" : "Bloqueada"}</span>
+          <span style={{ ...chip, background: "rgb(var(--ds-red-rgb) / 0.10)", color: "var(--ds-red)", borderColor: "rgb(var(--ds-red-rgb) / 0.30)" }}>{task.bloqueio_tipo === "cliente" ? "Aguardando cliente" : "Bloqueada"}</span>
         )}
 
         {task.travado_automatico && !task.travado_override && (
-          <span style={{ ...chip, background: "rgba(242,193,78,0.10)", color: "#f2c14e", borderColor: "rgba(242,193,78,0.30)" }}>Travada</span>
+          <span style={{ ...chip, background: "rgb(var(--ds-amber-rgb) / 0.10)", color: "var(--ds-amber)", borderColor: "rgb(var(--ds-amber-rgb) / 0.30)" }}>Travada</span>
         )}
 
         {total > 0 && (
           <span style={{
             ...chip,
-            background: done === total ? "rgba(62,224,111,0.12)" : "rgba(255,255,255,0.05)",
-            color: done === total ? "#3ee06f" : "#8a948e",
-            borderColor: done === total ? "rgba(62,224,111,0.35)" : "rgba(255,255,255,0.08)",
+            background: done === total ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-fg-rgb) / 0.05)",
+            color: done === total ? "var(--ds-green)" : "var(--ds-muted)",
+            borderColor: done === total ? "rgb(var(--ds-accent-rgb) / 0.35)" : "rgb(var(--ds-fg-rgb) / 0.08)",
           }}>
             {done}/{total} ✓
           </span>
@@ -1737,18 +1751,18 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
       {/* Pedir nova task — só aparece pro operacional que zerou a fila */}
       {ehOperacional && meuOperacional && minhasTasksAbertas === 0 && (
         <div style={{
-          background: "rgba(62,224,111,0.12)", border: "1px solid rgba(62,224,111,0.35)", borderRadius: 10,
+          background: "rgb(var(--ds-accent-rgb) / 0.12)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)", borderRadius: 10,
           padding: "12px 16px", marginBottom: 14,
         }}>
-          <p style={{ fontSize: 13, fontWeight: 700, color: "#3ee06f", margin: "0 0 4px" }}>
+          <p style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-green)", margin: "0 0 4px" }}>
             Você concluiu tudo que estava com você.
           </p>
-          <p style={{ fontSize: 12, color: "#7cf0a0", margin: "0 0 10px" }}>
+          <p style={{ fontSize: 12, color: "var(--ds-green-hover)", margin: "0 0 10px" }}>
             Peça mais trabalho sem precisar puxar conversa. O gerente recebe um e-mail
             e, se tiver algo disponível, te passa uma task extra.
           </p>
           {jaPediu ? (
-            <p style={{ fontSize: 12, color: "#7cf0a0", margin: 0, fontWeight: 600 }}>
+            <p style={{ fontSize: 12, color: "var(--ds-green-hover)", margin: 0, fontWeight: 600 }}>
               Pedido enviado, aguardando o gerente.
             </p>
           ) : (
@@ -1769,31 +1783,31 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
               </button>
             </>
           )}
-          {avisoPedido && <p style={{ fontSize: 12, color: "#7cf0a0", marginTop: 8 }}>{avisoPedido}</p>}
+          {avisoPedido && <p style={{ fontSize: 12, color: "var(--ds-green-hover)", marginTop: 8 }}>{avisoPedido}</p>}
         </div>
       )}
 
       {/* Pedidos pendentes — visão do gerente */}
       {!ehOperacional && solicitacoes.length > 0 && (
         <div style={{
-          background: "rgba(62,224,111,0.12)", border: "1px solid rgba(62,224,111,0.35)", borderRadius: 10,
+          background: "rgb(var(--ds-accent-rgb) / 0.12)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)", borderRadius: 10,
           padding: "12px 16px", marginBottom: 14,
         }}>
-          <p style={{ fontSize: 13, fontWeight: 700, color: "#3ee06f", margin: "0 0 8px" }}>
+          <p style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-green)", margin: "0 0 8px" }}>
             {solicitacoes.length} pedido{solicitacoes.length > 1 ? "s" : ""} de nova task
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {solicitacoes.map((s) => (
               <div key={s.id} style={{
                 display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-                background: "#0d1711", border: "1px solid rgba(62,224,111,0.35)", borderRadius: 7, padding: "8px 12px",
+                background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)", borderRadius: 7, padding: "8px 12px",
               }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 13, color: "#c3cbc6" }}>
+                  <span style={{ fontSize: 13, color: "var(--ds-text-2)" }}>
                     <PessoaComFoto nome={s.operacional_nome ?? ""} size={20}><strong>{s.operacional_nome}</strong></PessoaComFoto> está sem task em aberto e pediu mais trabalho.
                   </span>
                   {s.sugestao && (
-                    <p style={{ fontSize: 12, color: "#7cf0a0", background: "rgba(62,224,111,0.12)", borderRadius: 6, padding: "6px 10px", margin: "6px 0 0" }}>
+                    <p style={{ fontSize: 12, color: "var(--ds-green-hover)", background: "rgb(var(--ds-accent-rgb) / 0.12)", borderRadius: 6, padding: "6px 10px", margin: "6px 0 0" }}>
                       <strong>Sugestão:</strong> {s.sugestao}
                     </p>
                   )}
@@ -1819,33 +1833,33 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
       {/* WIP error banner */}
       {wipError && (
         <div style={{
-          background: "rgba(255,107,107,0.10)", border: "1px solid rgba(255,107,107,0.30)", borderRadius: 8,
-          padding: "10px 14px", fontSize: 13, color: "#ff6b6b", marginBottom: 12,
+          background: "rgb(var(--ds-red-rgb) / 0.10)", border: "1px solid rgb(var(--ds-red-rgb) / 0.30)", borderRadius: 8,
+          padding: "10px 14px", fontSize: 13, color: "var(--ds-red)", marginBottom: 12,
           display: "flex", justifyContent: "space-between", alignItems: "center",
         }}>
           <span>{wipError}</span>
-          <button onClick={() => setWipError("")} style={{ background: "none", border: "none", cursor: "pointer", color: "#ff6b6b", fontSize: 16, padding: 0 }}>×</button>
+          <button onClick={() => setWipError("")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ds-red)", fontSize: 16, padding: 0 }}>×</button>
         </div>
       )}
 
       {/* Sugestões do review */}
       {sugestoes.length > 0 && (
         <div style={{
-          background: "rgba(242,193,78,0.10)", border: "1px solid rgba(242,193,78,0.30)", borderRadius: 10,
+          background: "rgb(var(--ds-amber-rgb) / 0.10)", border: "1px solid rgb(var(--ds-amber-rgb) / 0.30)", borderRadius: 10,
           padding: "12px 16px", marginBottom: 14,
         }}>
-          <p style={{ fontSize: 13, fontWeight: 700, color: "#f2c14e", margin: "0 0 8px" }}>
+          <p style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-amber)", margin: "0 0 8px" }}>
             📋 {sugestoes.length} sugestão{sugestoes.length > 1 ? "ões" : ""} do review — tasks mencionadas como concluídas
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {sugestoes.map((s) => (
               <div key={s.id} style={{
                 display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
-                background: "#0d1711", border: "1px solid rgba(242,193,78,0.30)", borderRadius: 7, padding: "8px 12px",
+                background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-amber-rgb) / 0.30)", borderRadius: 7, padding: "8px 12px",
               }}>
-                <span style={{ fontSize: 13, color: "#c3cbc6", flex: 1, minWidth: 0 }}>
+                <span style={{ fontSize: 13, color: "var(--ds-text-2)", flex: 1, minWidth: 0 }}>
                   <strong>{s.task_titulo}</strong>
-                  {s.motivo && <span style={{ color: "#8a948e", fontWeight: 400 }}> — {s.motivo}</span>}
+                  {s.motivo && <span style={{ color: "var(--ds-muted)", fontWeight: 400 }}> — {s.motivo}</span>}
                 </span>
                 <button
                   disabled={resolvingId === s.id}
@@ -1867,10 +1881,10 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
         </div>
       )}
 
-      {err && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{err}</p>}
+      {err && <p style={{ color: "var(--ds-red)", fontSize: 13 }}>{err}</p>}
 
       {loading ? (
-        <p role="status" style={{ color: "#8a948e", fontSize: 13, margin: 0 }}>Carregando tasks...</p>
+        <p role="status" style={{ color: "var(--ds-muted)", fontSize: 13, margin: 0 }}>Carregando tasks...</p>
       ) : (
         <div ref={gradeRef} className="ds-tasks-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 14, alignItems: "start" }}>
           {COLUNAS.map((col) => {
@@ -1884,7 +1898,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                 onDrop={() => handleDrop(col.id)}
                 style={{
                   display: "flex", flexDirection: "column", gap: 10, minWidth: 0, minHeight: 120,
-                  padding: 16, borderRadius: 14, background: "rgba(62,224,111,0.04)", border: "1px solid rgba(62,224,111,0.16)",
+                  padding: 16, borderRadius: 14, background: "rgb(var(--ds-accent-rgb) / 0.04)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.16)",
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 2px 6px" }}>
@@ -1892,7 +1906,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                   <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: col.color, fontWeight: 600 }}>
                     {col.label}
                   </span>
-                  <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgba(255,255,255,0.06)", color: "#c3cbc6" }}>
+                  <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.06)", color: "var(--ds-text-2)" }}>
                     {colTasks.length}
                   </span>
                   {!ehOperacional && (
@@ -1902,7 +1916,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                       onClick={() => setCreateModal({ defaultSprintId: filterSprintId || lastSprint?.id })}
                       aria-label={`Nova task em ${col.label}`}
                       title="Nova task"
-                      style={{ background: "none", border: "none", cursor: "pointer", color: "#8a948e", fontSize: 16, lineHeight: 1, padding: 0, marginLeft: "auto" }}
+                      style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ds-muted)", fontSize: 16, lineHeight: 1, padding: 0, marginLeft: "auto" }}
                     >
                       +
                     </button>
@@ -1910,7 +1924,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                 </div>
 
                 {colTasks.length === 0 ? (
-                  <div style={{ padding: "28px 12px", border: "1px dashed rgba(255,255,255,0.14)", borderRadius: 12, textAlign: "center", fontSize: 13, color: "#5d6661" }}>
+                  <div style={{ padding: "28px 12px", border: "1px dashed rgb(var(--ds-fg-rgb) / 0.14)", borderRadius: 12, textAlign: "center", fontSize: 13, color: "var(--ds-dim)" }}>
                     Nenhuma task
                   </div>
                 ) : (
@@ -1932,7 +1946,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                     className="ds-text-btn"
                     aria-expanded={concluidasAbertas}
                     onClick={() => setConcluidasAbertas((v) => !v)}
-                    style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "center", fontSize: 12.5, color: "#8a948e", padding: 6 }}
+                    style={{ background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "center", fontSize: 12.5, color: "var(--ds-muted)", padding: 6 }}
                   >
                     {concluidasAbertas ? "Mostrar menos" : `+ ${colTasks.length - CONCLUIDAS_VISIVEIS} tasks concluídas`}
                   </button>
@@ -1968,6 +1982,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
             task={editModal}
             sprints={sprints}
             funcionalidades={funcionalidades}
+            operacionais={operacionais}
             onClose={() => setEditModal(null)}
             onSaved={(t) => { upsertTask(t); setEditModal(t); }}
             modoTrabalho={modoTrabalho}
@@ -1994,9 +2009,9 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
       )}
 
       {avisoCriacao && (
-        <div role="status" style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 1100, maxWidth: 480, width: "calc(100% - 32px)", background: "#0d1711", border: "1px solid rgba(62,224,111,0.35)", borderRadius: 12, padding: "12px 16px", boxShadow: "0 12px 40px rgba(0,0,0,0.4)" }}>
+        <div role="status" style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", zIndex: 1100, maxWidth: 480, width: "calc(100% - 32px)", background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)", borderRadius: 12, padding: "12px 16px", boxShadow: "0 12px 40px rgba(0,0,0,0.4)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 13.5, color: "#f2f5f3", fontWeight: 600 }}>
+            <span style={{ fontSize: 13.5, color: "var(--ds-text)", fontWeight: 600 }}>
               Task criada · nível {avisoCriacao.nivel} · {rotuloNivel(avisoCriacao.nivel)}
             </span>
             {avisoCriacao.justificativa && (
@@ -2004,18 +2019,18 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                 por quê?
               </button>
             )}
-            <button type="button" onClick={() => setAvisoCriacao(null)} aria-label="Fechar aviso" style={{ marginLeft: "auto", background: "none", border: "none", color: "#8a948e", cursor: "pointer", fontSize: 16 }}>×</button>
+            <button type="button" onClick={() => setAvisoCriacao(null)} aria-label="Fechar aviso" style={{ marginLeft: "auto", background: "none", border: "none", color: "var(--ds-muted)", cursor: "pointer", fontSize: 16 }}>×</button>
           </div>
           {mostrarPorque && avisoCriacao.justificativa && (
-            <p style={{ fontSize: 12.5, color: "#c3cbc6", margin: "8px 0 0", lineHeight: 1.5 }}>{avisoCriacao.justificativa}</p>
+            <p style={{ fontSize: 12.5, color: "var(--ds-text-2)", margin: "8px 0 0", lineHeight: 1.5 }}>{avisoCriacao.justificativa}</p>
           )}
         </div>
       )}
 
       {opiniaoTaskId !== null && (
         <div role="dialog" aria-modal="true" aria-labelledby="opiniao-titulo" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.35)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1200 }}>
-          <div style={{ background: "#0d1711", borderRadius: 16, padding: "24px 28px", width: "100%", maxWidth: 420, boxShadow: "0 20px 60px rgba(0,0,0,0.18)" }}>
-            <h3 id="opiniao-titulo" style={{ fontSize: 16, fontWeight: 800, color: "#f2f5f3", margin: "0 0 16px" }}>
+          <div style={{ background: "var(--ds-modal-bg)", borderRadius: 16, padding: "24px 28px", width: "100%", maxWidth: 420, boxShadow: "0 20px 60px rgba(0,0,0,0.18)" }}>
+            <h3 id="opiniao-titulo" style={{ fontSize: 16, fontWeight: 800, color: "var(--ds-text)", margin: "0 0 16px" }}>
               Na sua visão, qual era o nível dessa task?
             </h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

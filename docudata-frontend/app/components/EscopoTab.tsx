@@ -32,10 +32,10 @@ function sprintAlvoValida(v: string): boolean {
 }
 
 const PRIORIDADE_COLOR: Record<string, string> = {
-  must: "#ff6b6b",
-  should: "#f2c14e",
-  could: "#b197fc",
-  wont: "#8a948e",
+  must: "var(--ds-red)",
+  should: "var(--ds-amber)",
+  could: "var(--ds-violet)",
+  wont: "var(--ds-muted)",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -46,10 +46,10 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_COLOR: Record<string, string> = {
-  nao_iniciada: "#8a948e",
-  em_andamento: "#b197fc",
-  em_ajuste: "#f2c14e",
-  concluida: "#3ee06f",
+  nao_iniciada: "var(--ds-muted)",
+  em_andamento: "var(--ds-violet)",
+  em_ajuste: "var(--ds-amber)",
+  concluida: "var(--ds-green)",
 };
 
 type Step = "idle" | "input" | "loading" | "review" | "saving" | "manual";
@@ -320,7 +320,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
         <Card>
           <div style={{ padding: "26px 28px", display: "flex", flexDirection: "column", gap: 18 }}>
             <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: ds.white }}>Importar do contrato</h3>
-            <div role="group" aria-label="Forma de importar" style={{ display: "flex", padding: 4, gap: 2, borderRadius: 12, background: "rgba(255,255,255,0.04)", border: `1px solid ${ds.border}`, width: "fit-content" }}>
+            <div role="group" aria-label="Forma de importar" style={{ display: "flex", padding: 4, gap: 2, borderRadius: 12, background: "rgb(var(--ds-fg-rgb) / 0.04)", border: `1px solid ${ds.border}`, width: "fit-content" }}>
               {(["arquivo", "texto"] as InputMode[]).map((mode) => (
                 <button
                   key={mode}
@@ -576,7 +576,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                     onClick={() => setSprintFiltro(value)}
                     style={{
                       padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
-                      background: ativo ? ds.greenSoft : "rgba(255,255,255,0.05)",
+                      background: ativo ? ds.greenSoft : "rgb(var(--ds-fg-rgb) / 0.05)",
                       color: ativo ? ds.green : ds.text2,
                       border: `1px solid ${ativo ? ds.greenLine : ds.border}`,
                     }}

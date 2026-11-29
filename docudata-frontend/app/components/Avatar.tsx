@@ -22,11 +22,11 @@ export function FotosProvider({ children }: { children: React.ReactNode }) {
 }
 
 const CORES = [
-  { bg: "rgba(62,224,111,0.14)", fg: "#3ee06f", line: "rgba(62,224,111,0.35)" },
-  { bg: "rgba(177,151,252,0.14)", fg: "#b197fc", line: "rgba(177,151,252,0.35)" },
-  { bg: "rgba(242,193,78,0.14)", fg: "#f2c14e", line: "rgba(242,193,78,0.35)" },
-  { bg: "rgba(110,190,255,0.14)", fg: "#6ebeff", line: "rgba(110,190,255,0.35)" },
-  { bg: "rgba(255,138,138,0.14)", fg: "#ff8a8a", line: "rgba(255,138,138,0.35)" },
+  { bg: "rgb(var(--ds-accent-rgb) / 0.14)", fg: "var(--ds-green)", line: "rgb(var(--ds-accent-rgb) / 0.35)" },
+  { bg: "rgb(var(--ds-violet-rgb) / 0.14)", fg: "var(--ds-violet)", line: "rgb(var(--ds-violet-rgb) / 0.35)" },
+  { bg: "rgb(var(--ds-amber-rgb) / 0.14)", fg: "var(--ds-amber)", line: "rgb(var(--ds-amber-rgb) / 0.35)" },
+  { bg: "rgb(var(--ds-blue-rgb) / 0.14)", fg: "var(--ds-blue)", line: "rgb(var(--ds-blue-rgb) / 0.35)" },
+  { bg: "rgb(var(--ds-red-rgb) / 0.14)", fg: "var(--ds-red)", line: "rgb(var(--ds-red-rgb) / 0.35)" },
 ];
 
 function corDoNome(nome: string) {
@@ -109,7 +109,7 @@ async function reduzir(arquivo: File): Promise<Blob> {
 }
 
 const mini: React.CSSProperties = {
-  position: "absolute", width: 16, height: 16, borderRadius: "50%", border: `1px solid ${ds.borderStrong}`, background: "#0d1711",
+  position: "absolute", width: 16, height: 16, borderRadius: "50%", border: `1px solid ${ds.borderStrong}`, background: "var(--ds-modal-bg)",
   color: ds.text2, fontSize: 9, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0,
 };
 

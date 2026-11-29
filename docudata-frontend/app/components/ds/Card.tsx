@@ -12,7 +12,7 @@ export default function Card({ highlight = false, style, ...rest }: CardProps) {
     <div
       style={{
         ...cardStyle,
-        ...(highlight ? { background: "rgba(62, 224, 111, 0.06)", borderColor: ds.greenLine } : null),
+        ...(highlight ? { background: "rgb(var(--ds-accent-rgb) / 0.06)", borderColor: ds.greenLine } : null),
         ...style,
       }}
       {...rest}

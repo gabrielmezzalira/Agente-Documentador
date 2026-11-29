@@ -18,28 +18,28 @@ import {
 /* O reset global zera a tipografia de markdown; estes documentos são longos e cheios de
    tabelas, então precisam da folha abaixo (tipografia do protótipo 09). Escopada em .doc. */
 const DOC_CSS = `
-.doc { color: #c3cbc6; font-size: 15.5px; line-height: 1.7; display: flex; flex-direction: column; gap: 18px; }
+.doc { color: var(--ds-text-2); font-size: 15.5px; line-height: 1.7; display: flex; flex-direction: column; gap: 18px; }
 .doc > * { margin: 0; }
-.doc h1 { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; color: #fff; line-height: 1.1; }
-.doc h2 { font-size: 22px; font-weight: 700; color: #fff; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.08); scroll-margin-top: 24px; }
-.doc h1 + p { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #8a948e; }
+.doc h1 { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; color: var(--ds-white); line-height: 1.1; }
+.doc h2 { font-size: 22px; font-weight: 700; color: var(--ds-white); padding-top: 24px; border-top: 1px solid rgb(var(--ds-fg-rgb) / 0.08); scroll-margin-top: 24px; }
+.doc h1 + p { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ds-muted); }
 .doc hr + h2 { border-top: none; padding-top: 0; }
-.doc h3 { font-size: 17px; font-weight: 700; color: #fff; }
+.doc h3 { font-size: 17px; font-weight: 700; color: var(--ds-white); }
 .doc ul, .doc ol { padding-left: 22px; }
 .doc li { margin-bottom: 6px; }
 .doc li > ul, .doc li > ol { margin: 6px 0 0; }
-.doc a { color: #3ee06f; }
+.doc a { color: var(--ds-green); }
 .doc a:hover { text-decoration: underline; }
-.doc strong { color: #fff; font-weight: 700; }
-.doc hr { border: none; border-top: 1px solid rgba(255,255,255,0.08); }
-.doc code { background: rgba(62,224,111,0.055); border-radius: 4px; padding: 1px 5px; font-size: 13px; font-family: 'Geist Mono', ui-monospace, monospace; color: #f2f5f3; }
-.doc pre { background: rgba(62,224,111,0.055); border: 1px solid rgba(62,224,111,0.17); border-radius: 12px; padding: 16px 18px; overflow-x: auto; line-height: 1.6; }
+.doc strong { color: var(--ds-white); font-weight: 700; }
+.doc hr { border: none; border-top: 1px solid rgb(var(--ds-fg-rgb) / 0.08); }
+.doc code { background: rgb(var(--ds-accent-rgb) / 0.055); border-radius: 4px; padding: 1px 5px; font-size: 13px; font-family: 'Geist Mono', ui-monospace, monospace; color: var(--ds-text); }
+.doc pre { background: rgb(var(--ds-accent-rgb) / 0.055); border: 1px solid rgb(var(--ds-accent-rgb) / 0.17); border-radius: 12px; padding: 16px 18px; overflow-x: auto; line-height: 1.6; }
 .doc pre code { background: none; padding: 0; font-size: 12.5px; }
-.doc blockquote { border-left: 3px solid #3ee06f; background: rgba(62,224,111,0.08); border-radius: 0 10px 10px 0; padding: 12px 18px; color: #c3cbc6; }
+.doc blockquote { border-left: 3px solid var(--ds-green); background: rgb(var(--ds-accent-rgb) / 0.08); border-radius: 0 10px 10px 0; padding: 12px 18px; color: var(--ds-text-2); }
 .doc blockquote p { margin: 0; }
 .doc table { border-collapse: collapse; width: 100%; font-size: 13.5px; display: block; overflow-x: auto; }
-.doc th, .doc td { border-bottom: 1px solid rgba(255,255,255,0.08); padding: 10px 12px; text-align: left; vertical-align: top; }
-.doc th { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #8a948e; font-weight: 500; white-space: nowrap; }
+.doc th, .doc td { border-bottom: 1px solid rgb(var(--ds-fg-rgb) / 0.08); padding: 10px 12px; text-align: left; vertical-align: top; }
+.doc th { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ds-muted); font-weight: 500; white-space: nowrap; }
 @media (max-width: 900px) { .doc-layout { grid-template-columns: 1fr !important; padding: 28px 22px !important; gap: 24px !important; } .doc-toc { display: none !important; } }
 `;
 
@@ -108,6 +108,7 @@ export default function DocumentosPage() {
     <>
       <style>{DOC_CSS}</style>
       <PageHeader
+        eyebrow="Metodologia"
         title="Documentos"
         subtitle="A metodologia do DocuData, documentada dentro do próprio sistema."
         actions={
@@ -135,8 +136,8 @@ export default function DocumentosPage() {
                 textAlign: "left", fontFamily: "inherit", cursor: "pointer",
                 padding: "20px 22px", borderRadius: 14, display: "flex", flexDirection: "column", gap: 8,
                 ...(ativo
-                  ? { border: `1px solid ${ds.greenLine}`, background: "rgba(62,224,111,0.07)" }
-                  : { border: "1px solid rgba(62,224,111,0.2)", background: `linear-gradient(180deg, ${ds.cardTop} 0%, ${ds.cardBottom} 100%)` }),
+                  ? { border: `1px solid ${ds.greenLine}`, background: "rgb(var(--ds-accent-rgb) / 0.07)" }
+                  : { border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", background: `linear-gradient(180deg, ${ds.cardTop} 0%, ${ds.cardBottom} 100%)` }),
               }}
             >
               <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>

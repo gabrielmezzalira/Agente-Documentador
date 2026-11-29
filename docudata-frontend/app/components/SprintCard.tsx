@@ -49,7 +49,7 @@ interface Props {
 // ---------- styles ----------
 
 const muted: React.CSSProperties = {
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   fontSize: 13,
   marginLeft: 4,
 };
@@ -69,16 +69,16 @@ const monoMeta: React.CSSProperties = { fontFamily: ds.fontMono, fontSize: 12, c
 
 const confirmPanel: React.CSSProperties = {
   padding: "16px 18px",
-  background: "rgba(62,224,111,0.055)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
   borderRadius: 12,
-  border: "1px solid rgba(62,224,111,0.17)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
 };
 
 const confirmField: React.CSSProperties = {
   display: "flex",
   gap: 8,
   fontSize: 13,
-  color: "#c3cbc6",
+  color: "var(--ds-text-2)",
   marginBottom: 8,
   lineHeight: 1.5,
 };
@@ -86,7 +86,7 @@ const confirmField: React.CSSProperties = {
 const confirmFieldLabel: React.CSSProperties = {
   flexShrink: 0,
   fontWeight: 700,
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   minWidth: 72,
 };
 
@@ -99,9 +99,9 @@ const confirmActions: React.CSSProperties = {
 
 const detailBox: React.CSSProperties = {
   padding: 18,
-  background: "rgba(62,224,111,0.055)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
   borderRadius: 12,
-  border: "1px solid rgba(62,224,111,0.17)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
 };
 
 const subTitleStyle: React.CSSProperties = {
@@ -109,14 +109,14 @@ const subTitleStyle: React.CSSProperties = {
   fontWeight: 700,
   letterSpacing: "0.08em",
   textTransform: "uppercase",
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   margin: 0,
   marginBottom: 10,
 };
 
 const tagStyle: React.CSSProperties = {
-  background: "rgba(177,151,252,0.10)",
-  color: "#b197fc",
+  background: "rgb(var(--ds-violet-rgb) / 0.10)",
+  color: "var(--ds-violet)",
   borderRadius: 5,
   padding: "2px 9px",
   fontSize: 11,
@@ -126,8 +126,8 @@ const tagStyle: React.CSSProperties = {
 };
 
 const docRow: React.CSSProperties = {
-  background: "#0d1711",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "var(--ds-modal-bg)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 10,
   padding: "12px 14px",
   fontSize: 13,
@@ -142,19 +142,19 @@ const docHeader: React.CSSProperties = {
 
 const markdownContainer: React.CSSProperties = {
   marginTop: 12,
-  background: "rgba(62,224,111,0.055)",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 8,
   padding: "16px 20px",
   lineHeight: 1.7,
-  color: "#c3cbc6",
+  color: "var(--ds-text-2)",
   fontSize: 13,
 };
 
 const tinyBtn: React.CSSProperties = {
-  background: "#0d1711",
-  color: "#c3cbc6",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "var(--ds-modal-bg)",
+  color: "var(--ds-text-2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 7,
   padding: "5px 11px",
   fontSize: 12,
@@ -164,9 +164,9 @@ const tinyBtn: React.CSSProperties = {
 
 const tinyBtnDanger: React.CSSProperties = {
   ...tinyBtn,
-  background: "rgba(255,107,107,0.10)",
-  color: "#ff6b6b",
-  border: "1px solid rgba(255,107,107,0.30)",
+  background: "rgb(var(--ds-red-rgb) / 0.10)",
+  color: "var(--ds-red)",
+  border: "1px solid rgb(var(--ds-red-rgb) / 0.30)",
 };
 
 // ---------- component ----------
@@ -273,7 +273,7 @@ export default function SprintCard({
     }
     if (parts.length === 0) return null;
     return (
-      <p style={{ color: "#8a948e", fontSize: 11, margin: "4px 0 0", lineHeight: 1.4 }}>
+      <p style={{ color: "var(--ds-muted)", fontSize: 11, margin: "4px 0 0", lineHeight: 1.4 }}>
         {parts.join("  ·  ")}
       </p>
     );
@@ -290,13 +290,13 @@ export default function SprintCard({
     ].filter((s) => s.items.length > 0);
     if (sections.length === 0) return null;
     return (
-      <div style={{ marginTop: 8, borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 8 }}>
+      <div style={{ marginTop: 8, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)", paddingTop: 8 }}>
         {sections.map(({ label, items }) => (
           <div key={label} style={{ marginBottom: 6 }}>
-            <span style={{ fontWeight: 700, fontSize: 11, color: "#8a948e" }}>{label}:</span>
+            <span style={{ fontWeight: 700, fontSize: 11, color: "var(--ds-muted)" }}>{label}:</span>
             <ul style={{ margin: "2px 0 0 16px", padding: 0 }}>
               {items.map((item, i) => (
-                <li key={i} style={{ fontSize: 11, color: "#c3cbc6", lineHeight: 1.5 }}>{item}</li>
+                <li key={i} style={{ fontSize: 11, color: "var(--ds-text-2)", lineHeight: 1.5 }}>{item}</li>
               ))}
             </ul>
           </div>
@@ -385,7 +385,7 @@ export default function SprintCard({
             <h3 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", color: ds.white }}>Sprint {sprint.numero}</h3>
             {isCurrent ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: ds.green }}>
-                <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: ds.green, boxShadow: `0 0 8px ${ds.green}` }} />
+                <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: ds.greenFill, boxShadow: `0 0 8px ${ds.green}` }} />
                 Atual
               </span>
             ) : (
@@ -408,7 +408,7 @@ export default function SprintCard({
 
         <SprintChecklist items={checklist} />
 
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", paddingTop: 18, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", paddingTop: 18, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.07)" }}>
           <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.text2 }}>
             Previsto {sprint.previsto} pts
             {sprint.surgiu_na_sprint > 0 && ` · ${sprint.planejado_no_inicio} planejados + ${sprint.surgiu_na_sprint} surgiram na sprint`}
@@ -428,7 +428,7 @@ export default function SprintCard({
       {/* Painel de confirmação com explicação */}
       {pendingMeta && (
         <div style={confirmPanel}>
-          <h4 style={{ fontSize: 15, fontWeight: 700, color: "#f2f5f3", margin: "0 0 12px" }}>
+          <h4 style={{ fontSize: 15, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 12px" }}>
             {pendingMeta.label} — Sprint {sprint.numero}
           </h4>
           <div style={confirmField}>
@@ -461,7 +461,7 @@ export default function SprintCard({
           {/* DOCS GERADOS DA SPRINT — destaque */}
           <p style={subTitleStyle}>Documentos desta sprint ({docs.length})</p>
           {docs.length === 0 ? (
-            <p style={{ color: "#8a948e", fontSize: 13, margin: "0 0 14px" }}>
+            <p style={{ color: "var(--ds-muted)", fontSize: 13, margin: "0 0 14px" }}>
               Nenhum documento gerado para esta sprint ainda.
             </p>
           ) : (
@@ -469,9 +469,9 @@ export default function SprintCard({
               {docs.map((d) => (
                 <div key={d.id} style={docRow}>
                   <div style={docHeader}>
-                    <span style={{ fontWeight: 600, color: "#f2f5f3" }}>
+                    <span style={{ fontWeight: 600, color: "var(--ds-text)" }}>
                       {docTypeLabel(d.doc_type)}
-                      <span style={{ color: "#8a948e", fontWeight: 400, marginLeft: 8 }}>
+                      <span style={{ color: "var(--ds-muted)", fontWeight: 400, marginLeft: 8 }}>
                         {new Date(d.created_at).toLocaleDateString("pt-BR")}
                       </span>
                     </span>
@@ -528,17 +528,17 @@ export default function SprintCard({
                   </div>
                   {movingDocId === d.id && (
                     <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 8 }}>
-                      <span style={{ fontSize: 12, color: "#8a948e" }}>Mover para sprint:</span>
+                      <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>Mover para sprint:</span>
                       <input
                         type="number"
                         min={1}
                         value={moveDocSprint}
                         onChange={(e) => setMoveDocSprint(e.target.value)}
-                        style={{ width: 60, padding: "4px 8px", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 6, fontSize: 13 }}
+                        style={{ width: 60, padding: "4px 8px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 6, fontSize: 13 }}
                         autoFocus
                       />
                       <button
-                        style={{ ...tinyBtn, background: "rgba(62,224,111,0.12)", color: "#3ee06f", borderColor: "rgba(62,224,111,0.35)" }}
+                        style={{ ...tinyBtn, background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)", borderColor: "rgb(var(--ds-accent-rgb) / 0.35)" }}
                         onClick={() => {
                           const n = parseInt(moveDocSprint);
                           if (!isNaN(n) && n > 0) { onMoveDoc(d.id, n); setMovingDocId(null); }
@@ -555,7 +555,7 @@ export default function SprintCard({
                         style={{
                           width: "100%",
                           minHeight: 260,
-                          border: "1px solid rgba(62,224,111,0.2)",
+                          border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
                           borderRadius: 8,
                           padding: "12px 14px",
                           fontSize: 13,
@@ -570,11 +570,11 @@ export default function SprintCard({
                         autoFocus
                       />
                       {editError && (
-                        <p style={{ color: "#ff6b6b", fontSize: 12, marginTop: 6 }}>{editError}</p>
+                        <p style={{ color: "var(--ds-red)", fontSize: 12, marginTop: 6 }}>{editError}</p>
                       )}
                       <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                         <button
-                          style={{ ...tinyBtn, background: "rgba(62,224,111,0.12)", color: "#3ee06f", borderColor: "rgba(62,224,111,0.35)", opacity: savingEdit ? 0.6 : 1 }}
+                          style={{ ...tinyBtn, background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)", borderColor: "rgb(var(--ds-accent-rgb) / 0.35)", opacity: savingEdit ? 0.6 : 1 }}
                           disabled={savingEdit}
                           onClick={async () => {
                             if (!editDraft.trim()) { setEditError("O documento não pode ficar vazio."); return; }
@@ -610,7 +610,7 @@ export default function SprintCard({
                   {ingestions.length > 0 && (
                     <div style={{ marginTop: 8 }}>
                       <button
-                        style={{ background: "none", border: "none", padding: 0, fontSize: 11, color: "#b197fc", cursor: "pointer", fontWeight: 600 }}
+                        style={{ background: "none", border: "none", padding: 0, fontSize: 11, color: "var(--ds-violet)", cursor: "pointer", fontWeight: 600 }}
                         onClick={() => setExpandedSourcesId(expandedSourcesId === d.id ? null : d.id)}
                       >
                         {expandedSourcesId === d.id ? "ocultar fontes ▲" : `ver fontes (${ingestions.length} ingestão${ingestions.length !== 1 ? "ões" : ""}) ▼`}
@@ -618,15 +618,15 @@ export default function SprintCard({
                       {expandedSourcesId === d.id && (
                         <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
                           {ingestions.map((ing) => (
-                            <div key={ing.id} style={{ background: "rgba(62,224,111,0.055)", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 8, padding: "8px 12px" }}>
+                            <div key={ing.id} style={{ background: "rgb(var(--ds-accent-rgb) / 0.055)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, padding: "8px 12px" }}>
                               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                                <span style={{ fontWeight: 600, fontSize: 12, color: "#f2f5f3" }}>{ing.file_name}</span>
+                                <span style={{ fontWeight: 600, fontSize: 12, color: "var(--ds-text)" }}>{ing.file_name}</span>
                                 {ing.tipo_documentacao && (
                                   <span style={tagStyle}>{ing.tipo_documentacao}</span>
                                 )}
                               </div>
                               {ing.extracted_content?.resumo && (
-                                <p style={{ color: "#8a948e", margin: "4px 0 0", fontSize: 11, lineHeight: 1.5 }}>
+                                <p style={{ color: "var(--ds-muted)", margin: "4px 0 0", fontSize: 11, lineHeight: 1.5 }}>
                                   {ing.extracted_content.resumo}
                                 </p>
                               )}
@@ -645,14 +645,14 @@ export default function SprintCard({
           {/* COMMITS — recolhido por padrão para sprints com histórico extenso */}
           {(() => {
             if (commits.length === 0) return (
-              <p style={{ fontSize: 11, color: "#5d6661", margin: "14px 0 0", fontStyle: "italic" }}>
+              <p style={{ fontSize: 11, color: "var(--ds-dim)", margin: "14px 0 0", fontStyle: "italic" }}>
                 Nenhum commit sincronizado neste projeto.
               </p>
             );
             return (
               <section
                 aria-label={`Commits da Sprint ${sprint.numero}`}
-                style={{ marginTop: 18, marginBottom: 18, border: "1px solid rgba(62,224,111,0.2)", borderRadius: 10, overflow: "hidden" }}
+                style={{ marginTop: 18, marginBottom: 18, border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 10, overflow: "hidden" }}
               >
                 <button
                   type="button"
@@ -667,7 +667,7 @@ export default function SprintCard({
                     gap: 10,
                     padding: "11px 12px",
                     border: "none",
-                    background: commitsExpanded ? "rgba(62,224,111,0.055)" : "#0d1711",
+                    background: commitsExpanded ? "rgb(var(--ds-accent-rgb) / 0.055)" : "var(--ds-modal-bg)",
                     cursor: "pointer",
                     textAlign: "left",
                   }}
@@ -678,22 +678,22 @@ export default function SprintCard({
                       — GitHub App e legado
                     </span>
                   </span>
-                  <span style={{ color: "#c3cbc6", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
+                  <span style={{ color: "var(--ds-text-2)", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
                     {commitsExpanded ? "Recolher ▲" : "Expandir ▼"}
                   </span>
                 </button>
                 {commitsExpanded && (
-                  <div id={`commits-sprint-${sprint.id}`} style={{ padding: "0 12px 12px", background: "rgba(62,224,111,0.055)" }}>
+                  <div id={`commits-sprint-${sprint.id}`} style={{ padding: "0 12px 12px", background: "rgb(var(--ds-accent-rgb) / 0.055)" }}>
                     {commitRepositories.length > 1 && (
                     <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, padding: "10px 0 8px" }}>
                       {commitRepositoryFilter !== "todos" && (
-                        <span style={{ color: "#8a948e", fontSize: 11 }}>{filteredCommits.length} exibido(s)</span>
+                        <span style={{ color: "var(--ds-muted)", fontSize: 11 }}>{filteredCommits.length} exibido(s)</span>
                       )}
                       <select
                         aria-label="Filtrar commits por repositório"
                         value={commitRepositoryFilter}
                         onChange={(event) => setCommitRepositoryFilter(event.target.value)}
-                        style={{ border: "1px solid rgba(62,224,111,0.2)", borderRadius: 7, padding: "5px 8px", color: "#c3cbc6", background: "#0d1711", fontSize: 11 }}
+                        style={{ border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 7, padding: "5px 8px", color: "var(--ds-text-2)", background: "var(--ds-modal-bg)", fontSize: 11 }}
                       >
                         <option value="todos">Todos os repositórios</option>
                         {commitRepositories.map((nome) => <option key={nome} value={nome}>{nome}</option>)}
@@ -718,31 +718,31 @@ export default function SprintCard({
                     });
                     return (
                       <div key={ing.id} style={{
-                        padding: "10px 12px", background: "rgba(62,224,111,0.055)",
-                        border: "1px solid rgba(62,224,111,0.2)", borderRadius: 7, fontSize: 12,
+                        padding: "10px 12px", background: "rgb(var(--ds-accent-rgb) / 0.055)",
+                        border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 7, fontSize: 12,
                       }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 5 }}>
-                          <span style={{ color: repository.includes("legado") ? "#8a948e" : "#c3cbc6", fontWeight: 700 }}>{repository}</span>
-                          <span style={{ color: "#3ee06f", fontSize: 11, fontWeight: 700 }}>✓ Processado</span>
+                          <span style={{ color: repository.includes("legado") ? "var(--ds-muted)" : "var(--ds-text-2)", fontWeight: 700 }}>{repository}</span>
+                          <span style={{ color: "var(--ds-green)", fontSize: 11, fontWeight: 700 }}>✓ Processado</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                           {commitUrl ? (
-                            <a href={commitUrl} target="_blank" rel="noreferrer" style={{ color: "#b197fc", fontWeight: 700, flexShrink: 0, textDecoration: "none", fontFamily: "monospace" }}>{hash}</a>
+                            <a href={commitUrl} target="_blank" rel="noreferrer" style={{ color: "var(--ds-violet)", fontWeight: 700, flexShrink: 0, textDecoration: "none", fontFamily: "monospace" }}>{hash}</a>
                           ) : (
-                            <code style={{ color: "#b197fc", fontWeight: 700, flexShrink: 0 }}>{hash}</code>
+                            <code style={{ color: "var(--ds-violet)", fontWeight: 700, flexShrink: 0 }}>{hash}</code>
                           )}
                           {branch && (
-                            <span style={{ background: "rgba(177,151,252,0.10)", color: "#b197fc", borderRadius: 4, padding: "1px 6px", fontWeight: 600, flexShrink: 0 }}>
+                            <span style={{ background: "rgb(var(--ds-violet-rgb) / 0.10)", color: "var(--ds-violet)", borderRadius: 4, padding: "1px 6px", fontWeight: 600, flexShrink: 0 }}>
                               {branch}
                             </span>
                           )}
-                          <span style={{ color: "#c3cbc6", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <span style={{ color: "var(--ds-text-2)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {msg}
                           </span>
-                          <span style={{ color: "#8a948e", flexShrink: 0 }}>
+                          <span style={{ color: "var(--ds-muted)", flexShrink: 0 }}>
                             {autor}{autorLogin ? ` (@${autorLogin})` : ""}
                           </span>
-                          <span style={{ color: "#8a948e", flexShrink: 0 }}>{when}</span>
+                          <span style={{ color: "var(--ds-muted)", flexShrink: 0 }}>{when}</span>
                           <button
                             style={{ ...tinyBtn, fontSize: 11, padding: "2px 7px", flexShrink: 0 }}
                             onClick={() => { setMovingIngId(ing.id); setMoveIngSprint(""); }}
@@ -757,11 +757,11 @@ export default function SprintCard({
                           </button>
                         </div>
                         {meta.resumo && (
-                          <p style={{ color: "#8a948e", fontSize: 11, lineHeight: 1.5, margin: "6px 0 0 0" }}>{meta.resumo}</p>
+                          <p style={{ color: "var(--ds-muted)", fontSize: 11, lineHeight: 1.5, margin: "6px 0 0 0" }}>{meta.resumo}</p>
                         )}
                         {renderIngestionChips(meta)}
                         {(committer || pusher || ing.source_diff_stat) && (
-                          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", color: "#8a948e", fontSize: 10, marginTop: 5 }}>
+                          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", color: "var(--ds-muted)", fontSize: 10, marginTop: 5 }}>
                             {committer && committer !== autor && <span>Committer: {committer}</span>}
                             {pusher && <span>Push por: {pusher}</span>}
                             {ing.source_diff_stat && <span>Alterações: {ing.source_diff_stat}</span>}
@@ -769,17 +769,17 @@ export default function SprintCard({
                         )}
                         {movingIngId === ing.id && (
                           <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}>
-                            <span style={{ fontSize: 12, color: "#8a948e" }}>Mover para sprint:</span>
+                            <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>Mover para sprint:</span>
                             <input
                               type="number"
                               min={1}
                               value={moveIngSprint}
                               onChange={(e) => setMoveIngSprint(e.target.value)}
-                              style={{ width: 60, padding: "4px 8px", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 6, fontSize: 13 }}
+                              style={{ width: 60, padding: "4px 8px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 6, fontSize: 13 }}
                               autoFocus
                             />
                             <button
-                              style={{ ...tinyBtn, background: "rgba(62,224,111,0.12)", color: "#3ee06f", borderColor: "rgba(62,224,111,0.35)" }}
+                              style={{ ...tinyBtn, background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)", borderColor: "rgb(var(--ds-accent-rgb) / 0.35)" }}
                               onClick={() => {
                                 const n = parseInt(moveIngSprint);
                                 if (!isNaN(n) && n > 0) { onMoveIngestion(ing.id, n); setMovingIngId(null); }
@@ -814,7 +814,7 @@ export default function SprintCard({
             </span>
           </p>
           {ingestions.filter((i) => i.tipo_documentacao !== "commit").length === 0 ? (
-            <p style={{ color: "#8a948e", fontSize: 13, margin: 0 }}>
+            <p style={{ color: "var(--ds-muted)", fontSize: 13, margin: 0 }}>
               Nenhuma ingestão nesta sprint.
             </p>
           ) : (
@@ -833,8 +833,8 @@ export default function SprintCard({
                   <div
                     key={ing.id}
                     style={{
-                      background: "#0d1711",
-                      border: "1px solid rgba(62,224,111,0.2)",
+                      background: "var(--ds-modal-bg)",
+                      border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
                       borderRadius: 8,
                       padding: "10px 12px",
                       fontSize: 13,
@@ -862,17 +862,17 @@ export default function SprintCard({
                     </div>
                     {movingIngId === ing.id && (
                       <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}>
-                        <span style={{ fontSize: 12, color: "#8a948e" }}>Mover para sprint:</span>
+                        <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>Mover para sprint:</span>
                         <input
                           type="number"
                           min={1}
                           value={moveIngSprint}
                           onChange={(e) => setMoveIngSprint(e.target.value)}
-                          style={{ width: 60, padding: "4px 8px", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 6, fontSize: 13 }}
+                          style={{ width: 60, padding: "4px 8px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 6, fontSize: 13 }}
                           autoFocus
                         />
                         <button
-                          style={{ ...tinyBtn, background: "rgba(62,224,111,0.12)", color: "#3ee06f", borderColor: "rgba(62,224,111,0.35)" }}
+                          style={{ ...tinyBtn, background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)", borderColor: "rgb(var(--ds-accent-rgb) / 0.35)" }}
                           onClick={() => {
                             const n = parseInt(moveIngSprint);
                             if (!isNaN(n) && n > 0) { onMoveIngestion(ing.id, n); setMovingIngId(null); }
@@ -884,7 +884,7 @@ export default function SprintCard({
                       </div>
                     )}
                     {content?.resumo && (
-                      <p style={{ color: "#8a948e", margin: "4px 0 0", fontSize: 12, lineHeight: 1.5 }}>
+                      <p style={{ color: "var(--ds-muted)", margin: "4px 0 0", fontSize: 12, lineHeight: 1.5 }}>
                         {content.resumo}
                       </p>
                     )}
@@ -897,7 +897,7 @@ export default function SprintCard({
                           border: "none",
                           padding: "3px 0 0",
                           fontSize: 11,
-                          color: "#b197fc",
+                          color: "var(--ds-violet)",
                           cursor: "pointer",
                           fontWeight: 600,
                         }}

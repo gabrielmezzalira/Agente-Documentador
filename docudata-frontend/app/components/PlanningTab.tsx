@@ -30,13 +30,13 @@ interface Props {
 // ---------------------------------------------------------------------------
 
 const pageWrapStyle: React.CSSProperties = {
-  background: "rgba(62,224,111,0.055)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
   minHeight: 400,
 };
 
 const cardStyle: React.CSSProperties = {
-  background: "#0d1711",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "var(--ds-modal-bg)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 14,
   padding: "20px 22px",
   marginBottom: 16,
@@ -45,7 +45,7 @@ const cardStyle: React.CSSProperties = {
 const headingStyle: React.CSSProperties = {
   fontSize: 16,
   fontWeight: 700,
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   marginBottom: 8,
   marginTop: 0,
 };
@@ -53,26 +53,26 @@ const headingStyle: React.CSSProperties = {
 const subHeadingStyle: React.CSSProperties = {
   fontSize: 13,
   fontWeight: 600,
-  color: "#c3cbc6",
+  color: "var(--ds-text-2)",
   marginBottom: 6,
   marginTop: 12,
 };
 
 const textSecondaryStyle: React.CSSProperties = {
   fontSize: 13,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   margin: 0,
 };
 
 const labelStyle: React.CSSProperties = {
   fontSize: 12,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   marginBottom: 4,
 };
 
 const badgeTransbordadoStyle: React.CSSProperties = {
-  background: "rgba(242,193,78,0.10)",
-  color: "#f2c14e",
+  background: "rgb(var(--ds-amber-rgb) / 0.10)",
+  color: "var(--ds-amber)",
   borderRadius: 6,
   padding: "2px 8px",
   fontSize: 12,
@@ -91,11 +91,11 @@ const stepBarContainerStyle: React.CSSProperties = {
 const stepLabelStyle = (active: boolean, done: boolean): React.CSSProperties => ({
   fontSize: 13,
   fontWeight: active ? 700 : 500,
-  color: active ? "#3ee06f" : done ? "#8a948e" : "#5d6661",
+  color: active ? "var(--ds-green)" : done ? "var(--ds-muted)" : "var(--ds-dim)",
   padding: "6px 14px",
   borderRadius: 20,
-  background: active ? "rgba(62,224,111,0.12)" : done ? "rgba(62,224,111,0.055)" : "rgba(255,255,255,0.08)",
-  border: active ? "1px solid rgba(62,224,111,0.35)" : "1px solid transparent",
+  background: active ? "rgb(var(--ds-accent-rgb) / 0.12)" : done ? "rgb(var(--ds-accent-rgb) / 0.055)" : "rgb(var(--ds-fg-rgb) / 0.08)",
+  border: active ? "1px solid rgb(var(--ds-accent-rgb) / 0.35)" : "1px solid transparent",
   cursor: "default",
 });
 
@@ -108,7 +108,7 @@ const btnConfirmStyle: React.CSSProperties = buttonStyle("active");
 const btnDisabledStyle: React.CSSProperties = { ...buttonStyle("primary"), opacity: 0.45, boxShadow: "none", cursor: "not-allowed" };
 
 const errorTextStyle: React.CSSProperties = {
-  color: "#ff6b6b",
+  color: "var(--ds-red)",
   fontSize: 12,
   margin: "4px 0 0",
 };
@@ -121,8 +121,8 @@ const checkboxRowStyle: React.CSSProperties = {
 };
 
 const funcCardStyle: React.CSSProperties = {
-  background: "#0d1711",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "var(--ds-modal-bg)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 10,
   padding: "12px 14px",
   marginBottom: 10,
@@ -130,42 +130,42 @@ const funcCardStyle: React.CSSProperties = {
 
 const funcCardTransbordadoStyle: React.CSSProperties = {
   ...funcCardStyle,
-  borderLeft: "3px solid #f2c14e",
+  borderLeft: "3px solid var(--ds-amber)",
 };
 
 const throughputInfoStyle: React.CSSProperties = {
   fontSize: 13,
-  color: "#c3cbc6",
-  background: "rgba(62,224,111,0.055)",
+  color: "var(--ds-text-2)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
   borderRadius: 8,
   padding: "8px 12px",
   marginBottom: 16,
 };
 
 const inputStyle: React.CSSProperties = {
-  border: "1px solid rgba(62,224,111,0.2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 8,
   padding: "7px 10px",
   fontSize: 13,
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   width: "100%",
   boxSizing: "border-box",
 };
 
 const markdownWrapStyle: React.CSSProperties = {
-  background: "rgba(62,224,111,0.055)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
   borderRadius: 10,
   padding: "16px 18px",
   fontSize: 14,
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   lineHeight: 1.6,
   marginBottom: 16,
-  border: "1px solid rgba(62,224,111,0.2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
 };
 
 const successBoxStyle: React.CSSProperties = {
-  background: "rgba(62,224,111,0.12)",
-  border: "1px solid rgba(62,224,111,0.35)",
+  background: "rgb(var(--ds-accent-rgb) / 0.12)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)",
   borderRadius: 12,
   padding: "24px",
   textAlign: "center",
@@ -325,7 +325,7 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
   if (loading) {
     return (
       <section style={{ ...cardStyle, marginBottom: 14 }}>
-        <p style={{ color: "#8a948e", fontSize: 14, margin: 0 }}>Carregando planning…</p>
+        <p style={{ color: "var(--ds-muted)", fontSize: 14, margin: 0 }}>Carregando planning…</p>
       </section>
     );
   }
@@ -336,7 +336,7 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
   if (error) {
     return (
       <section style={{ ...cardStyle, marginBottom: 14 }}>
-        <p style={{ color: "#ff6b6b", fontSize: 14, margin: 0 }}>{error}</p>
+        <p style={{ color: "var(--ds-red)", fontSize: 14, margin: 0 }}>{error}</p>
       </section>
     );
   }
@@ -348,10 +348,10 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
     return (
       <div style={pageWrapStyle}>
         <div style={successBoxStyle}>
-          <p style={{ fontSize: 18, fontWeight: 700, color: "#3ee06f", margin: "0 0 8px" }}>
+          <p style={{ fontSize: 18, fontWeight: 700, color: "var(--ds-green)", margin: "0 0 8px" }}>
             Planning da Sprint {sprintAlvo} salvo com sucesso!
           </p>
-          <p style={{ fontSize: 13, color: "#c3cbc6", margin: "0 0 16px" }}>
+          <p style={{ fontSize: 13, color: "var(--ds-text-2)", margin: "0 0 16px" }}>
             O documento foi registrado e o rascunho foi descartado.
           </p>
           <button
@@ -468,7 +468,7 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
                     }}
                     style={{ width: 16, height: 16, cursor: "pointer" }}
                   />
-                  <span style={{ fontSize: 13, fontWeight: 600, color: "#f2f5f3" }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ds-text)" }}>
                     {f.titulo}
                     {isTransbordado && (
                       <span style={badgeTransbordadoStyle}>Transbordado</span>
@@ -531,7 +531,7 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
                         }}
                         style={{ width: 15, height: 15, marginTop: 2, cursor: "pointer" }}
                       />
-                      <span style={{ fontSize: 13, color: "#c3cbc6", lineHeight: 1.4 }}>
+                      <span style={{ fontSize: 13, color: "var(--ds-text-2)", lineHeight: 1.4 }}>
                         {criterio}
                       </span>
                     </div>
@@ -557,11 +557,11 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
                     }}
                     style={{
                       flex: 1,
-                      border: "1px solid rgba(255,255,255,0.14)",
+                      border: "1px solid rgb(var(--ds-fg-rgb) / 0.14)",
                       borderRadius: 6,
                       padding: "6px 10px",
                       fontSize: 12,
-                      color: "#f2f5f3",
+                      color: "var(--ds-text)",
                       outline: "none",
                     }}
                   />
@@ -569,8 +569,8 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
                     onClick={() => adicionarCriterio(funcId)}
                     disabled={salvandoCriterio === funcId || !(novoCriterio[funcId] ?? "").trim()}
                     style={{
-                      background: (novoCriterio[funcId] ?? "").trim() ? "#3ee06f" : "rgba(62,224,111,0.055)",
-                      color: (novoCriterio[funcId] ?? "").trim() ? "#ffffff" : "#8a948e",
+                      background: (novoCriterio[funcId] ?? "").trim() ? "var(--ds-green)" : "rgb(var(--ds-accent-rgb) / 0.055)",
+                      color: (novoCriterio[funcId] ?? "").trim() ? "var(--ds-white)" : "var(--ds-muted)",
                       border: "none",
                       borderRadius: 6,
                       padding: "6px 12px",
@@ -616,7 +616,7 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
             if (!func) return null;
             return (
               <div key={funcId} style={{ ...funcCardStyle, marginBottom: 10 }}>
-                <p style={{ ...labelStyle, fontWeight: 600, color: "#c3cbc6" }}>{func.titulo}</p>
+                <p style={{ ...labelStyle, fontWeight: 600, color: "var(--ds-text-2)" }}>{func.titulo}</p>
                 <input
                   type="text"
                   placeholder="Nome do responsável (opcional)"
@@ -689,16 +689,16 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
                   <div>
                     <p style={{ ...subHeadingStyle, marginBottom: 2 }}>{func.titulo}</p>
-                    <p style={{ fontSize: 11, color: "#8a948e", margin: 0 }}>
+                    <p style={{ fontSize: 11, color: "var(--ds-muted)", margin: 0 }}>
                       {func.id_funcional} · Prioridade: {func.prioridade}
                     </p>
                   </div>
                   {responsavel && (
                     <span style={{
                       fontSize: 11,
-                      background: "rgba(177,151,252,0.10)",
-                      color: "#b197fc",
-                      border: "1px solid rgba(177,151,252,0.30)",
+                      background: "rgb(var(--ds-violet-rgb) / 0.10)",
+                      color: "var(--ds-violet)",
+                      border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)",
                       borderRadius: 4,
                       padding: "2px 8px",
                       fontWeight: 600,
@@ -711,10 +711,10 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
 
                 {criteriosSelecionados.length > 0 && (
                   <div style={{ marginBottom: 10 }}>
-                    <p style={{ fontSize: 11, color: "#8a948e", fontWeight: 600, textTransform: "uppercase", margin: "0 0 4px", letterSpacing: 0.4 }}>
+                    <p style={{ fontSize: 11, color: "var(--ds-muted)", fontWeight: 600, textTransform: "uppercase", margin: "0 0 4px", letterSpacing: 0.4 }}>
                       Critérios de aceite desta sprint
                     </p>
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "#c3cbc6", lineHeight: 1.5 }}>
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--ds-text-2)", lineHeight: 1.5 }}>
                       {criteriosSelecionados.map((c, i) => (
                         <li key={i}>{c}</li>
                       ))}
@@ -722,7 +722,7 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
                   </div>
                 )}
 
-                <label style={{ fontSize: 11, color: "#8a948e", fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.4, display: "block", marginBottom: 4 }}>
+                <label style={{ fontSize: 11, color: "var(--ds-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.4, display: "block", marginBottom: 4 }}>
                   Detalhes adicionais
                 </label>
                 <textarea

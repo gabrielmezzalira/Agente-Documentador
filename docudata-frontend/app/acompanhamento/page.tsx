@@ -6,9 +6,10 @@ import { useAuth } from "../components/AuthGuard";
 import Indicadores from "../components/acompanhamento/Indicadores";
 import ProjetoDetalhePainel from "../components/acompanhamento/ProjetoDetalhePainel";
 import {
-  ORDEM_STATUS, PENDENCIAS, STATUS_INFO, TOM_STATUS, corDoSpi, num, pendencia, pts,
+  ORDEM_STATUS, PENDENCIAS, STATUS_INFO, TOM_STATUS, corDoSpi, num, proximaAcao, pts,
 } from "../components/acompanhamento/visual";
 import { EmptyState, ErrorNotice, PageHeader, SegmentedControl, Select, StatusDot } from "../components/ds";
+import Icon from "../components/shell/Icon";
 import { cardStyle, ds, labelStyle, toneColors, type Tone } from "../lib/ds";
 import { nomeCurto } from "../lib/nome";
 import {
@@ -72,7 +73,7 @@ function Abas({ contagem, total, ativo, onMudar }: {
 function Barra({ pct, cor, marca, rotulo }: { pct: number; cor: string; marca?: { pct: number; cor: string; titulo: string }; rotulo: string }) {
   const v = Math.max(0, Math.min(100, pct));
   return (
-    <div role="img" aria-label={rotulo} style={{ position: "relative", height: 4, borderRadius: 2, background: "rgba(255, 255, 255, 0.08)" }}>
+    <div role="img" aria-label={rotulo} style={{ position: "relative", height: 4, borderRadius: 2, background: "rgb(var(--ds-fg-rgb) / 0.08)" }}>
       <div style={{ width: `${v}%`, height: "100%", borderRadius: 2, background: cor }} />
       {marca && (
         <span title={marca.titulo} style={{ position: "absolute", top: -4, left: `calc(${Math.max(0, Math.min(100, marca.pct))}% - 1px)`, width: 2, height: 12, borderRadius: 1, background: marca.cor }} />
@@ -148,23 +149,6 @@ function CelulaRitmo({ p }: { p: AcompProjetoStatus }) {
   );
 }
 
-/** Pendências como texto: marcador pequeno pela gravidade, sem pílula. */
-function Pendencias({ sinais }: { sinais: AcompSinal[] }) {
-  return (
-    <ul className="acomp-pendencias" aria-label="Pendências">
-      {sinais.map((s) => {
-        const pe = pendencia(s);
-        return (
-          <li key={s.codigo} title={`${pe.explicacao}${pe.quem ? ` Quem resolve: ${pe.quem}.` : ""}`}>
-            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 1.5, flexShrink: 0, background: corDoTom(pe.tom) }} />
-            <span style={{ color: pe.tom === "red" ? ds.text : ds.text2 }}>{pe.titulo}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function ProjetoLinha({ p, onAbrir }: { p: AcompProjetoStatus; onAbrir: () => void }) {
   return (
     <li>
@@ -182,10 +166,7 @@ function ProjetoLinha({ p, onAbrir }: { p: AcompProjetoStatus; onAbrir: () => vo
         <CelulaSprint p={p} />
         <CelulaEscopo p={p} />
         <CelulaRitmo p={p} />
-        <span aria-hidden="true" className="acomp-seta">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </span>
-        {p.sinais.length > 0 && <Pendencias sinais={p.sinais} />}
+        <span className="acomp-acao" data-rotulo="Próxima ação">{proximaAcao(p.sinais) ?? <span style={{ color: ds.dim }}>Nada a fazer</span>}</span>
       </button>
     </li>
   );
@@ -217,46 +198,41 @@ function PorGerente({ projetos, onFiltrar }: { projetos: AcompProjetoStatus[]; o
       .sort((a, b) => (a.nome === "Sem gerente" ? 1 : 0) - (b.nome === "Sem gerente" ? 1 : 0) || b.criticos - a.criticos || b.atencao - a.atencao || a.nome.localeCompare(b.nome));
   }, [projetos]);
 
-  const num0 = (v: number, cor: string) => <span style={{ ...mono, color: v > 0 ? cor : ds.dim }}>{v}</span>;
+  const stat = (rotulo: string, v: number, cor: string) => (
+    <div className="acomp-gstat">
+      <div style={{ ...mono, fontSize: 18, fontWeight: 600, color: v > 0 ? cor : ds.dim }}>{v}</div>
+      <div style={{ fontSize: 11.5, color: ds.muted }}>{rotulo}</div>
+    </div>
+  );
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table className="acomp-tabela">
-        <thead>
-          <tr>
-            <th scope="col" style={{ textAlign: "left" }}>Gerente</th>
-            <th scope="col">Projetos</th>
-            <th scope="col" style={{ textAlign: "left", minWidth: 180 }}>Sprint atual</th>
-            <th scope="col">Críticos</th>
-            <th scope="col">Atenção</th>
-            <th scope="col">Travadas</th>
-            <th scope="col">Pendências</th>
-          </tr>
-        </thead>
-        <tbody>
-          {grupos.map((g) => (
-            <tr key={g.nome}>
-              <td style={{ textAlign: "left" }}>
-                <button type="button" onClick={() => onFiltrar(g.nome)} title="Ver só os projetos deste gerente" className="acomp-link">
-                  {g.nome === "Sem gerente" ? g.nome : <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Avatar nome={g.nome} size={20} />{nomeCurto(g.nome)}</span>}
-                </button>
-              </td>
-              <td><span style={{ ...mono, color: ds.text2 }}>{g.projetos.length}</span></td>
-              <td style={{ textAlign: "left" }}>
-                {g.pct == null ? <span style={vazio}>sem tasks</span> : (
-                  <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span style={{ flex: 1 }}><Barra pct={g.pct} cor={ds.green} rotulo={`${Math.round(g.pct)}% dos pontos concluídos`} /></span>
-                    <span style={{ ...mono, fontSize: 12.5, color: ds.text2, width: 36, textAlign: "right" }}>{Math.round(g.pct)}%</span>
-                  </span>
-                )}
-              </td>
-              <td>{num0(g.criticos, ds.red)}</td>
-              <td>{num0(g.atencao, ds.amber)}</td>
-              <td>{num0(g.travadas, ds.amber)}</td>
-              <td>{num0(g.pendencias, ds.text2)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="acomp-gcards">
+      {grupos.map((g) => (
+        <div key={g.nome} className="acomp-gcard" style={{ ...cardStyle }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {g.nome === "Sem gerente"
+              ? <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: "50%", background: "rgb(var(--ds-fg-rgb) / 0.08)", display: "grid", placeItems: "center", color: ds.muted, fontWeight: 600 }}>?</span>
+              : <Avatar nome={g.nome} size={36} />}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: ds.white }}>{g.nome === "Sem gerente" ? g.nome : nomeCurto(g.nome)}</h3>
+              <span style={{ fontSize: 12.5, color: ds.muted }}>{plural(g.projetos.length, "projeto", "projetos")}</span>
+            </div>
+            <button type="button" onClick={() => onFiltrar(g.nome)} title="Ver só os projetos deste gerente" className="acomp-link" style={{ color: ds.text2 }}>Ver projetos</button>
+          </div>
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, marginBottom: 8 }}>
+              <span style={{ color: ds.muted }}>Sprint atual</span>
+              <span style={{ ...mono, color: ds.text }}>{g.pct == null ? "sem tasks" : `${Math.round(g.pct)}%`}</span>
+            </div>
+            <Barra pct={g.pct ?? 0} cor={ds.greenFill} rotulo={g.pct == null ? "sem tasks" : `${Math.round(g.pct)}% dos pontos concluídos`} />
+          </div>
+          <div className="acomp-gstats">
+            {stat("Críticos", g.criticos, ds.red)}
+            {stat("Atenção", g.atencao, ds.amber)}
+            {stat("Travadas", g.travadas, g.travadas > 5 ? ds.red : ds.text)}
+            {stat("Pendências", g.pendencias, ds.text)}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -304,20 +280,43 @@ const CSS = `
   margin-bottom:-1px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .acomp-aba:hover{color:${ds.white} !important}
 .acomp-aba:focus-visible{outline:2px solid ${ds.green};outline-offset:-4px;border-radius:6px}
-.acomp-cols{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(170px,1fr) minmax(170px,1fr) 110px 16px;column-gap:32px}
+.acomp-cols{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(170px,1fr) minmax(170px,1fr) 110px minmax(130px,.8fr);column-gap:32px}
 .acomp-cabecalho{padding:14px 24px 10px}
 .acomp-cabecalho span{font-family:${ds.fontMono};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:${ds.dim}}
 .acomp-lista{list-style:none;margin:0;padding:0}
 .acomp-linha{row-gap:12px;align-items:center;width:100%;text-align:left;
   background:none;border:none;border-top:1px solid ${ds.border};padding:18px 24px;cursor:pointer;font-family:inherit;color:${ds.text};transition:background .15s}
-.acomp-linha:hover{background:rgba(255,255,255,0.025)}
+.acomp-linha:hover{background:rgb(var(--ds-fg-rgb) / 0.025)}
 .acomp-linha:focus-visible{outline:2px solid ${ds.green};outline-offset:-2px}
 .acomp-nome{display:flex;gap:12px;align-items:flex-start;min-width:0}
 .acomp-celula{display:flex;flex-direction:column;gap:7px;min-width:0}
-.acomp-seta{color:${ds.dim};display:flex;justify-content:flex-end}
-.acomp-linha:hover .acomp-seta{color:${ds.text2}}
-.acomp-pendencias{grid-column:1 / -1;list-style:none;margin:0;padding:0 0 0 19px;display:flex;flex-wrap:wrap;gap:6px 20px}
-.acomp-pendencias li{display:inline-flex;align-items:center;gap:8px;font-size:13px}
+.acomp-acao{font-size:13px;color:${ds.text2}}
+.acomp-linha:hover .acomp-acao{color:${ds.green}}
+.acomp-tabs{display:flex;gap:4px;border-bottom:1px solid ${ds.border};overflow-x:auto}
+.acomp-tab{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;
+  font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;color:${ds.muted}}
+.acomp-tab:hover{color:${ds.white}}
+.acomp-tab[aria-selected="true"]{color:${ds.green};border-bottom-color:${ds.greenFill}}
+.acomp-kpis{display:grid;grid-template-columns:repeat(3,1fr);background:linear-gradient(180deg,${ds.cardTop},${ds.cardBottom});border:1px solid var(--ds-card-line);border-radius:16px;box-shadow:var(--ds-card-shadow)}
+.acomp-kpi{padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.acomp-kpi+.acomp-kpi{border-left:1px solid ${ds.border}}
+.acomp-kpi .v{font-size:28px;font-weight:700;letter-spacing:-.04em;color:${ds.white};line-height:1}
+.acomp-kpi .v small{font-size:14px;font-weight:500;color:${ds.muted};letter-spacing:0;margin-left:4px}
+.acomp-pend{display:flex;flex-wrap:wrap;gap:20px 40px;padding:18px 20px;position:relative}
+.acomp-pend-g{display:flex;flex-direction:column;gap:10px}
+.acomp-pend-row{display:flex;flex-wrap:wrap;gap:8px}
+.acomp-tile{display:inline-flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:${ds.surface2};border:1px solid transparent;
+  font-family:inherit;color:${ds.text2};font-size:13px;cursor:pointer;transition:border-color .15s}
+.acomp-tile:hover{border-color:var(--ds-card-line-hi)}
+.acomp-tile[aria-pressed="true"]{border-color:${ds.greenLine};background:${ds.greenSoft};color:${ds.green}}
+.acomp-tile b{font-family:${ds.fontMono};font-size:16px;font-weight:600;color:${ds.white}}
+.acomp-tile.com-voce b{color:${ds.green}}
+.acomp-gcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.acomp-gcard{padding:20px;display:flex;flex-direction:column;gap:16px}
+.acomp-gstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.acomp-gstat{padding:10px;border-radius:9px;background:${ds.surface2}}
+@media (max-width: 1100px){.acomp-gcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width: 700px){.acomp-gcards{grid-template-columns:1fr}.acomp-kpis{grid-template-columns:1fr}.acomp-kpi+.acomp-kpi{border-left:none;border-top:1px solid ${ds.border}}}
 .acomp-tabela{width:100%;border-collapse:collapse;font-size:13.5px}
 .acomp-tabela th{font-family:${ds.fontMono};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:${ds.dim};font-weight:500;
   text-align:right;padding:0 12px 10px;white-space:nowrap}
@@ -333,8 +332,7 @@ const CSS = `
 @media (max-width: 900px){
   .acomp-cabecalho{display:none !important}
   .acomp-linha{grid-template-columns:1fr 1fr;row-gap:14px;column-gap:20px;padding:16px 20px}
-  .acomp-linha > .acomp-nome,.acomp-pendencias{grid-column:1 / -1}
-  .acomp-seta{display:none}
+  .acomp-linha > .acomp-nome{grid-column:1 / -1}
 }
 `;
 
@@ -344,7 +342,8 @@ export default function AcompanhamentoPage() {
   const [subarea, setSubarea] = useState<Subarea>("dados");
   const [gerente, setGerente] = useState(""); // "" = todos; "sem" = sem gerente; senão, e-mail
   const [statusFiltro, setStatusFiltro] = useState<AcompStatus | null>(null);
-  const [visao, setVisao] = useState<"projetos" | "indicadores">("projetos");
+  const [visao, setVisao] = useState<"projetos" | "indicadores" | "gerentes">("projetos");
+  const [acaoFiltro, setAcaoFiltro] = useState<string | null>(null);
   const [dados, setDados] = useState<AcompanhamentoResponse | null>(null);
   const [gerentes, setGerentes] = useState<AcompGerente[]>([]); // sobrevive ao recarregar, para o select não esvaziar
   const [erro, setErro] = useState("");
@@ -378,7 +377,15 @@ export default function AcompanhamentoPage() {
       ORDEM_STATUS[a.status] - ORDEM_STATUS[b.status] || b.sinais.length - a.sinais.length || (a.nome ?? "").localeCompare(b.nome ?? "")),
     [dados],
   );
-  const visiveis = statusFiltro ? projetos.filter((p) => p.status === statusFiltro) : projetos;
+  const temSinal = (p: AcompProjetoStatus, c: string) => p.sinais.some((s) => s.codigo === c);
+  const porAcao: Record<string, (p: AcompProjetoStatus) => boolean> = {
+    sem_meta: (p) => temSinal(p, "sem_meta"), sem_gerente: (p) => temSinal(p, "sem_gerente"), travadas: (p) => p.travadas > 0,
+    sem_planejamento: (p) => temSinal(p, "sem_planejamento"), sem_datas: (p) => temSinal(p, "sem_datas"),
+    aprovar: (p) => (p.progresso?.tasks_aguardando ?? 0) > 0,
+  };
+  const visiveis = projetos
+    .filter((p) => !statusFiltro || p.status === statusFiltro)
+    .filter((p) => !acaoFiltro || porAcao[acaoFiltro](p));
 
   const carteira = useMemo(() => {
     const comSprint = projetos.filter((p) => p.progresso && p.progresso.pts_previstos > 0);
@@ -398,19 +405,64 @@ export default function AcompanhamentoPage() {
   const filtrarPorGerente = (nome: string) => {
     const g = gerentes.find((x) => x.nome === nome);
     setGerente(g?.email ?? "sem");
+    setVisao("projetos");
     setStatusFiltro(null);
+    setAcaoFiltro(null);
     setProjetoAberto(null);
   };
   const k = dados?.kpis;
   const contagem: Record<AcompStatus, number> = { critico: k?.criticos ?? 0, atencao: k?.atencao ?? 0, sem_dados: k?.sem_dados ?? 0, saudavel: k?.saudaveis ?? 0 };
   const forte = (t: ReactNode) => <strong style={{ ...mono, fontWeight: 600, color: ds.white }}>{t}</strong>;
 
+  const spiTom = k?.spi_medio != null ? corDoSpi(k.spi_medio) : ds.muted;
+  const emRisco = (k?.criticos ?? 0);
+  const kpis = k && (
+    <>
+      <div className="acomp-kpis">
+        <div className="acomp-kpi">
+          <span style={{ fontSize: 12.5, fontWeight: 500, color: ds.muted }}>Sprint atual</span>
+          <span className="v">{carteira.pct != null ? `${Math.round(carteira.pct)}%` : "—"}</span>
+          <span style={{ fontSize: 12.5, color: ds.muted }}>{carteira.pct != null ? `${pts(carteira.conc)} de ${pts(carteira.prev)} pontos` : "sem sprint com tasks"}</span>
+        </div>
+        <div className="acomp-kpi">
+          <span style={{ fontSize: 12.5, fontWeight: 500, color: ds.muted }}>Projetos em risco</span>
+          <span className="v" style={{ color: emRisco > 0 ? ds.red : ds.white }}>{emRisco}<small>de {k.projetos}</small></span>
+        </div>
+        <div className="acomp-kpi">
+          <span style={{ fontSize: 12.5, fontWeight: 500, color: ds.muted }}>SPI médio</span>
+          <span className="v" style={{ color: spiTom }}>{k.spi_medio != null ? num(k.spi_medio) : "—"}</span>
+          <span style={{ fontSize: 12.5, color: ds.muted }}>das sprints fechadas</span>
+        </div>
+      </div>
+      <div className="acomp-pend" style={{ ...painel, marginTop: 0 }}>
+        {([
+          ["Com você", [["sem_meta", "Definir meta", carteira.semMeta, true], ["sem_gerente", "Vincular gerente", projetos.filter(porAcao.sem_gerente).length, true]]],
+          ["Com os gerentes", [["travadas", "Destravar tasks", carteira.travadas, false], ["sem_planejamento", "Fazer planning", projetos.filter(porAcao.sem_planejamento).length, false], ["sem_datas", "Preencher datas", projetos.filter(porAcao.sem_datas).length, false], ["aprovar", "Aprovar tasks", carteira.aguardando, false]]],
+        ] as const).map(([titulo, tiles]) => (
+          <div key={titulo} className="acomp-pend-g">
+            <span style={labelStyle}>{titulo}</span>
+            <div className="acomp-pend-row">
+              {tiles.filter(([, , qtd]) => qtd > 0).map(([cod, rot, qtd, comVoce]) => (
+                <button key={cod} type="button" className={`acomp-tile ${comVoce ? "com-voce" : ""}`} aria-pressed={acaoFiltro === cod} onClick={() => { setAcaoFiltro(acaoFiltro === cod ? null : cod); setStatusFiltro(null); }}>
+                  <b>{qtd}</b>{rot}
+                </button>
+              ))}
+              {tiles.every(([, , qtd]) => qtd === 0) && <span style={vazio}>Nada pendente</span>}
+            </div>
+          </div>
+        ))}
+        {acaoFiltro && <button type="button" className="ds-btn ds-btn-ghost" style={{ position: "absolute", right: 16, top: 14, background: "none", border: "none", color: ds.muted, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }} onClick={() => setAcaoFiltro(null)}>Limpar filtro</button>}
+      </div>
+    </>
+  );
+
   return (
     <>
       <style>{CSS}</style>
       <PageHeader
+        eyebrow="Liderança"
         title="Acompanhamento dos projetos"
-        subtitle="Quanto cada projeto já fez da sprint atual, como está o prazo e o que está pendente."
+        subtitle="O que precisa de você hoje, quanto cada projeto já fez da sprint atual e como está o prazo."
         actions={
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <SegmentedControl label="Subárea" options={SUBAREAS} value={subarea} onChange={mudarSubarea} />
@@ -430,13 +482,18 @@ export default function AcompanhamentoPage() {
       {dados && k && (
         k.projetos === 0 ? <EmptyState>{gerente ? "Nenhum projeto com este filtro." : "Nenhum projeto nesta subárea."}</EmptyState> : (
           <>
-            <SegmentedControl
-              label="Visão"
-              options={[{ value: "projetos", label: "Projetos" }, { value: "indicadores", label: "Indicadores e metas" }]}
-              value={visao}
-              onChange={setVisao}
-            />
-            {visao === "indicadores" ? <Indicadores dados={dados} projetos={projetos} onAbrir={setProjetoAberto} /> : <>
+            <div role="tablist" aria-label="Visão" className="acomp-tabs">
+              {([["projetos", "Projetos"], ["indicadores", "Indicadores e metas"], ["gerentes", "Por gerente"]] as const).map(([v, r]) => (
+                <button key={v} type="button" role="tab" aria-selected={visao === v} className="acomp-tab" onClick={() => setVisao(v)}>{r}</button>
+              ))}
+            </div>
+            {visao === "indicadores" ? <Indicadores dados={dados} projetos={projetos} onAbrir={setProjetoAberto} /> : visao === "gerentes" ? (
+              <section aria-labelledby="acomp-por-gerente" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <h2 id="acomp-por-gerente" style={{ margin: 0, fontSize: 17, fontWeight: 600, color: ds.white }}>Por gerente</h2>
+                <PorGerente projetos={projetos} onFiltrar={filtrarPorGerente} />
+              </section>
+            ) : <>
+            {kpis}
             <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.7, color: ds.muted, maxWidth: "75ch" }}>
               {carteira.pct != null
                 ? <>Nas sprints atuais, {forte(`${Math.round(carteira.pct)}%`)} dos pontos planejados já foram concluídos ({pts(carteira.conc)} de {pts(carteira.prev)}).</>
@@ -453,19 +510,11 @@ export default function AcompanhamentoPage() {
               ) : (
                 <ul className="acomp-lista">
                   <li aria-hidden="true" className="acomp-cols acomp-cabecalho">
-                    <span>Projeto</span><span>Sprint atual</span><span>Escopo × prazo</span><span>Ritmo</span><span />
+                    <span>Projeto</span><span>Sprint atual</span><span>Escopo × prazo</span><span>Ritmo</span><span>Próxima ação</span>
                   </li>
                   {visiveis.map((p) => <ProjetoLinha key={p.id} p={p} onAbrir={() => setProjetoAberto(p.id)} />)}
                 </ul>
               )}
-            </section>
-
-            <section aria-labelledby="acomp-por-gerente" style={{ ...painel, padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <h2 id="acomp-por-gerente" style={{ margin: 0, fontSize: 16, fontWeight: 600, color: ds.white }}>Por gerente</h2>
-                <span style={legenda}>Clique no nome para ver só os projetos dele</span>
-              </div>
-              <PorGerente projetos={projetos} onFiltrar={filtrarPorGerente} />
             </section>
 
             </>}
@@ -475,7 +524,7 @@ export default function AcompanhamentoPage() {
         )
       )}
 
-      {projetoAberto && <ProjetoDetalhePainel projetoId={projetoAberto} onClose={() => setProjetoAberto(null)} onMetaSalva={() => { void carregar(); }} />}
+      {projetoAberto && <ProjetoDetalhePainel projetoId={projetoAberto} subarea={subarea} onClose={() => setProjetoAberto(null)} onMetaSalva={() => { void carregar(); }} />}
     </>
   );
 }

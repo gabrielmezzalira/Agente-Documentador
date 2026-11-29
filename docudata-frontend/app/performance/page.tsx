@@ -39,8 +39,8 @@ function Dimensao({ label, valor }: { label: string; valor: number | null | unde
       <span style={labelStyle}>{label}</span>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ fontFamily: ds.fontMono, fontSize: 15, fontWeight: 600, color: tem ? ds.white : ds.dim, width: 44 }}>{tem ? fmt(valor) : "—"}</span>
-        <div aria-hidden="true" style={{ flex: 1, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.07)", overflow: "hidden" }}>
-          {tem && <div style={{ width: `${Math.max(0, Math.min(100, valor))}%`, height: "100%", background: ds.green }} />}
+        <div aria-hidden="true" style={{ flex: 1, height: 5, borderRadius: 3, background: "rgb(var(--ds-fg-rgb) / 0.07)", overflow: "hidden" }}>
+          {tem && <div style={{ width: `${Math.max(0, Math.min(100, valor))}%`, height: "100%", background: ds.greenFill }} />}
         </div>
       </div>
     </div>
@@ -50,7 +50,7 @@ function Dimensao({ label, valor }: { label: string; valor: number | null | unde
 function PessoaCard({ op, posicao }: { op: PerformanceOperacional; posicao: number }) {
   const primeiro = posicao === 1;
   return (
-    <Card style={primeiro ? { borderColor: ds.greenLine, boxShadow: "0 0 40px rgba(62,224,111,0.08)" } : undefined}>
+    <Card style={primeiro ? { borderColor: ds.greenLine, boxShadow: "0 0 40px rgb(var(--ds-accent-rgb) / 0.08)" } : undefined}>
       <div className="ds-perf-row" style={{ display: "grid", gridTemplateColumns: "52px 250px minmax(0,1fr) 120px", gap: 24, alignItems: "center", padding: "22px 28px" }}>
         <span style={{ fontFamily: ds.fontMono, fontSize: 22, fontWeight: 600, color: primeiro ? ds.green : ds.dim }}>{String(posicao).padStart(2, "0")}</span>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
@@ -65,7 +65,7 @@ function PessoaCard({ op, posicao }: { op: PerformanceOperacional; posicao: numb
           aria-label={`Nota final ${fmt(op.score_final)}`}
           style={{
             textAlign: "right", fontSize: 36, fontWeight: 700, letterSpacing: "-0.03em",
-            color: primeiro ? ds.green : ds.white, textShadow: primeiro ? "0 0 24px rgba(62,224,111,0.45)" : "none",
+            color: primeiro ? ds.green : ds.white, textShadow: primeiro ? "0 0 24px rgb(var(--ds-accent-rgb) / 0.45)" : "none",
           }}
         >
           {fmt(op.score_final)}
@@ -108,7 +108,7 @@ export default function PerformancePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Leitura restrita a líderes e gerentes"
+        eyebrow="Leitura restrita a líderes"
         title="Performance"
         subtitle="Contribuição no conjunto das dimensões, por projeto. Dimensão sem dado fica indisponível e não vira zero."
         actions={

@@ -1,37 +1,44 @@
 import type { CSSProperties } from "react";
 
 /**
- * Tokens do design system CITi (tema escuro) — espelham o DESIGN.md.
+ * Tokens do design system CITi (temas escuro e claro, via variáveis CSS em globals.css) — espelham o DESIGN.md.
  * Use estes valores em estilos inline; os mesmos existem como variáveis CSS em globals.css.
  */
 export const ds = {
-  bg: "#030504",
-  sidebar: "#070b09",
-  cardTop: "#0e1913",
-  cardBottom: "#0a120d",
-  inner: "rgba(62, 224, 111, 0.055)",
-  innerBorder: "rgba(62, 224, 111, 0.17)",
-  border: "rgba(255, 255, 255, 0.08)",
-  borderStrong: "rgba(255, 255, 255, 0.14)",
-  text: "#f2f5f3",
-  white: "#ffffff",
-  text2: "#c3cbc6",
-  muted: "#8a948e",
-  dim: "#5d6661",
-  green: "#3ee06f",
-  greenHover: "#7cf0a0",
-  greenSoft: "rgba(62, 224, 111, 0.12)",
-  greenLine: "rgba(62, 224, 111, 0.35)",
-  red: "#ff6b6b",
-  redSoft: "rgba(255, 107, 107, 0.10)",
-  redLine: "rgba(255, 107, 107, 0.30)",
-  amber: "#f2c14e",
-  amberSoft: "rgba(242, 193, 78, 0.10)",
-  amberLine: "rgba(242, 193, 78, 0.30)",
-  violet: "#b197fc",
-  violetSoft: "rgba(177, 151, 252, 0.10)",
-  violetLine: "rgba(177, 151, 252, 0.30)",
-  chartGrey: "#4a5550",
+  bg: "var(--ds-bg)",
+  sidebar: "var(--ds-sidebar)",
+  cardTop: "var(--ds-card-top)",
+  cardBottom: "var(--ds-card-bottom)",
+  surface: "var(--ds-surface)",
+  surface2: "var(--ds-surface-2)",
+  surface3: "var(--ds-surface-3)",
+  inner: "rgb(var(--ds-accent-rgb) / 0.055)",
+  innerBorder: "rgb(var(--ds-accent-rgb) / 0.17)",
+  border: "var(--ds-border)",
+  borderStrong: "var(--ds-border-strong)",
+  text: "var(--ds-text)",
+  white: "var(--ds-white)",
+  text2: "var(--ds-text-2)",
+  muted: "var(--ds-muted)",
+  dim: "var(--ds-dim)",
+  /** Verde para texto e ícones: escurece no tema claro para manter o contraste. */
+  green: "var(--ds-green)",
+  /** Verde de preenchimento (botão, barra, ponto): o mesmo nos dois temas. */
+  greenFill: "var(--ds-green-fill)",
+  greenHover: "var(--ds-green-hover)",
+  greenSoft: "var(--ds-green-soft)",
+  greenLine: "var(--ds-green-line)",
+  onGreen: "var(--ds-on-green)",
+  red: "var(--ds-red)",
+  redSoft: "rgb(var(--ds-red-rgb) / 0.10)",
+  redLine: "rgb(var(--ds-red-rgb) / 0.30)",
+  amber: "var(--ds-amber)",
+  amberSoft: "rgb(var(--ds-amber-rgb) / 0.10)",
+  amberLine: "rgb(var(--ds-amber-rgb) / 0.30)",
+  violet: "var(--ds-violet)",
+  violetSoft: "rgb(var(--ds-violet-rgb) / 0.10)",
+  violetLine: "rgb(var(--ds-violet-rgb) / 0.30)",
+  chartGrey: "var(--ds-chart-grey)",
   fontSans: "'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif",
   fontMono: "'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace",
 } as const;
@@ -39,7 +46,7 @@ export const ds = {
 export type Tone = "neutral" | "green" | "red" | "amber" | "violet";
 
 export const toneColors: Record<Tone, { fg: string; bg: string; line: string }> = {
-  neutral: { fg: ds.text2, bg: "rgba(255, 255, 255, 0.05)", line: ds.border },
+  neutral: { fg: ds.text2, bg: "rgb(var(--ds-fg-rgb) / 0.05)", line: ds.border },
   green: { fg: ds.green, bg: ds.greenSoft, line: ds.greenLine },
   red: { fg: ds.red, bg: ds.redSoft, line: ds.redLine },
   amber: { fg: ds.amber, bg: ds.amberSoft, line: ds.amberLine },
@@ -49,9 +56,9 @@ export const toneColors: Record<Tone, { fg: string; bg: string; line: string }> 
 /** Cartão padrão: gradiente verde escuro, contorno verde, brilho interno e sombra. */
 export const cardStyle: CSSProperties = {
   background: `linear-gradient(180deg, ${ds.cardTop} 0%, ${ds.cardBottom} 100%)`,
-  border: "1px solid rgba(62, 224, 111, 0.2)",
+  border: "1px solid var(--ds-card-line)",
   borderRadius: 16,
-  boxShadow: "inset 0 1px 0 rgba(62, 224, 111, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45)",
+  boxShadow: "var(--ds-card-shadow)",
 };
 
 /** Item/entrada dentro de um cartão. */

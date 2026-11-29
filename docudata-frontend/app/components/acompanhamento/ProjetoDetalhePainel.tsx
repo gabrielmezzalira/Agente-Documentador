@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Button, Chip, ErrorNotice, Modal, ProgressBar, StatusDot } from "../ds";
+import { Button, Chip, Drawer, ErrorNotice, ProgressBar, StatusDot } from "../ds";
+import Tabs from "../Tabs";
 import DefinirMetaModal from "../DefinirMetaModal";
 import { COLUNAS_KANBAN, COR_STATUS, STATUS_INFO, TOM_STATUS, corDoSpi, num, pendencia, pts } from "./visual";
 import { ds, labelStyle } from "../../lib/ds";
@@ -222,7 +223,8 @@ function TasksDaSprint({ tasks }: { tasks: AcompTaskSprint[] }) {
 }
 
 /** Detalhe de um projeto do acompanhamento: o que está pendente, quanto da sprint foi feito, o planejado, meta, histórico e time. */
-export default function ProjetoDetalhePainel({ projetoId, onClose, onMetaSalva }: { projetoId: string; onClose: () => void; onMetaSalva: () => void }) {
+export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMetaSalva }: { projetoId: string; subarea?: string; onClose: () => void; onMetaSalva: () => void }) {
+  const [aba, setAba] = useState<"resumo" | "tasks" | "time">("resumo");
   const [d, setD] = useState<AcompDetalheResponse | null>(null);
   const [erro, setErro] = useState("");
   const [definindo, setDefinindo] = useState(false);
@@ -251,11 +253,42 @@ export default function ProjetoDetalhePainel({ projetoId, onClose, onMetaSalva }
 
   return (
     <>
-      <Modal title={titulo} width={880} onClose={() => { if (!definindo) onClose(); }}>
+      <Drawer
+        title={titulo}
+        width={640}
+        onClose={() => { if (!definindo) onClose(); }}
+        header={d ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Chip tone={TOM_STATUS[d.status]} dot>{STATUS_INFO[d.status].nome}</Chip>
+              {d.projeto.cliente && <span style={{ fontSize: 12.5, color: ds.muted }}>{d.projeto.cliente}</span>}
+            </span>
+            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.03em", color: ds.white }}>{d.projeto.nome ?? "Projeto"}</h2>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: d.projeto.gerente ? ds.muted : ds.amber }}>
+              {d.projeto.gerente ? <><Avatar nome={d.projeto.gerente} size={22} />{d.projeto.gerente}</> : "Sem gerente"}
+            </span>
+          </div>
+        ) : undefined}
+        tabs={d ? (
+          <Tabs
+            compact
+            active={aba}
+            onChange={(id) => setAba(id as typeof aba)}
+            tabs={[{ id: "resumo", label: "Resumo" }, { id: "tasks", label: "Tasks", badge: d.tasks.length || undefined }, { id: "time", label: "Time" }]}
+          />
+        ) : undefined}
+        footer={d ? (
+          <>
+            {subarea && <a href={`/${subarea}/projects/${d.projeto.id}`} className="ds-btn ds-btn-secondary" style={{ display: "inline-flex", alignItems: "center", height: 36, padding: "0 14px", borderRadius: 10, border: `1px solid ${ds.border}`, color: ds.text, fontSize: 13.5, fontWeight: 600, textDecoration: "none" }}>Abrir projeto</a>}
+            <Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>
+          </>
+        ) : undefined}
+      >
         {erro && <ErrorNotice>{erro}</ErrorNotice>}
         {!d && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
         {d && (
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            {aba === "resumo" && <>
             <div style={{ border: `1px solid ${COR_STATUS[d.status]}`, borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <Chip tone={TOM_STATUS[d.status]} dot>{STATUS_INFO[d.status].nome}</Chip>
@@ -296,11 +329,15 @@ export default function ProjetoDetalhePainel({ projetoId, onClose, onMetaSalva }
               </Secao>
             )}
 
-            {atual && (
+            </>}
+
+            {aba === "tasks" && (atual ? (
               <Secao titulo="Tasks da sprint" extra={<span style={{ fontSize: 12.5, color: ds.muted }}>travadas e em andamento primeiro</span>}>
                 <TasksDaSprint tasks={d.tasks} />
               </Secao>
-            )}
+            ) : <p style={{ margin: 0, fontSize: 14, color: ds.muted }}>Nenhuma task nesta sprint.</p>)}
+
+            {aba === "resumo" && <>
 
             <Secao
               titulo={metaTexto ?? "Meta da sprint"}
@@ -348,6 +385,9 @@ export default function ProjetoDetalhePainel({ projetoId, onClose, onMetaSalva }
               {d.sprints.length === 0 ? <p style={{ margin: 0, fontSize: 14, color: ds.muted }}>sem dado</p> : <SprintASprint sprints={d.sprints} />}
             </Secao>
 
+            </>}
+
+            {aba === "time" && (
             <Secao titulo={d.time.sprint_numero != null ? `Time · Sprint ${d.time.sprint_numero}` : "Time"}>
               {d.time.pessoas.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 14, color: ds.muted }}>Ninguém com task nesta sprint.</p>
@@ -367,9 +407,10 @@ export default function ProjetoDetalhePainel({ projetoId, onClose, onMetaSalva }
                 </ul>
               )}
             </Secao>
+            )}
           </div>
         )}
-      </Modal>
+      </Drawer>
       {definindo && d && (
         <DefinirMetaModal
           detalhe={d}

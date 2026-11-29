@@ -19,7 +19,7 @@ import {
 } from "../lib/api";
 import { ds } from "../lib/ds";
 import { Card, ErrorNotice } from "./ds";
-import { ItensAtencaoCard, MetricasFluxoCard, TempoEscopoCard, TempoPorFaseCard } from "./painel/IndicadoresCards";
+import { ItensAtencaoCard, MetricasFluxoCard, RitmoSpiCard, TempoEscopoCard, TempoPorFaseCard } from "./painel/IndicadoresCards";
 import SprintKanbanBoard from "./painel/SprintKanbanBoard";
 import { ElegibilidadeCard, ExtratoPontosCard } from "./painel/PontosCards";
 
@@ -193,7 +193,7 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
       <TutorialBanner heading="Painel do Projeto" steps={painelSteps} />
 
-      <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div className="ds-painel-grid ds-painel-grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 16 }}>
         <TempoEscopoCard
           bloco={data.bloco_a}
           project={project}
@@ -202,9 +202,8 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
             getPainel(projectId).then(setData).catch(() => {});
           }}
         />
+        <RitmoSpiCard projectId={projectId} />
         <ItensAtencaoCard bloco={data.bloco_b} />
-        <MetricasFluxoCard bloco={data.bloco_c} />
-        <TempoPorFaseCard bloco={data.bloco_d} />
       </div>
 
       <SprintKanbanBoard
@@ -225,6 +224,11 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
         onConfirmAdd={handleAddToSprint}
         onCancelAdd={() => { setAddingFunc(false); setAddFuncId(""); }}
       />
+
+      <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
+        <MetricasFluxoCard bloco={data.bloco_c} />
+        <TempoPorFaseCard bloco={data.bloco_d} />
+      </div>
 
       <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1.3fr", gap: 16, alignItems: "start" }}>
         <ExtratoPontosCard operacionais={operacionais} sprints={sprints} />

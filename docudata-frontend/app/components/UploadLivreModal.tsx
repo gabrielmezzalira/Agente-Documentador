@@ -68,7 +68,7 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  background: "#0d1711",
+  background: "var(--ds-modal-bg)",
   borderRadius: 12,
   width: "100%",
   maxWidth: 600,
@@ -82,25 +82,25 @@ const labelStyle: React.CSSProperties = {
   display: "block",
   fontSize: 13,
   fontWeight: 600,
-  color: "#c3cbc6",
+  color: "var(--ds-text-2)",
   marginBottom: 6,
   marginTop: 14,
 };
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
-  border: "1px solid rgba(62,224,111,0.2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 8,
   padding: "8px 12px",
   fontSize: 14,
   outline: "none",
-  background: "#0d1711",
+  background: "var(--ds-modal-bg)",
   boxSizing: "border-box",
 };
 
 const primaryBtn: React.CSSProperties = {
-  background: "#3ee06f",
-  color: "#04120a",
+  background: "var(--ds-green-fill)",
+  color: "var(--ds-on-green)",
   border: "none",
   padding: "10px 20px",
   borderRadius: 8,
@@ -110,9 +110,9 @@ const primaryBtn: React.CSSProperties = {
 };
 
 const ghostBtn: React.CSSProperties = {
-  background: "rgba(62,224,111,0.055)",
-  color: "#c3cbc6",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  color: "var(--ds-text-2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   padding: "10px 20px",
   borderRadius: 8,
   fontWeight: 600,
@@ -121,8 +121,8 @@ const ghostBtn: React.CSSProperties = {
 };
 
 const modeTab = (active: boolean): React.CSSProperties => ({
-  background: active ? "#3ee06f" : "transparent",
-  color: active ? "#3ee06f" : "#8a948e",
+  background: active ? "var(--ds-green)" : "transparent",
+  color: active ? "var(--ds-green)" : "var(--ds-muted)",
   border: "none",
   padding: "8px 16px",
   fontSize: 13,
@@ -131,9 +131,9 @@ const modeTab = (active: boolean): React.CSSProperties => ({
 });
 
 const dangerBtn: React.CSSProperties = {
-  background: "rgba(255,107,107,0.10)",
-  color: "#ff6b6b",
-  border: "1px solid rgba(255,107,107,0.30)",
+  background: "rgb(var(--ds-red-rgb) / 0.10)",
+  color: "var(--ds-red)",
+  border: "1px solid rgb(var(--ds-red-rgb) / 0.30)",
   borderRadius: 8,
   padding: "8px 14px",
   fontSize: 13,
@@ -252,17 +252,17 @@ export default function UploadLivreModal({
   return (
     <div style={overlayStyle} onClick={onClose}>
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
-        <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: "#f2f5f3" }}>
+        <h2 style={{ fontSize: 20, fontWeight: 700, margin: 0, color: "var(--ds-text)" }}>
           Upload livre — Sprint {sprintNumero}
         </h2>
-        <p style={{ fontSize: 13, color: "#8a948e", margin: "8px 0 0", lineHeight: 1.5 }}>
+        <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: "8px 0 0", lineHeight: 1.5 }}>
           Material avulso que alimenta o contexto do projeto: prints, código, atas externas,
           PDFs do cliente. Estes uploads alimentam as docs gerais (Onboarding, Documentação Final).
         </p>
 
         <div style={{
           display: "flex",
-          border: "1px solid rgba(62,224,111,0.2)",
+          border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
           borderRadius: 8,
           overflow: "hidden",
           marginTop: 18,
@@ -290,14 +290,14 @@ export default function UploadLivreModal({
             {msg && (
               <p style={{
                 fontSize: 13,
-                color: msg.ok ? "#3ee06f" : "#ff6b6b",
+                color: msg.ok ? "var(--ds-green)" : "var(--ds-red)",
                 marginTop: 10,
               }}>
                 {msg.text}
               </p>
             )}
             {validationErr && (
-              <div style={{ marginTop: 12, padding: 12, background: "rgba(242,193,78,0.10)", border: "1px solid rgba(242,193,78,0.30)", color: "#f2c14e", borderRadius: 8, fontSize: 13 }}>
+              <div style={{ marginTop: 12, padding: 12, background: "rgb(var(--ds-amber-rgb) / 0.10)", border: "1px solid rgb(var(--ds-amber-rgb) / 0.30)", color: "var(--ds-amber)", borderRadius: 8, fontSize: 13 }}>
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>Tipo de conteúdo diferente do esperado</div>
                 <div>{validationErr.mensagem}</div>
                 <div style={{ marginTop: 10, display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -306,7 +306,7 @@ export default function UploadLivreModal({
                   </button>
                   <button
                     type="button"
-                    style={{ ...primaryBtn, background: "#f2c14e", color: "#f2f5f3", opacity: ingesting ? 0.6 : 1 }}
+                    style={{ ...primaryBtn, background: "var(--ds-amber)", color: "var(--ds-text)", opacity: ingesting ? 0.6 : 1 }}
                     onClick={() => doIngest(true)}
                     disabled={ingesting}
                   >
@@ -337,15 +337,15 @@ export default function UploadLivreModal({
               style={{ ...inputStyle, padding: "8px 12px" }}
             />
             {folderFiles.length > 0 && (
-              <p style={{ fontSize: 13, color: "#8a948e", marginTop: 8 }}>
+              <p style={{ fontSize: 13, color: "var(--ds-muted)", marginTop: 8 }}>
                 {folderFiles.length} arquivo{folderFiles.length !== 1 ? "s" : ""} aceitos · node_modules, .git e binários ignorados
               </p>
             )}
             {folderProgress && (
               <div style={{ fontSize: 13, marginTop: 14 }}>
-                <div style={{ background: "rgba(62,224,111,0.055)", borderRadius: 4, height: 6, marginBottom: 8 }}>
+                <div style={{ background: "rgb(var(--ds-accent-rgb) / 0.055)", borderRadius: 4, height: 6, marginBottom: 8 }}>
                   <div style={{
-                    background: folderProgress.cancelled ? "rgba(255,255,255,0.14)" : folderProgress.errors.length > 0 ? "#f2c14e" : "#3ee06f",
+                    background: folderProgress.cancelled ? "rgb(var(--ds-fg-rgb) / 0.14)" : folderProgress.errors.length > 0 ? "var(--ds-amber)" : "var(--ds-green)",
                     borderRadius: 4,
                     height: 6,
                     width: `${(folderProgress.done / folderProgress.total) * 100}%`,
@@ -353,11 +353,11 @@ export default function UploadLivreModal({
                   }} />
                 </div>
                 {ingesting ? (
-                  <p style={{ color: "#8a948e" }}>Processando {folderProgress.done} de {folderProgress.total} · 5 em paralelo</p>
+                  <p style={{ color: "var(--ds-muted)" }}>Processando {folderProgress.done} de {folderProgress.total} · 5 em paralelo</p>
                 ) : folderProgress.cancelled ? (
-                  <p style={{ color: "#8a948e" }}>Cancelado · {folderProgress.done - folderProgress.errors.length} processados</p>
+                  <p style={{ color: "var(--ds-muted)" }}>Cancelado · {folderProgress.done - folderProgress.errors.length} processados</p>
                 ) : (
-                  <p style={{ color: folderProgress.errors.length === 0 ? "#3ee06f" : "#f2c14e" }}>
+                  <p style={{ color: folderProgress.errors.length === 0 ? "var(--ds-green)" : "var(--ds-amber)" }}>
                     ✓ {folderProgress.done - folderProgress.errors.length} processados
                     {folderProgress.errors.length > 0 && ` · ${folderProgress.errors.length} com erro`}
                   </p>

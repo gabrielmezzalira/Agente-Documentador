@@ -223,7 +223,7 @@ export default function MetricasTab({ projectId, modoTrabalho = "ATRIBUICAO" }: 
             <>
               <ResponsiveContainer width="100%" height={190}>
                 <AreaChart data={cfd} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <CartesianGrid stroke="rgb(var(--ds-fg-rgb) / 0.06)" vertical={false} />
                   <XAxis dataKey="sprint_numero" tickFormatter={(v) => `S${v}`} tick={{ fontSize: 11.5, fill: ds.muted, fontFamily: ds.fontMono }} axisLine={{ stroke: ds.borderStrong }} tickLine={false} />
                   <YAxis tick={{ fontSize: 10.5, fill: ds.dim, fontFamily: ds.fontMono }} axisLine={false} tickLine={false} allowDecimals={false} />
                   <Tooltip
@@ -232,9 +232,9 @@ export default function MetricasTab({ projectId, modoTrabalho = "ATRIBUICAO" }: 
                     labelFormatter={(l) => `Sprint ${l}`}
                     formatter={(v, n) => [v, _cfdLabel(String(n))]}
                   />
-                  <Area type="monotone" dataKey="concluida" stackId="1" stroke={ds.green} fill="rgba(62,224,111,0.20)" />
-                  <Area type="monotone" dataKey="pendente_aprovacao" stackId="1" stroke={ds.violet} fill="rgba(177,151,252,0.16)" />
-                  <Area type="monotone" dataKey="em_andamento" stackId="1" stroke={ds.amber} fill="rgba(242,193,78,0.16)" />
+                  <Area type="monotone" dataKey="concluida" stackId="1" stroke={ds.green} fill="rgb(var(--ds-accent-rgb) / 0.20)" />
+                  <Area type="monotone" dataKey="pendente_aprovacao" stackId="1" stroke={ds.violet} fill="rgb(var(--ds-violet-rgb) / 0.16)" />
+                  <Area type="monotone" dataKey="em_andamento" stackId="1" stroke={ds.amber} fill="rgb(var(--ds-amber-rgb) / 0.16)" />
                   <Area type="monotone" dataKey="planejado" stackId="1" stroke={chartGrey} fill="rgba(74,85,80,0.25)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -286,7 +286,7 @@ export default function MetricasTab({ projectId, modoTrabalho = "ATRIBUICAO" }: 
                   <span role="cell" style={{ display: "flex", alignItems: "center", gap: 10 }} title={op.spi === null && op.sprints_avaliadas > 0 ? "Sem task alocada nesta sprint: score calculado com o restante das dimensões (avaliação do gerente, autonomia)" : undefined}>
                     <span style={{ fontFamily: ds.fontMono, fontWeight: 600, color: cor, width: 52 }}>{op.spi === null ? "—" : fmtNum(op.spi)}</span>
                     {op.spi !== null && (
-                      <span aria-hidden="true" style={{ flex: 1, maxWidth: 140, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.07)", overflow: "hidden", display: "block" }}>
+                      <span aria-hidden="true" style={{ flex: 1, maxWidth: 140, height: 5, borderRadius: 3, background: "rgb(var(--ds-fg-rgb) / 0.07)", overflow: "hidden", display: "block" }}>
                         <span style={{ display: "block", width: `${Math.min(100, op.spi)}%`, height: "100%", background: cor }} />
                       </span>
                     )}

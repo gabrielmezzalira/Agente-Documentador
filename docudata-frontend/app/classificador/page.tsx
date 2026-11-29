@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useAuth } from "../components/AuthGuard";
+import Tabs from "../components/Tabs";
 import { Button, Card, Chip, EmptyState, ErrorNotice, Field, Modal, PageHeader, Select, SegmentedControl, TabSectionHead, Textarea } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
 import { NIVEIS, rotuloNivel } from "../lib/regua";
@@ -9,6 +10,7 @@ import {
   definirExclusaoAprendizado,
   getClassificadorResumo,
   getClassificadorRevisao,
+  reclassificarGrupoRevisao,
   getClassificadorTask,
   reclassificarTask,
   resolverRevisaoNivel,
@@ -54,6 +56,24 @@ function dataCurta(iso: string | null | undefined): string {
 
 function Tabela({ children, minWidth = 0 }: { children: ReactNode; minWidth?: number }) {
   return <div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth, borderCollapse: "collapse" }}>{children}</table></div>;
+}
+
+interface GrupoRevisao { chave: string; titulo: string; status: string; motivo: string | null; itens: ClassificadorRevisaoItem[] }
+
+function agruparRevisao(fila: ClassificadorRevisaoItem[]): GrupoRevisao[] {
+  const grupos = new Map<string, GrupoRevisao>();
+  for (const f of fila) {
+    const motivo = f.motivo_revisao || null;
+    const chave = `${f.status}|${motivo ?? ""}`;
+    const g = grupos.get(chave) ?? {
+      chave, status: f.status, motivo,
+      titulo: motivo ?? (f.status === "provisoria" ? "Provisória (aguardando o classificador)" : "Em revisão (sem motivo)"),
+      itens: [],
+    };
+    g.itens.push(f);
+    grupos.set(chave, g);
+  }
+  return [...grupos.values()].sort((a, b) => b.itens.length - a.itens.length);
 }
 
 function Bloco({ titulo, descricao, children, actions }: { titulo: string; descricao?: string; children: ReactNode; actions?: ReactNode }) {
@@ -286,10 +306,12 @@ export default function ClassificadorPage() {
   const [fila, setFila] = useState<ClassificadorRevisaoItem[] | null>(null);
   const [erro, setErro] = useState("");
   const [aba, setAba] = useState<"alertas" | "excluidas">("alertas");
+  const [tab, setTab] = useState<"visao" | "alertas" | "revisao" | "parametros">("visao");
   const [mantidas, setMantidas] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState<{ id: string; titulo: string } | null>(null);
   const [aberta, setAberta] = useState<ClassificadorRevisaoItem | null>(null);
   const [erroAcao, setErroAcao] = useState("");
+  const [reclassificando, setReclassificando] = useState<string | null>(null);
 
   const carregarResumo = useCallback(() => {
     getClassificadorResumo(periodo, gerenteId || undefined).then((r) => { setResumo(r); setErro(""); }).catch((e: Error) => setErro(e.message));
@@ -306,6 +328,25 @@ export default function ClassificadorPage() {
     if (!auth || !permitido) return;
     carregarFila();
   }, [auth, permitido, carregarFila]);
+
+  const reclassificarGrupo = useCallback(async (grupo: GrupoRevisao) => {
+    setErroAcao("");
+    setReclassificando(grupo.chave);
+    try {
+      await reclassificarGrupoRevisao(grupo.status, grupo.motivo);
+      // roda em segundo plano no servidor: recarrega a fila até o lote assentar
+      for (let i = 0; i < 12; i++) {
+        await new Promise((r) => setTimeout(r, 5000));
+        carregarFila();
+      }
+    } catch (e) {
+      setErroAcao(e instanceof Error ? e.message : "Erro ao reclassificar o grupo");
+    } finally {
+      setReclassificando(null);
+      carregarFila();
+      carregarResumo();
+    }
+  }, [carregarFila, carregarResumo]);
 
   if (!permitido) return <ErrorNotice>Acesso restrito a Líder e Owner.</ErrorNotice>;
 
@@ -337,8 +378,20 @@ export default function ClassificadorPage() {
       {erroAcao && <ErrorNotice>{erroAcao}</ErrorNotice>}
       {!resumo && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
 
+      <Tabs
+        active={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        tabs={[
+          { id: "visao", label: "Visão geral" },
+          { id: "alertas", label: "Tasks em alerta", badge: resumo ? alertas.length : undefined },
+          { id: "revisao", label: "Fila de revisão", badge: fila ? fila.length : undefined },
+          { id: "parametros", label: "Como ele decide" },
+        ]}
+      />
+
       {resumo && (
         <>
+          {tab === "visao" && (
           <Bloco titulo="Tempo típico por nível" descricao="Tempo normalizado das tasks concluídas, por nível real. A média sem excluídas é a usada pelo classificador.">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
               {resumo.medias.map((m) => (
@@ -370,7 +423,9 @@ export default function ClassificadorPage() {
               )}
             </Card>
           </Bloco>
+          )}
 
+          {tab === "alertas" && (
           <Bloco
             titulo="Tasks em alerta"
             descricao="Tasks concluídas com tempo muito distante da média do nível. Tirar da contagem evita que distorçam as médias."
@@ -421,7 +476,9 @@ export default function ClassificadorPage() {
               )
             )}
           </Bloco>
+          )}
 
+          {tab === "visao" && (
           <Bloco
             titulo="Acurácia contra o tempo real"
             descricao="Nível sugerido no momento da criação contra o nível que o tempo real indicou."
@@ -493,7 +550,9 @@ export default function ClassificadorPage() {
               </>
             )}
           </Bloco>
+          )}
 
+          {tab === "parametros" && (
           <Bloco titulo="Por que o classificador decide assim" descricao="Parâmetros que o classificador aprendeu com as tasks concluídas.">
             <p role="note" style={{ margin: 0, fontSize: 13.5, color: ds.amber }}>Ajuste interno, não é nota de desempenho.</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
@@ -547,22 +606,33 @@ export default function ClassificadorPage() {
               <Card style={{ padding: 20 }}><TabelaOpinioes titulo="Opiniões dos operacionais" linhas={resumo.opinioes.operacionais} /></Card>
             </div>
           </Bloco>
+          )}
         </>
       )}
 
+      {tab === "revisao" && (
       <Bloco titulo="Fila de revisão" descricao="Tasks cuja classificação está em revisão ou ainda é provisória.">
         {!fila && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
         {fila && fila.length === 0 && <EmptyState>Nenhuma task aguardando revisão.</EmptyState>}
-        {fila && fila.length > 0 && (
-          <Card style={{ padding: 8 }}>
+        {erroAcao && <ErrorNotice>{erroAcao}</ErrorNotice>}
+        {fila && agruparRevisao(fila).map((g) => (
+          <Card key={g.chave} style={{ padding: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "8px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Subtitulo>{g.titulo}</Subtitulo>
+                <Chip tone={g.status === "em_revisao" ? "amber" : "neutral"}>{g.itens.length}</Chip>
+              </div>
+              <Button size="sm" variant="secondary" disabled={reclassificando !== null} onClick={() => reclassificarGrupo(g)}>
+                {reclassificando === g.chave ? "Reclassificando..." : `Reclassificar todos (${g.itens.length})`}
+              </Button>
+            </div>
             <Tabela minWidth={620}>
-              <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Situação</th><th style={th}>Nível</th><th style={th}>Ação</th></tr></thead>
+              <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Nível</th><th style={th}>Ação</th></tr></thead>
               <tbody>
-                {fila.map((f) => (
+                {g.itens.map((f) => (
                   <tr key={f.task_id}>
-                    <td style={td}>{f.titulo ?? "—"}{f.motivo_revisao && <div style={{ marginTop: 4, fontSize: 12.5, color: ds.muted }}>{f.motivo_revisao}</div>}</td>
+                    <td style={td}>{f.titulo ?? "—"}</td>
                     <td style={td}>{f.projeto ?? "—"}</td>
-                    <td style={td}><Chip tone={f.status === "em_revisao" ? "amber" : "neutral"}>{f.status === "em_revisao" ? "Em revisão" : "Provisória"}</Chip></td>
                     <td style={td}>{f.nivel_final != null ? rotuloNivel(f.nivel_final) : "—"}</td>
                     <td style={td}><Button size="sm" variant="secondary" onClick={() => setAberta(f)}>Abrir</Button></td>
                   </tr>
@@ -570,8 +640,9 @@ export default function ClassificadorPage() {
               </tbody>
             </Tabela>
           </Card>
-        )}
+        ))}
       </Bloco>
+      )}
 
       {excluindo && (
         <ExclusaoModal

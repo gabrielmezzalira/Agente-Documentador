@@ -36,13 +36,13 @@ const CSS = `
 .task-md h1{font-size:18px}.task-md h2{font-size:16px}.task-md h3,.task-md h4{font-size:14px}
 .task-md ul,.task-md ol{padding-left:22px}.task-md li{margin:3px 0}
 .task-md a{color:${ds.green};text-decoration:underline;text-underline-offset:2px}
-.task-md code{font-family:${ds.fontMono};font-size:12.5px;background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:5px}
-.task-md pre{background:rgba(0,0,0,0.35);border:1px solid ${ds.border};border-radius:10px;padding:12px 14px;overflow-x:auto}
+.task-md code{font-family:${ds.fontMono};font-size:12.5px;background:rgb(var(--ds-fg-rgb) / 0.07);padding:1px 5px;border-radius:5px}
+.task-md pre{background:rgb(var(--ds-fg-rgb) / 0.06);border:1px solid ${ds.border};border-radius:10px;padding:12px 14px;overflow-x:auto}
 .task-md pre code{background:none;padding:0}
-.task-md blockquote{background:rgba(255,255,255,0.04);border-radius:8px;padding:8px 14px;color:${ds.muted}}
+.task-md blockquote{background:rgb(var(--ds-fg-rgb) / 0.04);border-radius:8px;padding:8px 14px;color:${ds.muted}}
 .task-md table{border-collapse:collapse;display:block;overflow-x:auto}
 .task-md th,.task-md td{border:1px solid ${ds.border};padding:6px 10px;text-align:left}
-.task-md th{color:${ds.white};background:rgba(255,255,255,0.04)}
+.task-md th{color:${ds.white};background:rgb(var(--ds-fg-rgb) / 0.04)}
 .task-md hr{border:none;border-top:1px solid ${ds.border};margin:16px 0}
 .task-md img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid ${ds.border}}
 `;

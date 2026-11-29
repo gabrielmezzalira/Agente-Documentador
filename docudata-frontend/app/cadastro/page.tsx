@@ -61,7 +61,7 @@ export default function CadastroPage() {
         <div style={cardStyle}>
           {modo === "lista" && (
             <div>
-              <p style={{ fontSize: 13, color: "#8a948e", marginBottom: 14 }}>Você já é operacional em algum projeto?</p>
+              <p style={{ fontSize: 13, color: "var(--ds-muted)", marginBottom: 14 }}>Você já é operacional em algum projeto?</p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 260, overflowY: "auto" }}>
                 {operacionais.map((op) => (
                   <button
@@ -69,12 +69,12 @@ export default function CadastroPage() {
                     onClick={() => { setSelecionado(op); setModo("claim"); }}
                     style={pickBtnStyle}
                   >
-                    <span style={{ fontWeight: 600, color: "#f2f5f3" }}>{op.nome}</span>
-                    <span style={{ color: "#8a948e", fontSize: 12, marginLeft: 8 }}>{op.project_name}</span>
+                    <span style={{ fontWeight: 600, color: "var(--ds-text)" }}>{op.nome}</span>
+                    <span style={{ color: "var(--ds-muted)", fontSize: 12, marginLeft: 8 }}>{op.project_name}</span>
                   </button>
                 ))}
                 {operacionais.length === 0 && (
-                  <p style={{ fontSize: 13, color: "#5d6661" }}>Nenhum operacional pendente de conta no momento.</p>
+                  <p style={{ fontSize: 13, color: "var(--ds-dim)" }}>Nenhum operacional pendente de conta no momento.</p>
                 )}
               </div>
               <button onClick={() => setModo("novo")} style={destaqueBtnStyle}>
@@ -85,7 +85,7 @@ export default function CadastroPage() {
 
           {modo === "claim" && selecionado && (
             <form onSubmit={handleClaim} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <p style={{ fontSize: 13, color: "#c3cbc6" }}>
+              <p style={{ fontSize: 13, color: "var(--ds-text-2)" }}>
                 Criando conta para <strong>{selecionado.nome}</strong> no projeto <strong>{selecionado.project_name}</strong>
               </p>
               <div>
@@ -103,12 +103,12 @@ export default function CadastroPage() {
               <div>
                 <label style={labelStyle}>Email do GitHub</label>
                 <input type="email" value={githubEmail} onChange={(e) => setGithubEmail(e.target.value)} required style={inputStyle} placeholder="pode ser diferente do email de login" />
-                <p style={{ marginTop: 6, fontSize: 12, color: "#5d6661", lineHeight: 1.5 }}>
+                <p style={{ marginTop: 6, fontSize: 12, color: "var(--ds-dim)", lineHeight: 1.5 }}>
                   Você pode criar a conta com qualquer email. O que conta para reconhecer seus
                   commits é o email que o Git usa no seu computador, informado aqui.
                 </p>
               </div>
-              {err && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{err}</p>}
+              {err && <p style={{ color: "var(--ds-red)", fontSize: 13 }}>{err}</p>}
               <button type="submit" disabled={loading} style={btnPrimary}>{loading ? "Criando..." : "Criar conta"}</button>
               <button type="button" onClick={() => setModo("lista")} style={btnGhost}>Voltar</button>
             </form>
@@ -135,12 +135,12 @@ export default function CadastroPage() {
               <div>
                 <label style={labelStyle}>Email do GitHub</label>
                 <input type="email" value={githubEmail} onChange={(e) => setGithubEmail(e.target.value)} required style={inputStyle} placeholder="pode ser diferente do email de login" />
-                <p style={{ marginTop: 6, fontSize: 12, color: "#5d6661", lineHeight: 1.5 }}>
+                <p style={{ marginTop: 6, fontSize: 12, color: "var(--ds-dim)", lineHeight: 1.5 }}>
                   Você pode criar a conta com qualquer email. O que conta para reconhecer seus
                   commits é o email que o Git usa no seu computador, informado aqui.
                 </p>
               </div>
-              {err && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{err}</p>}
+              {err && <p style={{ color: "var(--ds-red)", fontSize: 13 }}>{err}</p>}
               <button type="submit" disabled={loading} style={btnPrimary}>{loading ? "Criando..." : "Criar conta"}</button>
               <button type="button" onClick={() => setModo("lista")} style={btnGhost}>Voltar</button>
             </form>
@@ -148,8 +148,8 @@ export default function CadastroPage() {
         </div>
 
         <div style={{ textAlign: "center", marginTop: 20 }}>
-          <span style={{ fontSize: 13, color: "#8a948e" }}>Já tem conta? </span>
-          <a href="/login" style={{ fontSize: 13, fontWeight: 700, color: "#3ee06f" }}>
+          <span style={{ fontSize: 13, color: "var(--ds-muted)" }}>Já tem conta? </span>
+          <a href="/login" style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-green)" }}>
             Entrar
           </a>
         </div>
@@ -159,10 +159,10 @@ export default function CadastroPage() {
 }
 
 const cardStyle: React.CSSProperties = {
-  background: "linear-gradient(180deg, #0e1913 0%, #0a120d 100%)",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "linear-gradient(180deg, var(--ds-card-top) 0%, var(--ds-card-bottom) 100%)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 16,
-  boxShadow: "inset 0 1px 0 rgba(62,224,111,0.12), 0 12px 32px rgba(0,0,0,0.45)",
+  boxShadow: "inset 0 1px 0 rgb(var(--ds-accent-rgb) / 0.12), 0 12px 32px rgba(0,0,0,0.45)",
   padding: "28px 26px",
 };
 
@@ -172,7 +172,7 @@ const labelStyle: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 500,
   marginBottom: 8,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   letterSpacing: "0.16em",
   textTransform: "uppercase",
 };
@@ -181,24 +181,24 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   height: 42,
   padding: "0 14px",
-  background: "rgba(62,224,111,0.055)",
-  border: "1px solid rgba(62,224,111,0.17)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
   borderRadius: 10,
   fontSize: 14,
   outline: "none",
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   fontFamily: "inherit",
 };
 
 const btnPrimary: React.CSSProperties = {
-  background: "#3ee06f",
-  color: "#04120a",
-  border: "1px solid #3ee06f",
+  background: "var(--ds-green-fill)",
+  color: "var(--ds-on-green)",
+  border: "1px solid var(--ds-green)",
   borderRadius: 10,
   padding: "11px 18px",
   fontSize: 14,
   fontWeight: 600,
-  boxShadow: "0 0 24px rgba(62,224,111,0.25)",
+  boxShadow: "0 0 24px rgb(var(--ds-accent-rgb) / 0.25)",
   fontFamily: "inherit",
   cursor: "pointer",
 };
@@ -207,7 +207,7 @@ const btnGhost: React.CSSProperties = {
   fontSize: 13,
   background: "none",
   border: "none",
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   cursor: "pointer",
   padding: 0,
 };
@@ -215,9 +215,9 @@ const btnGhost: React.CSSProperties = {
 const pickBtnStyle: React.CSSProperties = {
   textAlign: "left",
   padding: "10px 14px",
-  border: "1px solid rgba(62,224,111,0.2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 8,
-  background: "#0d1711",
+  background: "var(--ds-modal-bg)",
   cursor: "pointer",
   fontSize: 13,
 };
@@ -228,9 +228,9 @@ const destaqueBtnStyle: React.CSSProperties = {
   textAlign: "center",
   padding: "11px 14px",
   borderRadius: 8,
-  border: "1px solid rgba(62,224,111,0.35)",
-  background: "rgba(62,224,111,0.12)",
-  color: "#3ee06f",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)",
+  background: "rgb(var(--ds-accent-rgb) / 0.12)",
+  color: "var(--ds-green)",
   fontSize: 13,
   fontWeight: 700,
   cursor: "pointer",

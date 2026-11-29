@@ -29,7 +29,7 @@ export function ProgressBar({ pct, tone = "green", height = 6, label }: { pct: n
       aria-valuenow={Math.round(value)}
       aria-valuemin={0}
       aria-valuemax={100}
-      style={{ height, borderRadius: 3, background: "rgba(255, 255, 255, 0.08)", overflow: "hidden" }}
+      style={{ height, borderRadius: 3, background: "rgb(var(--ds-fg-rgb) / 0.08)", overflow: "hidden" }}
     >
       <div style={{ width: `${value}%`, height: "100%", background: color, transition: "width 0.5s" }} />
     </div>
