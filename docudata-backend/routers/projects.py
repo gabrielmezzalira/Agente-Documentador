@@ -642,7 +642,16 @@ async def aplicar_migrar_modo(
 
     sprint_ativa_id = get_current_sprint_id(client, project_id)
     if sprint_ativa_id and de_modo != data.para:
-        client.table("sprints").update({"hibrida": True}).eq("id", sprint_ativa_id).execute()
+        sprint_update = {"hibrida": True}
+        # Sprint já iniciada e ainda não fechada: a foto do modo (gravada no
+        # início) passa a valer o novo modo, senão o fechamento avaliaria pelo
+        # modo antigo. Fechada (pontuação travada) nunca é reescrita.
+        sprint = (client.table("sprints").select("iniciada").eq("id", sprint_ativa_id).execute().data or [{}])[0]
+        fechada = client.table("pontuacao_operacional_sprint").select("id").eq("sprint_id", sprint_ativa_id).execute().data
+        if sprint.get("iniciada") and not fechada:
+            sprint_update["modo_trabalho"] = data.para
+            sprint_update["modo_avaliacao"] = _derivar_modo_avaliacao(data.para)
+        client.table("sprints").update(sprint_update).eq("id", sprint_ativa_id).execute()
 
     if de_modo != data.para and data.para == "PULL":
         _avisar_mudanca_para_pull(client, project_id, projeto_nome)

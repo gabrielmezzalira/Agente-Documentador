@@ -355,7 +355,7 @@ Efeitos da migração:
 
 - **Para Pull:** tasks planejadas perdem o responsável e entram na fila. Tasks em andamento e bloqueadas mantêm o responsável. Tasks concluídas não mudam.
 - **De volta para Atribuição:** as tasks planejadas saem da fila, mas o responsável anterior não é recriado.
-- Toda troca fica registrada em um histórico que não pode ser alterado, com quem trocou e quando, e a sprint em andamento é marcada como híbrida (parte dela correu em cada modo).
+- Toda troca fica registrada em um histórico que não pode ser alterado, com quem trocou e quando, e a sprint em andamento é marcada como híbrida (parte dela correu em cada modo). Se essa sprint já foi iniciada e ainda não foi fechada, a foto do modo dela é regravada com o novo modo, para que o fechamento avalie pelo modo novo; sprint já fechada nunca é reescrita.
 - A migração é uma reclassificação estrutural, não um movimento de Kanban: não conta como transição nem como reabertura de task.
 - Ao migrar para Pull, o sistema envia um e-mail avisando todos os operacionais ativos do projeto e todos os gerentes e líderes.
 

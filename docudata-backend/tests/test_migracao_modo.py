@@ -61,7 +61,7 @@ def test_preview_migracao_conta_tasks_por_categoria(make_client):
     assert body["sem_alteracao"] == 1  # t4: concluida
 
 
-def _mock_client_completo(projeto, tasks):
+def _mock_client_completo(projeto, tasks, sprint_iniciada=False, sprint_fechada=False):
     """Estende _mock_client com update de tasks/sprints/projects e insert de
     migracoes_modo, capturando os payloads em listas (mesmo padrão das
     Tasks 2 e 11) pra assertar o que a rota de aplicação de fato gravou."""
@@ -107,7 +107,21 @@ def _mock_client_completo(projeto, tasks):
                 uq.execute = MagicMock(return_value=uresp)
                 return uq
             tbl.update = MagicMock(side_effect=_update)
+        elif name == "pontuacao_operacional_sprint":
+            pq = MagicMock()
+            pq.eq = MagicMock(return_value=pq)
+            presp = MagicMock()
+            presp.data = [{"id": "p1"}] if sprint_fechada else []
+            pq.execute = MagicMock(return_value=presp)
+            tbl.select = MagicMock(return_value=pq)
         elif name == "sprints":
+            sq = MagicMock()
+            sq.eq = MagicMock(return_value=sq)
+            sresp = MagicMock()
+            sresp.data = [{"iniciada": sprint_iniciada}]
+            sq.execute = MagicMock(return_value=sresp)
+            tbl.select = MagicMock(return_value=sq)
+
             def _update(payload):
                 sprints_update.append(payload)
                 uq = MagicMock()
@@ -143,10 +157,12 @@ def _mock_client_completo(projeto, tasks):
 
 @pytest.fixture
 def make_client_completo(monkeypatch, autenticar):
-    def _make(projeto, tasks):
+    def _make(projeto, tasks, sprint_iniciada=False, sprint_fechada=False):
         import routers.projects as projects_router
         from main import app
-        mock_sb, tasks_update, migracoes_insert, sprints_update, projects_update = _mock_client_completo(projeto, tasks)
+        mock_sb, tasks_update, migracoes_insert, sprints_update, projects_update = _mock_client_completo(
+            projeto, tasks, sprint_iniciada, sprint_fechada
+        )
         monkeypatch.setattr(projects_router, "get_client", lambda: mock_sb)
         tc = autenticar(TestClient(app), cargo="gerente")
         return tc, tasks_update, migracoes_insert, sprints_update, projects_update
@@ -398,3 +414,34 @@ def test_migracao_para_o_mesmo_modo_nao_marca_sprint_como_hibrida(make_client_co
 
     assert resp.status_code == 200
     assert {"hibrida": True} not in sprints_update
+
+
+def _migrar_com_sprint(make_client_completo, monkeypatch, **sprint):
+    import routers.projects as projects_router
+    monkeypatch.setattr(projects_router, "get_current_sprint_id", lambda client, project_id: "sprint-2")
+    tc, _, _, sprints_update, _ = make_client_completo(
+        projeto={"id": "proj-1", "name": "P", "modo_trabalho": "ATRIBUICAO"},
+        tasks=[],
+        **sprint,
+    )
+    resp = tc.post("/projects/proj-1/migrar-modo", json={"para": "PULL"})
+    assert resp.status_code == 200
+    return sprints_update
+
+
+def test_migracao_com_sprint_iniciada_regrava_foto_do_modo(make_client_completo, monkeypatch):
+    sprints_update = _migrar_com_sprint(make_client_completo, monkeypatch, sprint_iniciada=True)
+
+    assert {"hibrida": True, "modo_trabalho": "PULL", "modo_avaliacao": "PONTOS_RELATIVO"} in sprints_update
+
+
+def test_migracao_com_sprint_fechada_nao_regrava_foto_do_modo(make_client_completo, monkeypatch):
+    sprints_update = _migrar_com_sprint(make_client_completo, monkeypatch, sprint_iniciada=True, sprint_fechada=True)
+
+    assert sprints_update == [{"hibrida": True}]
+
+
+def test_migracao_com_sprint_nao_iniciada_nao_regrava_foto_do_modo(make_client_completo, monkeypatch):
+    sprints_update = _migrar_com_sprint(make_client_completo, monkeypatch)
+
+    assert sprints_update == [{"hibrida": True}]
