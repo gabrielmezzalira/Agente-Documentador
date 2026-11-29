@@ -326,7 +326,7 @@ def test_golden_fixture_multidimensional_trava_de_regressao(monkeypatch):
     assert linha["gerente_pergunta3"] == 3
     assert linha["entrega_pontos_concluidos"] == 5
     assert linha["entrega_pontos_alocados"] == 8
-    assert linha["entrega_pontos_penalizados"] == 5
+    assert linha["entrega_pontos_penalizados"] == 1.33
     assert linha["bonus_pontos_extra"] == 2
     assert linha["qualidade_reaberturas"] == 1
     assert linha["qualidade_tasks_concluidas"] == 2
@@ -583,7 +583,7 @@ def test_qualidade_commit_media_null_sem_commit_no_periodo(monkeypatch):
 
 def test_travamento_automatico_penaliza_pontos_de_entrega():
     """Task que ficou parada além do tempo esperado não conta como entrega cheia:
-    os pontos dela saem dos concluídos (decisão do Líder, 2026-09-07)."""
+    parte dos pontos dela sai dos concluídos (25% a 50%, ver _penalidade_por_atraso)."""
     client = _mock_client(
         sprint=_SPRINT,
         tasks=[{"id": "task-1", "operacional_id": "op-1", "pontos": 8, "coluna_kanban": "concluida"}],
@@ -595,7 +595,7 @@ def test_travamento_automatico_penaliza_pontos_de_entrega():
 
     assert linha["entrega_pontos_concluidos"] == 8
     assert linha["entrega_pontos_alocados"] == 8
-    assert linha["entrega_pontos_penalizados"] == 8
+    assert linha["entrega_pontos_penalizados"] == 2.0
 
 
 def test_travamento_dispensado_pelo_gerente_nao_penaliza():
@@ -627,7 +627,7 @@ def test_travamento_anterior_ao_cutoff_nao_conta_de_novo():
 
     linha = calcular_e_travar_pontuacao(client, "sprint-1")[0]
 
-    assert linha["entrega_pontos_penalizados"] == 5
+    assert linha["entrega_pontos_penalizados"] == 1.25
 
 
 def test_task_extra_vira_bonus_e_fica_fora_de_entrega():
@@ -741,7 +741,7 @@ def test_extrato_registra_travamento_como_penalidade_negativa():
 
     penalidades = [e for e in eventos_insert_capture if e["tipo"] == "travamento_penalidade"]
     assert len(penalidades) == 1
-    assert penalidades[0]["pontos"] == -8
+    assert penalidades[0]["pontos"] == -2.17
     assert penalidades[0]["task_id"] == "task-1"
 
 
@@ -969,3 +969,27 @@ def test_fechamento_usa_o_snapshot_da_sprint_e_nao_o_modo_atual_do_projeto():
 
     assert sprint_update_capture[0]["modo_trabalho"] == "PULL"
     assert sprint_update_capture[0]["modo_avaliacao"] == "PONTOS_RELATIVO"
+
+
+def _penalizados(atraso_dias):
+    from datetime import datetime, timedelta, timezone
+
+    travou = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    concluiu = travou + timedelta(days=atraso_dias)
+    client = _mock_client(
+        sprint=_SPRINT,
+        tasks=[{"id": "task-1", "operacional_id": "op-1", "pontos": 4, "coluna_kanban": "concluida"}],
+        task_transicoes=[{"task_id": "task-1", "operacional_id": "op-1", "timestamp": concluiu.isoformat()}],
+        task_travamentos=[{"task_id": "task-1", "operacional_id": "op-1", "pontos": 4, "dispensado": False, "timestamp": travou.isoformat()}],
+    )
+    return calcular_e_travar_pontuacao(client, "sprint-1")[0]["entrega_pontos_penalizados"]
+
+
+def test_atraso_maior_desconta_mais():
+    assert _penalizados(0) < _penalizados(3) < _penalizados(6)
+
+
+def test_task_concluida_com_atraso_vale_mais_que_nao_concluida():
+    # Atraso enorme: o desconto bate no teto de 50% e a task ainda vale pontos.
+    assert _penalizados(60) == 2.0
+    assert 4 - _penalizados(60) > 0

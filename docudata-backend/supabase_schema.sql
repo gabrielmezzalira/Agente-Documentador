@@ -553,6 +553,14 @@ CREATE INDEX IF NOT EXISTS idx_task_travamentos_operacional ON task_travamentos(
 ALTER TABLE pontuacao_operacional_sprint
     ADD COLUMN IF NOT EXISTS entrega_pontos_penalizados int NOT NULL DEFAULT 0;
 
+-- 2026-11-29: o desconto por atraso deixou de ser o valor cheio da task (25% a 50%
+-- dos pontos, subindo com o tempo travada), então passa a ter casas decimais.
+-- APLICAR ANTES DO DEPLOY do backend.
+ALTER TABLE pontuacao_operacional_sprint
+    ALTER COLUMN entrega_pontos_penalizados TYPE numeric(7,2);
+ALTER TABLE pontuacao_eventos
+    ALTER COLUMN pontos TYPE numeric(7,2);
+
 -- ═══════════════════════════════════════════════════════════════
 -- Revisão 2 da metodologia de performance (2026-09-07)
 --   1. Task extra sob demanda: o operacional pede mais trabalho, o

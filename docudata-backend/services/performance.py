@@ -7,6 +7,8 @@ services/pontuacao.py::calcular_spi_operacional. Uma pessoa pode ter mais de
 uma linha `operacionais` (uma por projeto) — agrupadas aqui por e-mail.
 """
 
+from services.pontuacao import atualizar_entrega_das_sprints
+
 JANELAS = {"sprint": 1, "quinzenal": 2, "mensal": 4}
 
 # Bônus de task extra: cada ponto entregue além do que a pessoa tinha vale 1
@@ -70,6 +72,10 @@ def _sequencia_pessoal(client, operacional_ids: list[str]) -> list[dict]:
     relevante já existe em pontuacao_operacional_sprint."""
     if not operacional_ids:
         return []
+    _sprints_travadas = (
+        client.table("pontuacao_operacional_sprint").select("sprint_id").in_("operacional_id", operacional_ids).execute().data or []
+    )
+    atualizar_entrega_das_sprints(client, [r["sprint_id"] for r in _sprints_travadas if r.get("sprint_id")])
     return (
         client.table("pontuacao_operacional_sprint")
         .select("*")

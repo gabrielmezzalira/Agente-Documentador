@@ -193,16 +193,8 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
     # A penalidade de atraso só faz sentido em task que foi entregue depois do
     # alerta: se ela nunca foi concluída, os pontos dela já não estão nos
     # concluídos, e descontar de novo puniria as OUTRAS entregas da pessoa.
-    pontos_penalizados = _somar_travamentos(client, task_ids_concluidas, cutoff)
-
-    for row in _eventos_travamento(client, task_ids_concluidas, cutoff):
-        op = row.get("operacional_id")
-        if op:
-            eventos.append({
-                "operacional_id": op, "task_id": row.get("task_id"),
-                "tipo": "travamento_penalidade", "pontos": -(row.get("pontos") or 0),
-                "descricao": "Travamento automático não dispensado",
-            })
+    pontos_penalizados, eventos_atraso = _penalidade_por_atraso(client, task_ids_concluidas, cutoff)
+    eventos.extend(eventos_atraso)
 
     for row in _eventos_reabertura(client, [t["id"] for t in tasks], cutoff):
         op = row.get("operacional_id")
@@ -487,6 +479,64 @@ def _eventos_travamento(client, task_ids: list[str], cutoff: str | None = None) 
     return query.execute().data or []
 
 
+# Atraso não zera a task: concluída com atraso ainda vale mais que não concluída.
+# O desconto parte de 25% dos pontos da task (travou) e sobe com o tempo que ela
+# ficou travada até ser concluída, até o teto de 50%. A escala é o próprio limiar
+# do travamento (pontos x 1.5 dia): ficar travada mais um limiar inteiro já bate no teto.
+FRACAO_MIN_ATRASO = 0.25
+FRACAO_MAX_ATRASO = 0.5
+
+
+def _conclusoes_por_task(client, task_ids: list[str]) -> dict[str, datetime]:
+    if not task_ids:
+        return {}
+    rows = (
+        client.table("task_transicoes")
+        .select("task_id, timestamp")
+        .in_("task_id", task_ids)
+        .eq("campo", "coluna_kanban")
+        .eq("para", "concluida")
+        .order("timestamp", desc=True)
+        .execute()
+        .data or []
+    )
+    resultado: dict[str, datetime] = {}
+    for row in rows:
+        if row["task_id"] not in resultado and row.get("timestamp"):
+            resultado[row["task_id"]] = datetime.fromisoformat(str(row["timestamp"]).replace("Z", "+00:00"))
+    return resultado
+
+
+def _penalidade_por_atraso(client, task_ids_concluidas: list[str], cutoff: str | None = None) -> tuple[dict[str, float], list[dict]]:
+    """Pontos perdidos por travamento, por operacional, e as linhas do extrato.
+    Só tasks concluídas; travamento dispensado pelo gerente não penaliza."""
+    from services.travamento_checker import LIMIAR_DIAS_POR_PONTO
+
+    conclusoes = _conclusoes_por_task(client, task_ids_concluidas)
+    total: dict[str, float] = {}
+    eventos: list[dict] = []
+    for row in _eventos_travamento(client, task_ids_concluidas, cutoff):
+        op = row.get("operacional_id")
+        pontos = row.get("pontos") or 0
+        if not op or pontos <= 0:
+            continue
+        atraso_dias = 0.0
+        concluida_em = conclusoes.get(row.get("task_id"))
+        if concluida_em and row.get("timestamp"):
+            travou_em = datetime.fromisoformat(str(row["timestamp"]).replace("Z", "+00:00"))
+            atraso_dias = max((concluida_em - travou_em).total_seconds() / 86400, 0.0)
+        proporcao = atraso_dias / (pontos * LIMIAR_DIAS_POR_PONTO)
+        fracao = min(FRACAO_MAX_ATRASO, FRACAO_MIN_ATRASO + (FRACAO_MAX_ATRASO - FRACAO_MIN_ATRASO) * proporcao)
+        perdidos = round(pontos * fracao, 2)
+        total[op] = round(total.get(op, 0) + perdidos, 2)
+        eventos.append({
+            "operacional_id": op, "task_id": row.get("task_id"),
+            "tipo": "travamento_penalidade", "pontos": -perdidos,
+            "descricao": "Travamento automático não dispensado",
+        })
+    return total, eventos
+
+
 def _eventos_reabertura(client, task_ids: list[str], cutoff: str | None = None) -> list[dict]:
     """Espelha _contar_reaberturas preservando task_id, para o extrato de
     pontos."""
@@ -586,6 +636,11 @@ def listar_spi_do_projeto(client, projeto_id: str) -> list[dict]:
     if not operacionais:
         return []
 
+    _sprints_travadas = (
+        client.table("pontuacao_operacional_sprint").select("sprint_id").eq("projeto_id", projeto_id).execute().data or []
+    )
+    atualizar_entrega_das_sprints(client, [r["sprint_id"] for r in _sprints_travadas if r.get("sprint_id")])
+
     linhas = (
         client.table("pontuacao_operacional_sprint")
         .select("operacional_id, entrega_pontos_concluidos, entrega_pontos_alocados, entrega_pontos_penalizados")
@@ -620,6 +675,11 @@ def listar_spi_do_projeto(client, projeto_id: str) -> list[dict]:
 def calcular_spi_operacional(client, operacional_id: str) -> dict:
     """SPI em duas camadas: soma dentro de cada projeto, depois média simples
     entre projetos se o operacional atuou em mais de um. Teto 100."""
+    _sprints_travadas = (
+        client.table("pontuacao_operacional_sprint").select("sprint_id").eq("operacional_id", operacional_id).execute().data or []
+    )
+    atualizar_entrega_das_sprints(client, [r["sprint_id"] for r in _sprints_travadas if r.get("sprint_id")])
+
     linhas = (
         client.table("pontuacao_operacional_sprint")
         .select("projeto_id, entrega_pontos_concluidos, entrega_pontos_alocados, entrega_pontos_penalizados")
@@ -661,3 +721,136 @@ def listar_extrato_pontos(client, operacional_id: str, sprint_id: str | None = N
         query = query.eq("sprint_id", sprint_id)
     resp = query.order("criado_em", desc=True).execute()
     return resp.data or []
+
+
+# --- Entrega viva -----------------------------------------------------------
+# O fechamento grava a Entrega uma vez, mas task concluída/aprovada depois do
+# fechamento (ou travamento novo) precisa aparecer: a Entrega acompanha o
+# estado atual das tasks da sprint. Só os campos entrega_* são refeitos; gerente,
+# qualidade, autonomia e bônus continuam congelados no fechamento.
+_TTL_REFRESH_ENTREGA_S = 30
+_ultimo_refresh_entrega: dict[str, float] = {}
+
+
+def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
+    """Refaz entrega_* das linhas já travadas da sprint a partir das tasks
+    atuais. Devolve quantas linhas mudaram."""
+    linhas = (
+        client.table("pontuacao_operacional_sprint").select("*").eq("sprint_id", sprint_id).execute().data or []
+    )
+    if not linhas:
+        return 0
+
+    project_id = linhas[0]["projeto_id"]
+    modo_avaliacao = linhas[0].get("entrega_modo") or "PONTOS_ATRIBUIDOS"
+    finalizado_em = max((l.get("finalizado_em") or "") for l in linhas) or None
+
+    # Só a última sprint fechada do projeto acompanha as tasks: sprints mais
+    # antigas já têm histórico consolidado (tasks movidas/reatribuídas depois
+    # reescreveriam ranking passado).
+    if finalizado_em and (
+        client.table("pontuacao_operacional_sprint")
+        .select("id")
+        .eq("projeto_id", project_id)
+        .neq("sprint_id", sprint_id)
+        .gt("finalizado_em", finalizado_em)
+        .limit(1)
+        .execute()
+        .data
+    ):
+        return 0
+
+    anteriores = (
+        client.table("pontuacao_operacional_sprint")
+        .select("finalizado_em")
+        .eq("projeto_id", project_id)
+        .neq("sprint_id", sprint_id)
+        .lt("finalizado_em", finalizado_em)
+        .order("finalizado_em", desc=True)
+        .limit(1)
+        .execute()
+        .data
+    ) if finalizado_em else []
+    cutoff = anteriores[0]["finalizado_em"] if anteriores else None
+
+    tasks = client.table("tasks").select("*").eq("sprint_id", sprint_id).execute().data or []
+    task_ids_concluidas = [t["id"] for t in tasks if t.get("coluna_kanban") == "concluida"]
+    quem_completou = _resolver_quem_completou(client, task_ids_concluidas)
+
+    concluidos: dict[str, int] = {}
+    alocados: dict[str, int] = {}
+    aguardando_cliente_por_op: set[str] = set()
+    for task in tasks:
+        if task.get("extra"):
+            continue
+        pontos = task.get("pontos") or 0
+        if task.get("coluna_kanban") == "concluida":
+            op = quem_completou.get(task["id"]) or task.get("operacional_id")
+            if op:
+                concluidos[op] = concluidos.get(op, 0) + pontos
+                alocados[op] = alocados.get(op, 0) + pontos
+        else:
+            op = task.get("operacional_id")
+            if op:
+                if _aguardando_cliente(task):
+                    aguardando_cliente_por_op.add(op)
+                else:
+                    alocados[op] = alocados.get(op, 0) + pontos
+    penalizados, _ = _penalidade_por_atraso(client, task_ids_concluidas, cutoff)
+
+    denominador = None
+    isentos: set[str] = set()
+    medivel = False
+    teto = 1.5
+    if modo_avaliacao == "PONTOS_RELATIVO":
+        projeto_row = (
+            client.table("projects").select("pull_piso_pontos, pull_teto").eq("id", project_id).execute().data or [{}]
+        )[0]
+        teto = float(projeto_row.get("pull_teto") or 1.5)
+        tem_o_que_puxar = any(not t.get("extra") and not _aguardando_cliente(t) for t in tasks)
+        isentos = {op for op in aguardando_cliente_por_op if concluidos.get(op, 0) == 0}
+        base_media = {l["operacional_id"] for l in linhas} - isentos
+        if tem_o_que_puxar:
+            valores = [concluidos.get(op, 0) for op in base_media] or [0]
+            piso = float(projeto_row.get("pull_piso_pontos") or 1)
+            denominador = max(sum(valores) / len(valores), piso)
+            medivel = True
+
+    mudaram = 0
+    for linha in linhas:
+        op = linha["operacional_id"]
+        novo = {
+            "entrega_pontos_concluidos": concluidos.get(op, 0),
+            "entrega_pontos_alocados": alocados.get(op, 0),
+            "entrega_pontos_penalizados": penalizados.get(op, 0),
+        }
+        if modo_avaliacao == "PONTOS_RELATIVO":
+            novo["entrega_pontos_pessoa"] = concluidos.get(op, 0)
+            if medivel and op not in isentos:
+                bruta = concluidos.get(op, 0) / denominador if denominador else 0
+                novo["entrega_denominador"] = round(denominador, 2)
+                novo["entrega_nota_relativa"] = round(min(bruta, teto) * 100 / teto, 2)
+            else:
+                novo["entrega_denominador"] = None
+                novo["entrega_nota_relativa"] = None
+        if any(linha.get(k) != v for k, v in novo.items()):
+            client.table("pontuacao_operacional_sprint").update(novo).eq("id", linha["id"]).execute()
+            mudaram += 1
+    return mudaram
+
+
+def atualizar_entrega_das_sprints(client, sprint_ids) -> None:
+    """Chamado antes das leituras de Entrega/SPI/ranking. Nunca derruba a
+    leitura: em falha, segue com o snapshot que já existe. O TTL evita refazer
+    a mesma sprint a cada pessoa do ranking."""
+    import time
+
+    agora = time.monotonic()
+    for sprint_id in set(sprint_ids):
+        if agora - _ultimo_refresh_entrega.get(sprint_id, -1e9) < _TTL_REFRESH_ENTREGA_S:
+            continue
+        _ultimo_refresh_entrega[sprint_id] = agora
+        try:
+            atualizar_entrega_snapshot(client, sprint_id)
+        except Exception:
+            log.warning("Falha ao atualizar a Entrega da sprint %s", sprint_id, exc_info=True)
