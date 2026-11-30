@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from models.schemas import PerformanceResponse
 from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa, require_role
-from services.performance import listar_pessoas_ativas_por_projeto, calcular_ranking_pessoa
+from services.performance import JANELAS, listar_pessoas_ativas_por_projeto, calcular_ranking_pessoa
+from services.performance_tasks import listar_tasks_da_janela
 from services.supabase_client import get_client
 
 router = APIRouter(tags=["performance"])
@@ -44,3 +45,23 @@ def performance(escopo: str = Query("citi", pattern="^(citi|pta)$"), pessoa: dic
 
     projetos_resultado.sort(key=lambda p: p["projeto_nome"])
     return {"projetos": projetos_resultado}
+
+
+@router.get("/performance/{projeto_id}/tasks", dependencies=[Depends(require_role("lider"))])
+def performance_tasks(
+    projeto_id: str,
+    operacional_ids: str = Query(..., min_length=1),
+    janela: str = Query("sprint", pattern="^(sprint|quinzenal|mensal)$"),
+):
+    """Cada task que deu ou tirou ponto da pessoa na janela, por sprint. Os
+    operacional_ids vêm do item do ranking e precisam ser do projeto."""
+    client = get_client()
+    ids = [i for i in operacional_ids.split(",") if i]
+    do_projeto = {
+        r["id"]
+        for r in client.table("operacionais").select("id, project_id").in_("id", ids).execute().data or []
+        if r.get("project_id") == projeto_id
+    }
+    if not ids or set(ids) - do_projeto:
+        raise HTTPException(status_code=403, detail="Operacional não pertence a este projeto.")
+    return {"sprints": listar_tasks_da_janela(client, ids, JANELAS[janela])}
