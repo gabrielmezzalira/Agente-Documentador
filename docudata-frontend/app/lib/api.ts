@@ -2490,6 +2490,54 @@ export interface PerformanceOperacional {
   autonomia?: number | null;
   janela_parcial: boolean;
   arquetipo_usado: string;
+  explicacao?: PerformanceExplicacao | null;
+  operacional_ids?: string[];
+}
+
+export type DimensaoPerformance = "entrega" | "gerente" | "qualidade" | "autonomia";
+
+/** A conta que gerou a nota (services/performance.py::_explicar). */
+export interface PerformanceExplicacao {
+  dimensoes: {
+    key: DimensaoPerformance;
+    valor: number | null;
+    peso: number;
+    peso_efetivo: number;
+    contribuicao: number | null;
+    detalhe: Record<string, unknown>;
+  }[];
+  base: number | null;
+  bonus: { pontos_extra: number; pontos_inovacao: number; fator_inovacao: number; bruto: number; teto: number; aplicado: number };
+  score_final: number | null;
+  limitado_a_100: boolean;
+  sprints: number;
+}
+
+export type TipoEventoPontos =
+  | "entrega_concluida" | "travamento_penalidade" | "devolucao_penalidade"
+  | "bonus_extra" | "bonus_inovacao" | "reabertura";
+
+export interface PerformanceSprintTasks {
+  sprint_id: string;
+  numero: number | null;
+  concluidos: number;
+  alocados: number;
+  penalizados: number;
+  itens: { task_id: string | null; titulo: string | null; tipo: TipoEventoPontos; pontos: number; descricao: string | null }[];
+  pendentes: { task_id: string; titulo: string | null; pontos: number }[];
+  ajuste_concluidos: number;
+}
+
+export async function getPerformanceTasks(
+  projetoId: string, operacionalIds: string[], janela: "sprint" | "quinzenal" | "mensal",
+): Promise<PerformanceSprintTasks[]> {
+  const qs = new URLSearchParams({ operacional_ids: operacionalIds.join(","), janela });
+  const res = await apiFetch(`${API}/performance/${projetoId}/tasks?${qs}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? "Erro ao buscar as tasks da nota");
+  }
+  return (await res.json()).sprints;
 }
 
 export interface PerformanceProjeto {

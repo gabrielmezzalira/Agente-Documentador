@@ -151,6 +151,8 @@ textarea::placeholder {
 
 /* o anel de foco das abas fica por dentro: a faixa rola e cortaria as laterais */
 [role="tab"]:focus-visible { outline-offset: -3px; border-radius: 8px; }
+.ds-perf-toggle:hover { background: rgb(var(--ds-fg-rgb) / 0.025) !important; }
+.ds-perf-toggle:focus-visible { outline-offset: -3px; }
 
 /* Estados de hover/disabled que estilos inline não alcançam */
 .ds-btn { transition: background 0.15s, border-color 0.15s, color 0.15s; cursor: pointer; }

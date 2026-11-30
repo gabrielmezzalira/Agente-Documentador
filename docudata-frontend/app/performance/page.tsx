@@ -1,7 +1,8 @@
 "use client";
 import { PessoaComFoto } from "../components/Avatar";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { ExplicacaoNota } from "../components/performance/ExplicacaoNota";
 import { useAuth } from "../components/AuthGuard";
 import { Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
@@ -47,11 +48,24 @@ function Dimensao({ label, valor }: { label: string; valor: number | null | unde
   );
 }
 
-function PessoaCard({ op, posicao }: { op: PerformanceOperacional; posicao: number }) {
+function PessoaCard({ op, posicao, projetoId, janela }: { op: PerformanceOperacional; posicao: number; projetoId: string; janela: Janela }) {
   const primeiro = posicao === 1;
+  const [aberto, setAberto] = useState(false);
+  const detalheId = useId();
   return (
     <Card style={primeiro ? { borderColor: ds.greenLine } : undefined}>
-      <div className="ds-perf-row" style={{ display: "grid", gridTemplateColumns: "52px 250px minmax(0,1fr) 120px", gap: 24, alignItems: "center", padding: "22px 28px" }}>
+      <button
+        type="button"
+        className="ds-perf-row ds-perf-toggle"
+        aria-expanded={aberto}
+        aria-controls={detalheId}
+        aria-label={`${op.nome}, nota ${fmt(op.score_final)}. ${aberto ? "Esconder" : "Ver"} como a nota foi calculada`}
+        onClick={() => setAberto((v) => !v)}
+        style={{
+          display: "grid", gridTemplateColumns: "52px 250px minmax(0,1fr) 120px", gap: 24, alignItems: "center", padding: "22px 28px",
+          width: "100%", background: "none", border: 0, color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer", borderRadius: "inherit",
+        }}
+      >
         <span style={{ fontFamily: ds.fontMono, fontSize: 22, fontWeight: 600, color: primeiro ? ds.green : ds.dim }}>{String(posicao).padStart(2, "0")}</span>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
           <PessoaComFoto nome={op.nome} size={36}><span style={{ fontSize: 17, fontWeight: 600, color: ds.white }}>{op.nome}</span></PessoaComFoto>
@@ -61,16 +75,30 @@ function PessoaCard({ op, posicao }: { op: PerformanceOperacional; posicao: numb
         <div className="ds-perf-dims" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 20 }}>
           {DIMENSOES.map((d) => <Dimensao key={d.key} label={d.label} valor={op[d.key]} />)}
         </div>
-        <span
-          aria-label={`Nota final ${fmt(op.score_final)}`}
-          style={{
-            textAlign: "right", fontSize: 36, fontWeight: 700, letterSpacing: "-0.03em",
-            color: primeiro ? ds.green : ds.white,
-          }}
-        >
-          {fmt(op.score_final)}
+        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+          <span
+            aria-hidden="true"
+            style={{
+              textAlign: "right", fontSize: 36, fontWeight: 700, letterSpacing: "-0.03em",
+              color: primeiro ? ds.green : ds.white,
+            }}
+          >
+            {fmt(op.score_final)}
+          </span>
+          <span aria-hidden="true" style={{ fontSize: 12.5, color: ds.muted, whiteSpace: "nowrap" }}>
+            {aberto ? "Esconder conta ▴" : "Ver conta ▾"}
+          </span>
         </span>
-      </div>
+      </button>
+      {aberto && (
+        <ExplicacaoNota
+          id={detalheId}
+          explicacao={op.explicacao}
+          projetoId={projetoId}
+          operacionalIds={op.operacional_ids ?? []}
+          janela={janela}
+        />
+      )}
     </Card>
   );
 }
@@ -133,7 +161,7 @@ export default function PerformancePage() {
             </div>
             {lista.length === 0
               ? <EmptyState>Nenhum operacional com dado suficiente nesta janela.</EmptyState>
-              : lista.map((op, i) => <PessoaCard key={op.email} op={op} posicao={i + 1} />)}
+              : lista.map((op, i) => <PessoaCard key={op.email} op={op} posicao={i + 1} projetoId={projeto.projeto_id} janela={janela} />)}
           </section>
         );
       })}
