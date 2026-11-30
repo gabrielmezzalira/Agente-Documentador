@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa
-from services.status_funcionalidade import funcionalidade_tem_tasks
+from services.aprovacao_funcionalidade import revogar_se_aprovada
+from services.status_funcionalidade import funcionalidade_tem_tasks, sincronizar_status
 from services.supabase_client import get_client
 
 _LOG = logging.getLogger("docudata.sprint_funcionalidades")
@@ -110,7 +111,9 @@ def get_sprint_funcionalidades(sprint_id: str, pessoa: dict = Depends(get_curren
 def update_sprint_funcionalidade(sf_id: str, data: SprintFuncionalidadeUpdate, pessoa: dict = Depends(get_current_pessoa)):
     """Atualiza status ou tasks de uma sprint_funcionalidade.
 
-    Se status = concluida, propaga para funcionalidades.status.
+    Se status = concluida, propaga para funcionalidades.status (o gerente pode
+    concluir à mão mesmo com task aberta). Voltar para em_andamento desfaz isso:
+    com tasks, o status volta a vir delas; sem tasks, vira em_andamento.
     """
     client = get_client()
     exigir_acesso_por(client, pessoa, "sprint_funcionalidade", sf_id)
@@ -119,9 +122,6 @@ def update_sprint_funcionalidade(sf_id: str, data: SprintFuncionalidadeUpdate, p
     if data.status is not None:
         if data.status not in ("em_andamento", "concluida"):
             raise HTTPException(status_code=422, detail="Status inválido. Use: em_andamento | concluida")
-        atual = client.table("sprint_funcionalidades").select("funcionalidade_id").eq("id", sf_id).execute().data or []
-        if atual and atual[0].get("funcionalidade_id") and funcionalidade_tem_tasks(client, atual[0]["funcionalidade_id"]):
-            raise HTTPException(status_code=409, detail="O status vem das tasks desta funcionalidade.")
         updates["status"] = data.status
     if data.tasks is not None:
         updates["tasks"] = data.tasks
@@ -142,6 +142,16 @@ def update_sprint_funcionalidade(sf_id: str, data: SprintFuncionalidadeUpdate, p
                 client.table("funcionalidades").update({"status": "concluida"}).eq("id", func_id).execute()
             except Exception as exc:
                 _LOG.warning("conclusao_funcionalidade_falhou func_id=%s exc=%s", func_id, type(exc).__name__)
+    elif data.status == "em_andamento":
+        func_id = sf.get("funcionalidade_id")
+        if func_id:
+            try:
+                if funcionalidade_tem_tasks(client, func_id):
+                    sincronizar_status(client, func_id)
+                elif client.table("funcionalidades").update({"status": "em_andamento"}).eq("id", func_id).eq("status", "concluida").execute().data:
+                    revogar_se_aprovada(client, func_id, "revogada: status alterado")
+            except Exception as exc:
+                _LOG.warning("reabertura_funcionalidade_falhou func_id=%s exc=%s", func_id, type(exc).__name__)
 
     return sf
 

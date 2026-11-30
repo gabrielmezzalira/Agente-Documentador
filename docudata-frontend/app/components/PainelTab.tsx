@@ -114,22 +114,46 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   async function handleDrop(targetStatus: "nao_iniciada" | "em_andamento" | "concluida") {
     if (!dragFuncId) { setDragFuncId(null); return; }
     const contagem = taskCountsByFuncId.get(dragFuncId);
-    if (contagem && contagem.total > 0) {
-      // Com tasks, a coluna vem delas: muda quando as tasks mudam no Kanban de tasks.
-      if (statusPelasTasks(contagem) !== targetStatus) {
-        setAvisoKanban("Esta funcionalidade tem tasks, então a coluna dela acompanha as tasks. Mova as tasks no Kanban de tasks.");
-      }
+    const sf = sfByFuncId.get(dragFuncId);
+    if (contagem && contagem.total > 0 && !sf) {
+      // Sem vínculo com a sprint não há onde guardar a conclusão à mão.
+      setAvisoKanban("Esta funcionalidade tem tasks, então a coluna dela acompanha as tasks. Mova as tasks no Kanban de tasks.");
       setDragFuncId(null);
       return;
     }
+    if (contagem && contagem.total > 0 && targetStatus !== "concluida") {
+      // Com tasks, só "Concluído" é manual; tirar de lá devolve a coluna às tasks.
+      const pelasTasks = statusPelasTasks(contagem);
+      if (sf?.status !== "concluida" || pelasTasks !== targetStatus) {
+        const ondeVai = pelasTasks === "concluida" ? "Concluído" : pelasTasks === "nao_iniciada" ? "Planejado" : "Em andamento";
+        setAvisoKanban(
+          sf?.status === "concluida"
+            ? `Fora de Concluído, a coluna acompanha as tasks: ela iria para ${ondeVai}. Arraste para lá ou mova as tasks no Kanban de tasks.`
+            : "Esta funcionalidade tem tasks, então a coluna dela acompanha as tasks. Mova as tasks no Kanban de tasks, ou arraste para Concluído para concluir à mão."
+        );
+        setDragFuncId(null);
+        return;
+      }
+    }
     setAvisoKanban(null);
-    const sf = sfByFuncId.get(dragFuncId);
+    if (targetStatus === "concluida") {
+      const abertas = contagem ? contagem.total - contagem.concluidas : 0;
+      if (abertas > 0 && !confirm(
+        `Esta funcionalidade ainda tem ${abertas} task${abertas === 1 ? "" : "s"} aberta${abertas === 1 ? "" : "s"}. ` +
+        `Marcar como concluída mesmo assim?`
+      )) {
+        setDragFuncId(null);
+        return;
+      }
+    }
     setKanbanSaving(true);
     try {
       if (sf) {
         // Fluxo novo: existe registro em sprint_funcionalidades — status só aceita em_andamento/concluida
-        if (targetStatus !== "nao_iniciada" && sf.status !== targetStatus && selectedSprintObj) {
-          await updateSprintFuncionalidade(sf.id, { status: targetStatus });
+        // Planejado não existe em sprint_funcionalidades: tirar de Concluído grava em_andamento e a coluna volta às tasks.
+        const destino = targetStatus === "nao_iniciada" && sf.status === "concluida" ? "em_andamento" : targetStatus;
+        if (destino !== "nao_iniciada" && sf.status !== destino && selectedSprintObj) {
+          await updateSprintFuncionalidade(sf.id, { status: destino });
           setSprintFuncs(await getSprintFuncionalidades(selectedSprintObj.id));
         }
       } else {
@@ -169,10 +193,11 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   let emAndamento: FuncionalidadeResponse[];
   let concluido: FuncionalidadeResponse[];
 
-  // Com tasks, a coluna vem delas (como o status da funcionalidade no resto do sistema); sem tasks, vale o status manual.
+  // Concluído à mão vale sempre; fora disso, com tasks a coluna vem delas; sem tasks, vale o status manual.
   const coluna = (funcId: string, manual: string) => {
     const contagem = taskCountsByFuncId.get(funcId);
-    return contagem && contagem.total > 0 ? statusPelasTasks(contagem) : manual;
+    if (manual === "concluida" || !contagem || contagem.total === 0) return manual;
+    return statusPelasTasks(contagem);
   };
 
   if (sprintFuncs.length > 0) {
@@ -200,7 +225,7 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
     { title: "WIP e Throughput de funcionalidades", body: "WIP (Work in Progress) = funcionalidades em andamento agora. Throughput = quantas foram concluídas por semana. Cycle-time = tempo médio de uma funcionalidade do início ao fim. Métricas calculadas a partir do histórico de status das funcionalidades." },
     { title: "Eficiência de fluxo", body: "% do tempo total que as funcionalidades passaram em fase ativa (Em andamento) vs. em espera. Baixa eficiência indica que as funcionalidades ficam muito tempo paradas entre etapas." },
     { title: "Tempo por fase", body: "Mostra quanto tempo (média e p85) as funcionalidades passaram em cada status. Útil para identificar qual fase é o gargalo do projeto." },
-    { title: "Kanban de Sprint", body: "Visualize as funcionalidades planejadas para cada sprint e mova entre Planejado / Em andamento / Concluído. Funcionalidade com tasks muda de coluna sozinha, acompanhando as tasks. Use o seletor de sprint no canto superior direito. Adicione funcionalidades existentes à sprint com '+ Adicionar funcionalidade'." },
+    { title: "Kanban de Sprint", body: "Visualize as funcionalidades planejadas para cada sprint e mova entre Planejado / Em andamento / Concluído. Funcionalidade com tasks muda de coluna sozinha, acompanhando as tasks; dá para arrastar para Concluído à mão e, tirando de lá, ela volta a acompanhar as tasks. Use o seletor de sprint no canto superior direito. Adicione funcionalidades existentes à sprint com '+ Adicionar funcionalidade'." },
   ];
 
   return (

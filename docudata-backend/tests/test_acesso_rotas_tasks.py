@@ -199,7 +199,11 @@ def test_sprint_funcionalidade_patch_confere_acesso_antes_da_validacao(api):
     assert api.patch("/sprint-funcionalidades/sf-out", json={}).status_code == 403
 
 
-def test_sprint_funcionalidade_com_tasks_nao_muda_status_na_mao(api):
+
+def test_sprint_funcionalidade_conclui_na_mao_e_volta_pelas_tasks(api):
     api.fake.t["tasks"].append({"id": "t-f", "project_id": PID, "funcionalidade_id": "f-in", "coluna_kanban": "em_andamento", "extra": False})
-    assert api.patch("/sprint-funcionalidades/sf-in", json={"status": "concluida"}).status_code == 409
-    assert next(f for f in api.fake.t["funcionalidades"] if f["id"] == "f-in")["status"] == "nao_iniciada"
+    func = lambda: next(f for f in api.fake.t["funcionalidades"] if f["id"] == "f-in")
+    assert api.patch("/sprint-funcionalidades/sf-in", json={"status": "concluida"}).status_code == 200
+    assert func()["status"] == "concluida"
+    assert api.patch("/sprint-funcionalidades/sf-in", json={"status": "em_andamento"}).status_code == 200
+    assert func()["status"] == "em_andamento"
