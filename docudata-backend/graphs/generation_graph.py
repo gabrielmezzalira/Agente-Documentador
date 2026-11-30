@@ -20,10 +20,14 @@ class GenerationState(TypedDict):
     observacoes: Optional[str]
     api_key: str
     data_atual: str
+    # Timestamp ISO para gravar em generated_docs.created_at (ex.: Daily de um dia
+    # anterior). Ausente/None = agora.
+    data_referencia: Optional[str]
     ingestions: list
     contexto: str
     documento: str
     erro_contexto: Optional[str]
+    doc_id: Optional[str]
 
 
 def _make_llm(api_key: str):
@@ -374,7 +378,7 @@ Siga EXATAMENTE esta estrutura em markdown:
 
 # Daily — Sprint {sprint_numero}
 **Projeto:** {projeto_nome}
-**Data:** [Data informada nos insumos]
+**Data:** {data_atual}
 
 ## O que foi feito desde a última Daily
 
@@ -1062,19 +1066,18 @@ async def gerar_documento(state: GenerationState) -> dict:
 
 async def salvar_documento(state: GenerationState) -> dict:
     client = get_client()
-    response = (
-        client.table("generated_docs")
-        .insert({
-            "project_id": state["projeto_id"],
-            "doc_type": state["tipo_doc"],
-            "sprint_number": state.get("sprint_numero"),
-            "content": state["documento"],
-        })
-        .execute()
-    )
+    row = {
+        "project_id": state["projeto_id"],
+        "doc_type": state["tipo_doc"],
+        "sprint_number": state.get("sprint_numero"),
+        "content": state["documento"],
+    }
+    if state.get("data_referencia"):
+        row["created_at"] = state["data_referencia"]
+    response = client.table("generated_docs").insert(row).execute()
     if not response.data:
         raise RuntimeError("Failed to save generated document")
-    return {}
+    return {"doc_id": response.data[0].get("id")}
 
 
 _builder = StateGraph(GenerationState)

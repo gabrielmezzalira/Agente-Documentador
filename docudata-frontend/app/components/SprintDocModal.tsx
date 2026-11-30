@@ -92,7 +92,8 @@ export default function SprintDocModal({
   const [semCarryOver, setSemCarryOver] = useState(false);
 
   // Daily state
-  const today = new Date().toISOString().slice(0, 10);
+  // Data local (toISOString é UTC e vira o dia seguinte depois das 21h em Recife).
+  const today = new Date().toLocaleDateString("en-CA");
   const [data, setData] = useState(today);
   const [feito, setFeito] = useState("");
   const [proximo, setProximo] = useState("");
@@ -658,10 +659,13 @@ export default function SprintDocModal({
             {tipo === "daily" && (
               <>
                 <label style={labelStyle}>
-                  Data
+                  Data da daily
                   <AiBadge field="data" />
                 </label>
-                <input type="date" style={inputStyle} value={data} onChange={(e) => setData(e.target.value)} />
+                <input type="date" style={inputStyle} value={data} max={today} onChange={(e) => setData(e.target.value)} />
+                <p style={{ margin: "4px 0 0", fontSize: 12, color: ds.text2 }}>
+                  Registrando uma daily de outro dia? Troque a data — o registro e o documento ficam com o dia escolhido.
+                </p>
 
                 <label style={labelStyle}>
                   O que foi feito desde a última Daily?

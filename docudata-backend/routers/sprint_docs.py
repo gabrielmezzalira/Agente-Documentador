@@ -12,7 +12,7 @@ seria desperdício e fonte de alucinação). Se houver PDF anexo, ele passa pelo
 """
 import logging
 import json
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, File, UploadFile, HTTPException, Request, Response
@@ -170,8 +170,13 @@ async def _run_generation(
     sprint_numero: int,
     ingestion_id: Optional[str],
     api_key: str,
+    data_referencia: Optional[date] = None,
 ) -> dict:
-    """Dispara o generation_graph e devolve o registro de generated_docs salvo."""
+    """Dispara o generation_graph e devolve o registro de generated_docs salvo.
+
+    `data_referencia` (ex.: Daily de um dia anterior) vira a data do documento e o
+    `created_at` gravado em generated_docs.
+    """
     state: GenerationState = {
         "projeto_id": project["id"],
         "projeto_nome": project["name"],
@@ -181,7 +186,8 @@ async def _run_generation(
         "ingestion_id": ingestion_id,
         "observacoes": None,
         "api_key": api_key,
-        "data_atual": datetime.now().strftime("%d/%m/%Y"),
+        "data_atual": (data_referencia or datetime.now()).strftime("%d/%m/%Y"),
+        "data_referencia": _timestamp_referencia(data_referencia),
         "ingestions": [],
         "contexto": "",
         "documento": "",
@@ -192,6 +198,11 @@ async def _run_generation(
         raise HTTPException(status_code=422, detail=result["erro_contexto"])
 
     client = get_client()
+    if result.get("doc_id"):
+        # Busca pelo id: com created_at retroativo, o "mais recente" pode não ser este doc.
+        by_id = client.table("generated_docs").select("*").eq("id", result["doc_id"]).execute()
+        if by_id.data:
+            return by_id.data[0]
     doc_resp = (
         client.table("generated_docs")
         .select("*")
@@ -206,26 +217,38 @@ async def _run_generation(
     return doc_resp.data[0]
 
 
+_FUSO_CITI = timezone(timedelta(hours=-3))  # Recife, sem horário de verão
+
+
+def _timestamp_referencia(dia: Optional[date]) -> Optional[str]:
+    """created_at de um registro retroativo: meio-dia (horário de Recife) do dia
+    informado. None ou hoje → None, e o banco usa now()."""
+    if dia is None or dia == datetime.now(_FUSO_CITI).date():
+        return None
+    return datetime(dia.year, dia.month, dia.day, 12, tzinfo=_FUSO_CITI).isoformat()
+
+
 def _insert_ingestion(
     project_id: str,
     sprint_numero: int,
     file_name: str,
     tipo_documentacao: str,
     extracted_content: dict,
+    data_referencia: Optional[date] = None,
 ) -> dict:
     client = get_client()
-    response = (
-        client.table("ingestions")
-        .insert({
-            "project_id": project_id,
-            "sprint_number": sprint_numero,
-            "file_name": file_name,
-            "file_type": "texto",
-            "tipo_documentacao": tipo_documentacao,
-            "extracted_content": extracted_content,
-        })
-        .execute()
-    )
+    row = {
+        "project_id": project_id,
+        "sprint_number": sprint_numero,
+        "file_name": file_name,
+        "file_type": "texto",
+        "tipo_documentacao": tipo_documentacao,
+        "extracted_content": extracted_content,
+    }
+    created_at = _timestamp_referencia(data_referencia)
+    if created_at:
+        row["created_at"] = created_at
+    response = client.table("ingestions").insert(row).execute()
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to insert ingestion")
     return response.data[0]
@@ -394,7 +417,17 @@ async def submit_daily(
     force: bool = Form(False),
     pessoa: dict = Depends(get_current_pessoa),
 ):
-    """Submete uma Daily. Cria ingestion + dispara geração do doc."""
+    """Submete uma Daily. Cria ingestion + dispara geração do doc.
+
+    `data` é o dia em que a daily aconteceu — pode ser anterior a hoje; a ingestão
+    e o doc gerado ficam datados nesse dia.
+    """
+    try:
+        data_daily = date.fromisoformat(data)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Data da daily inválida (use AAAA-MM-DD)")
+    if data_daily > datetime.now(_FUSO_CITI).date():
+        raise HTTPException(status_code=400, detail="A data da daily não pode ser no futuro")
     project = _project_or_404(projeto_id, pessoa)
     api_key = get_gemini_api_key()
     ensure_sprint_row(get_client(), projeto_id, sprint_numero)
@@ -435,6 +468,7 @@ async def submit_daily(
         file_name=f"daily-{data}",
         tipo_documentacao="daily",
         extracted_content=base_content,
+        data_referencia=data_daily,
     )
 
     doc = await _run_generation(
@@ -443,6 +477,7 @@ async def submit_daily(
         sprint_numero=sprint_numero,
         ingestion_id=ingestion["id"],
         api_key=api_key,
+        data_referencia=data_daily,
     )
 
     return SprintDocResponse(
