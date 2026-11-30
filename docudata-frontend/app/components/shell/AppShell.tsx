@@ -7,8 +7,10 @@ import ChooserHeader from "./ChooserHeader";
 import Palette from "./Palette";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
-import { subareaFromPath } from "./navItems";
+import { SUBAREAS, subareaFromPath, type SubareaSlug } from "./navItems";
 import styles from "./shell.module.css";
+
+const CHAVE_SUBAREA = "docudata:subarea";
 
 /**
  * Casca das telas autenticadas: menu lateral + barra superior + conteúdo.
@@ -16,9 +18,25 @@ import styles from "./shell.module.css";
  */
 export default function AppShell({ pessoa, children }: { pessoa: MeResponse; children: ReactNode }) {
   const pathname = usePathname();
-  const subarea = subareaFromPath(pathname) ?? "dados";
+  const daUrl = subareaFromPath(pathname);
+  // Telas sem subárea na URL (Performance, Avaliações…) mantêm a última subárea usada, em vez de cair em Dados.
+  const [ultima, setUltima] = useState<SubareaSlug>("dados");
+  const subarea = daUrl ?? ultima;
   const isChooser = pathname === "/";
   const [buscando, setBuscando] = useState(false);
+
+  useEffect(() => {
+    if (daUrl) {
+      setUltima(daUrl);
+      try { localStorage.setItem(CHAVE_SUBAREA, daUrl); } catch { /* navegação privada: vale só nesta sessão */ }
+      return;
+    }
+    try {
+      const salva = localStorage.getItem(CHAVE_SUBAREA);
+      const valida = SUBAREAS.find((s) => s.slug === salva)?.slug;
+      if (valida) setUltima(valida);
+    } catch { /* sem storage: fica a da sessão */ }
+  }, [daUrl]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {

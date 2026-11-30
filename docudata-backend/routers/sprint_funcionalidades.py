@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa
+from services.status_funcionalidade import funcionalidade_tem_tasks
 from services.supabase_client import get_client
 
 _LOG = logging.getLogger("docudata.sprint_funcionalidades")
@@ -118,6 +119,9 @@ def update_sprint_funcionalidade(sf_id: str, data: SprintFuncionalidadeUpdate, p
     if data.status is not None:
         if data.status not in ("em_andamento", "concluida"):
             raise HTTPException(status_code=422, detail="Status inválido. Use: em_andamento | concluida")
+        atual = client.table("sprint_funcionalidades").select("funcionalidade_id").eq("id", sf_id).execute().data or []
+        if atual and atual[0].get("funcionalidade_id") and funcionalidade_tem_tasks(client, atual[0]["funcionalidade_id"]):
+            raise HTTPException(status_code=409, detail="O status vem das tasks desta funcionalidade.")
         updates["status"] = data.status
     if data.tasks is not None:
         updates["tasks"] = data.tasks
