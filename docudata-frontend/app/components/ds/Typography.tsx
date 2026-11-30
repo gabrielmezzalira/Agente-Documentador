@@ -9,7 +9,7 @@ export function SectionLabel({ children, style }: { children: ReactNode; style?:
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <span aria-hidden="true" style={{ width: 18, height: 2, borderRadius: 2, background: ds.greenFill, boxShadow: "0 0 10px rgb(var(--ds-accent-rgb) / 0.7)" }} />
+      <span aria-hidden="true" style={{ width: 18, height: 2, borderRadius: 2, background: ds.greenFill }} />
       <span style={{ fontSize: 13, fontWeight: 500, color: ds.green }}>{children}</span>
     </div>
   );

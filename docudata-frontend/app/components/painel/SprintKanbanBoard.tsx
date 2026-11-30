@@ -95,7 +95,7 @@ export default function SprintKanbanBoard(p: Props) {
                   style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 4px 6px" }}>
-                    <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.color, boxShadow: `0 0 8px ${col.color}`, flexShrink: 0 }} />
+                    <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.color, flexShrink: 0 }} />
                     <span style={{ fontFamily: ds.fontMono, fontSize: 11.5, letterSpacing: "0.14em", textTransform: "uppercase", color: col.color, fontWeight: 600 }}>{col.label}</span>
                     <span style={{ fontFamily: ds.fontMono, fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.06)", color: ds.text2 }}>{itens.length}</span>
                   </div>

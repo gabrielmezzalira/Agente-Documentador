@@ -146,8 +146,8 @@ export default function TutorialBanner({ heading, steps }: Props) {
                 onClick={() => setCurrent((c) => Math.max(0, c - 1))}
                 disabled={current === 0}
                 style={{
-                  background: "rgb(var(--ds-accent-rgb) / 0.055)", color: "var(--ds-text-2)",
-                  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 10,
+                  background: "var(--ds-inner)", color: "var(--ds-text-2)",
+                  border: "1px solid var(--ds-inner-border)", borderRadius: 10,
                   padding: "9px 18px", fontSize: 13, fontWeight: 600,
                   cursor: current === 0 ? "default" : "pointer",
                   opacity: current === 0 ? 0.4 : 1,

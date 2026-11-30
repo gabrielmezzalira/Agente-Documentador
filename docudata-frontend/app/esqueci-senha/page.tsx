@@ -60,7 +60,7 @@ export default function EsqueciSenhaPage() {
 
 const cardStyle: React.CSSProperties = {
   background: "linear-gradient(180deg, var(--ds-card-top) 0%, var(--ds-card-bottom) 100%)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 16,
   boxShadow: "inset 0 1px 0 rgb(var(--ds-accent-rgb) / 0.12), 0 12px 32px rgba(0,0,0,0.45)",
   padding: "28px 26px",
@@ -81,8 +81,8 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   height: 42,
   padding: "0 14px",
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
+  background: "var(--ds-inner)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 10,
   fontSize: 14,
   outline: "none",
@@ -98,7 +98,6 @@ const btnPrimary: React.CSSProperties = {
   padding: "11px 18px",
   fontSize: 14,
   fontWeight: 600,
-  boxShadow: "0 0 24px rgb(var(--ds-accent-rgb) / 0.25)",
   fontFamily: "inherit",
   cursor: "pointer",
   marginTop: 4,

@@ -69,8 +69,8 @@ const COLUNAS: { id: Coluna; label: string; color: string; bg: string }[] = [
 const CONCLUIDAS_VISIVEIS = 4;
 
 const card: React.CSSProperties = {
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
+  background: "var(--ds-inner)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 12,
   padding: 16,
   cursor: "pointer",
@@ -96,11 +96,11 @@ const chip: React.CSSProperties = {
 
 const inputSt: React.CSSProperties = {
   padding: "10px 14px",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 10,
   fontSize: 14,
   color: "var(--ds-text)",
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   width: "100%",
   boxSizing: "border-box",
   fontFamily: "inherit",
@@ -656,7 +656,7 @@ function TaskModal({
           {modoTrabalho === "PULL" ? (
             <div>
               <label style={labelSt}>Operacional</label>
-              <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "4px 0 0", padding: "8px 10px", background: "rgb(var(--ds-accent-rgb) / 0.055)", borderRadius: 8 }}>
+              <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "4px 0 0", padding: "8px 10px", background: "var(--ds-inner)", borderRadius: 8 }}>
                 {mode === "create" || !task?.operacional_id
                   ? "Atribuição via fila de puxar — não é definida manualmente em modo Pull."
                   : `Responsável atual: ${operacionais.find((o) => o.id === task.operacional_id)?.nome ?? "—"} (somente leitura em modo Pull).`}
@@ -686,7 +686,7 @@ function TaskModal({
 
           </div>
 
-          <div style={{ background: extra ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-accent-rgb) / 0.055)", border: `1px solid ${extra ? "rgb(var(--ds-accent-rgb) / 0.35)" : "rgb(var(--ds-accent-rgb) / 0.2)"}`, borderRadius: 8, padding: "10px 12px" }}>
+          <div style={{ background: extra ? "rgb(var(--ds-accent-rgb) / 0.12)" : "var(--ds-inner)", border: `1px solid ${extra ? "rgb(var(--ds-accent-rgb) / 0.35)" : "var(--ds-inner-border)"}`, borderRadius: 8, padding: "10px 12px" }}>
             <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
               <input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} />
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ds-text-2)" }}>Task extra</span>
@@ -697,7 +697,7 @@ function TaskModal({
             </p>
           </div>
 
-          <div style={{ background: requerAprovacao ? "rgb(var(--ds-violet-rgb) / 0.10)" : "rgb(var(--ds-accent-rgb) / 0.055)", border: `1px solid ${requerAprovacao ? "rgb(var(--ds-violet-rgb) / 0.30)" : "rgb(var(--ds-accent-rgb) / 0.2)"}`, borderRadius: 8, padding: "10px 12px" }}>
+          <div style={{ background: requerAprovacao ? "rgb(var(--ds-violet-rgb) / 0.10)" : "var(--ds-inner)", border: `1px solid ${requerAprovacao ? "rgb(var(--ds-violet-rgb) / 0.30)" : "var(--ds-inner-border)"}`, borderRadius: 8, padding: "10px 12px" }}>
             <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
               <input type="checkbox" checked={requerAprovacao} onChange={(e) => setRequerAprovacao(e.target.checked)} />
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ds-text-2)" }}>Requer aprovação do gerente</span>
@@ -1902,7 +1902,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 2px 6px" }}>
-                  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.color, boxShadow: `0 0 8px ${col.color}`, flexShrink: 0 }} />
+                  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.color, flexShrink: 0 }} />
                   <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: col.color, fontWeight: 600 }}>
                     {col.label}
                   </span>

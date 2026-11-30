@@ -92,7 +92,7 @@ const aiBadge: CSSProperties = {
 
 const inp: CSSProperties = {
   width: "100%",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 8,
   padding: "8px 10px",
   fontSize: 13,
@@ -115,7 +115,7 @@ const tabBtnStyle = (active: boolean): CSSProperties => ({
   borderRadius: 8,
   border: "1px solid",
   cursor: "pointer",
-  background: active ? "var(--ds-green)" : "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: active ? "var(--ds-green)" : "var(--ds-inner)",
   color: active ? "var(--ds-white)" : "var(--ds-text-2)",
   borderColor: active ? "rgb(var(--ds-fg-rgb) / 0.14)" : "rgb(var(--ds-accent-rgb) / 0.2)",
 });
@@ -164,7 +164,7 @@ const cellText: CSSProperties = {
 
 const sel: CSSProperties = {
   width: "100%",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 8,
   padding: "7px 10px",
   fontSize: 13,
@@ -184,8 +184,8 @@ const tinyBtn: CSSProperties = {
 
 const mdContainer: CSSProperties = {
   marginTop: 16,
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  background: "var(--ds-inner)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 10,
   padding: "16px 20px",
   lineHeight: 1.7,
@@ -201,7 +201,7 @@ const dropZone = (dragging: boolean): CSSProperties => ({
   padding: "28px 16px",
   textAlign: "center",
   cursor: "pointer",
-  background: dragging ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: dragging ? "rgb(var(--ds-accent-rgb) / 0.12)" : "var(--ds-inner)",
   transition: "all 0.15s",
   marginTop: 8,
 });
@@ -667,7 +667,7 @@ export default function PlanningModal({
               </div>
             ) : (
               <div style={{
-                border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, marginTop: 6, marginBottom: 16,
+                border: "1px solid var(--ds-inner-border)", borderRadius: 8, marginTop: 6, marginBottom: 16,
                 maxHeight: 220, overflowY: "auto",
               }}>
                 {tasksDaSprint.map((t) => (
@@ -1060,7 +1060,7 @@ export default function PlanningModal({
         {/* ── STEP: MANUAL TEXT ── */}
         {step === "manual_text" && (
           <>
-            <div style={{ background: "rgb(var(--ds-accent-rgb) / 0.055)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, padding: "10px 14px", marginBottom: 16, fontSize: 12, color: "var(--ds-muted)" }}>
+            <div style={{ background: "var(--ds-inner)", border: "1px solid var(--ds-inner-border)", borderRadius: 8, padding: "10px 14px", marginBottom: 16, fontSize: 12, color: "var(--ds-muted)" }}>
               Escreva do jeito que preferir. Não precisa de formatação nenhuma: o texto é
               salvo como o planning desta sprint exatamente como você escrever. Se quiser
               que a IA organize e formate para você, volte e use o caminho normal.

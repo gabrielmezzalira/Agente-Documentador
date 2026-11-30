@@ -69,7 +69,7 @@ const toggleBtn = (active: boolean, color: "green" | "amber"): CSSProperties => 
   fontWeight: 700,
   border: "1px solid",
   cursor: "pointer",
-  background: active ? (color === "green" ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-amber-rgb) / 0.10)") : "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: active ? (color === "green" ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-amber-rgb) / 0.10)") : "var(--ds-inner)",
   color: active ? (color === "green" ? "var(--ds-green)" : "var(--ds-amber)") : "var(--ds-muted)",
   borderColor: active ? (color === "green" ? "rgb(var(--ds-accent-rgb) / 0.35)" : "rgb(var(--ds-amber-rgb) / 0.30)") : "rgb(var(--ds-accent-rgb) / 0.2)",
   transition: "all 0.1s",

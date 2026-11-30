@@ -13,7 +13,7 @@ export function StatusDot({ tone = "green" }: { tone?: Tone }) {
         height: 7,
         borderRadius: "50%",
         background: color,
-        boxShadow: tone === "neutral" ? "none" : `0 0 8px ${color}`,
+        boxShadow: "none",
         flexShrink: 0,
       }}
     />

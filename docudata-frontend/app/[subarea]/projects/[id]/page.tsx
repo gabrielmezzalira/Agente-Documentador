@@ -202,7 +202,7 @@ function GerentesSection({ projectId }: { projectId: string }) {
   }
 
   return (
-    <section style={{ background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
+    <section style={{ background: "var(--ds-modal-bg)", border: "1px solid var(--ds-inner-border)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
       <h2 style={{ fontSize: 14, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 14px" }}>Gerentes do projeto</h2>
 
       {erroCarga && <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0 }}>{erroCarga}</p>}
@@ -287,7 +287,7 @@ function OperacionaisSection({
 
   const inputSm: React.CSSProperties = {
     padding: "6px 10px",
-    border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+    border: "1px solid var(--ds-inner-border)",
     borderRadius: 7,
     fontSize: 13,
     color: "var(--ds-text)",
@@ -364,7 +364,7 @@ function OperacionaisSection({
   }
 
   return (
-    <section style={{ background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
+    <section style={{ background: "var(--ds-modal-bg)", border: "1px solid var(--ds-inner-border)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <h2 style={{ fontSize: 14, fontWeight: 700, color: "var(--ds-text)", margin: 0 }}>Operacionais</h2>
         {!adding && (
@@ -478,7 +478,7 @@ function OperacionaisSection({
             <button type="submit" disabled={saving} style={{ background: "var(--ds-green-fill)", color: "var(--ds-on-green)", border: "none", borderRadius: 8, padding: "7px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
               {saving ? "…" : "Salvar"}
             </button>
-            <button type="button" onClick={() => { setAdding(false); limparForm(); setErr(""); }} style={{ background: "none", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, padding: "7px 14px", fontSize: 12, cursor: "pointer", color: "var(--ds-text-2)" }}>
+            <button type="button" onClick={() => { setAdding(false); limparForm(); setErr(""); }} style={{ background: "none", border: "1px solid var(--ds-inner-border)", borderRadius: 8, padding: "7px 14px", fontSize: 12, cursor: "pointer", color: "var(--ds-text-2)" }}>
               Cancelar
             </button>
             {err && <span style={{ fontSize: 12, color: "var(--ds-red)" }}>{err}</span>}
@@ -735,7 +735,7 @@ function ModosTrabalhoSection({
           <span style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
             Modo de avaliação da Entrega
           </span>
-          <div style={{ ...inputStyle, width: 200, minHeight: 38, display: "flex", alignItems: "center", background: "rgb(var(--ds-accent-rgb) / 0.055)", color: "var(--ds-text-2)" }}>
+          <div style={{ ...inputStyle, width: 200, minHeight: 38, display: "flex", alignItems: "center", background: "var(--ds-inner)", color: "var(--ds-text-2)" }}>
             {derivarModoAvaliacaoLabel(modoTrabalho)}
           </div>
         </div>
@@ -1920,7 +1920,7 @@ export default function ProjectDashboard() {
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {githubRepositories.map((repo) => (
-                    <div key={repo.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "11px 12px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 9, flexWrap: "wrap" }}>
+                    <div key={repo.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "11px 12px", border: "1px solid var(--ds-inner-border)", borderRadius: 9, flexWrap: "wrap" }}>
                       <div style={{ minWidth: 0, flex: "1 1 240px" }}>
                         <a href={repo.html_url} target="_blank" rel="noreferrer" style={{ display: "block", color: "var(--ds-violet)", fontWeight: 700, fontSize: 13, textDecoration: "none", overflowWrap: "anywhere" }}>{repo.full_name}</a>
                         <span style={{ display: "block", marginTop: 3, color: "var(--ds-muted)", fontSize: 12 }}>{repo.default_branch ?? "branch padrão não informada"}</span>
@@ -2226,7 +2226,7 @@ export default function ProjectDashboard() {
 
 const sectionStyle: React.CSSProperties = {
   background: "linear-gradient(180deg, var(--ds-card-top) 0%, var(--ds-card-bottom) 100%)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 16,
   boxShadow: "inset 0 1px 0 rgb(var(--ds-accent-rgb) / 0.12), 0 12px 32px rgba(0,0,0,0.45)",
   padding: "24px 26px",
@@ -2253,8 +2253,8 @@ const labelStyle: React.CSSProperties = {
 };
 const inputStyle: React.CSSProperties = {
   padding: "10px 14px",
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
+  background: "var(--ds-inner)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 10,
   fontSize: 14,
   width: "100%",
@@ -2267,8 +2267,8 @@ const btnPrimary: React.CSSProperties = buttonStyle("primary");
 const btnSecondary: React.CSSProperties = buttonStyle("secondary");
 const btnDanger: React.CSSProperties = buttonStyle("danger");
 const markdownContainer: React.CSSProperties = {
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  background: "var(--ds-inner)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 10,
   padding: "20px 24px",
   lineHeight: 1.8,

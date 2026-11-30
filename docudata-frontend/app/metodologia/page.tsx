@@ -33,7 +33,7 @@ const DOC_CSS = `
 .doc strong { color: var(--ds-white); font-weight: 700; }
 .doc hr { border: none; border-top: 1px solid rgb(var(--ds-fg-rgb) / 0.08); }
 .doc code { background: rgb(var(--ds-accent-rgb) / 0.055); border-radius: 4px; padding: 1px 5px; font-size: 13px; font-family: 'Geist Mono', ui-monospace, monospace; color: var(--ds-text); }
-.doc pre { background: rgb(var(--ds-accent-rgb) / 0.055); border: 1px solid rgb(var(--ds-accent-rgb) / 0.17); border-radius: 12px; padding: 16px 18px; overflow-x: auto; line-height: 1.6; }
+.doc pre { background: rgb(var(--ds-accent-rgb) / 0.055); border: 1px solid var(--ds-inner-border); border-radius: 12px; padding: 16px 18px; overflow-x: auto; line-height: 1.6; }
 .doc pre code { background: none; padding: 0; font-size: 12.5px; }
 .doc blockquote { border-left: 3px solid var(--ds-green); background: rgb(var(--ds-accent-rgb) / 0.08); border-radius: 0 10px 10px 0; padding: 12px 18px; color: var(--ds-text-2); }
 .doc blockquote p { margin: 0; }
@@ -137,7 +137,7 @@ export default function DocumentosPage() {
                 padding: "20px 22px", borderRadius: 14, display: "flex", flexDirection: "column", gap: 8,
                 ...(ativo
                   ? { border: `1px solid ${ds.greenLine}`, background: "rgb(var(--ds-accent-rgb) / 0.07)" }
-                  : { border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", background: `linear-gradient(180deg, ${ds.cardTop} 0%, ${ds.cardBottom} 100%)` }),
+                  : { border: "1px solid var(--ds-inner-border)", background: `linear-gradient(180deg, ${ds.cardTop} 0%, ${ds.cardBottom} 100%)` }),
               }}
             >
               <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>

@@ -47,7 +47,7 @@ const labelStyle: React.CSSProperties = {
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 8,
   padding: "10px 12px",
   fontSize: 14,
@@ -68,9 +68,9 @@ const primaryBtn: React.CSSProperties = {
 };
 
 const ghostBtn: React.CSSProperties = {
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   color: "var(--ds-text-2)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   padding: "10px 18px",
   borderRadius: 8,
   fontWeight: 600,

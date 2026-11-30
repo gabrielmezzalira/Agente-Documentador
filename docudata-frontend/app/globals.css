@@ -4,22 +4,25 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --ds-bg: #030504;
-  --ds-bg-glow: rgba(62, 224, 111, 0.07);
-  --ds-bg-glow-2: rgba(62, 224, 111, 0.03);
-  --ds-sidebar: #070b09;
-  --ds-surface: #0a120d;
-  --ds-surface-2: #0e1813;
-  --ds-surface-3: #14211a;
-  --ds-card-top: #0e1913;
-  --ds-card-bottom: #0a120d;
-  --ds-modal-bg: #0d1711;
-  --ds-card-line: rgba(62, 224, 111, 0.2);
-  --ds-card-line-hi: rgba(62, 224, 111, 0.38);
-  --ds-card-shadow: inset 0 1px 0 rgba(62, 224, 111, 0.12), 0 12px 32px rgba(0, 0, 0, 0.45);
-  --ds-glow-btn: 0 0 20px rgba(62, 224, 111, 0.22);
-  --ds-glow-btn-hi: 0 0 28px rgba(62, 224, 111, 0.34);
-  --ds-border: rgba(255, 255, 255, 0.08);
-  --ds-border-strong: rgba(255, 255, 255, 0.14);
+  --ds-bg-glow: rgba(62, 224, 111, 0.06);
+  --ds-bg-glow-2: transparent;
+  --ds-sidebar: #0b0e0c;
+  --ds-surface: #111613;
+  --ds-surface-2: #161d1a;
+  --ds-surface-3: #1c2420;
+  --ds-card-top: #171e1a;
+  --ds-card-bottom: #111613;
+  --ds-modal-bg: #141a17;
+  --ds-card-line: rgba(62, 224, 111, 0.11);
+  --ds-card-line-hi: rgba(62, 224, 111, 0.3);
+  --ds-card-shadow: inset 0 1px 0 rgba(180, 230, 200, 0.07), 0 13px 33px rgba(0, 0, 0, 0.48);
+  --ds-inner: #19211c;
+  --ds-inner-border: rgba(62, 224, 111, 0.09);
+  /* Sem brilho no botão primário (padrão Oracle Agent). */
+  --ds-glow-btn: none;
+  --ds-glow-btn-hi: none;
+  --ds-border: rgba(255, 255, 255, 0.07);
+  --ds-border-strong: rgba(255, 255, 255, 0.12);
   --ds-text: #f2f5f3;
   --ds-white: #ffffff;
   --ds-text-2: #c3cbc6;
@@ -55,8 +58,8 @@
 [data-theme="light"] {
   color-scheme: light;
   --ds-bg: #f3f6f4;
-  --ds-bg-glow: rgba(62, 224, 111, 0.10);
-  --ds-bg-glow-2: rgba(62, 224, 111, 0.04);
+  --ds-bg-glow: rgba(62, 224, 111, 0.08);
+  --ds-bg-glow-2: transparent;
   --ds-sidebar: #fbfdfc;
   --ds-surface: #ffffff;
   --ds-surface-2: #f4f8f5;
@@ -64,11 +67,13 @@
   --ds-card-top: #ffffff;
   --ds-card-bottom: #f7fbf8;
   --ds-modal-bg: #ffffff;
-  --ds-card-line: rgba(42, 157, 82, 0.22);
-  --ds-card-line-hi: rgba(42, 157, 82, 0.45);
+  --ds-card-line: rgba(42, 157, 82, 0.11);
+  --ds-card-line-hi: rgba(42, 157, 82, 0.3);
   --ds-card-shadow: inset 0 1px 0 #ffffff, 0 10px 28px rgba(20, 70, 40, 0.08);
-  --ds-glow-btn: 0 0 16px rgba(62, 224, 111, 0.25);
-  --ds-glow-btn-hi: 0 0 22px rgba(62, 224, 111, 0.35);
+  --ds-inner: rgba(62, 224, 111, 0.03);
+  --ds-inner-border: rgba(42, 157, 82, 0.1);
+  --ds-glow-btn: none;
+  --ds-glow-btn-hi: none;
   --ds-border: rgba(10, 30, 18, 0.08);
   --ds-border-strong: rgba(10, 30, 18, 0.14);
   --ds-text: #141d17;
@@ -126,7 +131,7 @@ a {
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgb(var(--ds-fg-rgb) / 0.14); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: var(--ds-green-fill); }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--ds-fg-rgb) / 0.24); }
 
 select option {
   background: var(--ds-surface);
@@ -151,7 +156,7 @@ textarea::placeholder {
 .ds-btn { transition: background 0.15s, border-color 0.15s, color 0.15s; cursor: pointer; }
 .ds-btn:disabled { opacity: 0.5; pointer-events: none; }
 .ds-btn-primary { transition: filter 0.18s, box-shadow 0.18s, background 0.15s, border-color 0.15s, color 0.15s; }
-.ds-btn-primary:hover { filter: brightness(1.06); box-shadow: var(--ds-glow-btn-hi) !important; }
+.ds-btn-primary:hover { filter: brightness(1.06); }
 .ds-btn-secondary:hover { border-color: var(--ds-card-line-hi) !important; color: var(--ds-white) !important; }
 .ds-btn-ghost:hover { background: rgb(var(--ds-fg-rgb) / 0.05) !important; color: var(--ds-text) !important; }
 .ds-btn-danger:hover { background: rgb(var(--ds-red-rgb) / 0.10) !important; }

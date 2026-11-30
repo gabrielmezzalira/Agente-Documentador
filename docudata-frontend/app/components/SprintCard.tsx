@@ -69,9 +69,9 @@ const monoMeta: React.CSSProperties = { fontFamily: ds.fontMono, fontSize: 12, c
 
 const confirmPanel: React.CSSProperties = {
   padding: "16px 18px",
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   borderRadius: 12,
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
+  border: "1px solid var(--ds-inner-border)",
 };
 
 const confirmField: React.CSSProperties = {
@@ -99,9 +99,9 @@ const confirmActions: React.CSSProperties = {
 
 const detailBox: React.CSSProperties = {
   padding: 18,
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   borderRadius: 12,
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
+  border: "1px solid var(--ds-inner-border)",
 };
 
 const subTitleStyle: React.CSSProperties = {
@@ -127,7 +127,7 @@ const tagStyle: React.CSSProperties = {
 
 const docRow: React.CSSProperties = {
   background: "var(--ds-modal-bg)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 10,
   padding: "12px 14px",
   fontSize: 13,
@@ -142,8 +142,8 @@ const docHeader: React.CSSProperties = {
 
 const markdownContainer: React.CSSProperties = {
   marginTop: 12,
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  background: "var(--ds-inner)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 8,
   padding: "16px 20px",
   lineHeight: 1.7,
@@ -154,7 +154,7 @@ const markdownContainer: React.CSSProperties = {
 const tinyBtn: React.CSSProperties = {
   background: "var(--ds-modal-bg)",
   color: "var(--ds-text-2)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 7,
   padding: "5px 11px",
   fontSize: 12,
@@ -388,7 +388,7 @@ export default function SprintCard({
             <h3 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", color: ds.white }}>Sprint {sprint.numero}</h3>
             {isCurrent ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: ds.green }}>
-                <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: ds.greenFill, boxShadow: `0 0 8px ${ds.green}` }} />
+                <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: ds.greenFill }} />
                 Atual
               </span>
             ) : (
@@ -537,7 +537,7 @@ export default function SprintCard({
                         min={1}
                         value={moveDocSprint}
                         onChange={(e) => setMoveDocSprint(e.target.value)}
-                        style={{ width: 60, padding: "4px 8px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 6, fontSize: 13 }}
+                        style={{ width: 60, padding: "4px 8px", border: "1px solid var(--ds-inner-border)", borderRadius: 6, fontSize: 13 }}
                         autoFocus
                       />
                       <button
@@ -558,7 +558,7 @@ export default function SprintCard({
                         style={{
                           width: "100%",
                           minHeight: 260,
-                          border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+                          border: "1px solid var(--ds-inner-border)",
                           borderRadius: 8,
                           padding: "12px 14px",
                           fontSize: 13,
@@ -621,7 +621,7 @@ export default function SprintCard({
                       {expandedSourcesId === d.id && (
                         <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
                           {ingestions.map((ing) => (
-                            <div key={ing.id} style={{ background: "rgb(var(--ds-accent-rgb) / 0.055)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, padding: "8px 12px" }}>
+                            <div key={ing.id} style={{ background: "var(--ds-inner)", border: "1px solid var(--ds-inner-border)", borderRadius: 8, padding: "8px 12px" }}>
                               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                                 <span style={{ fontWeight: 600, fontSize: 12, color: "var(--ds-text)" }}>{ing.file_name}</span>
                                 {ing.tipo_documentacao && (
@@ -655,7 +655,7 @@ export default function SprintCard({
             return (
               <section
                 aria-label={`Commits da Sprint ${sprint.numero}`}
-                style={{ marginTop: 18, marginBottom: 18, border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 10, overflow: "hidden" }}
+                style={{ marginTop: 18, marginBottom: 18, border: "1px solid var(--ds-inner-border)", borderRadius: 10, overflow: "hidden" }}
               >
                 <button
                   type="button"
@@ -670,7 +670,7 @@ export default function SprintCard({
                     gap: 10,
                     padding: "11px 12px",
                     border: "none",
-                    background: commitsExpanded ? "rgb(var(--ds-accent-rgb) / 0.055)" : "var(--ds-modal-bg)",
+                    background: commitsExpanded ? "var(--ds-inner)" : "var(--ds-modal-bg)",
                     cursor: "pointer",
                     textAlign: "left",
                   }}
@@ -686,7 +686,7 @@ export default function SprintCard({
                   </span>
                 </button>
                 {commitsExpanded && (
-                  <div id={`commits-sprint-${sprint.id}`} style={{ padding: "0 12px 12px", background: "rgb(var(--ds-accent-rgb) / 0.055)" }}>
+                  <div id={`commits-sprint-${sprint.id}`} style={{ padding: "0 12px 12px", background: "var(--ds-inner)" }}>
                     {commitRepositories.length > 1 && (
                     <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, padding: "10px 0 8px" }}>
                       {commitRepositoryFilter !== "todos" && (
@@ -696,7 +696,7 @@ export default function SprintCard({
                         aria-label="Filtrar commits por repositório"
                         value={commitRepositoryFilter}
                         onChange={(event) => setCommitRepositoryFilter(event.target.value)}
-                        style={{ border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 7, padding: "5px 8px", color: "var(--ds-text-2)", background: "var(--ds-modal-bg)", fontSize: 11 }}
+                        style={{ border: "1px solid var(--ds-inner-border)", borderRadius: 7, padding: "5px 8px", color: "var(--ds-text-2)", background: "var(--ds-modal-bg)", fontSize: 11 }}
                       >
                         <option value="todos">Todos os repositórios</option>
                         {commitRepositories.map((nome) => <option key={nome} value={nome}>{nome}</option>)}
@@ -721,8 +721,8 @@ export default function SprintCard({
                     });
                     return (
                       <div key={ing.id} style={{
-                        padding: "10px 12px", background: "rgb(var(--ds-accent-rgb) / 0.055)",
-                        border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 7, fontSize: 12,
+                        padding: "10px 12px", background: "var(--ds-inner)",
+                        border: "1px solid var(--ds-inner-border)", borderRadius: 7, fontSize: 12,
                       }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 5 }}>
                           <span style={{ color: repository.includes("legado") ? "var(--ds-muted)" : "var(--ds-text-2)", fontWeight: 700 }}>{repository}</span>
@@ -778,7 +778,7 @@ export default function SprintCard({
                               min={1}
                               value={moveIngSprint}
                               onChange={(e) => setMoveIngSprint(e.target.value)}
-                              style={{ width: 60, padding: "4px 8px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 6, fontSize: 13 }}
+                              style={{ width: 60, padding: "4px 8px", border: "1px solid var(--ds-inner-border)", borderRadius: 6, fontSize: 13 }}
                               autoFocus
                             />
                             <button
@@ -837,7 +837,7 @@ export default function SprintCard({
                     key={ing.id}
                     style={{
                       background: "var(--ds-modal-bg)",
-                      border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+                      border: "1px solid var(--ds-inner-border)",
                       borderRadius: 8,
                       padding: "10px 12px",
                       fontSize: 13,
@@ -871,7 +871,7 @@ export default function SprintCard({
                           min={1}
                           value={moveIngSprint}
                           onChange={(e) => setMoveIngSprint(e.target.value)}
-                          style={{ width: 60, padding: "4px 8px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 6, fontSize: 13 }}
+                          style={{ width: 60, padding: "4px 8px", border: "1px solid var(--ds-inner-border)", borderRadius: 6, fontSize: 13 }}
                           autoFocus
                         />
                         <button

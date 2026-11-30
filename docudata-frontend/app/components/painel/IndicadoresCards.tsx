@@ -122,7 +122,7 @@ export function TempoEscopoCard({
             aria-label={`Escopo concluído ${fmtNum(bloco.pct_escopo_concluido ?? 0)}% e prazo consumido ${fmtNum(bloco.pct_prazo_consumido ?? 0)}%`}
             style={{ position: "relative", height: 8, borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.08)" }}
           >
-            <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, bloco.pct_escopo_concluido ?? 0)}%`, borderRadius: "inherit", background: ds.greenFill, boxShadow: "0 0 12px rgb(62 224 111 / 0.5)" }} />
+            <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, bloco.pct_escopo_concluido ?? 0)}%`, borderRadius: "inherit", background: ds.greenFill }} />
             <span style={{ position: "absolute", top: -4, bottom: -4, width: 2, borderRadius: 2, background: ds.amber, left: `${Math.min(100, bloco.pct_prazo_consumido ?? 0)}%` }} />
           </div>
           {bloco.desvio_detectado ? (

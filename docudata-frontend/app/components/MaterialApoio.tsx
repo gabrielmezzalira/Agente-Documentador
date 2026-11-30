@@ -29,8 +29,8 @@ const imagemCheia: React.CSSProperties = {
 };
 
 const campo: React.CSSProperties = {
-  width: "100%", padding: "10px 14px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)", borderRadius: 10, fontSize: 13.5, lineHeight: 1.6,
-  color: ds.text, background: "rgb(var(--ds-accent-rgb) / 0.055)", boxSizing: "border-box", fontFamily: "inherit", resize: "vertical",
+  width: "100%", padding: "10px 14px", border: "1px solid var(--ds-inner-border)", borderRadius: 10, fontSize: 13.5, lineHeight: 1.6,
+  color: ds.text, background: "var(--ds-inner)", boxSizing: "border-box", fontFamily: "inherit", resize: "vertical",
 };
 
 function PreviewLocal({ arquivo }: { arquivo: File }) {

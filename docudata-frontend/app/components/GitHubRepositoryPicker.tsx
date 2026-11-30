@@ -130,7 +130,7 @@ export default function GitHubRepositoryPicker({
           flexDirection: "column",
           overflow: "hidden",
           borderRadius: 16,
-          border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+          border: "1px solid var(--ds-inner-border)",
           background: "var(--ds-modal-bg)",
           boxShadow: "0 24px 70px rgba(15, 23, 42, 0.24)",
         }}
@@ -158,7 +158,7 @@ export default function GitHubRepositoryPicker({
               aria-label="Fechar seleção de repositórios"
               onClick={onClose}
               disabled={busy}
-              style={{ flex: "0 0 auto", width: 34, height: 34, border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 9, background: "var(--ds-modal-bg)", color: "var(--ds-muted)", fontSize: 20, cursor: busy ? "not-allowed" : "pointer" }}
+              style={{ flex: "0 0 auto", width: 34, height: 34, border: "1px solid var(--ds-inner-border)", borderRadius: 9, background: "var(--ds-modal-bg)", color: "var(--ds-muted)", fontSize: 20, cursor: busy ? "not-allowed" : "pointer" }}
             >
               ×
             </button>
@@ -179,7 +179,7 @@ export default function GitHubRepositoryPicker({
             aria-label="Buscar repositórios"
             disabled={!ready || preparing}
             autoFocus
-            style={{ width: "100%", minHeight: 42, padding: "9px 12px", border: "1px solid rgb(var(--ds-fg-rgb) / 0.14)", borderRadius: 9, background: ready ? "var(--ds-modal-bg)" : "rgb(var(--ds-accent-rgb) / 0.055)", color: "var(--ds-text)", fontSize: 13, outlineColor: "var(--ds-violet)" }}
+            style={{ width: "100%", minHeight: 42, padding: "9px 12px", border: "1px solid rgb(var(--ds-fg-rgb) / 0.14)", borderRadius: 9, background: ready ? "var(--ds-modal-bg)" : "var(--ds-inner)", color: "var(--ds-text)", fontSize: 13, outlineColor: "var(--ds-violet)" }}
           />
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 9, color: "var(--ds-muted)", fontSize: 12 }}>
             <span>{preparing ? "Conectando ao GitHub..." : searching ? "Buscando no GitHub..." : `${filtered.length} resultado${filtered.length === 1 ? "" : "s"}`}</span>
@@ -199,7 +199,7 @@ export default function GitHubRepositoryPicker({
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
                 disabled={!ready || preparing}
-                style={{ flex: "0 0 auto", padding: "6px 9px", border: `1px solid ${filter === id ? "rgb(var(--ds-violet-rgb) / 0.30)" : "rgb(var(--ds-accent-rgb) / 0.2)"}`, borderRadius: 8, background: filter === id ? "rgb(var(--ds-violet-rgb) / 0.10)" : "var(--ds-modal-bg)", color: filter === id ? "var(--ds-violet)" : "var(--ds-muted)", fontSize: 11, fontWeight: 700, opacity: ready && !preparing ? 1 : 0.55, cursor: ready && !preparing ? "pointer" : "not-allowed" }}
+                style={{ flex: "0 0 auto", padding: "6px 9px", border: `1px solid ${filter === id ? "rgb(var(--ds-violet-rgb) / 0.30)" : "var(--ds-inner-border)"}`, borderRadius: 8, background: filter === id ? "rgb(var(--ds-violet-rgb) / 0.10)" : "var(--ds-modal-bg)", color: filter === id ? "var(--ds-violet)" : "var(--ds-muted)", fontSize: 11, fontWeight: 700, opacity: ready && !preparing ? 1 : 0.55, cursor: ready && !preparing ? "pointer" : "not-allowed" }}
               >
                 {label}
               </button>
@@ -254,7 +254,7 @@ export default function GitHubRepositoryPicker({
                       alignItems: "center",
                       gap: 12,
                       padding: "12px 13px",
-                      border: `1px solid ${checked ? "rgb(var(--ds-violet-rgb) / 0.30)" : "rgb(var(--ds-accent-rgb) / 0.2)"}`,
+                      border: `1px solid ${checked ? "rgb(var(--ds-violet-rgb) / 0.30)" : "var(--ds-inner-border)"}`,
                       borderRadius: 10,
                       background: checked ? "rgb(var(--ds-violet-rgb) / 0.10)" : "var(--ds-modal-bg)",
                       opacity: selectable ? 1 : 0.62,
@@ -277,7 +277,7 @@ export default function GitHubRepositoryPicker({
                         {repo.pushed_at && ` · atividade em ${DATE_FORMATTER.format(new Date(repo.pushed_at))}`}
                       </span>
                     </span>
-                    <span style={{ flex: "0 0 auto", padding: "4px 7px", borderRadius: 999, background: "rgb(var(--ds-accent-rgb) / 0.055)", color: "var(--ds-muted)", fontSize: 10, fontWeight: 700 }}>
+                    <span style={{ flex: "0 0 auto", padding: "4px 7px", borderRadius: 999, background: "var(--ds-inner)", color: "var(--ds-muted)", fontSize: 10, fontWeight: 700 }}>
                       {repo.connection_status === "connected_here"
                         ? "Já conectado"
                         : repo.connection_status === "unavailable"
@@ -293,7 +293,7 @@ export default function GitHubRepositoryPicker({
           )}
         </div>
 
-        <footer style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "14px 22px", borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)", background: "rgb(var(--ds-accent-rgb) / 0.055)" }}>
+        <footer style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "14px 22px", borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)", background: "var(--ds-inner)" }}>
           {repositoryScope === "all" ? (
             <span style={{ color: "var(--ds-muted)", fontSize: 11 }}>
               Acesso organizacional completo

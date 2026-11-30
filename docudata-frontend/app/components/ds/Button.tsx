@@ -6,7 +6,7 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "acti
 export type ButtonSize = "md" | "sm" | "hero";
 
 const VARIANTS: Record<ButtonVariant, CSSProperties> = {
-  primary: { background: ds.greenFill, color: "var(--ds-on-green)", border: "1px solid transparent", boxShadow: "var(--ds-glow-btn)" },
+  primary: { background: ds.greenFill, color: "var(--ds-on-green)", border: "1px solid transparent" },
   secondary: { background: "var(--ds-surface-2)", color: ds.text, border: "1px solid var(--ds-card-line)" },
   ghost: { background: "transparent", color: ds.text2, border: "1px solid transparent" },
   danger: { background: "transparent", color: ds.red, border: "1px solid color-mix(in srgb, var(--ds-red) 45%, transparent)" },
@@ -16,7 +16,7 @@ const VARIANTS: Record<ButtonVariant, CSSProperties> = {
 const SIZES: Record<ButtonSize, CSSProperties> = {
   md: { height: 34, padding: "0 14px", borderRadius: 10, fontSize: 13.5 },
   sm: { height: 28, padding: "0 10px", borderRadius: 10, fontSize: 12.5 },
-  hero: { height: 64, padding: "0 24px", borderRadius: 14, fontSize: 17, fontWeight: 700, width: "100%", boxShadow: "var(--ds-glow-btn-hi)" },
+  hero: { height: 64, padding: "0 24px", borderRadius: 14, fontSize: 17, fontWeight: 700, width: "100%" },
 };
 
 const BASE: CSSProperties = {

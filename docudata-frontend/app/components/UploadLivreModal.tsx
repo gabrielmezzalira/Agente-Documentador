@@ -89,7 +89,7 @@ const labelStyle: React.CSSProperties = {
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 8,
   padding: "8px 12px",
   fontSize: 14,
@@ -110,9 +110,9 @@ const primaryBtn: React.CSSProperties = {
 };
 
 const ghostBtn: React.CSSProperties = {
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   color: "var(--ds-text-2)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   padding: "10px 20px",
   borderRadius: 8,
   fontWeight: 600,
@@ -262,7 +262,7 @@ export default function UploadLivreModal({
 
         <div style={{
           display: "flex",
-          border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+          border: "1px solid var(--ds-inner-border)",
           borderRadius: 8,
           overflow: "hidden",
           marginTop: 18,
@@ -343,7 +343,7 @@ export default function UploadLivreModal({
             )}
             {folderProgress && (
               <div style={{ fontSize: 13, marginTop: 14 }}>
-                <div style={{ background: "rgb(var(--ds-accent-rgb) / 0.055)", borderRadius: 4, height: 6, marginBottom: 8 }}>
+                <div style={{ background: "var(--ds-inner)", borderRadius: 4, height: 6, marginBottom: 8 }}>
                   <div style={{
                     background: folderProgress.cancelled ? "rgb(var(--ds-fg-rgb) / 0.14)" : folderProgress.errors.length > 0 ? "var(--ds-amber)" : "var(--ds-green)",
                     borderRadius: 4,

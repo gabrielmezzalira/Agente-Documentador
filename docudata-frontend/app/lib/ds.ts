@@ -12,8 +12,8 @@ export const ds = {
   surface: "var(--ds-surface)",
   surface2: "var(--ds-surface-2)",
   surface3: "var(--ds-surface-3)",
-  inner: "rgb(var(--ds-accent-rgb) / 0.055)",
-  innerBorder: "rgb(var(--ds-accent-rgb) / 0.17)",
+  inner: "var(--ds-inner)",
+  innerBorder: "var(--ds-inner-border)",
   border: "var(--ds-border)",
   borderStrong: "var(--ds-border-strong)",
   text: "var(--ds-text)",
@@ -53,7 +53,7 @@ export const toneColors: Record<Tone, { fg: string; bg: string; line: string }> 
   violet: { fg: ds.violet, bg: ds.violetSoft, line: ds.violetLine },
 };
 
-/** Cartão padrão: gradiente verde escuro, contorno verde, brilho interno e sombra. */
+/** Cartão padrão: gradiente neutro escuro, contorno verde discreto e sombra. */
 export const cardStyle: CSSProperties = {
   background: `linear-gradient(180deg, ${ds.cardTop} 0%, ${ds.cardBottom} 100%)`,
   border: "1px solid var(--ds-card-line)",
@@ -68,12 +68,10 @@ export const innerStyle: CSSProperties = {
   borderRadius: 12,
 };
 
-/** Rótulo de seção: mono 11px, caixa alta, tracking 0.16em. */
+/** Rótulo de seção: Geist 13px, sentence case, sem tracking (padrão Oracle Agent). */
 export const labelStyle: CSSProperties = {
-  fontFamily: ds.fontMono,
-  fontSize: 11,
-  letterSpacing: "0.16em",
-  textTransform: "uppercase",
+  fontFamily: ds.fontSans,
+  fontSize: 13,
   color: ds.muted,
   fontWeight: 500,
 };

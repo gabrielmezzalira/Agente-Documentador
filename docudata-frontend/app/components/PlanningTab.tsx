@@ -30,13 +30,13 @@ interface Props {
 // ---------------------------------------------------------------------------
 
 const pageWrapStyle: React.CSSProperties = {
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   minHeight: 400,
 };
 
 const cardStyle: React.CSSProperties = {
   background: "var(--ds-modal-bg)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 14,
   padding: "20px 22px",
   marginBottom: 16,
@@ -94,7 +94,7 @@ const stepLabelStyle = (active: boolean, done: boolean): React.CSSProperties => 
   color: active ? "var(--ds-green)" : done ? "var(--ds-muted)" : "var(--ds-dim)",
   padding: "6px 14px",
   borderRadius: 20,
-  background: active ? "rgb(var(--ds-accent-rgb) / 0.12)" : done ? "rgb(var(--ds-accent-rgb) / 0.055)" : "rgb(var(--ds-fg-rgb) / 0.08)",
+  background: active ? "rgb(var(--ds-accent-rgb) / 0.12)" : done ? "var(--ds-inner)" : "rgb(var(--ds-fg-rgb) / 0.08)",
   border: active ? "1px solid rgb(var(--ds-accent-rgb) / 0.35)" : "1px solid transparent",
   cursor: "default",
 });
@@ -122,7 +122,7 @@ const checkboxRowStyle: React.CSSProperties = {
 
 const funcCardStyle: React.CSSProperties = {
   background: "var(--ds-modal-bg)",
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 10,
   padding: "12px 14px",
   marginBottom: 10,
@@ -136,14 +136,14 @@ const funcCardTransbordadoStyle: React.CSSProperties = {
 const throughputInfoStyle: React.CSSProperties = {
   fontSize: 13,
   color: "var(--ds-text-2)",
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   borderRadius: 8,
   padding: "8px 12px",
   marginBottom: 16,
 };
 
 const inputStyle: React.CSSProperties = {
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
   borderRadius: 8,
   padding: "7px 10px",
   fontSize: 13,
@@ -153,14 +153,14 @@ const inputStyle: React.CSSProperties = {
 };
 
 const markdownWrapStyle: React.CSSProperties = {
-  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  background: "var(--ds-inner)",
   borderRadius: 10,
   padding: "16px 18px",
   fontSize: 14,
   color: "var(--ds-text)",
   lineHeight: 1.6,
   marginBottom: 16,
-  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
+  border: "1px solid var(--ds-inner-border)",
 };
 
 const successBoxStyle: React.CSSProperties = {
@@ -569,7 +569,7 @@ export default function PlanningTab({ projectId, sprints, onGoToSprintDoc }: Pro
                     onClick={() => adicionarCriterio(funcId)}
                     disabled={salvandoCriterio === funcId || !(novoCriterio[funcId] ?? "").trim()}
                     style={{
-                      background: (novoCriterio[funcId] ?? "").trim() ? "var(--ds-green)" : "rgb(var(--ds-accent-rgb) / 0.055)",
+                      background: (novoCriterio[funcId] ?? "").trim() ? "var(--ds-green)" : "var(--ds-inner)",
                       color: (novoCriterio[funcId] ?? "").trim() ? "var(--ds-white)" : "var(--ds-muted)",
                       border: "none",
                       borderRadius: 6,

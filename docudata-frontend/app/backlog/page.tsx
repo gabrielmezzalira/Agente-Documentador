@@ -17,7 +17,7 @@ const COLUNAS: { id: BacklogStatus; label: string; color: string }[] = [
 ];
 
 function LinhaDeEncaixe({ cor }: { cor: string }) {
-  return <div aria-hidden="true" style={{ height: 3, borderRadius: 2, background: cor, boxShadow: `0 0 8px ${cor}`, margin: "-4px 0" }} />;
+  return <div aria-hidden="true" style={{ height: 3, borderRadius: 2, background: cor, margin: "-4px 0" }} />;
 }
 
 export default function BacklogPage() {
@@ -160,7 +160,7 @@ export default function BacklogPage() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 2px 6px" }}>
-                  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.color, boxShadow: `0 0 8px ${col.color}`, flexShrink: 0 }} />
+                  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.color, flexShrink: 0 }} />
                   <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: col.color, fontWeight: 600 }}>{col.label}</span>
                   <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.06)", color: "var(--ds-text-2)" }}>{doStatus.length}</span>
                 </div>
@@ -188,7 +188,7 @@ export default function BacklogPage() {
                     className="ds-task-card"
                     style={{
                       display: "flex", flexDirection: "column", gap: 10, padding: 16, borderRadius: 12, textAlign: "left", width: "100%",
-                      background: "rgb(var(--ds-accent-rgb) / 0.055)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)", fontFamily: "inherit",
+                      background: "var(--ds-inner)", border: "1px solid var(--ds-inner-border)", fontFamily: "inherit",
                       opacity: arrastando === i.id ? 0.4 : 1, cursor: aberto === i.id ? "default" : "grab",
                     }}
                   >

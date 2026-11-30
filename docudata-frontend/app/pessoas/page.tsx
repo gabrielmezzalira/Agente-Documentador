@@ -87,7 +87,7 @@ export default function PessoasPage() {
               aria-pressed={ativo}
               onClick={() => setFiltro(ativo ? null : c.valor)}
               title={ativo ? "Mostrar todos os cargos" : `Filtrar por ${c.label}`}
-              style={{ all: "unset", cursor: "pointer", display: "block", borderRadius: 18, boxShadow: ativo ? "0 0 32px rgb(var(--ds-accent-rgb) / 0.28)" : "none" }}
+              style={{ all: "unset", cursor: "pointer", display: "block", borderRadius: 18, boxShadow: ativo ? "0 0 0 1px var(--ds-green-line)" : "none" }}
             >
               <Card style={ativo ? { borderColor: ds.greenLine } : undefined}>
                 <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>

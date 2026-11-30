@@ -50,7 +50,7 @@ function Dimensao({ label, valor }: { label: string; valor: number | null | unde
 function PessoaCard({ op, posicao }: { op: PerformanceOperacional; posicao: number }) {
   const primeiro = posicao === 1;
   return (
-    <Card style={primeiro ? { borderColor: ds.greenLine, boxShadow: "0 0 40px rgb(var(--ds-accent-rgb) / 0.08)" } : undefined}>
+    <Card style={primeiro ? { borderColor: ds.greenLine } : undefined}>
       <div className="ds-perf-row" style={{ display: "grid", gridTemplateColumns: "52px 250px minmax(0,1fr) 120px", gap: 24, alignItems: "center", padding: "22px 28px" }}>
         <span style={{ fontFamily: ds.fontMono, fontSize: 22, fontWeight: 600, color: primeiro ? ds.green : ds.dim }}>{String(posicao).padStart(2, "0")}</span>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
@@ -65,7 +65,7 @@ function PessoaCard({ op, posicao }: { op: PerformanceOperacional; posicao: numb
           aria-label={`Nota final ${fmt(op.score_final)}`}
           style={{
             textAlign: "right", fontSize: 36, fontWeight: 700, letterSpacing: "-0.03em",
-            color: primeiro ? ds.green : ds.white, textShadow: primeiro ? "0 0 24px rgb(var(--ds-accent-rgb) / 0.45)" : "none",
+            color: primeiro ? ds.green : ds.white,
           }}
         >
           {fmt(op.score_final)}
