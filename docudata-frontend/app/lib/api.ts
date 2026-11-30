@@ -2098,6 +2098,22 @@ export async function getClassificadorRevisao(): Promise<ClassificadorRevisaoIte
   return res.json();
 }
 
+export async function getClassificadorBaixaConfianca(): Promise<ClassificadorRevisaoItem[]> {
+  const res = await apiFetch(`${API}/classificador/baixa-confianca`);
+  if (!res.ok) throw await erroDetail(res, "Erro ao buscar tasks de baixa confiança");
+  return res.json();
+}
+
+export async function reclassificarGrupoRevisao(status: string, motivo_revisao: string | null): Promise<{ enfileiradas: number }> {
+  const res = await apiFetch(`${API}/classificador/revisao/reclassificar`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, motivo_revisao }),
+  });
+  if (!res.ok) throw await erroDetail(res, "Erro ao reclassificar o grupo");
+  return res.json();
+}
+
 export async function getClassificadorTask(id: string): Promise<ClassificadorTaskDetalhe> {
   const res = await apiFetch(`${API}/classificador/tasks/${id}`);
   if (!res.ok) throw await erroDetail(res, "Erro ao buscar classificação da task");

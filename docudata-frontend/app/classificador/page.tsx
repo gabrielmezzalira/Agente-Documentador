@@ -8,7 +8,9 @@ import { NIVEIS, rotuloNivel } from "../lib/regua";
 import {
   definirExclusaoAprendizado,
   getClassificadorResumo,
+  getClassificadorBaixaConfianca,
   getClassificadorRevisao,
+  reclassificarGrupoRevisao,
   getClassificadorTask,
   reclassificarTask,
   resolverRevisaoNivel,
@@ -54,6 +56,24 @@ function dataCurta(iso: string | null | undefined): string {
 
 function Tabela({ children, minWidth = 0 }: { children: ReactNode; minWidth?: number }) {
   return <div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth, borderCollapse: "collapse" }}>{children}</table></div>;
+}
+
+interface GrupoRevisao { chave: string; titulo: string; status: string; motivo: string | null; itens: ClassificadorRevisaoItem[] }
+
+function agruparRevisao(fila: ClassificadorRevisaoItem[]): GrupoRevisao[] {
+  const grupos = new Map<string, GrupoRevisao>();
+  for (const f of fila) {
+    const motivo = f.motivo_revisao || null;
+    const chave = `${f.status}|${motivo ?? ""}`;
+    const g = grupos.get(chave) ?? {
+      chave, status: f.status, motivo,
+      titulo: motivo ?? (f.status === "provisoria" ? "Provisória (aguardando o classificador)" : "Em revisão (sem motivo)"),
+      itens: [],
+    };
+    g.itens.push(f);
+    grupos.set(chave, g);
+  }
+  return [...grupos.values()].sort((a, b) => b.itens.length - a.itens.length);
 }
 
 function Bloco({ titulo, descricao, children, actions }: { titulo: string; descricao?: string; children: ReactNode; actions?: ReactNode }) {
@@ -284,6 +304,8 @@ export default function ClassificadorPage() {
   const [gerenteId, setGerenteId] = useState("");
   const [resumo, setResumo] = useState<ClassificadorResumo | null>(null);
   const [fila, setFila] = useState<ClassificadorRevisaoItem[] | null>(null);
+  const [baixaConfianca, setBaixaConfianca] = useState<ClassificadorRevisaoItem[]>([]);
+  const [reclassificando, setReclassificando] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [aba, setAba] = useState<"alertas" | "excluidas">("alertas");
   const [mantidas, setMantidas] = useState<Set<string>>(new Set());
@@ -296,6 +318,7 @@ export default function ClassificadorPage() {
   }, [periodo, gerenteId]);
   const carregarFila = useCallback(() => {
     getClassificadorRevisao().then(setFila).catch((e: Error) => setErro(e.message));
+    getClassificadorBaixaConfianca().then(setBaixaConfianca).catch(() => setBaixaConfianca([]));
   }, []);
 
   useEffect(() => {
@@ -306,6 +329,25 @@ export default function ClassificadorPage() {
     if (!auth || !permitido) return;
     carregarFila();
   }, [auth, permitido, carregarFila]);
+
+  const reclassificarGrupo = useCallback(async (grupo: GrupoRevisao) => {
+    setErroAcao("");
+    setReclassificando(grupo.chave);
+    try {
+      await reclassificarGrupoRevisao(grupo.status, grupo.motivo);
+      // roda em segundo plano no servidor: recarrega a fila até o lote assentar
+      for (let i = 0; i < 12; i++) {
+        await new Promise((r) => setTimeout(r, 5000));
+        carregarFila();
+      }
+    } catch (e) {
+      setErroAcao(e instanceof Error ? e.message : "Erro ao reclassificar o grupo");
+    } finally {
+      setReclassificando(null);
+      carregarFila();
+      carregarResumo();
+    }
+  }, [carregarFila, carregarResumo]);
 
   if (!permitido) return <ErrorNotice>Acesso restrito a Líder e Owner.</ErrorNotice>;
 
@@ -553,16 +595,51 @@ export default function ClassificadorPage() {
       <Bloco titulo="Fila de revisão" descricao="Tasks cuja classificação está em revisão ou ainda é provisória.">
         {!fila && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
         {fila && fila.length === 0 && <EmptyState>Nenhuma task aguardando revisão.</EmptyState>}
-        {fila && fila.length > 0 && (
-          <Card style={{ padding: 8 }}>
+        {erroAcao && <ErrorNotice>{erroAcao}</ErrorNotice>}
+        {fila && agruparRevisao(fila).map((g) => (
+          <Card key={g.chave} style={{ padding: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "8px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Subtitulo>{g.titulo}</Subtitulo>
+                <Chip tone={g.status === "em_revisao" ? "amber" : "neutral"}>{g.itens.length}</Chip>
+              </div>
+              <Button size="sm" variant="secondary" disabled={reclassificando !== null} onClick={() => reclassificarGrupo(g)}>
+                {reclassificando === g.chave ? "Reclassificando..." : `Reclassificar todos (${g.itens.length})`}
+              </Button>
+            </div>
             <Tabela minWidth={620}>
-              <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Situação</th><th style={th}>Nível</th><th style={th}>Ação</th></tr></thead>
+              <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Nível</th><th style={th}>Ação</th></tr></thead>
               <tbody>
-                {fila.map((f) => (
+                {g.itens.map((f) => (
                   <tr key={f.task_id}>
-                    <td style={td}>{f.titulo ?? "—"}{f.motivo_revisao && <div style={{ marginTop: 4, fontSize: 12.5, color: ds.muted }}>{f.motivo_revisao}</div>}</td>
+                    <td style={td}>{f.titulo ?? "—"}</td>
                     <td style={td}>{f.projeto ?? "—"}</td>
-                    <td style={td}><Chip tone={f.status === "em_revisao" ? "amber" : "neutral"}>{f.status === "em_revisao" ? "Em revisão" : "Provisória"}</Chip></td>
+                    <td style={td}>{f.nivel_final != null ? rotuloNivel(f.nivel_final) : "—"}</td>
+                    <td style={td}><Button size="sm" variant="secondary" onClick={() => setAberta(f)}>Abrir</Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </Tabela>
+          </Card>
+        ))}
+        {baixaConfianca.length > 0 && (
+          <Card style={{ padding: 8 }}>
+            <div style={{ padding: "8px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Subtitulo>Aplicadas com baixa confiança</Subtitulo>
+                <Chip tone="neutral">{baixaConfianca.length}</Chip>
+              </div>
+              <p style={{ margin: "4px 0 0", fontSize: 12.5, color: ds.muted }}>
+                O nível já vale e não bloqueia ninguém. As leituras divergiram um pouco: confira por amostragem antes da task começar.
+              </p>
+            </div>
+            <Tabela minWidth={620}>
+              <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Nível</th><th style={th}>Ação</th></tr></thead>
+              <tbody>
+                {baixaConfianca.map((f) => (
+                  <tr key={f.task_id}>
+                    <td style={td}>{f.titulo ?? "—"}</td>
+                    <td style={td}>{f.projeto ?? "—"}</td>
                     <td style={td}>{f.nivel_final != null ? rotuloNivel(f.nivel_final) : "—"}</td>
                     <td style={td}><Button size="sm" variant="secondary" onClick={() => setAberta(f)}>Abrir</Button></td>
                   </tr>

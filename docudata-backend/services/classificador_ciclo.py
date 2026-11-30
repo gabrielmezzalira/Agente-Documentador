@@ -240,7 +240,12 @@ def resolver_revisao(client, task_id: str, nivel: int, motivo: str, pessoa_id: s
         raise HTTPException(status_code=404, detail="Task not found")
     task = rows[0]
     atual = classificacao_atual(client, task_id)
-    if not atual or atual["status"] not in ("em_revisao", "provisoria"):
+    baixa_confianca = bool(
+        atual and atual["status"] == "aplicada"
+        and ((atual.get("parametros") or {}).get("diagnostico") or {}).get("baixa_confianca")
+        and not task.get("nivel_travado_em")
+    )
+    if not atual or (atual["status"] not in ("em_revisao", "provisoria") and not baixa_confianca):
         raise HTTPException(status_code=409, detail="Esta task não está aguardando revisão de nível.")
     resultado = {
         "status": "resolvida", "ajuste_tempo": 0, "vetor": None,

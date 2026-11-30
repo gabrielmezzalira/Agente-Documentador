@@ -31,7 +31,8 @@ _LOG = logging.getLogger("docudata.classificacao")
 
 _MAX_RETRIES = 2
 _FRACAO_EVIDENCIA_TOTAL = 0.9
-_ESPALHAMENTO_MAX = 1.0
+_ESPALHAMENTO_CONFIANCA = 1.0  # acima disso a task é aplicada, mas marcada como de baixa confiança
+_ESPALHAMENTO_REVISAO = 2.0    # acima disso (depois de descartar a leitura destoante) vai para a revisão
 _PERGUNTA_INSUFICIENTE = "Descreva a task ou adicione ao menos 2 itens no checklist para classificar o nível."
 
 
@@ -138,6 +139,27 @@ async def _invocar_geral(api_key: str, mensagens) -> SaidaGeral:
     return await llm.with_structured_output(SaidaGeral, method="json_schema").ainvoke(mensagens)
 
 
+def _descartar_destoante(leituras: dict[str, float], opiniao_idx: int | None) -> str | None:
+    """Nome da leitura a ignorar quando as três divergem mais que o limite de confiança.
+
+    1) Maioria: duas leituras concordam (até 1 degrau) e a terceira destoa: ignora a terceira.
+    2) Sem maioria, mas com opinião do gerente: ignora a mais distante da opinião.
+    Com menos de três leituras nunca descarta (sobraria uma só)."""
+    if len(leituras) < 3:
+        return None
+    ordem = sorted(leituras, key=lambda k: leituras[k])
+    v = [leituras[k] for k in ordem]
+    if v[2] - v[0] <= _ESPALHAMENTO_CONFIANCA:
+        return None
+    if v[1] - v[0] <= _ESPALHAMENTO_CONFIANCA < v[2] - v[1]:
+        return ordem[2]
+    if v[2] - v[1] <= _ESPALHAMENTO_CONFIANCA < v[1] - v[0]:
+        return ordem[0]
+    if opiniao_idx is not None:
+        return max(leituras, key=lambda k: abs(leituras[k] - opiniao_idx))
+    return None
+
+
 def combinar(
     degrau_sinais: float | None,
     degrau_parecidas: float | None,
@@ -146,8 +168,12 @@ def combinar(
     peso_opiniao: float,
     vies: float,
 ) -> dict:
-    leituras = [x for x in (degrau_sinais, degrau_parecidas, float(IDX[nivel_geral])) if x is not None]
-    media = sum(leituras) / len(leituras)
+    todas = {"sinais": degrau_sinais, "parecidas": degrau_parecidas, "geral": float(IDX[nivel_geral])}
+    leituras = {k: v for k, v in todas.items() if v is not None}
+    opiniao_idx = IDX[opiniao_gerente] if opiniao_gerente is not None else None
+    descartada = _descartar_destoante(leituras, opiniao_idx)
+    usadas = [v for k, v in leituras.items() if k != descartada]
+    media = sum(usadas) / len(usadas)
     degrau = media
     if opiniao_gerente is not None:
         p = max(0.0, min(peso_opiniao, TETO_OPINIAO_GERENTE))
@@ -156,7 +182,10 @@ def combinar(
     return {
         "degrau": degrau,
         "nivel_combinado": para_nivel(degrau),
-        "espalhamento": max(leituras) - min(leituras),
+        "espalhamento": max(usadas) - min(usadas),
+        "espalhamento_bruto": max(leituras.values()) - min(leituras.values()),
+        "leituras": leituras,
+        "descartada": descartada,
     }
 
 
@@ -298,7 +327,7 @@ async def _combinar(e: _Estado) -> dict:
     r = combinar(e["degrau_sinais"], e["degrau_parecidas"], e["nivel_geral"], e.get("opiniao_gerente"),
                  p["peso_opiniao"], p["vies"])
     motivo = None
-    if r["espalhamento"] > _ESPALHAMENTO_MAX:
+    if r["espalhamento"] > _ESPALHAMENTO_REVISAO:
         motivo = "leituras divergentes"
     elif parece_instrucao(e["texto"]):
         motivo = "texto com instrução ao classificador"
@@ -307,6 +336,13 @@ async def _combinar(e: _Estado) -> dict:
         "espalhamento": r["espalhamento"],
         "motivo_revisao": motivo,
         "status": "em_revisao" if motivo else "aplicada",
+        "parametros": {**p, "diagnostico": {
+            "leituras": r["leituras"],
+            "descartada": r["descartada"],
+            "espalhamento_bruto": r["espalhamento_bruto"],
+            "espalhamento": r["espalhamento"],
+            "baixa_confianca": r["espalhamento"] > _ESPALHAMENTO_CONFIANCA,
+        }},
     }
 
 

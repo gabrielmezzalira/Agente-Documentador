@@ -1,5 +1,6 @@
 """Ciclo de vida do nível da task (spec A2 §5)."""
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 import services.classificador_ciclo as ciclo
@@ -585,6 +586,25 @@ def test_resolver_revisao_de_task_concluida_registra_aprendizado(monkeypatch):
     fake.tables["task_classificacoes"].append(_clas("em_revisao", 2))
     ciclo.resolver_revisao(fake, "t1", 3, "motivo", "lider-1")
     assert chamadas == ["t1"]
+
+
+def test_resolver_aplicada_com_baixa_confianca_e_permitido(monkeypatch):
+    monkeypatch.setattr(ciclo, "registrar_conclusao", lambda c, t: None)
+    fake = _fake()
+    fake.tables["tasks"].append(_task(coluna_kanban="planejado"))
+    clas = _clas("aplicada", 2)
+    clas["parametros"] = {"diagnostico": {"baixa_confianca": True}}
+    fake.tables["task_classificacoes"].append(clas)
+    assert ciclo.resolver_revisao(fake, "t1", 3, "conferido", "lider-1")["nivel_final"] == 3
+
+
+def test_resolver_aplicada_sem_selo_continua_409(monkeypatch):
+    fake = _fake()
+    fake.tables["tasks"].append(_task(coluna_kanban="planejado"))
+    fake.tables["task_classificacoes"].append(_clas("aplicada", 2))
+    with pytest.raises(HTTPException) as exc:
+        ciclo.resolver_revisao(fake, "t1", 3, "motivo", "lider-1")
+    assert exc.value.status_code == 409
 
 
 def test_resolver_revisao_nao_falha_se_aprendizado_falha(monkeypatch):

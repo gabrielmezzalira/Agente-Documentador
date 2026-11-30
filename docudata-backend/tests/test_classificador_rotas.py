@@ -151,6 +151,43 @@ def test_revisao_lista_so_atuais_em_revisao_ou_provisoria(monkeypatch, autentica
     assert t2["titulo"] == "Task 2" and t2["projeto"] == "Projeto" and t2["motivo_revisao"] == "divergência"
 
 
+def test_reclassificar_grupo_enfileira_so_o_grupo_pedido(monkeypatch, autenticar):
+    tc, _ = _tc(monkeypatch, autenticar)
+    chamadas = []
+
+    async def _lote(ids, pessoa_id):
+        chamadas.append(list(ids))
+
+    monkeypatch.setattr(rota, "_reclassificar_lote", _lote)
+    r = tc.post("/classificador/revisao/reclassificar", json={"status": "em_revisao", "motivo_revisao": "divergência"})
+    assert r.status_code == 200 and r.json() == {"enfileiradas": 1}
+    assert chamadas == [["t2"]]
+    r = tc.post("/classificador/revisao/reclassificar", json={"status": "provisoria", "motivo_revisao": None})
+    assert r.json() == {"enfileiradas": 1} and chamadas[-1] == ["t3"]
+    assert tc.post("/classificador/revisao/reclassificar", json={"status": "em_revisao", "motivo_revisao": "outro"}).json() == {"enfileiradas": 0}
+
+
+def test_baixa_confianca_lista_so_aplicadas_com_selo_e_sem_trava(monkeypatch, autenticar):
+    tc, fake = _tc(monkeypatch, autenticar)
+    fake.tables["task_classificacoes"] += [
+        {"id": "c5", "task_id": "t1", "status": "aplicada", "nivel_final": 3, "criado_em": "2026-10-05T00:00:00+00:00",
+         "parametros": {"diagnostico": {"baixa_confianca": True}}},
+        {"id": "c6", "task_id": "t2", "status": "aplicada", "nivel_final": 2, "criado_em": "2026-10-06T00:00:00+00:00",
+         "parametros": {"diagnostico": {"baixa_confianca": False}}},
+    ]
+    itens = tc.get("/classificador/baixa-confianca").json()
+    assert [i["task_id"] for i in itens] == ["t1"] and itens[0]["status"] == "aplicada"
+    for t in fake.tables["tasks"]:
+        if t["id"] == "t1":
+            t["nivel_travado_em"] = "2026-10-07T00:00:00+00:00"
+    assert tc.get("/classificador/baixa-confianca").json() == []
+
+
+def test_reclassificar_grupo_gerente_recebe_403(monkeypatch, autenticar):
+    tc, _ = _tc(monkeypatch, autenticar, "gerente")
+    assert tc.post("/classificador/revisao/reclassificar", json={"status": "provisoria"}).status_code == 403
+
+
 def test_detalhe_traz_parecidas_com_titulo(monkeypatch, autenticar):
     tc, _ = _tc(monkeypatch, autenticar)
     corpo = tc.get("/classificador/tasks/t2").json()

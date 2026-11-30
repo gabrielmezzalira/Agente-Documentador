@@ -1,11 +1,16 @@
 """Tela de acompanhamento do classificador de nível (spec A2 §7). Só líder/owner."""
+import asyncio
+import logging
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import BaseModel
 
 from models.schemas import ExclusaoAprendizadoPayload
 from services.auth import require_role
 from services.classificador_aprendizado import definir_exclusao, parametros_vigentes_com_amostras
+from services import classificador_ciclo as ciclo
 from services.classificador_ciclo import classificacao_atual
 from services.classificador_estatistica import metricas_acuracia
 from services.supabase_client import get_client
@@ -13,7 +18,9 @@ from services.supabase_paginacao import ler_tudo
 
 router = APIRouter(prefix="/classificador", tags=["classificador"], dependencies=[Depends(require_role("lider"))])
 
+_LOG = logging.getLogger("docudata.classificador")
 _LOTE_IN = 100
+_CONCORRENCIA_LOTE = 3
 _NIVEIS = (1, 2, 3, 5)
 _COLUNAS_EXEMPLO = (
     "task_id, nivel_sugerido, nivel_real, nivel_pelo_tempo, tempo_normalizado_s, alerta, excluida, "
@@ -185,24 +192,34 @@ def resumo(periodo: str = Query("tudo", pattern="^(30|90|tudo)$"), gerente_id: s
     }
 
 
-@router.get("/revisao")
-def revisao():
-    client = get_client()
+def _atuais_com_status(client, statuses: list[str], colunas: str = "task_id, status, nivel_final, motivo_revisao, criado_em") -> list[dict]:
+    """Classificação atual de cada task cuja classificação mais recente tem um dos status."""
     candidatas = ler_tudo(lambda: (
         client.table("task_classificacoes").select("task_id, criado_em")
-        .in_("status", ["em_revisao", "provisoria"]).order("criado_em").order("id")
+        .in_("status", statuses).order("criado_em").order("id")
     ))
     ids = list(dict.fromkeys(c["task_id"] for c in candidatas))
     atuais: dict[str, dict] = {}
     for i in range(0, len(ids), _LOTE_IN):
         linhas = ler_tudo(lambda: (
             client.table("task_classificacoes")
-            .select("task_id, status, nivel_final, motivo_revisao, criado_em")
+            .select(colunas)
             .in_("task_id", ids[i:i + _LOTE_IN]).order("criado_em", desc=True).order("id")
         ))
         for l in linhas:  # decrescente: a primeira de cada task é a atual
             atuais.setdefault(l["task_id"], l)
-    pendentes = [l for l in atuais.values() if l["status"] in ("em_revisao", "provisoria")]
+    return [l for l in atuais.values() if l["status"] in statuses]
+
+
+def _pendentes(client) -> list[dict]:
+    """Classificação atual de cada task que está em revisão ou provisória."""
+    return _atuais_com_status(client, ["em_revisao", "provisoria"])
+
+
+@router.get("/revisao")
+def revisao():
+    client = get_client()
+    pendentes = _pendentes(client)
     info = _titulos_projetos(client, [l["task_id"] for l in pendentes])
     return [
         {"task_id": l["task_id"], "titulo": info.get(l["task_id"], {}).get("titulo"),
@@ -210,6 +227,69 @@ def revisao():
          "nivel_final": l.get("nivel_final"), "motivo_revisao": l.get("motivo_revisao"), "criado_em": l["criado_em"]}
         for l in pendentes
     ]
+
+
+@router.get("/baixa-confianca")
+def baixa_confianca():
+    """Tasks aplicadas pelo classificador com leituras um pouco divergentes, ainda sem trava de nível.
+    Não bloqueiam ninguém: o líder confere por amostragem."""
+    client = get_client()
+    atuais = _atuais_com_status(
+        client, ["aplicada"],
+        "task_id, status, nivel_final, motivo_revisao, criado_em, parametros",
+    )
+    atuais = [
+        l for l in atuais
+        if ((l.get("parametros") or {}).get("diagnostico") or {}).get("baixa_confianca")
+    ]
+    ids = [l["task_id"] for l in atuais]
+    travadas = {t["id"] for t in _em_lotes(client, "tasks", "id, nivel_travado_em", "id", ids) if t.get("nivel_travado_em")}
+    atuais = [l for l in atuais if l["task_id"] not in travadas]
+    info = _titulos_projetos(client, [l["task_id"] for l in atuais])
+    return [
+        {"task_id": l["task_id"], "titulo": info.get(l["task_id"], {}).get("titulo"),
+         "projeto": info.get(l["task_id"], {}).get("projeto"), "status": l["status"],
+         "nivel_final": l.get("nivel_final"), "motivo_revisao": None, "criado_em": l["criado_em"]}
+        for l in atuais
+    ]
+
+
+class ReclassificarGrupoPayload(BaseModel):
+    status: str
+    motivo_revisao: Optional[str] = None
+
+
+async def _reclassificar_lote(task_ids: list[str], pessoa_id: str) -> None:
+    client = get_client()
+    sem = asyncio.Semaphore(_CONCORRENCIA_LOTE)
+
+    async def um(task_id: str) -> None:
+        async with sem:
+            try:
+                await ciclo.reclassificar(client, task_id, pessoa_id)
+            except HTTPException:
+                pass  # travada, concluída, manual ou classificador fora do ar: fica onde estava
+            except Exception as exc:
+                _LOG.warning("reclassificar_lote_falhou exc=%s", type(exc).__name__)
+
+    await asyncio.gather(*(um(t) for t in task_ids))
+
+
+@router.post("/revisao/reclassificar")
+def reclassificar_grupo(
+    payload: ReclassificarGrupoPayload,
+    fundo: BackgroundTasks,
+    pessoa: dict = Depends(require_role("lider")),
+):
+    """Reclassifica, em segundo plano, todas as tasks de um grupo da fila de revisão."""
+    pendentes = _pendentes(get_client())
+    ids = [
+        l["task_id"] for l in pendentes
+        if l["status"] == payload.status and (l.get("motivo_revisao") or None) == (payload.motivo_revisao or None)
+    ]
+    if ids:
+        fundo.add_task(_reclassificar_lote, ids, pessoa["id"])
+    return {"enfileiradas": len(ids)}
 
 
 @router.get("/tasks/{task_id}")

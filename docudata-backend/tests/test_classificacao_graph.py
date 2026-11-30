@@ -12,6 +12,46 @@ def test_combinar_media_opiniao_com_teto_e_vies():
     assert g.combinar(0.0, None, 5, None, 0, 0)["espalhamento"] == 3
 
 
+def test_combinar_maioria_ignora_leitura_destoante():
+    # sinais 0,0 e parecidas 0,2 concordam; geral 5 (degrau 3) destoa e é ignorada
+    r = g.combinar(0.0, 0.2, 5, None, 0, 0)
+    assert r["descartada"] == "geral"
+    assert r["espalhamento"] == pytest.approx(0.2) and r["espalhamento_bruto"] == pytest.approx(3.0)
+    assert r["nivel_combinado"] == 1
+    r = g.combinar(3.0, 0.2, 1, None, 0, 0)   # as duas baixas concordam; a alta (sinais) é ignorada
+    assert r["descartada"] == "sinais" and r["nivel_combinado"] == 1
+
+
+def test_combinar_sem_maioria_opiniao_do_gerente_desempata():
+    # 0, 1.5, 3: nenhum par concorda. Sem opinião nada é descartado.
+    sem = g.combinar(0.0, 1.5, 5, None, 0, 0)
+    assert sem["descartada"] is None and sem["espalhamento"] == pytest.approx(3.0)
+    # opinião 3 (degrau 2): a leitura mais distante dela (sinais = 0) é ignorada
+    com = g.combinar(0.0, 1.5, 5, 3, 0, 0)
+    assert com["descartada"] == "sinais" and com["espalhamento"] == pytest.approx(1.5)
+
+
+def test_combinar_com_duas_leituras_nunca_descarta():
+    r = g.combinar(0.0, None, 5, 5, 0, 0)
+    assert r["descartada"] is None and r["espalhamento"] == 3
+
+
+@pytest.mark.asyncio
+async def test_espalhamento_entre_um_e_dois_aplica_com_baixa_confianca(monkeypatch):
+    _patch(monkeypatch, _sinais(nota=0), g.SaidaGeral(nivel=3, justificativa="x"))   # leituras 0 e 2
+    r = await g.classificar(**TEXTO, client=FakeClient())
+    assert r["status"] == "aplicada" and r["motivo_revisao"] is None
+    d = r["parametros"]["diagnostico"]
+    assert d["baixa_confianca"] is True and d["espalhamento"] == pytest.approx(2.0)
+
+
+@pytest.mark.asyncio
+async def test_espalhamento_ate_um_nao_tem_selo(monkeypatch):
+    _patch(monkeypatch, _sinais(nota=0), g.SaidaGeral(nivel=2, justificativa="x"))   # leituras 0 e 1
+    r = await g.classificar(**TEXTO, client=FakeClient())
+    assert r["parametros"]["diagnostico"]["baixa_confianca"] is False
+
+
 def test_ajuste_tempo_no_maximo_um_degrau():
     medias = {0: 2.0, 1: 4.0, 2: 8.0, 3: 30.0}
     assert g.ajuste_tempo(1, [{"tempo_normalizado_s": 29}, {"tempo_normalizado_s": 31}], medias) == 1
