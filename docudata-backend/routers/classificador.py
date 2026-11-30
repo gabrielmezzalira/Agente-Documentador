@@ -275,6 +275,13 @@ async def _reclassificar_lote(task_ids: list[str], pessoa_id: str) -> None:
     await asyncio.gather(*(um(t) for t in task_ids))
 
 
+def _reclassificar_lote_em_thread(task_ids: list[str], pessoa_id: str) -> None:
+    """Roda o lote numa thread do pool, com event loop próprio: as consultas ao
+    Supabase dentro da reclassificação são síncronas e, no loop do servidor,
+    travariam as outras requisições enquanto o lote durasse."""
+    asyncio.run(_reclassificar_lote(task_ids, pessoa_id))
+
+
 @router.post("/revisao/reclassificar")
 def reclassificar_grupo(
     payload: ReclassificarGrupoPayload,
@@ -288,7 +295,7 @@ def reclassificar_grupo(
         if l["status"] == payload.status and (l.get("motivo_revisao") or None) == (payload.motivo_revisao or None)
     ]
     if ids:
-        fundo.add_task(_reclassificar_lote, ids, pessoa["id"])
+        fundo.add_task(_reclassificar_lote_em_thread, ids, pessoa["id"])
     return {"enfileiradas": len(ids)}
 
 

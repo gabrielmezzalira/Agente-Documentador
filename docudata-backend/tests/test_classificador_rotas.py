@@ -167,6 +167,29 @@ def test_reclassificar_grupo_enfileira_so_o_grupo_pedido(monkeypatch, autenticar
     assert tc.post("/classificador/revisao/reclassificar", json={"status": "em_revisao", "motivo_revisao": "outro"}).json() == {"enfileiradas": 0}
 
 
+def test_lote_roda_fora_do_event_loop_do_servidor(monkeypatch):
+    import asyncio
+    import inspect
+    import threading
+
+    # Tarefa de fundo síncrona: o Starlette a manda para o threadpool, e o lote
+    # ganha um loop próprio lá (as consultas síncronas não travam o servidor).
+    assert not inspect.iscoroutinefunction(rota._reclassificar_lote_em_thread)
+    visto = {}
+
+    async def _lote(ids, pessoa_id):
+        visto["ids"], visto["thread"] = ids, threading.get_ident()
+
+    monkeypatch.setattr(rota, "_reclassificar_lote", _lote)
+
+    async def _servidor():
+        await asyncio.to_thread(rota._reclassificar_lote_em_thread, ["t1"], "p1")
+        return threading.get_ident()
+
+    thread_do_servidor = asyncio.run(_servidor())
+    assert visto["ids"] == ["t1"] and visto["thread"] != thread_do_servidor
+
+
 def test_baixa_confianca_lista_so_aplicadas_com_selo_e_sem_trava(monkeypatch, autenticar):
     tc, fake = _tc(monkeypatch, autenticar)
     fake.tables["task_classificacoes"] += [

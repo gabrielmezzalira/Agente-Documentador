@@ -14,8 +14,8 @@ from services.classificador_regua import (
 )
 
 MIN_EXEMPLOS_PESOS = 12
-# Rótulo por quartis do tempo: abaixo disso não há dado para cortar em 4 faixas e vale o rótulo antigo.
-MIN_EXEMPLOS_QUARTIS = 20
+# Rótulo por faixas do tempo: abaixo disso não há dado para cortar em 4 faixas e vale o rótulo antigo.
+MIN_EXEMPLOS_FAIXAS = 20
 TEMPO_MIN_S = 600  # task concluída em menos de 10 min não diz nada sobre complexidade (arraste em lote)
 
 
@@ -31,12 +31,41 @@ def _mediana(valores: list[float]) -> float:
     return statistics.median(valores)
 
 
-def _cortes_quartis(tempos: list[float]) -> list[float]:
-    return statistics.quantiles(sorted(tempos), n=4, method="inclusive")
+def _proporcoes_sugeridas(exemplos: list[dict]) -> list[float]:
+    """Fatia de cada degrau (0 a 3) no que os gerentes sugerem: a opinião do gerente
+    quando existe, senão o nível aplicado na task. Puxada para 25% por degrau com o
+    mesmo encolhimento do resto do recálculo, para nenhum nível ficar sem faixa."""
+    contagem = [0, 0, 0, 0]
+    for e in exemplos:
+        nivel = e.get("opiniao_gerente") if e.get("opiniao_gerente") in IDX else e.get("nivel_sugerido")
+        if nivel in IDX:
+            contagem[IDX[nivel]] += 1
+    n = sum(contagem)
+    return [(c + K_ENCOLHIMENTO * 0.25) / (n + K_ENCOLHIMENTO) for c in contagem]
+
+
+def _quantil(ordenados: list[float], q: float) -> float:
+    """Quantil com interpolação linear (o mesmo do statistics.quantiles inclusive)."""
+    pos = q * (len(ordenados) - 1)
+    baixo = int(pos)
+    if baixo + 1 >= len(ordenados):
+        return ordenados[-1]
+    return ordenados[baixo] + (pos - baixo) * (ordenados[baixo + 1] - ordenados[baixo])
+
+
+def _cortes(tempos: list[float], proporcoes: list[float]) -> list[float]:
+    """Três cortes de tempo que dividem as tasks na proporção sugerida de cada nível.
+    Com proporções iguais, são os quartis."""
+    ordenados = sorted(tempos)
+    acumulado, cortes = 0.0, []
+    for p in proporcoes[:3]:
+        acumulado += p
+        cortes.append(_quantil(ordenados, acumulado))
+    return cortes
 
 
 def _faixa(tempo: float, cortes: list[float]) -> int:
-    """Degrau (0 a 3) da faixa de quartil em que o tempo cai; empate com o corte fica na faixa de baixo."""
+    """Degrau (0 a 3) da faixa em que o tempo cai; empate com o corte fica na faixa de baixo."""
     return sum(1 for c in cortes if tempo > c)
 
 
@@ -78,11 +107,14 @@ def recalcular(exemplos: list[dict]) -> dict:
     rotulos: dict[str, dict] = {}
     reais: list[tuple[dict, int, int]] = []  # (exemplo, degrau real, degrau pelo tempo)
 
-    # Rótulo por quartis: o tempo bruto de todas as tasks válidas define 4 faixas, uma por nível.
-    # O nível real deixa de depender do nível sugerido (que tornava o rótulo circular).
-    usaveis = [e["tempo_limpo_s"] for e in exemplos
+    # Rótulo por faixas do tempo: o tempo bruto de todas as tasks válidas define 4 faixas, uma
+    # por nível, do tamanho da fatia que os gerentes sugerem para cada nível (não 25% fixo: um
+    # time que faz quase só task pequena não pode ver um quarto delas virar nível 5). O nível
+    # real de cada task continua vindo só do tempo dela, não do nível sugerido para ela.
+    validos = [e for e in exemplos
                if not e.get("excluida") and (e.get("tempo_limpo_s") or 0) >= TEMPO_MIN_S]
-    cortes = _cortes_quartis(usaveis) if len(usaveis) >= MIN_EXEMPLOS_QUARTIS else None
+    usaveis = [e["tempo_limpo_s"] for e in validos]
+    cortes = _cortes(usaveis, _proporcoes_sugeridas(validos)) if len(usaveis) >= MIN_EXEMPLOS_FAIXAS else None
     mediana_faixa: dict[int, float] = {}
     if cortes:
         por_faixa: dict[int, list[float]] = {}

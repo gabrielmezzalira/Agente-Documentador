@@ -1565,14 +1565,18 @@ Tasks de projetos **PTA** também alimentam o aprendizado: o processo seletivo e
 
 **Médias por nível.** Para cada nível, o sistema guarda o tempo normalizado médio das tasks que a realidade confirmou naquele nível, sem contar as excluídas. É a base do ajuste pelo tempo (seção 3.8.6).
 
-**Nível real.** É o nível que o tempo confirmou: o nível cuja média de tempo está mais perto do tempo normalizado da task. Se o nível sugerido ainda não tem média (poucos dados), confia-se na sugestão. A **opinião do operacional** depois da conclusão pode empurrar o nível real para o nível vizinho, mas só se todas estas condições valerem:
+**Nível real.** É o nível que o tempo confirmou. Com **20 ou mais** tasks concluídas válidas (não excluídas e com pelo menos 10 minutos), as tasks são ordenadas pelo tempo e cortadas em **4 faixas**, uma por nível. O tamanho de cada faixa é a fatia daquele nível no que os gerentes sugerem: a opinião do gerente quando ele deu uma, senão o nível aplicado na task. Essa fatia é levemente puxada para 25%, para nenhum nível ficar sem faixa. Assim, um time que faz quase só task pequena não vê um quarto delas virar nível 5. O nível real de cada task vem só do tempo dela, nunca do nível sugerido para ela. Task concluída em menos de 10 minutos (arraste em lote) fica sem nível real e não alimenta nada. Nesse regime, a média de cada nível passa a ser a **mediana**.
+
+Com menos de 20 tasks, vale a regra antiga: o nível cuja média de tempo está mais perto do tempo normalizado da task; se o nível sugerido ainda não tem média, confia-se na sugestão.
+
+A **opinião do operacional** depois da conclusão pode empurrar o nível real para o nível vizinho, mas só se todas estas condições valerem:
 
 - ele opinou diferente do que o tempo indicou;
 - ele tem histórico de acertos (peso maior que zero);
 - existe média do nível vizinho;
-- o tempo da task está perto do ponto médio entre os dois níveis (a menos de 25% da distância entre as médias).
+- o tempo da task está perto da fronteira entre os dois níveis (a menos de 25% da distância entre as médias).
 
-**Alerta.** Uma task concluída entra em alerta se o tempo normalizado passa de **3 vezes a média do nível real**. Aparece na tela como "Tasks em alerta".
+**Alerta.** Uma task concluída entra em alerta se o tempo passa de **3 vezes a média do nível real**. Aparece na tela como "Tasks em alerta".
 
 **Viés do gerente.** Mede o quanto o nível que o gerente acabou com tende a ficar acima ou abaixo do que o tempo indicou. Positivo significa que o gerente subestima as tasks; negativo, que superestima. O cálculo também puxa para zero enquanto há pouco histórico.
 

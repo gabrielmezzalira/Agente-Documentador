@@ -141,8 +141,9 @@ def test_nnls_com_doze_exemplos_recupera_padrao_de_pesos():
 
 
 def _quartis(n=40, **kw):
-    """n tasks com tempos de 1h a n h, todas sugeridas como nível 1 (sugestão não deve decidir o rótulo)."""
-    return [_ex(i, 1, i, op=f"o{i}", **kw) for i in range(1, n + 1)]
+    """n tasks com tempos de 1h a n h e sugestões equilibradas entre os 4 níveis (as faixas viram
+    quartis). A sugestão de cada task é embaralhada em relação ao tempo: não decide o rótulo dela."""
+    return [_ex(i, (1, 2, 3, 5)[(i * 3) % 4], i, op=f"o{i}", **kw) for i in range(1, n + 1)]
 
 
 def test_quartis_dividem_as_tasks_em_quatro_niveis_independente_do_sugerido():
@@ -178,3 +179,21 @@ def test_quartis_excluida_nao_define_os_cortes():
 def test_poucos_exemplos_mantem_o_rotulo_antigo_pelo_sugerido():
     r = recalcular([_ex(i, 3, i) for i in range(1, 10)])["rotulos"]
     assert all(v["nivel_real"] == 3 for v in r.values())
+
+
+def test_faixas_seguem_a_proporcao_que_os_gerentes_sugerem():
+    # 70% das tasks sugeridas como nível 1: a faixa do nível 1 fica bem maior que um quarto.
+    niveis = [1] * 28 + [2] * 4 + [3] * 4 + [5] * 4
+    exs = [_ex(i, niveis[(i * 7) % 40], i, op=f"o{i}") for i in range(1, 41)]
+    from collections import Counter
+    contagem = Counter(v["nivel_real"] for v in recalcular(exs)["rotulos"].values())
+    assert contagem[1] > 20 and contagem[5] < 10
+    assert sum(contagem.values()) == 40
+
+
+def test_opiniao_do_gerente_vale_mais_que_o_nivel_aplicado_na_proporcao():
+    # O classificador aplicou 1 em tudo, mas o gerente opinou 5 em metade.
+    exs = [_ex(i, 1, i, op=f"o{i}", **({"opiniao_gerente": 5} if i % 2 else {})) for i in range(1, 41)]
+    from collections import Counter
+    contagem = Counter(v["nivel_real"] for v in recalcular(exs)["rotulos"].values())
+    assert contagem[5] > 10
