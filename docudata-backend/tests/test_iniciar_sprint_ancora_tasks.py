@@ -218,5 +218,5 @@ def test_confirmar_avaliacao_semanal_nao_reinicia_proxima_sprint_ja_iniciada(mon
     assert chamadas == []
 
 
-async def _fake_listar_pendencias_vazia(sprint_id, pessoa=None):
+def _fake_listar_pendencias_vazia(sprint_id, pessoa=None):
     return []

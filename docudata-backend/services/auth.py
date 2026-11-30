@@ -11,7 +11,7 @@ import bcrypt
 import jwt
 from fastapi import Cookie, Depends, HTTPException
 
-from services.acesso import exigir_acesso
+from services.acesso import EXIGE_GESTAO, exigir_acesso
 from services.supabase_client import get_client
 
 _JWT_ALG = "HS256"
@@ -95,6 +95,8 @@ def require_role(cargo_minimo: str):
     async def _dep(pessoa: dict = Depends(get_current_pessoa)) -> dict:
         if nivel(pessoa["cargo"]) < nivel(cargo_minimo):
             raise HTTPException(status_code=403, detail=f"Acesso restrito a {cargo_minimo}")
+        if nivel(cargo_minimo) >= nivel("gerente"):
+            pessoa[EXIGE_GESTAO] = True
         return pessoa
     return _dep
 
@@ -102,6 +104,7 @@ def require_role(cargo_minimo: str):
 async def require_not_operacional(pessoa: dict = Depends(get_current_pessoa)) -> dict:
     if pessoa["cargo"] == "operacional":
         raise HTTPException(status_code=403, detail="Acesso restrito a Gerente/Líder")
+    pessoa[EXIGE_GESTAO] = True
     return pessoa
 
 

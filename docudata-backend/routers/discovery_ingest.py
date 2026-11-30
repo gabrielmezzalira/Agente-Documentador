@@ -36,7 +36,7 @@ def _retomar_entrega(client, reuniao_id: str, transcricao: str | None, backgroun
 
 @router.post("/reunioes", response_model=ReuniaoIngestResponse, status_code=202)
 @limiter.limit(GEMINI_RATE_LIMIT)
-async def receber_reuniao(
+def receber_reuniao(
     request: Request, response: Response, data: ReuniaoIngestRequest, background: BackgroundTasks,
 ):
     """Guarda a reunião (e a transcrição, à parte) e dispara a análise em segundo plano."""
@@ -84,7 +84,7 @@ async def receber_reuniao(
 
 
 @router.get("/servico/projetos/{project_id}/contexto")
-async def contexto_para_servico(project_id: str):
+def contexto_para_servico(project_id: str):
     """Contexto cumulativo para o Agente Diagnóstico (chave de serviço). Sem transcrição bruta."""
     client = get_client()
     if store.buscar_projeto(client, project_id) is None:

@@ -47,7 +47,7 @@ def _set_session_cookie(response: Response, pessoa_id: str, email: str, cargo: s
 
 @router.post("/login", response_model=LoginResponse)
 @limiter.limit(LOGIN_RATE_LIMIT)
-async def login(request: Request, data: LoginRequest, response: Response):
+def login(request: Request, data: LoginRequest, response: Response):
     client = get_client()
     # senha_hash entra só para a verificação local; `select("*")` trazia junto
     # todo o resto da linha da pessoa para uma resposta de dois campos.
@@ -67,13 +67,13 @@ async def login(request: Request, data: LoginRequest, response: Response):
 
 
 @router.post("/logout")
-async def logout(response: Response):
+def logout(response: Response):
     response.delete_cookie(COOKIE_NAME)
     return {"status": "ok"}
 
 
 @router.get("/me", response_model=MeResponse)
-async def me(pessoa: dict = Depends(get_current_pessoa)):
+def me(pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     resp = client.table("pessoa").select("nome, email, cargo").eq("id", pessoa["id"]).execute()
     if not resp.data:
@@ -83,7 +83,7 @@ async def me(pessoa: dict = Depends(get_current_pessoa)):
 
 
 @router.get("/operacionais-sem-conta", response_model=list[OperacionalSemContaResponse])
-async def operacionais_sem_conta():
+def operacionais_sem_conta():
     client = get_client()
     ops = client.table("operacionais").select("id, nome, email, project_id").eq("ativo", True).execute().data or []
     pessoas = client.table("pessoa").select("email").execute().data or []
@@ -106,7 +106,7 @@ async def operacionais_sem_conta():
 
 @router.post("/signup/claim", response_model=LoginResponse, status_code=201)
 @limiter.limit(SIGNUP_RATE_LIMIT)
-async def signup_claim(request: Request, data: SignupClaimRequest, response: Response):
+def signup_claim(request: Request, data: SignupClaimRequest, response: Response):
     client = get_client()
     op_resp = client.table("operacionais").select("*").eq("id", data.operacional_id).execute()
     if not op_resp.data:
@@ -143,7 +143,7 @@ async def signup_claim(request: Request, data: SignupClaimRequest, response: Res
 
 @router.post("/signup/novo", response_model=LoginResponse, status_code=201)
 @limiter.limit(SIGNUP_RATE_LIMIT)
-async def signup_novo(request: Request, data: SignupNovoRequest, response: Response):
+def signup_novo(request: Request, data: SignupNovoRequest, response: Response):
     client = get_client()
     existing = client.table("pessoa").select("id").eq("email", data.email).execute()
     if existing.data:
@@ -168,7 +168,7 @@ _MENSAGEM_FORGOT_PASSWORD = {"message": "Se o e-mail existir, você vai receber 
 
 @router.post("/forgot-password")
 @limiter.limit(SIGNUP_RATE_LIMIT)
-async def forgot_password(request: Request, data: ForgotPasswordRequest, response: Response):
+def forgot_password(request: Request, data: ForgotPasswordRequest, response: Response):
     """Resposta idêntica exista ou não a conta (anti-enumeração) — o e-mail só
     é disparado quando a conta existe, mas o chamador nunca sabe qual caso
     ocorreu pela resposta."""
@@ -189,7 +189,7 @@ async def forgot_password(request: Request, data: ForgotPasswordRequest, respons
 
 @router.post("/reset-password")
 @limiter.limit(LOGIN_RATE_LIMIT)
-async def reset_password(request: Request, data: ResetPasswordRequest, response: Response):
+def reset_password(request: Request, data: ResetPasswordRequest, response: Response):
     try:
         payload = decodificar_jwt_reset_senha(data.token)
     except jwt.PyJWTError:

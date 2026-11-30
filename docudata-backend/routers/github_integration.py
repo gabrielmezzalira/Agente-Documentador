@@ -188,7 +188,7 @@ def _repositorios_selecionados_da_sessao(
 
 
 @router.get("/integrations/github/capabilities", response_model=GitHubCapabilities)
-async def github_capabilities():
+def github_capabilities():
     """Expõe apenas flags efetivas; nunca retorna credenciais."""
     return configuracao_publica_github()
 
@@ -223,7 +223,7 @@ def iniciar_conexao_github(project_id: str):
 
 
 @public_router.get("/integrations/github/callback")
-async def callback_github(
+def callback_github(
     state: str = Query(...),
     installation_id: int | None = Query(default=None),
     setup_action: str | None = Query(default=None),
@@ -330,7 +330,7 @@ def listar_repositorios_disponiveis(
     status_code=201,
     dependencies=[Depends(require_project_access)],
 )
-async def conectar_repositorios(project_id: str, body: ProjectRepositoryCreate):
+def conectar_repositorios(project_id: str, body: ProjectRepositoryCreate):
     client = get_client()
     _, sessao = _validar_sessao_conexao(client, body.connection_token)
     if sessao["project_id"] != project_id:
@@ -402,7 +402,7 @@ async def conectar_repositorios(project_id: str, body: ProjectRepositoryCreate):
     response_model=list[ProjectRepositoryResponse],
     dependencies=[Depends(require_project_access)],
 )
-async def listar_repositorios_projeto(project_id: str):
+def listar_repositorios_projeto(project_id: str):
     client = get_client()
     projeto = _obter_projeto(client, project_id)
     _exigir_subarea_habilitada(projeto)
@@ -417,7 +417,7 @@ async def listar_repositorios_projeto(project_id: str):
     "/projects/{project_id}/repositories/{repository_id}", status_code=204,
     dependencies=[Depends(require_project_access)],
 )
-async def desconectar_repositorio(project_id: str, repository_id: str, remover: bool = False):
+def desconectar_repositorio(project_id: str, repository_id: str, remover: bool = False):
     """Desconecta o repositório. Com remover=true apaga o registro da lista, mas
     só se ele já estiver desconectado; os commits ingeridos são preservados."""
     client = get_client()

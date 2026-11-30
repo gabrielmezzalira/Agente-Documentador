@@ -17,7 +17,7 @@ router = APIRouter(prefix="/boletins", tags=["boletins"])
 
 
 @router.post("/resumo_semanal")
-async def gerar_resumo_semanal(body: ResumoSemanalRequest, pessoa: dict = Depends(get_current_pessoa)):
+def gerar_resumo_semanal(body: ResumoSemanalRequest, pessoa: dict = Depends(get_current_pessoa)):
     """Gera resumo semanal de anomalias do projeto de forma determinística, sem Gemini.
 
     M8 (§5): listagem estruturada — sem custo de token, zero risco de hallucination.

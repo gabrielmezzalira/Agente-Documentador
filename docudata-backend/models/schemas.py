@@ -77,6 +77,11 @@ class ProjectResponse(BaseModel):
     pull_piso_pontos: float = 1
     pull_teto: float = 1.5
     wip_config: Optional[WipConfigResponse] = None
+    # Papel da pessoa logada neste projeto (só preenchido ao abrir um projeto).
+    meu_papel: Optional[str] = None
+    # Só na lista de projetos: sprint atual e gerente vinculado (gerente_nome não vai para operacional).
+    sprint_atual: Optional[int] = None
+    gerente_nome: Optional[str] = None
 
 
 class ModosProjetoUpdate(BaseModel):

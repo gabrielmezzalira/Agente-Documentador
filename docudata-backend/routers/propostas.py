@@ -37,7 +37,7 @@ def _projeto_pta(client, project_id: str) -> dict:
 
 
 @router.post("/projects/{project_id}/propostas", response_model=PropostaMelhoriaResponse, status_code=201)
-async def criar_proposta(project_id: str, data: PropostaMelhoriaCreate, pessoa: dict = Depends(get_current_pessoa)):
+def criar_proposta(project_id: str, data: PropostaMelhoriaCreate, pessoa: dict = Depends(get_current_pessoa)):
     if pessoa["cargo"] != "operacional":
         raise HTTPException(status_code=403, detail="Só o candidato propõe melhorias.")
     client = get_client()
@@ -59,7 +59,7 @@ async def criar_proposta(project_id: str, data: PropostaMelhoriaCreate, pessoa: 
 
 
 @router.get("/projects/{project_id}/propostas", response_model=list[PropostaMelhoriaResponse])
-async def listar_propostas(project_id: str, pessoa: dict = Depends(require_project_access)):
+def listar_propostas(project_id: str, pessoa: dict = Depends(require_project_access)):
     client = get_client()
     _projeto_pta(client, project_id)
     query = client.table("propostas_melhoria").select("*").eq("project_id", project_id)

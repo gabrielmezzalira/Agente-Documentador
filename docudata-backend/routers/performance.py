@@ -10,7 +10,7 @@ router = APIRouter(tags=["performance"])
 
 
 @router.get("/performance", response_model=PerformanceResponse, dependencies=[Depends(require_role("lider"))])
-async def performance(escopo: str = Query("citi", pattern="^(citi|pta)$"), pessoa: dict = Depends(get_current_pessoa)):
+def performance(escopo: str = Query("citi", pattern="^(citi|pta)$"), pessoa: dict = Depends(get_current_pessoa)):
     registrar_auditoria(pessoa, "/performance", "acesso")
     client = get_client()
 

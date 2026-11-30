@@ -96,7 +96,7 @@ async def generate(
 
 
 @router.get("/docs/{projeto_id}", response_model=list[GenerateResponse])
-async def list_docs(projeto_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def list_docs(projeto_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     exigir_acesso(client, pessoa, projeto_id)
     response = (
@@ -110,7 +110,7 @@ async def list_docs(projeto_id: str, pessoa: dict = Depends(get_current_pessoa))
 
 
 @router.post("/docs/manual", response_model=GenerateResponse, status_code=201)
-async def create_manual_doc(req: ManualDocCreate, pessoa: dict = Depends(get_current_pessoa)):
+def create_manual_doc(req: ManualDocCreate, pessoa: dict = Depends(get_current_pessoa)):
     """Cria um documento manualmente (markdown digitado pelo gerente), sem chamar o LLM.
 
     Útil quando o gerente quer registrar um doc final que foi escrito fora do sistema,
@@ -195,7 +195,7 @@ async def create_manual_doc_from_pdf(
 
 
 @router.delete("/docs/{doc_id}", status_code=204)
-async def delete_doc(doc_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def delete_doc(doc_id: str, pessoa: dict = Depends(get_current_pessoa)):
     """Delete a single generated document by UUID."""
     client = get_client()
     exigir_acesso_por(client, pessoa, "doc", doc_id)
@@ -208,7 +208,7 @@ class UpdateDocSprint(BaseModel):
 
 
 @router.patch("/docs/{doc_id}", response_model=GenerateResponse)
-async def update_doc_sprint(doc_id: str, body: UpdateDocSprint, pessoa: dict = Depends(get_current_pessoa)):
+def update_doc_sprint(doc_id: str, body: UpdateDocSprint, pessoa: dict = Depends(get_current_pessoa)):
     """Move um documento gerado para outra sprint e/ou edita seu conteúdo markdown.
 
     Só atualiza os campos que vieram no corpo da requisição — `sprint_number`

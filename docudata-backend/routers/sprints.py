@@ -33,7 +33,7 @@ _VALID_HEALTH = {"verde", "amarelo", "vermelho"}
 
 
 @router.post("/projects/{project_id}/sprints", response_model=SprintResponse, status_code=201, dependencies=[Depends(require_project_access)])
-async def create_sprint(project_id: str, data: SprintCreate):
+def create_sprint(project_id: str, data: SprintCreate):
     """Cria uma sprint para o projeto. Se `numero` não vier, usa max(numero)+1 (ou 1 se primeira)."""
     client = get_client()
     check = client.table("projects").select("id").eq("id", project_id).execute()
@@ -82,7 +82,7 @@ async def create_sprint(project_id: str, data: SprintCreate):
 
 
 @router.get("/projects/{project_id}/sprints", response_model=list[SprintStatusResponse], dependencies=[Depends(require_project_access)])
-async def list_sprints(project_id: str):
+def list_sprints(project_id: str):
     """Lista sprints do projeto + agregados de mínimo obrigatório.
 
     Para cada sprint, calcula em uma única passada:
@@ -168,7 +168,7 @@ async def list_sprints(project_id: str):
 
 
 @router.delete("/sprints/{sprint_id}", status_code=204, dependencies=[Depends(require_not_operacional)])
-async def delete_sprint(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def delete_sprint(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
     """
     Remove uma sprint e TUDO associado a ela (cascade completo):
     tasks, ingestões e documentos gerados. Sem confirmação adicional no backend —
@@ -218,7 +218,7 @@ class SprintRenumerar(BaseModel):
 
 
 @router.patch("/sprints/{sprint_id}/numero", response_model=SprintResponse, dependencies=[Depends(require_not_operacional)])
-async def renumerar(sprint_id: str, data: SprintRenumerar, pessoa: dict = Depends(get_current_pessoa)):
+def renumerar(sprint_id: str, data: SprintRenumerar, pessoa: dict = Depends(get_current_pessoa)):
     """Muda o número (o nome) da sprint, levando junto ingestões, documentos e o
     sprint_alvo das funcionalidades. Recusa número já usado no projeto."""
     client = get_client()
@@ -238,7 +238,7 @@ async def renumerar(sprint_id: str, data: SprintRenumerar, pessoa: dict = Depend
 
 
 @router.patch("/sprints/{sprint_id}/iniciar", response_model=SprintResponse, dependencies=[Depends(require_not_operacional)])
-async def iniciar_sprint(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def iniciar_sprint(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
     """Tira a sprint do modo planejamento e a faz aparecer na aba Sprints, com
     Planning/Daily/Review/Kanban/Avaliação Semanal. Sem volta pela API: uma vez
     iniciada, a sprint é execução real, não mais uma sprint só de planejamento."""
@@ -257,7 +257,7 @@ async def iniciar_sprint(sprint_id: str, pessoa: dict = Depends(get_current_pess
 
 
 @router.patch("/sprints/{sprint_id}/health", response_model=SprintResponse, dependencies=[Depends(require_not_operacional)])
-async def update_health(sprint_id: str, data: SprintHealthUpdate, pessoa: dict = Depends(get_current_pessoa)):
+def update_health(sprint_id: str, data: SprintHealthUpdate, pessoa: dict = Depends(get_current_pessoa)):
     """Atualiza semáforo de saúde e plano de correção da sprint."""
     if data.status_saude is not None and data.status_saude not in _VALID_HEALTH:
         raise HTTPException(

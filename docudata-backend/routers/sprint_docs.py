@@ -237,7 +237,7 @@ def _insert_ingestion(
 
 
 @router.get("/review/planejado-entregue")
-async def get_planejado_vs_entregue(
+def get_planejado_vs_entregue(
     projeto_id: str, sprint_numero: int, pessoa: dict = Depends(get_current_pessoa)
 ):
     """Pré-preenchimento da tabela 'planejado vs. entregue' da Review, calculado

@@ -24,7 +24,7 @@ _DOC_TYPE_LABELS = {
 
 
 @router.post("/docs/{doc_id}/export-gdocs")
-async def export_doc_to_gdocs(doc_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def export_doc_to_gdocs(doc_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
 
     doc_resp = client.table("generated_docs").select("*").eq("id", doc_id).execute()

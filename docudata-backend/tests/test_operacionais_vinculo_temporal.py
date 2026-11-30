@@ -54,7 +54,7 @@ async def test_desativar_via_patch_grava_data_saida(monkeypatch):
     monkeypatch.setattr(mod, "get_client", lambda: client)
     monkeypatch.setattr(mod, "exigir_acesso_por", lambda *a, **k: "proj-1")
 
-    await update_operacional("op-1", OperacionalUpdate(ativo=False), {"cargo": "owner"})
+    update_operacional("op-1", OperacionalUpdate(ativo=False), {"cargo": "owner"})
 
     assert capture[0]["ativo"] is False
     assert capture[0]["data_saida"] is not None
@@ -67,7 +67,7 @@ async def test_reativar_via_patch_limpa_data_saida(monkeypatch):
     monkeypatch.setattr(mod, "get_client", lambda: client)
     monkeypatch.setattr(mod, "exigir_acesso_por", lambda *a, **k: "proj-1")
 
-    await update_operacional("op-1", OperacionalUpdate(ativo=True), {"cargo": "owner"})
+    update_operacional("op-1", OperacionalUpdate(ativo=True), {"cargo": "owner"})
 
     assert capture[0]["ativo"] is True
     assert capture[0]["data_saida"] is None
@@ -80,7 +80,7 @@ async def test_remover_do_projeto_grava_data_saida(monkeypatch):
     monkeypatch.setattr(mod, "get_client", lambda: client)
     monkeypatch.setattr(mod, "exigir_acesso_por", lambda *a, **k: "proj-1")
 
-    await remover_do_projeto("op-1", {"cargo": "owner"})
+    remover_do_projeto("op-1", {"cargo": "owner"})
 
     assert capture[0]["ativo"] is False
     assert capture[0]["data_saida"] is not None

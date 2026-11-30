@@ -108,7 +108,7 @@ def calcular_throughput_ref(
 
 
 @router.get("/rascunho/{project_id}/{sprint_numero}", response_model=RascunhoResponse)
-async def get_rascunho(project_id: str, sprint_numero: int, pessoa: dict = Depends(get_current_pessoa)):
+def get_rascunho(project_id: str, sprint_numero: int, pessoa: dict = Depends(get_current_pessoa)):
     exigir_acesso(get_client(), pessoa, project_id)
     step = "init"
     try:
@@ -194,7 +194,7 @@ async def get_rascunho(project_id: str, sprint_numero: int, pessoa: dict = Depen
 
 
 @router.patch("/rascunho/{project_id}/{sprint_numero}")
-async def patch_rascunho(
+def patch_rascunho(
     project_id: str, sprint_numero: int, body: PatchRascunhoBody,
     pessoa: dict = Depends(get_current_pessoa),
 ):
@@ -239,7 +239,7 @@ async def patch_rascunho(
 
 
 @router.post("/confirmar", status_code=201)
-async def confirmar_planning(body: ConfirmarBody, pessoa: dict = Depends(get_current_pessoa)):
+def confirmar_planning(body: ConfirmarBody, pessoa: dict = Depends(get_current_pessoa)):
     """Oficializa o planning: insere em generated_docs e deleta o rascunho.
 
     ORDEM OBRIGATÓRIA (D-07 / Pitfall 3):

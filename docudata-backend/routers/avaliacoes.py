@@ -148,7 +148,7 @@ def _montar_historico(client, avaliacoes: list[dict]) -> list[dict]:
 
 
 @router.get("/historico", response_model=list[AvaliacaoHistoricoItem])
-async def historico_avaliacoes(
+def historico_avaliacoes(
     project_id: Optional[str] = None,
     sprint_id: Optional[str] = None,
     pessoa: dict = Depends(require_role("lider")),
@@ -183,7 +183,7 @@ async def historico_avaliacoes(
 
 
 @router.patch("/{avaliacao_id}", response_model=AvaliacaoHistoricoItem)
-async def editar_avaliacao(
+def editar_avaliacao(
     avaliacao_id: str,
     data: AvaliacaoGerenteEdicao,
     pessoa: dict = Depends(require_role("lider")),
@@ -228,7 +228,7 @@ async def editar_avaliacao(
 
 
 @router.get("/{avaliacao_id}/edicoes", response_model=list[AvaliacaoEdicaoItem])
-async def listar_edicoes(avaliacao_id: str, pessoa: dict = Depends(require_role("lider"))):
+def listar_edicoes(avaliacao_id: str, pessoa: dict = Depends(require_role("lider"))):
     client = get_client()
     exigir_acesso_por(client, pessoa, "avaliacao", avaliacao_id)
     rows = (
@@ -254,7 +254,7 @@ async def listar_edicoes(avaliacao_id: str, pessoa: dict = Depends(require_role(
 
 
 @router.get("/{sprint_id}/pendencias", response_model=list[PendenciaAvaliacaoResponse])
-async def listar_pendencias(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def listar_pendencias(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     exigir_acesso_por(client, pessoa, "sprint", sprint_id)
     operacionais = _operacionais_elegiveis(client, sprint_id)
@@ -278,7 +278,7 @@ async def listar_pendencias(sprint_id: str, pessoa: dict = Depends(get_current_p
 
 
 @router.get("/{sprint_id}/elegiveis", response_model=list[ElegivelResponse], dependencies=[Depends(require_not_operacional)])
-async def listar_elegiveis(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def listar_elegiveis(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
     """RF-C7 (Entrega 2): todo operacional vinculado ao projeto no momento da
     consulta, com contagem de tasks na sprint (0 é válido) e se já tem
     avaliação registrada — audita quem entra no denominador da Avaliação
@@ -313,7 +313,7 @@ async def listar_elegiveis(sprint_id: str, pessoa: dict = Depends(get_current_pe
 
 
 @router.post("", response_model=AvaliacaoGerenteResponse, status_code=201)
-async def criar_ou_atualizar_avaliacao(data: AvaliacaoGerenteCreate, pessoa: dict = Depends(get_current_pessoa)):
+def criar_ou_atualizar_avaliacao(data: AvaliacaoGerenteCreate, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     projeto_sprint = project_id_de(client, "sprint", data.sprint_id)
     exigir_acesso(client, pessoa, projeto_sprint)
@@ -385,7 +385,7 @@ async def confirmar_avaliacao_semanal(sprint_id: str, pessoa: dict = Depends(get
             "avaliacao_completa_em": sprint_row[0]["avaliacao_completa_em"],
             "pontuacao_travada_count": len(existentes),
         }
-    pendencias = await listar_pendencias(sprint_id, pessoa)
+    pendencias = listar_pendencias(sprint_id, pessoa)
     if pendencias:
         nomes = ", ".join(p["nome"] for p in pendencias)
         raise HTTPException(status_code=409, detail=f"Ainda há avaliações pendentes: {nomes}")
@@ -425,7 +425,7 @@ async def confirmar_avaliacao_semanal(sprint_id: str, pessoa: dict = Depends(get
 
 
 @router.delete("/{sprint_id}/confirmar", response_model=ConfirmarAvaliacaoResponse, dependencies=[Depends(require_role("lider"))])
-async def reabrir_avaliacao_semanal(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def reabrir_avaliacao_semanal(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)):
     """Desfaz o fechamento de uma sprint: apaga a pontuação travada e limpa a
     marca de conclusão, para que o gerente corrija o Kanban e confirme de novo.
 

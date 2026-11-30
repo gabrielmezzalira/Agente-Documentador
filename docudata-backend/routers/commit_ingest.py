@@ -29,7 +29,7 @@ class CommitPayload(BaseModel):
 
 
 @router.get("/projects/{project_id}/current-sprint")
-async def get_current_sprint(project_id: str):
+def get_current_sprint(project_id: str):
     """Retorna a sprint atual sem fazer uma chamada HTTP interna."""
     client = get_client()
     projeto = client.table("projects").select("id").eq("id", project_id).execute()

@@ -12,7 +12,12 @@ from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 
+# Marca, na pessoa da requisição, que a rota é de gestão (posta por services.auth). A pessoa é
+# montada de novo a cada requisição, então a marca não vaza.
+EXIGE_GESTAO = "_exige_gestao"
+
 SEM_ACESSO = "Você não tem acesso a este projeto"
+SEM_GESTAO = "Você participa deste projeto como operacional: só o gerente dele faz isso"
 
 _avisou_tabela_ausente = False
 
@@ -70,6 +75,23 @@ def projetos_visiveis(client, pessoa: dict) -> set[str] | None:
     return vinculados | como_operacional
 
 
+def papel_no_projeto(client, pessoa: dict, project_id: str) -> str:
+    """Papel da pessoa NESTE projeto. O cargo da conta vale para owner e líder; o gerente só
+    age como gerente nos projetos em que está vinculado. Nos outros em que está na equipe,
+    é operacional (ex.: quem gerencia projetos do CITi e é candidato no PTA)."""
+    cargo = pessoa.get("cargo")
+    if cargo != "gerente":
+        return cargo
+    vinculados = _ids_vinculados_gerente(client, pessoa["id"])
+    if vinculados is None or project_id in vinculados:
+        return "gerente"
+    check = (
+        client.table("operacionais").select("id")
+        .eq("project_id", project_id).eq("email", pessoa.get("email")).eq("ativo", True).execute()
+    )
+    return "operacional" if check.data else "gerente"
+
+
 def tem_acesso(client, pessoa: dict, project_id: str) -> bool:
     if pessoa.get("cargo") == "operacional":
         # consulta pontual: mesma query de sempre, sem varrer todos os vínculos
@@ -85,6 +107,13 @@ def tem_acesso(client, pessoa: dict, project_id: str) -> bool:
 def exigir_acesso(client, pessoa: dict, project_id: str) -> None:
     if not tem_acesso(client, pessoa, project_id):
         raise HTTPException(status_code=403, detail=SEM_ACESSO)
+    if pessoa.get("cargo") != "gerente":
+        return
+    if papel_no_projeto(client, pessoa, project_id) == "operacional":
+        # Nada é apagado: a pessoa continua na equipe e vê o projeto, só não age como gerente nele.
+        if pessoa.get(EXIGE_GESTAO):
+            raise HTTPException(status_code=403, detail=SEM_GESTAO)
+        pessoa["cargo"] = "operacional"  # só nesta requisição: as regras de operacional passam a valer
 
 
 def project_id_de(client, entidade: str, objeto_id: str) -> str:

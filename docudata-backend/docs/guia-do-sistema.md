@@ -34,14 +34,14 @@ O sistema tem quatro cargos.
 |---|---|
 | **Owner** | Tudo, mais a gestão dos cargos das outras pessoas |
 | **Líder** | Tudo em todos os projetos, incluindo Acompanhamento, Classificador e Performance |
-| **Gerente** | Todos os projetos, sem o ranking de performance |
+| **Gerente** | Os projetos em que está vinculado como gerente, sem o ranking de performance. Nos projetos em que é só da equipe, age como operacional |
 | **Operacional** | Sprints, Tasks, Tecnologias e Documentos dos projetos em que está |
 
 ---
 
 ## As telas fora do projeto
 
-- **Projetos**: a lista de projetos da subárea (Dados ou Dev), com quantos estão
+- **Projetos**: a lista de projetos da subárea (Dados, Dev ou PTA), com quantos estão
   ativos, entregues e pedindo atenção. A busca encontra em quais projetos uma
   tecnologia já foi usada.
 - **Acompanhamento** (Líder): os projetos agrupados por gerente, com a meta da

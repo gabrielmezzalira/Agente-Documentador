@@ -11,6 +11,7 @@ from services.status_projeto import ORDEM_STATUS, diagnostico, motivos, sinais_d
 from services import piso as piso_svc
 from services.acesso import gerentes_por_projeto
 from services.metas import _lotes, funcionalidade_entregue, metas_das_sprints, resultado_meta
+from services.paralelo import em_paralelo
 from services.supabase_paginacao import ler_tudo
 
 SEM_GERENTE = "Sem gerente"
@@ -342,12 +343,24 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
                       gerente_email: str | None = None, projeto_id: str | None = None) -> tuple[list[dict], list[dict], dict[str, dict]]:
     """Lê tudo em lote. Devolve (projetos calculados já filtrados, gerentes da subárea, pessoas por email)."""
     agora = agora or datetime.now(timezone.utc)
-    projetos = ler_tudo(lambda: client.table("projects")
-                        .select("id, name, client, data_inicio, data_fim_contratada, tolerancia_desvio_pontos, gerente_email")
-                        .eq("subarea", subarea).order("id"))
+    corte = agora - timedelta(days=JANELA_P85_DIAS)
+    # Quatro leituras que não dependem uma da outra: em paralelo, vale só a mais lenta.
+    projetos, vinculados, aprend, pessoas = em_paralelo(
+        lambda: ler_tudo(lambda: client.table("projects")
+                         .select("id, name, client, data_inicio, data_fim_contratada, tolerancia_desvio_pontos, gerente_email, is_delivered")
+                         .eq("subarea", subarea).order("id")),
+        lambda: gerentes_por_projeto(client),
+        lambda: ler_tudo(lambda: client.table("task_aprendizado")
+                         .select("task_id, tempo_limpo_s, concluida_em, excluida")
+                         .gte("concluida_em", corte.isoformat()).eq("excluida", False)
+                         .order("task_id").order("concluida_em")),
+        lambda: ler_tudo(lambda: client.table("pessoa").select("id, nome, email").order("id")),
+    )
+    # Projeto já entregue não tem mais ritmo nem prazo a acompanhar; só aparece se for pedido pelo id.
+    if not projeto_id:
+        projetos = [p for p in projetos if not p.get("is_delivered")]
     # O gerente do projeto vem dos vínculos (projeto_gerentes); o e-mail de lembrete
     # antigo só vale quando não há vínculo.
-    vinculados = gerentes_por_projeto(client)
     for p in projetos:
         lista = vinculados.get(p["id"])
         if lista:
@@ -362,16 +375,18 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
         projetos = [p for p in projetos if p["id"] == projeto_id]
     pids = [p["id"] for p in projetos]
 
-    sprints = _em_lote(pids, lambda l: ler_tudo(lambda: client.table("sprints")
-                       .select("id, project_id, numero, iniciada, data_inicio, data_fim, avaliacao_completa_em")
-                       .in_("project_id", l).order("id")))
-    funcs = _em_lote(pids, lambda l: ler_tudo(lambda: client.table("funcionalidades")
-                     .select("id, project_id, id_funcional, titulo, status, aprovada_em")
-                     .in_("project_id", l).order("id")))
-    tasks = _em_lote(pids, lambda l: ler_tudo(lambda: client.table("tasks")
-                     .select("id, project_id, sprint_id, funcionalidade_id, operacional_id, coluna_kanban, extra, pontos, "
-                             "travado_automatico, prevista_no_inicio, surgiu_na_sprint")
-                     .in_("project_id", l).order("id")))
+    sprints, funcs, tasks = em_paralelo(
+        lambda: _em_lote(pids, lambda l: ler_tudo(lambda: client.table("sprints")
+                         .select("id, project_id, numero, iniciada, data_inicio, data_fim, avaliacao_completa_em")
+                         .in_("project_id", l).order("id"))),
+        lambda: _em_lote(pids, lambda l: ler_tudo(lambda: client.table("funcionalidades")
+                         .select("id, project_id, id_funcional, titulo, status, aprovada_em")
+                         .in_("project_id", l).order("id"))),
+        lambda: _em_lote(pids, lambda l: ler_tudo(lambda: client.table("tasks")
+                         .select("id, project_id, sprint_id, funcionalidade_id, operacional_id, coluna_kanban, extra, pontos, "
+                                 "travado_automatico, prevista_no_inicio, surgiu_na_sprint")
+                         .in_("project_id", l).order("id"))),
+    )
 
     sprints_por_proj: dict[str, list[dict]] = {}
     for s in sprints:
@@ -381,18 +396,15 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
     no_mapa = [r["id"] for v in sprints_por_proj.values() for r in sprints_relativas(v)]
     sprint_ids = list(dict.fromkeys(atuais + fechadas + no_mapa))
 
-    metas = metas_das_sprints(client, sprint_ids)
-    sf = _em_lote(atuais, lambda l: ler_tudo(lambda: client.table("sprint_funcionalidades")
-                  .select("sprint_id, funcionalidade_id").in_("sprint_id", l).order("id")))
+    metas, sf = em_paralelo(
+        lambda: metas_das_sprints(client, sprint_ids),
+        lambda: _em_lote(atuais, lambda l: ler_tudo(lambda: client.table("sprint_funcionalidades")
+                         .select("sprint_id, funcionalidade_id").in_("sprint_id", l).order("id"))),
+    )
     planejadas: dict[str, set[str]] = {}
     for r in sf:
         planejadas.setdefault(r["sprint_id"], set()).add(r["funcionalidade_id"])
 
-    corte = agora - timedelta(days=JANELA_P85_DIAS)
-    aprend = ler_tudo(lambda: client.table("task_aprendizado")
-                      .select("task_id, tempo_limpo_s, concluida_em, excluida")
-                      .gte("concluida_em", corte.isoformat()).eq("excluida", False)
-                      .order("task_id").order("concluida_em"))
     projeto_da_task = {t["id"]: t["project_id"] for t in tasks}
     horas: dict[str, list[float]] = {}
     for a in aprend:
@@ -404,7 +416,6 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
         if dt >= corte:
             horas.setdefault(projeto_da_task[a["task_id"]], []).append(a["tempo_limpo_s"] / 3600)
 
-    pessoas = ler_tudo(lambda: client.table("pessoa").select("id, nome, email").order("id"))
     for p in pessoas:
         p["nome"] = " ".join((p.get("nome") or "").split())
     por_email = {(p.get("email") or "").lower(): p for p in pessoas}

@@ -58,7 +58,7 @@ def _visiveis(pessoa: dict) -> dict[str, dict]:
 
 
 @router.get("", response_model=list[MetodologiaItem])
-async def listar_documentos(pessoa: dict = Depends(get_current_pessoa)):
+def listar_documentos(pessoa: dict = Depends(get_current_pessoa)):
     """Só lista o que a pessoa pode abrir, para não anunciar a existência de um
     documento restrito a quem não vai conseguir ler."""
     return [
@@ -126,6 +126,6 @@ def baixar_pdf(slug: str, pessoa: dict = Depends(get_current_pessoa)):
 
 
 @router.get("/{slug}", response_model=MetodologiaResponse)
-async def get_metodologia(slug: str, pessoa: dict = Depends(get_current_pessoa)):
+def get_metodologia(slug: str, pessoa: dict = Depends(get_current_pessoa)):
     doc = _acessivel(slug, pessoa)
     return {"titulo": doc["titulo"], "conteudo": _ler(doc), "restrito": doc["restrito"]}

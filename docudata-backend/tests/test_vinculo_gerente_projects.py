@@ -25,7 +25,7 @@ class Fake:
                 {"id": "op1", "nome": "Op", "email": "op@x", "cargo": "operacional"},
             ],
             "projeto_gerentes": [{"project_id": PID, "pessoa_id": "pessoa-teste", "criado_em": "x"}],
-            "ingestions": [], "operacionais": [],
+            "ingestions": [], "sprints": [], "operacionais": [],
         }
 
     def table(self, name):

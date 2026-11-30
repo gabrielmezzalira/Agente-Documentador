@@ -22,7 +22,7 @@ class SearchResponse(BaseModel):
 
 
 @router.get("/search", response_model=SearchResponse)
-async def search_stack(
+def search_stack(
     q: str = Query(..., min_length=1),
     subarea: Subarea = Query(...),
     pessoa: dict = Depends(get_current_pessoa),

@@ -81,7 +81,7 @@ def _percentiles(cycle_times_horas: list[float]) -> dict:
 
 
 @router.get("/{project_id}/spi", dependencies=[Depends(require_project_access)])
-async def get_spi(project_id: str):
+def get_spi(project_id: str):
     """SPI por sprint: realizado (tasks concluídas, sem extras) ÷ previsto (foto do início + o que surgiu)."""
     client = get_client()
     proj = client.table("projects").select("id").eq("id", project_id).execute()
@@ -122,7 +122,7 @@ async def get_spi(project_id: str):
 
 
 @router.get("/{project_id}/throughput", dependencies=[Depends(require_project_access)])
-async def get_throughput(project_id: str):
+def get_throughput(project_id: str):
     """Tasks concluídas e pontos realizados por sprint."""
     client = get_client()
     proj = client.table("projects").select("id").eq("id", project_id).execute()
@@ -158,7 +158,7 @@ async def get_throughput(project_id: str):
 
 
 @router.get("/{project_id}/cycle-time", dependencies=[Depends(require_project_access)])
-async def get_cycle_time(
+def get_cycle_time(
     project_id: str,
     sprint_numero: Optional[int] = Query(default=None),
 ):
@@ -235,7 +235,7 @@ async def get_cycle_time(
 
 
 @router.get("/{project_id}/cfd", dependencies=[Depends(require_project_access)])
-async def get_cfd(project_id: str):
+def get_cfd(project_id: str):
     """
     Flow snapshot por sprint: total de tasks em cada coluna.
     Retorna dados para gráfico de área empilhado.
@@ -279,7 +279,7 @@ async def get_cfd(project_id: str):
 
 
 @router.get("/{project_id}/performance-operacional", dependencies=[Depends(require_project_access)])
-async def get_performance_operacional(project_id: str):
+def get_performance_operacional(project_id: str):
     """
     Performance por operacional (MET-01 + MET-06): pontos_atribuidos, pontos_realizados,
     tasks_concluidas e um SPI interino (estimado) por operacional.
@@ -334,7 +334,7 @@ async def get_performance_operacional(project_id: str):
 
 
 @router.get("/{project_id}/cycle-time/stats", dependencies=[Depends(require_project_access)])
-async def get_cycle_time_stats(project_id: str):
+def get_cycle_time_stats(project_id: str):
     """
     Estatísticas agregadas de cycle-time (MET-02): p50_horas e p85_horas via
     statistics.quantiles. Mesma régua do histograma (/cycle-time, via

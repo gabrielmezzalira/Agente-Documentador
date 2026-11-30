@@ -468,7 +468,7 @@ async def create_task(
 
 
 @router.get("", response_model=list[TaskResponse], dependencies=[Depends(require_project_access)])
-async def list_tasks(
+def list_tasks(
     project_id: str = Query(...),
     sprint_id: Optional[str] = Query(default=None),
     operacional_id: Optional[str] = Query(default=None),
@@ -498,7 +498,7 @@ async def list_tasks(
 # ── Sugestões — rotas fixas antes de /{task_id} para evitar captura pelo path param ──
 
 @router.get("/sugestoes", response_model=list[TaskSugestaoResponse])
-async def list_task_sugestoes(project_id: str = Query(...), pessoa: dict = Depends(get_current_pessoa)):
+def list_task_sugestoes(project_id: str = Query(...), pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     exigir_acesso(client, pessoa, project_id)
     resp = (
@@ -588,7 +588,7 @@ def _resolver_operacional_id_da_pessoa(client, project_id: str, pessoa_email: st
 # início do trabalho dessas tasks; o fallback de duração usa pull_em (ver
 # _registrar_task_transicao) para não contar o tempo de fila como trabalho.
 @router.post("/{task_id}/puxar", response_model=TaskResponse)
-async def puxar_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def puxar_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     resp = client.table("tasks").select("*").eq("id", task_id).execute()
     if not resp.data:
@@ -652,7 +652,7 @@ async def puxar_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
 
 
 @router.post("/{task_id}/devolver", response_model=TaskResponse)
-async def devolver_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def devolver_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
     """D5/D6 (Entrega 3): o operacional dono da task ou gerente/líder pode
     devolver. Se a task já estava travado_automatico, registra a mesma
     penalidade que um travamento normal geraria — sem punir devolução antes
@@ -741,7 +741,7 @@ async def devolver_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)
 
 
 @router.post("/{task_id}/aprovar", response_model=TaskResponse)
-async def aprovar_task(
+def aprovar_task(
     task_id: str,
     autor: Optional[str] = None,
     pessoa: dict = Depends(require_not_operacional),
@@ -780,7 +780,7 @@ async def aprovar_task(
 
 
 @router.post("/{task_id}/rejeitar", response_model=TaskResponse)
-async def rejeitar_task(
+def rejeitar_task(
     task_id: str,
     data: RejeitarTaskRequest,
     pessoa: dict = Depends(require_not_operacional),
@@ -851,7 +851,7 @@ async def reclassificar_task(task_id: str, pessoa: dict = Depends(require_role("
 
 
 @router.post("/{task_id}/revisao-nivel", response_model=ReclassificarResponse)
-async def revisar_nivel_task(task_id: str, data: RevisaoNivelRequest, pessoa: dict = Depends(require_role("lider"))):
+def revisar_nivel_task(task_id: str, data: RevisaoNivelRequest, pessoa: dict = Depends(require_role("lider"))):
     client = get_client()
     exigir_acesso_por(client, pessoa, "task", task_id)
     resultado = ciclo.resolver_revisao(client, task_id, data.nivel, data.motivo, pessoa["id"])
@@ -902,7 +902,7 @@ async def opiniao_nivel_task(task_id: str, data: OpiniaoNivelRequest, pessoa: di
 
 
 @router.get("/{task_id}", response_model=TaskResponse)
-async def get_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def get_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     resp = client.table("tasks").select("*").eq("id", task_id).execute()
     if not resp.data:
@@ -912,7 +912,7 @@ async def get_task(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
 
 
 @router.get("/{task_id}/transicoes", response_model=list[TaskTransicaoResponse])
-async def list_task_transicoes(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def list_task_transicoes(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     exigir_acesso_por(client, pessoa, "task", task_id)
     resp = (
@@ -1430,7 +1430,7 @@ async def override_travamento(
 
 
 @router.patch("/reordenar/batch", status_code=200)
-async def reordenar_tasks(
+def reordenar_tasks(
     itens: list[TaskReordenarItem],
     pessoa: dict = Depends(get_current_pessoa),
 ):
@@ -1464,7 +1464,7 @@ async def reordenar_tasks(
 
 
 @router.delete("/{task_id}", status_code=204)
-async def delete_task(task_id: str, pessoa: dict = Depends(require_not_operacional)):
+def delete_task(task_id: str, pessoa: dict = Depends(require_not_operacional)):
     client = get_client()
     check = client.table("tasks").select("id, project_id, sprint_id, funcionalidade_id").eq("id", task_id).execute()
     if not check.data:

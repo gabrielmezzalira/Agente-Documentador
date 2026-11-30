@@ -97,20 +97,34 @@ O sistema tem quatro cargos, em ordem crescente de alcance: Operacional, Gerente
 | Cargo | Papel |
 |---|---|
 | **Operacional** | Vê apenas os projetos em que está vinculado e só as abas Sprints, Tasks, Tecnologias e Documentos |
-| **Gerente** | Vê todos os projetos e os configura (contrato, modos de trabalho, equipe, GitHub, subárea). Não vê o ranking de performance |
-| **Líder** | Tudo o que o Gerente faz, mais as telas restritas à liderança: Performance, Acompanhamento, Classificador, Pessoas e a meta de funcionalidades por sprint |
+| **Gerente** | Vê e configura só os projetos aos quais está **vinculado** como gerente (contrato, modos de trabalho, equipe, GitHub, subárea). Não vê o ranking de performance nem o histórico de avaliações |
+| **Líder** | Vê todos os projetos e faz tudo o que o Gerente faz, mais as telas restritas à liderança: Performance, Acompanhamento, Avaliações, Classificador, Pessoas, Configurações e a meta de funcionalidades por sprint |
 | **Owner** | Tudo o que o Líder faz, mais a gestão dos cargos das outras pessoas. É o único que promove ou rebaixa |
 
-Cada cargo alcança tudo o que o anterior alcança.
+Cada cargo alcança tudo o que o anterior alcança, com uma exceção: o Gerente enxerga apenas os projetos em que está vinculado, enquanto Líder e Owner enxergam todos.
+
+#### Acesso por projeto e vínculo de gerentes
+
+Todo dado de um projeto (tasks, sprints, funcionalidades, documentos, ingestões, avaliações, propostas) só abre para quem tem acesso àquele projeto. Quem não tem recebe a mensagem "Você não tem acesso a este projeto", e a lista de projetos e a busca já vêm filtradas.
+
+- **Gerente:** só os projetos em que está vinculado. Quem **cria** um projeto fica vinculado a ele na hora. Os projetos anteriores foram vinculados a partir do e-mail de gerente que já estava cadastrado neles; um projeto sem e-mail ficou sem gerente até um líder vincular alguém.
+- **Operacional:** só os projetos em que está na equipe, ligado pelo e-mail.
+- **Gerente que também é operacional** de um projeto vê esse projeto também, **mas só age como gerente nos projetos em que está vinculado**. Num projeto em que é apenas da equipe (caso típico dos gerentes do PTA, que são operacionais nos projetos dos times), ele é tratado como **operacional**: não vê as telas de gestão (avaliar, editar planejamento, configurações, performance dos outros), recebe os mesmos avisos de um operacional e é avaliado como operacional. O sistema mostra a tela de acordo com o papel **naquele projeto**, e o mesmo login pode ser gerente num projeto e operacional em outro.
+- **Avaliações:** um gerente só avalia os operacionais dos projetos que ele gerencia. Ele não vê a avaliação que recebeu como operacional em outro projeto.
+- **Nada é desvinculado nessa regra:** ninguém perde vínculo com projeto nem cargo. Só muda o que cada pessoa pode fazer em cada projeto, conforme o vínculo.
+- **Líder e Owner:** todos os projetos.
+
+Quem pode vincular: Líder e Owner em qualquer projeto, e um gerente já vinculado no próprio projeto. Só quem tem cargo de Gerente, Líder ou Owner pode ser vinculado, e **o último gerente de um projeto não pode ser removido**. O vínculo é gerenciado na seção **Gerentes do projeto** da aba Configurações.
 
 #### O que cada cargo pode fazer
 
 | Capacidade | Operacional | Gerente | Líder | Owner |
 |---|---|---|---|---|
-| Ver a lista de projetos | só os que está vinculado | todos | todos | todos |
-| Abrir um projeto | só se vinculado | sim | sim | sim |
+| Ver a lista de projetos | só os que está vinculado | só os que está vinculado | todos | todos |
+| Abrir um projeto | só se vinculado | só se vinculado | sim | sim |
 | Abas do projeto | Sprints, Tasks, Tecnologias, Documentos | todas | todas | todas |
 | Mover tasks | só as próprias (e puxar ou devolver em modo Pull) | sim | sim | sim |
+| Propor melhoria (projetos PTA) | sim | não | não | não |
 | Criar, editar e excluir tasks | não | sim | sim | sim |
 | Aprovar ou rejeitar task pendente; aprovar funcionalidade | não | sim | sim | sim |
 | Iniciar e excluir sprint, ver saúde da sprint | não | sim | sim | sim |
@@ -118,12 +132,18 @@ Cada cargo alcança tudo o que o anterior alcança.
 | Pontuação das pessoas | não | sim | sim | sim |
 | Reclassificar ou revisar o nível de uma task | não | não | sim | sim |
 | Tela de Performance | não | não | sim | sim |
+| Histórico de avaliações e correção de nota | não | não | sim | sim |
 | Acompanhamento dos projetos e meta por sprint | não | não | sim | sim |
 | Classificador | não | não | sim | sim |
 | Desfazer a confirmação de uma avaliação | não | não | sim | sim |
 | Ver a lista de Pessoas | não | não | sim | sim |
 | Alterar o cargo de alguém | não | não | não | sim |
-| Configurações (chave de IA) e integração com GitHub | não | sim | sim | sim |
+| Integração com GitHub do projeto | não | sim | sim | sim |
+| Configurações do sistema (chave de IA) | não | não | sim | sim |
+| Vincular e desvincular gerentes do projeto | não | só no próprio projeto | sim | sim |
+| Definir o nível de uma task à mão e corrigir a frente | não | sim | sim | sim |
+| Backlog pessoal | não | sim | sim | sim |
+| Decidir propostas de melhoria (projetos PTA) | não | sim | sim | sim |
 | Encaminhar projeto de Produto para Dados ou Dev | não | sim | sim | sim |
 | Discovery: promover requisito, analisar reunião, ver transcrição | não | sim | sim | sim |
 | Documentos "Guia" e "Contribuição" | sim | sim | sim | sim |
@@ -168,17 +188,18 @@ Cada projeto pertence a uma subárea, e as subáreas mantêm listas, buscas, pas
 |---|---|---|
 | **Dados** | ativa na interface | Projetos de dados. É a subárea padrão dos projetos mais antigos |
 | **Dev** | ativa na interface | Projetos de software. Mesmos recursos, mas com lista, busca, pasta de documentos e modelos próprios |
+| **PTA** | ativa na interface | Projetos do processo seletivo do CITi. Funciona como Dados e Dev (Kanban, sprints, documentos, GitHub, Google Docs, pontuação por projeto), com diferenças: fica fora do ranking de performance real (que passa a ter a visão CITi e a visão PTA separadas), a daily deixa de ser opcional e passa a contar como pendente no checklist da sprint, e o candidato pode **propor melhorias** (seção 3.6.4) |
 | **Produto** | só nos bastidores | Subárea do fluxo de Discovery. Um projeto de Produto não é trabalhado ali: ele é encaminhado para Dados ou Dev, levando todo o contexto acumulado |
 
-Um projeto de Dados ou Dev pode trocar de subárea na aba Configurações do projeto. A troca só reclassifica o projeto: tasks, sprints, documentos e histórico continuam todos ligados a ele. A troca direta não leva para Produto.
+Um projeto de Dados, Dev ou PTA pode trocar de subárea na aba Configurações do projeto. A troca só reclassifica o projeto: tasks, sprints, documentos e histórico continuam todos ligados a ele. A troca direta não leva para Produto.
 
 #### A tela inicial
 
-Ao entrar, a pessoa vê uma saudação pelo primeiro nome e escolhe a subárea, Dados ou Dev. Nessa tela não há menu lateral. Nas demais telas aparece um menu lateral e uma barra superior.
+Ao entrar, a pessoa vê uma saudação pelo primeiro nome e escolhe a subárea: Dados, Dev ou PTA. Nessa tela não há menu lateral. Nas demais telas aparece um menu lateral e uma barra superior.
 
 #### Barra superior e menu lateral
 
-- A barra superior tem um campo **Buscar projetos ou tecnologias**, um botão para alternar entre Dados e Dev e o botão **+ Novo projeto**.
+- A barra superior tem um campo **Buscar projetos ou tecnologias**, um botão para alternar entre as subáreas (Dados, Dev e PTA) e o botão **+ Novo projeto**.
 - O menu lateral mostra a identificação do sistema, os itens liberados para o cargo da pessoa e, embaixo, o cartão do usuário com o cargo e o botão **Sair**.
 
 | Item do menu | Quem vê |
@@ -187,10 +208,11 @@ Ao entrar, a pessoa vê uma saudação pelo primeiro nome e escolhe a subárea, 
 | Performance | Owner e Líder |
 | Acompanhamento | Owner e Líder |
 | Classificador | Owner e Líder |
-| Avaliações | Owner, Líder e Gerente |
+| Avaliações | Owner e Líder |
 | Pessoas | Owner e Líder |
+| Backlog | Owner, Líder e Gerente |
 | Documentos | todos |
-| Configurações | Owner, Líder e Gerente |
+| Configurações | Owner e Líder |
 
 ---
 
@@ -200,7 +222,7 @@ Telas que não pertencem a um projeto específico.
 
 #### Lista de projetos
 
-É a tela principal de cada subárea. No topo, três números: projetos **ativos**, **entregues** e os que **pedem atenção**. Abaixo, um cartão por projeto. O operacional só vê os projetos em que está vinculado e que estão ativos; Gerente, Líder e Owner veem todos.
+É a tela principal de cada subárea. No topo, três números: projetos **ativos**, **entregues** e os que **pedem atenção**. Abaixo, um cartão por projeto. O operacional só vê os projetos em que está vinculado e que estão ativos; o Gerente vê os projetos em que está vinculado; Líder e Owner veem todos. A lista se atualiza sozinha quando a pessoa volta para a aba ou usa o botão voltar do navegador.
 
 A busca entre projetos serve para descobrir onde uma tecnologia já foi usada. Ela procura o termo na lista de tecnologias que o sistema extraiu dos arquivos e commits de cada projeto da subárea e devolve o projeto, o cliente, as sprints em que a tecnologia apareceu e um trecho de contexto. Não é uma busca de texto livre: só tecnologias.
 
@@ -214,11 +236,11 @@ Reúne as abas de trabalho do projeto (seção 1.6).
 
 #### Acompanhamento
 
-Visão da liderança sobre os projetos agrupados por gerente: meta da sprint, planejado, prazo e saúde de cada um. O agrupamento usa o e-mail do gerente configurado em cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Restrito a Líder e Owner. Aceita as subáreas Dados e Dev.
+Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Restrito a Líder e Owner. Aceita as subáreas Dados, Dev e PTA.
 
 #### Avaliações
 
-Mostra as notas da avaliação semanal do gerente, por operacional e por sprint. Permite corrigir uma nota e mantém o histórico das correções. Corrigir uma nota atualiza o ranking. Visível para Gerente, Líder e Owner.
+Mostra as notas da avaliação semanal do gerente, por operacional e por sprint, e filtra por projeto. Permite corrigir uma nota e mantém o histórico das correções. Corrigir uma nota atualiza o ranking. Visível só para Líder e Owner: o gerente continua dando a nota semanal dentro do projeto, mas não vê o histórico nem corrige notas.
 
 #### Classificador
 
@@ -226,13 +248,21 @@ Mostra como o classificador de nível de task se comporta em comparação com o 
 
 #### Performance
 
-Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, em janelas de sprint, quinzena ou mês. Uma dimensão sem dado aparece como indisponível e nunca como zero. Restrita a Líder e Owner.
+Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, em janelas de sprint, quinzena ou mês. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Uma dimensão sem dado aparece como indisponível e nunca como zero. Restrita a Líder e Owner.
 
 #### Pessoas
 
-Painel de quem tem acesso ao sistema, visível para Owner e Líder. Lista nome, e-mail, cargo, data de criação e os projetos de cada pessoa. O vínculo com projetos considera tanto os operacionais cadastrados nos projetos quanto o e-mail de gerente configurado neles; sem juntar as duas fontes, todo gerente pareceria não ter projeto.
+Painel de quem tem acesso ao sistema, visível para Owner e Líder. Lista nome, e-mail, cargo, data de criação e os projetos de cada pessoa. O vínculo com projetos considera tanto os operacionais cadastrados nos projetos quanto os gerentes vinculados a eles. Pessoas com foto de perfil aparecem com a foto.
 
 Só o Owner altera cargos, e cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
+
+#### Backlog
+
+Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Planejado**, **Andamento** e **Concluído**. Cada item tem título, notas e prioridade (alta, média ou baixa). Dá para arrastar os cards entre as colunas e para cima ou para baixo dentro de uma coluna, e a ordem fica guardada. Disponível para Gerente, Líder e Owner, e **estritamente pessoal**: cada pessoa só enxerga e altera os próprios itens, nem outro Owner vê a lista alheia.
+
+#### Fotos de perfil
+
+Cada pessoa pode ter uma foto, que aparece ao lado do nome em squads, avaliações, performance, equipe do projeto e no menu. Clicar na foto a amplia. Cada um troca a própria foto; Gerente, Líder e Owner trocam a de qualquer pessoa. A foto é recortada em quadrado e reduzida automaticamente, e a mesma pessoa usa a mesma foto em todos os projetos.
 
 #### Documentos
 
@@ -249,7 +279,7 @@ O controle é por documento: a lista só mostra o que a pessoa pode abrir, e o a
 
 #### Configurações
 
-Configurações compartilhadas por toda a aplicação. Hoje existe uma só: o cadastro da chave de acesso ao Gemini, a IA que o sistema usa. A chave é única para o sistema inteiro (não há chave por projeto nem por subárea). A tela mostra se a chave está configurada ou não e permite alterá-la; por segurança, o sistema nunca exibe a chave inteira, só os quatro últimos caracteres. Sem chave cadastrada, qualquer recurso de IA avisa que é preciso configurá-la antes. Visível para Gerente, Líder e Owner.
+Configurações compartilhadas por toda a aplicação, restritas a Líder e Owner. Hoje existe uma só: o cadastro da chave de acesso ao Gemini, a IA que o sistema usa. A chave é única para o sistema inteiro (não há chave por projeto nem por subárea). A tela mostra se a chave está configurada ou não e permite alterá-la; por segurança, o sistema nunca exibe a chave inteira, só os quatro últimos caracteres. Sem chave cadastrada, qualquer recurso de IA avisa que é preciso configurá-la antes.
 
 ---
 
@@ -266,7 +296,7 @@ O formulário de novo projeto pede:
 | **Squad** | não | Texto livre com os nomes da equipe. Aparece nos documentos exportados (se vazio, mostra um traço) |
 | **Descrição** | não | Escopo em texto livre |
 
-A subárea vem da tela em que a pessoa está (Dados ou Dev). Depois de criar, o sistema abre o dashboard do projeto.
+A subárea vem da tela em que a pessoa está (Dados, Dev ou PTA). Quem cria o projeto fica vinculado a ele como gerente. Depois de criar, o sistema abre o dashboard do projeto.
 
 O projeto já nasce com configurações padrão: modo de trabalho Atribuição, tolerância de desvio de 20 pontos percentuais, garantia de 30 dias, tipo de projeto padrão e não entregue.
 
@@ -294,22 +324,22 @@ Na ordem em que as seções aparecem:
 | Seção | O que faz |
 |---|---|
 | **Repositórios GitHub** | Conectar, desconectar, reconectar e reautorizar os repositórios do projeto (seção 1.8). Enquanto nenhum repositório estiver ativo, um aviso roxo leva a esta aba |
-| **Lembretes por email** | Define o e-mail do gerente do projeto. Esse e-mail recebe os lembretes de sprint e também define quem é o "gerente" do projeto na tela Pessoas e no Acompanhamento. Removê-lo para os lembretes |
+| **Gerentes do projeto** | Lista os gerentes vinculados ao projeto e permite vincular outro (entre quem tem cargo de Gerente, Líder ou Owner) ou desvincular. Os vinculados recebem os lembretes e os avisos de gestão e definem o "gerente" do projeto no Acompanhamento e na tela Pessoas. O último gerente não pode ser removido |
 | **Status do projeto** | Marca o projeto como **Entregue**. Projetos entregues entram na contagem de "entregues" da lista |
 | **Modos de Trabalho e de Avaliação** | Escolha entre Atribuição e Pull e ajustes do Pull (seção 1.7) |
 | **Operacionais** | Equipe do projeto: adicionar, ativar ou desativar, remover do projeto ou excluir |
-| **Subárea** | Mover o projeto entre Dados e Dev |
+| **Subárea** | Mover o projeto entre Dados, Dev e PTA |
 | **Zona perigosa** | Excluir o projeto, o que apaga ingestões, sprints e documentos. Irreversível |
 
 #### Gerenciar a equipe (Operacionais)
 
 Cada operacional do projeto tem nome, e-mail, papel livre (por exemplo Front, Back, Design), usuário do GitHub e e-mail do GitHub. Não pode haver dois operacionais com o mesmo nome no mesmo projeto.
 
-Para não digitar a mesma pessoa duas vezes, o formulário oferece um atalho com as pessoas já cadastradas em outros projetos (e as contas ainda sem projeto). Isso importa porque o ranking identifica a pessoa pelo e-mail: a mesma pessoa com e-mails diferentes em dois projetos seria dividida em duas no ranking.
+O botão **Renomear** na lista da equipe corrige o nome de um operacional (por exemplo, um erro de digitação), sem perder o histórico. Para não digitar a mesma pessoa duas vezes, o formulário oferece um atalho com as pessoas já cadastradas em outros projetos (e as contas ainda sem projeto). Isso importa porque o ranking identifica a pessoa pelo e-mail: a mesma pessoa com e-mails diferentes em dois projetos seria dividida em duas no ranking.
 
 Existem três formas de tirar alguém da equipe, e a diferença importa:
 
-- **Desativar** deixa a pessoa inativa e registra a data de saída. Reativar limpa a data.
+- **Desativar** deixa a pessoa inativa e registra a data de saída. Reativar limpa a data. Um operacional desativado perde o acesso ao projeto.
 - **Remover do projeto** é o caminho correto para quem saiu do projeto: a pessoa fica inativa com data de saída, as tasks que ela ainda não tinha concluído ficam sem responsável, e a pontuação e o histórico dela são preservados.
 - **Excluir** apaga a pessoa definitivamente e leva junto toda a pontuação já travada dela. É irreversível, e a tela avisa para usar "Remover do projeto" quando a pessoa apenas saiu.
 
@@ -357,7 +387,7 @@ Efeitos da migração:
 - **De volta para Atribuição:** as tasks planejadas saem da fila, mas o responsável anterior não é recriado.
 - Toda troca fica registrada em um histórico que não pode ser alterado, com quem trocou e quando, e a sprint em andamento é marcada como híbrida (parte dela correu em cada modo). Se essa sprint já foi iniciada e ainda não foi fechada, a foto do modo dela é regravada com o novo modo, para que o fechamento avalie pelo modo novo; sprint já fechada nunca é reescrita.
 - A migração é uma reclassificação estrutural, não um movimento de Kanban: não conta como transição nem como reabertura de task.
-- Ao migrar para Pull, o sistema envia um e-mail avisando todos os operacionais ativos do projeto e todos os gerentes e líderes.
+- Ao migrar para Pull, o sistema envia um e-mail avisando todos os operacionais ativos do projeto e os gerentes vinculados.
 
 #### Agendar a troca para uma sprint futura
 
@@ -380,7 +410,7 @@ O tipo também decide se a qualidade dos commits é avaliada: essa avaliação s
 #### Chave de IA e conta Google
 
 - A chave de IA não é por projeto: é uma só para o sistema, cadastrada em Configurações.
-- A conta Google usada na exportação de documentos não é por projeto, e sim por subárea: Dados, Dev e Produto têm cada uma a sua conta e a sua pasta raiz no Drive.
+- A conta Google usada na exportação de documentos não é por projeto, e sim por subárea: Dados, Dev, Produto e PTA têm cada uma a sua pasta raiz no Drive. A conta de PTA, enquanto não estiver separada, usa a mesma conta de Dados.
 
 ---
 
@@ -403,7 +433,7 @@ A etapa de conexão tem prazo curto: a sessão de conexão vale 10 minutos.
 Cada repositório aparece na tela em um de três estados:
 
 - **Ativo:** recebendo commits.
-- **Desconectado:** o gerente o desconectou; dá para reconectar.
+- **Desconectado:** o gerente o desconectou; dá para reconectar ou **remover** da lista (o histórico de commits já ingerido é preservado).
 - **Permissão revogada:** o GitHub retirou o acesso; é preciso reautorizar.
 
 O sistema também reage a mudanças feitas no GitHub: se o aplicativo for suspenso ou removido, ou se repositórios forem retirados ou adicionados à instalação, os vínculos são desativados ou reativados automaticamente, e a renomeação de um repositório é acompanhada.
@@ -448,22 +478,24 @@ O único canal de notificação do sistema é o e-mail. Não há avisos dentro d
 | **Sprint sem review** | 5 dias depois de a sprint ser criada e, depois, uma vez por dia | E-mail do gerente do projeto |
 | **Sprint sem retrospectiva** | 7 dias depois de a sprint ser criada e, depois, uma vez por dia. Conta tanto a retrospectiva enviada quanto a gerada pelo sistema | E-mail do gerente do projeto |
 | **Task atribuída** | Quando uma task é atribuída a um operacional que tenha e-mail cadastrado | O operacional |
-| **Task concluída** | Quando uma task é concluída | Todas as contas de Gerente e Líder |
-| **Task pendente de aprovação** | Quando uma task entra em Pendente de aprovação | Todas as contas de Gerente e Líder |
+| **Task concluída** | Quando uma task é concluída | Os gerentes vinculados ao projeto |
+| **Task pendente de aprovação** | Quando uma task entra em Pendente de aprovação | Os gerentes vinculados ao projeto |
 | **Task rejeitada** | Quando o gerente rejeita, com o motivo | O operacional dono da task, se tiver e-mail |
-| **Pedido de task extra** | Quando um operacional pede uma task extra | Todas as contas de Gerente e Líder |
-| **Modo Pull ativado** | Ao migrar um projeto para Pull | Operacionais ativos do projeto, gerentes e líderes |
+| **Pedido de task extra** | Quando um operacional pede uma task extra | Os gerentes vinculados ao projeto |
+| **Modo Pull ativado** | Ao migrar um projeto para Pull | Operacionais ativos do projeto e os gerentes vinculados |
 | **Esqueci minha senha** | Ao pedir a redefinição | A própria pessoa |
+
+Nos avisos de gestão, se o projeto não tiver nenhum gerente vinculado, o e-mail vai para os Líderes e Owners, para o aviso não se perder. Gerentes de outros projetos nunca recebem.
 
 Como funcionam os lembretes de sprint:
 
-- O sistema verifica a cada hora e só considera projetos com e-mail de gerente preenchido.
+- O sistema verifica a cada hora e só considera projetos que tenham gerente vinculado (o e-mail antigo de gerente cadastrado no projeto só vale como reserva).
 - Os prazos contam a partir da criação da sprint.
 - Há no máximo um e-mail de cada tipo, por sprint, por dia, para ninguém ser inundado.
-- Para parar os lembretes de um projeto, basta remover o e-mail do gerente na aba Configurações, em **Lembretes por email**.
+- Não existe mais um e-mail avulso de lembrete: quem recebe é quem está vinculado como gerente do projeto.
 - Uma falha no envio nunca derruba o sistema nem impede a ação em andamento.
 
-Os e-mails de task e de modo Pull são "melhor esforço": mover a task ou migrar o modo vale mesmo que o e-mail não saia. As contas de Owner não estão nas listas de gerentes e líderes que recebem os e-mails de task.
+Os e-mails de task e de modo Pull são "melhor esforço": mover a task ou migrar o modo vale mesmo que o e-mail não saia. Os e-mails de task chegam aos gerentes vinculados ao projeto, não a todos os gerentes do sistema.
 
 #### Rotinas automáticas
 
@@ -548,7 +580,7 @@ A aba abre com um pequeno tutorial, mostra a contagem de funcionalidades, oferec
 | **Prioridade** | Must, Should, Could ou Won't. Se nada for escolhido, vale Should |
 | **Status** | Não iniciada, Em andamento, Em ajuste ou Concluída. Nasce como Não iniciada |
 | **Responsável** | Texto livre, opcional |
-| **Sprint alvo** | Texto livre, opcional (por exemplo, "3"). Alimenta o filtro da aba |
+| **Sprint alvo** | **Obrigatória.** A sprint em que a funcionalidade deve entrar (por exemplo, "3"). Vale ao criar manualmente, ao importar do contrato e ao editar (a edição nunca apaga o campo). Alimenta o filtro da aba |
 | **Aprovação** | Data e pessoa que aprovou, preenchidas pelo gerente (ver 2.6) |
 
 Por que exigir critério de aceite: sem ele ninguém sabe dizer quando a funcionalidade acabou, e a aprovação do gerente perderia o sentido.
@@ -566,13 +598,13 @@ A prioridade serve para alinhar expectativa com o cliente e com o time, e ajuda 
 
 #### 2.2.3 Criar funcionalidade manualmente
 
-O botão **+ Adicionar manualmente** abre um formulário com ID funcional, título, descrição, critérios de aceite, prioridade e responsável. É preciso informar o título e ao menos um critério. A funcionalidade nasce como Não iniciada.
+O botão **+ Adicionar manualmente** abre um formulário com ID funcional, título, descrição, critérios de aceite, prioridade, responsável e sprint alvo. É preciso informar o título, a sprint alvo e ao menos um critério. A funcionalidade nasce como Não iniciada.
 
 #### 2.2.4 Criar com ajuda da IA: importar do contrato
 
 O botão **+ Importar do contrato** lê um contrato (ou qualquer documento de escopo) e propõe uma lista de funcionalidades. Há duas formas de entrada:
 
-- **Enviar arquivo**: PDF (com ou sem texto selecionável, inclusive escaneado), DOCX ou TXT, arrastando ou escolhendo o arquivo.
+- **Enviar arquivo**: PDF (com ou sem texto selecionável, inclusive escaneado), DOCX, TXT ou Markdown (.md), arrastando ou escolhendo o arquivo.
 - **Colar texto**: o mínimo é de 20 caracteres.
 
 O fluxo tem três passos:
@@ -588,8 +620,12 @@ Limites e comportamentos a conhecer:
 - Textos muito longos são aproveitados só até um limite (cerca de 50 mil caracteres).
 - Em PDF escaneado, o sistema usa a primeira página como imagem.
 - A IA tenta duas vezes antes de desistir; se não conseguir extrair nada aproveitável, o sistema avisa que não foi possível montar a lista.
-- Propostas que não vêm completas são descartadas sem aviso, e só o que é válido chega à revisão.
+- Propostas que não vêm completas são descartadas sem aviso, e só o que é válido chega à revisão. Na revisão, cada funcionalidade precisa ter sprint alvo.
 - Há um limite de chamadas de IA por minuto para proteger o custo; ao estourar, é só esperar um pouco.
+
+#### Aviso de planejamento incompleto
+
+Enquanto houver funcionalidade sem sprint alvo, ou o projeto estiver sem as datas do contrato, aparece um **aviso fixo no topo do projeto** para Gerente, Líder e Owner. O aviso leva direto ao Planejamento já filtrado e permite salvar as datas do prazo ali mesmo.
 
 #### 2.2.5 Lista, edição, exclusão e filtro
 
@@ -605,7 +641,7 @@ Limites e comportamentos a conhecer:
 
 Os modais de planning, daily, review e retrospectiva podem ser preenchidos por IA a partir de material bruto: o gerente cola um texto ou envia um arquivo, e o sistema devolve os campos já organizados para ele revisar. **Nada é gravado nessa etapa.** O gerente confere, corrige e só então gera o documento.
 
-O material pode ser PDF, DOCX, TXT ou imagem (PNG, JPEG, WEBP), além de texto digitado. Cada documento tem seu próprio conjunto de campos, e a regra comum é: **a IA extrai somente o que está explícito** e deixa em branco o que não aparece, sem inventar.
+O material pode ser PDF, DOCX, TXT, Markdown (.md) ou imagem (PNG, JPEG, WEBP), além de texto digitado. Cada documento tem seu próprio conjunto de campos, e a regra comum é: **a IA extrai somente o que está explícito** e deixa em branco o que não aparece, sem inventar.
 
 | Documento | O que a IA preenche |
 |---|---|
@@ -795,25 +831,38 @@ A **meta é batida** somente quando **100%** das funcionalidades dela estão ent
 
 ### 2.9 Tela de Acompanhamento
 
-A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea, agrupados por gerente. Aparece no menu como **Acompanhamento**, é visível só para **líder e owner**, e os demais cargos veem a mensagem "Acesso restrito a Líder e Owner."
+A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento**, é visível só para **líder e owner**, e os demais cargos veem a mensagem "Acesso restrito a Líder e Owner."
 
 #### 2.9.1 Como a tela é organizada
 
-- **Seletor Dados / Dev** no topo, para alternar a subárea.
-- **Três contadores**: Projetos, Em risco e Metas batidas ("X de Y").
-- **Um cartão por gerente**, em ordem alfabética, com o grupo "Sem gerente" por último. O cabeçalho resume: "N projetos, K em risco, metas batidas X de Y, P% das funcionalidades aprovadas".
-- **Uma linha por projeto**, em ordem alfabética, com as colunas **Meta**, **Planejado**, **Prazo × escopo** e **Saúde**, mais o selo **em risco** quando houver, com os motivos.
-- Cada linha **expande** para mostrar as funcionalidades da meta, as planejadas fora da meta, o resumo da última sprint fechada, o botão **Definir meta** e o histórico de mudanças.
+- **Seletor de subárea** (Dados, Dev e PTA) e **filtro por gerente** no topo ("Todos os gerentes", um gerente específico ou "Sem gerente").
+- **Duas visões**, alternadas por um seletor: **Projetos** e **Indicadores e metas**.
 
-O gerente de cada projeto é identificado pelo e-mail cadastrado no projeto. Sem e-mail, ou sem pessoa correspondente, aparece o e-mail ou "Sem gerente".
+**Visão Projetos**
+
+- Um **resumo da carteira em uma frase**: quantos por cento dos pontos planejados das sprints atuais já foram concluídos, quantas tasks estão travadas, quantas aguardam aprovação, quantos projetos estão sem meta e quantas metas foram batidas na última sprint fechada.
+- **Abas de status com contagem**: Todos, Crítico, Atenção, Faltam dados e Saudável (seção 2.9.3).
+- **Uma linha por projeto**, com **Sprint atual** (progresso em pontos e em tasks), **Escopo × prazo** e **Ritmo** (o SPI das sprints fechadas).
+- A tabela **Por gerente**, que resume a carteira de cada gerente; clicar no nome filtra só os projetos dele.
+- Clicar num projeto abre o **detalhe**: o que está pendente (cada pendência vem explicada, com quem resolve), o percentual do planejado já concluído, as tasks por coluna do Kanban, as funcionalidades planejadas e as tasks da sprint com responsável. O detalhe tem o botão **Definir meta** e o histórico de mudanças da meta.
+
+**Visão Indicadores e metas**
+
+- **Números da carteira**: metas batidas, SPI médio, funcionalidades entregues e tasks travadas, cada um com a variação contra a sprint anterior.
+- **Meta da sprint atual** de cada projeto, com as funcionalidades da meta e quais já foram entregues. Projetos sem meta aparecem primeiro.
+- **Histórico de metas** das últimas 6 sprints (entregues sobre o total e se a meta foi batida).
+
+O gerente de cada projeto é identificado pelos gerentes **vinculados** a ele (seção 1.2). O e-mail de gerente antigo só vale como reserva, quando não há vínculo.
 
 #### 2.9.2 Quais sprints a tela considera
 
 | Papel | Regra |
 |---|---|
-| **Sprint atual** | A de maior número entre as que já começaram. Pode já estar fechada |
+| **Sprint atual** | A **iniciada mais recente**. Pode já estar fechada. Uma sprint apenas planejada, que ainda não foi iniciada, não vira atual |
 | **Próximas** | As que ainda não começaram |
 | **Última fechada** | A de maior número entre as que tiveram a avaliação concluída |
+
+A mesma regra de "sprint atual" vale nas abas Tasks, Painel e Tecnologias e para decidir em que sprint cai um commit: uma sprint só planejada não recebe commits.
 
 #### 2.9.3 Os indicadores
 
@@ -821,14 +870,16 @@ O gerente de cada projeto é identificado pelo e-mail cadastrado no projeto. Sem
 
 Mostra quantas funcionalidades da meta já foram entregues, no formato "N de M", e a porcentagem de tasks concluídas de cada uma. Essa porcentagem considera só as tasks não extras. A funcionalidade sem tasks fica sem porcentagem.
 
+A **meta é batida** somente quando **100%** das funcionalidades dela estão entregues. Abaixo disso, não é batida, por mais próxima que esteja. Em sprint já fechada, uma funcionalidade só conta como entregue se foi aprovada até o fechamento.
+
 **Planejado (sprint atual)**
 
 - Quantas funcionalidades estão vinculadas à sprint e quantas dessas já foram entregues.
-- **SPI da sprint**: pontos concluídos divididos pelo previsto da sprint. O previsto é a "foto" das tasks no início da sprint, mais as que surgiram depois; tasks extras ficam de fora. É a mesma regra explicada na parte de performance. Um SPI próximo de 1 indica que o que foi previsto foi entregue; abaixo disso, entregou-se menos do que o previsto.
+- **SPI da sprint**: pontos concluídos divididos pelo previsto da sprint. O previsto é a "foto" das tasks no início da sprint, mais as que surgiram depois; tasks extras ficam de fora. Um SPI próximo de 1 indica que o que foi previsto foi entregue; abaixo disso, entregou-se menos do que o previsto. O **ritmo** mostrado na lista usa só sprints já fechadas, para uma sprint recém-aberta não parecer atrasada.
 
-**Prazo × escopo**
+**Escopo × prazo**
 
-Reaproveita o cálculo do Painel (ver 2.10.1) e mostra algo como "X% do prazo, Y% entregue". Sem datas de contrato, mostra "sem datas do contrato".
+Reaproveita o cálculo do Painel (ver 2.10.1) e mostra algo como "X% do prazo, Y% entregue". Sem datas de contrato, mostra "sem datas do contrato". Projeto sem funcionalidades cadastradas não tem escopo para medir.
 
 **Saúde (do projeto inteiro, não da sprint)**
 
@@ -838,34 +889,27 @@ Reaproveita o cálculo do Painel (ver 2.10.1) e mostra algo como "X% do prazo, Y
 | **WIP** | Quantas funcionalidades estão Em andamento agora |
 | **85% em até (horas)** | Tempo em que 85% das tasks concluídas nos últimos 30 dias foram entregues. Mede o ritmo recente do time |
 
-**Última sprint fechada**
+**Status do projeto**
 
-O resumo mostra a meta (quantas foram entregues e se foi batida) e o SPI daquela sprint, no formato "Última sprint fechada (SN): meta X de Y, SPI Z".
+Cada projeto recebe um de quatro status, derivados de sinais que o sistema calcula sozinho. O pior sinal define o status.
 
-**Projeto em risco**
+| Status | Quando |
+|---|---|
+| **Crítico** | Ritmo (SPI) abaixo de 0,7; prazo andando mais rápido que o escopo, além da tolerância; meta da última sprint fechada com menos da metade entregue; ou 5 ou mais tasks travadas |
+| **Atenção** | Alguma task travada; ritmo abaixo de 0,9 nas três últimas sprints fechadas; ou sprint atual sem meta |
+| **Faltam dados** | Nada de errado à vista, mas falta cadastro para medir: datas do contrato, funcionalidades, gerente vinculado, sprint iniciada ou planejamento da sprint atual |
+| **Saudável** | Sprint planejada, com meta, e nenhum sinal de risco |
 
-O projeto ganha o selo **em risco** se **qualquer** uma destas três regras disparar. O selo mostra o texto de cada regra que disparou.
-
-| Regra | Condição | Texto no selo |
-|---|---|---|
-| Prazo à frente do escopo | O desvio de Tempo × Escopo passou da tolerância (2.10.1) | "prazo à frente do escopo" |
-| Meta fraca | A última sprint fechada tinha meta e menos de 50% dela foi entregue | "meta da última sprint abaixo de 50%" |
-| SPI baixo | O SPI da última sprint fechada ficou abaixo de 0,7 | "SPI da última sprint abaixo de 0,7" |
-
-Sem sprint fechada ainda, só a primeira regra pode disparar.
+Cada sinal vira uma **pendência legível** no detalhe do projeto, que diz o que é, por que importa e quem resolve (por exemplo: "Meta da sprint não definida: o líder resolve pelo botão Definir meta"). Uma sprint que já tem tasks deixa de aparecer como "sem planejamento".
 
 **Resumo do gerente**
 
 | Campo | O que significa |
 |---|---|
 | Projetos | Quantidade de projetos do gerente |
-| Em risco | Projetos com ao menos um motivo de risco |
+| Críticos e em atenção | Projetos nesses status |
 | Metas batidas | Entre os projetos cuja última sprint fechada tinha meta, quantos a bateram |
 | Funcionalidades aprovadas | Aprovadas divididas pelo total de funcionalidades de todos os projetos do gerente |
-
-Os contadores do topo somam os dados de todos os gerentes.
-
-O Acompanhamento olha apenas a **última sprint fechada**. Um histórico mais longo de metas e uma visão por pessoa estão previstos, mas ainda não existem nesta tela.
 
 ---
 
@@ -903,7 +947,7 @@ Medem o ritmo de entrega das funcionalidades.
 |---|---|
 | **WIP agora** | Quantas funcionalidades estão em andamento ou em ajuste neste momento |
 | **Cycle time** | Quanto tempo uma funcionalidade levou, em dias, desde que **entrou em andamento pela primeira vez** até a **última vez em que foi concluída**. Só vale para funcionalidades concluídas |
-| **Throughput por semana** | Funcionalidades concluídas divididas pelas semanas de vida do projeto (no mínimo 1 semana) |
+| **Throughput por semana** | Toda funcionalidade concluída, dividida pelas semanas de vida do projeto (no mínimo 1 semana). Conta mesmo que ela tenha sido concluída direto, sem passar por Em andamento |
 | **Mediana** | O tempo típico: metade das funcionalidades leva menos que isso |
 | **85% em até** | O tempo dentro do qual 85% das funcionalidades foram concluídas. Serve como previsão realista de prazo |
 
@@ -969,7 +1013,9 @@ O que a task guarda, em linguagem de produto:
 - **Título** (obrigatório) e **descrição** (opcional, mas importante: é com ela que o classificador entende o tamanho do trabalho).
 - **Nível de dificuldade**, na régua de 1, 2, 3 e 5.
 - **Coluna do Kanban**: Planejado, Em andamento, Pendente de aprovação ou Concluída.
-- **Responsável**, **sprint** e **funcionalidade**.
+- **Responsável**, **sprint** e **funcionalidade**. Toda task nasce ligada a uma funcionalidade do Escopo; sem ela, a criação é recusada. Em projeto no modo Atribuição, também é obrigatório informar o responsável.
+- **Frente**: software, mobile, dados ou IA. A IA identifica a frente em segundo plano a partir do texto da task, e o gerente pode corrigir no modal. A frente aparece como etiqueta no card.
+- **Material de apoio**: texto em Markdown com imagens, que o gerente, o líder e o owner escrevem e o operacional lê na task. Clicar numa imagem a amplia na própria tela. O material não entra na leitura do classificador.
 - **Checklist**, que funciona como o critério de pronto (Definition of Done).
 - **Opção "requer aprovação"**: quando ligada, a task não vai direto a Concluída, passa antes pelo gerente.
 - **Bloqueio**, com motivo, tipo e quem resolveu.
@@ -992,7 +1038,8 @@ Os pontos de uma task são só o **nível de dificuldade**. Não existe orçamen
 Regras:
 
 - Só esses quatro valores existem.
-- **O gerente não digita o nível.** Quem define é o classificador, a partir do que está escrito na task. Na tela, o nível aparece como uma etiqueta com o número de pontos e a explicação "definido pelo classificador".
+- **Por padrão, quem define o nível é o classificador**, a partir do que está escrito na task. Na tela, o nível aparece como uma etiqueta com o número de pontos e a explicação "definido pelo classificador".
+- **O gerente (ou líder e owner) pode escolher o nível à mão.** Na criação, a opção **Definir o nível eu mesmo** pula o classificador e usa o nível escolhido. Numa task já existente, a ação **Mudar nível** troca o nível enquanto ele ainda não estiver travado. A task fica com o selo **nível do gerente** e, na linha de detalhe, "definido pelo gerente". A escolha do gerente prevalece: editar o texto da task depois **não** dispara nova classificação, e quando a task é concluída o nível do gerente entra no aprendizado do classificador como se fosse o resultado real. Uma task em Planejado que o relógio da sprint já travou ainda aceita a mudança de nível pelo gerente. Operacional não pode escolher nível.
 - Task antiga, de antes da régua, pode ter pontos fora dela. Quando é reaberta, o valor é convertido: 1 ou menos vira 1; 2 vira 2; 3 ou 4 viram 3; 5 ou mais vira 5. O valor original fica guardado.
 - O nível é usado no fechamento da sprint (Entrega) e no previsto da sprint. O previsto é a soma dos níveis das tasks que estavam na sprint quando ela começou, mais as que surgiram depois. Tasks extras ficam de fora.
 
@@ -1000,21 +1047,21 @@ Regras:
 
 | Ação | Quem |
 |---|---|
-| Criar task | Gerente e líder |
+| Criar task | Gerente, líder e owner |
 | Ver as tasks de um projeto | Quem tem acesso ao projeto |
-| Mover a task de coluna e marcar itens do checklist | Qualquer pessoa logada, com as regras de cada coluna |
-| Editar título, descrição, responsável, sprint, funcionalidade, bloqueio e aprovação | Gerente e líder |
-| Excluir task | Gerente e líder |
+| Mover a task de coluna e marcar itens do checklist | O operacional, só nas **próprias** tasks (ou puxando da fila, em Pull) e só se estiver na equipe do projeto; gerente, líder e owner, em qualquer task |
+| Editar título, descrição, responsável, sprint, funcionalidade, bloqueio, aprovação, nível e material de apoio | Gerente, líder e owner |
+| Excluir task | Gerente, líder e owner |
 
-O operacional só consegue mexer em quatro coisas: a coluna da task, o checklist, e o autor e o motivo do movimento. Qualquer outra alteração é recusada.
+O operacional só consegue mexer em quatro coisas: a coluna da própria task, o checklist, e o autor e o motivo do movimento. Qualquer outra alteração é recusada, e o card de uma task de colega não pode ser arrastado por ele.
 
 #### 3.1.4 Criação
 
 Ao criar uma task, o sistema faz, em ordem:
 
-1. Confere se o projeto existe. Em projeto de modo Pull, não é permitido definir responsável na criação, porque a pessoa se atribui puxando da fila.
-2. Confere se responsável, funcionalidade e sprint realmente pertencem ao projeto.
-3. Chama o classificador. Se faltar informação na task, a criação é recusada e a tela lista as perguntas que o gerente precisa responder. Se o classificador estiver fora do ar, a task é criada com um **nível provisório** (seção 3.8.7).
+1. Confere se o projeto existe. Em projeto de modo Pull, não é permitido definir responsável na criação, porque a pessoa se atribui puxando da fila. Em modo Atribuição, o responsável é obrigatório.
+2. Confere se responsável, funcionalidade e sprint realmente pertencem ao projeto, e exige que a task tenha funcionalidade.
+3. Se o gerente escolheu o nível à mão, usa esse nível e pula o classificador. Senão, chama o classificador. Se faltar informação na task, a criação é recusada e a tela lista as perguntas que o gerente precisa responder. Se o classificador estiver fora do ar, a task é criada com um **nível provisório** (seção 3.8.7).
 4. Se a sprint já começou, liga o relógio de travamento da task.
 5. Aplica as marcas de previsto: se a sprint já começou e a task não é extra, ela entra como "surgiu na sprint". Se a sprint ainda não começou, ela entrará na foto do previsto quando a sprint iniciar.
 6. Salva a task, o histórico da classificação e o material que permite ao classificador encontrar tasks parecidas no futuro.
@@ -1028,13 +1075,13 @@ A edição e o movimento entre colunas seguem o mesmo caminho. O que vale a pena
 
 - Trocar a task de sprint refaz as marcas de previsto e reavalia o relógio de travamento.
 - Trocar o responsável fica registrado no histórico e avisa o novo responsável por e-mail. Em modo Pull isso é proibido.
-- Editar título, descrição ou o texto dos itens do checklist de uma task cujo nível ainda não foi travado manda a classificação de volta para revisão do líder, com o motivo "texto editado após a classificação". Marcar um item como feito não conta como edição.
+- Editar título, descrição ou o texto dos itens do checklist de uma task cujo nível ainda não foi travado **reclassifica na hora**: a task volta da edição já com o nível novo. A revisão do líder só entra como plano B, quando o classificador não consegue (texto insuficiente ou fora do ar). Marcar um item como feito não conta como edição. Uma task com nível do gerente não é reclassificada.
 - Mover a task para uma coluna de trabalho ou concluí-la trava o nível.
 - Mudar a funcionalidade da task revoga a aprovação anterior e recalcula o status das funcionalidades envolvidas.
 
 #### 3.1.6 Exclusão
 
-Gerente e líder podem apagar uma task, o que também apaga o histórico dela. A exclusão é bloqueada se a Avaliação Semanal daquela sprint já foi confirmada, porque a pontuação já foi travada. Depois de apagar, o status da funcionalidade é recalculado.
+Gerente, líder e owner podem apagar uma task, o que também apaga o histórico dela. A exclusão é bloqueada se a Avaliação Semanal daquela sprint já foi confirmada, porque a pontuação já foi travada. Depois de apagar, o status da funcionalidade é recalculado.
 
 #### 3.1.7 Responsáveis
 
@@ -1068,7 +1115,7 @@ A aba **Tasks** do projeto mostra o quadro Kanban.
 | **Pendente de aprovação** | Task esperando o gerente aprovar ou rejeitar |
 | **Concluída** | Mostra as 4 mais recentes e um botão **+ N tasks concluídas** para ver o resto |
 
-O quadro pode ser filtrado por sprint (a última por padrão), por operacional e por funcionalidade. O botão **+ Nova task** só aparece para quem não é operacional.
+O quadro pode ser filtrado por sprint (a última por padrão), por operacional e por funcionalidade. O botão **+ Nova task** só aparece para quem não é operacional. No topo da aba, um aviso mostra em que modo o projeto está (Atribuição ou Pull) e lembra que existe o outro. Ao arrastar um card perto da borda de uma coluna comprida, a tela rola sozinha, e dá para soltar nas outras colunas.
 
 #### 3.2.2 O que é permitido
 
@@ -1083,21 +1130,23 @@ Não existe uma lista fechada de caminhos: qualquer coluna pode ir para qualquer
 | Limite de WIP | Se o limite foi atingido, a task não entra em Em andamento |
 | Reabertura | Só a saída de Concluída de volta para Em andamento conta como reabertura |
 
+Em modo Pull, arrastar uma task da fila para Em andamento equivale a puxá-la.
+
 Na tela, arrastar um card abre uma janela de confirmação antes de qualquer mudança. Cancelar não deixa rastro. O operacional não consegue arrastar uma task que está em Pendente de aprovação ("só o gerente ou líder pode aprová-la ou rejeitá-la"). Quando um operacional conclui uma task, o sistema abre um diálogo pedindo a opinião dele sobre o nível (seção 3.8.6).
 
 #### 3.2.3 Fluxo típico
 
 - Planejado vai para Em andamento (arrastando ou puxando da fila).
 - De Em andamento, a task vai a Concluída quando o checklist está completo.
-- Se a task requer aprovação, vai a Pendente de aprovação. O gerente então aprova (Concluída) ou rejeita (volta a Planejado, sem dono).
+- Se a task requer aprovação, vai a Pendente de aprovação. O gerente então aprova (Concluída) ou rejeita. Na rejeição, em modo **Atribuição** a task volta para Em andamento com o mesmo responsável, que é quem corrige; em modo **Pull** volta para a fila, sem dono.
 - Uma task Concluída pode ser reaberta, com motivo opcional, e volta a Em andamento. Isso conta como reabertura.
 
 #### 3.2.4 O que acontece ao mover
 
 Toda mudança de coluna, responsável ou sprint fica registrada no histórico da task, com a duração da fase anterior. Além disso:
 
-- **Ao concluir:** o sistema registra a task como exemplo de aprendizado do classificador, atualiza a saúde da sprint e, se quem concluiu foi um operacional, avisa gerentes e líderes por e-mail.
-- **Ao ir para Pendente de aprovação:** gerentes e líderes recebem e-mail.
+- **Ao concluir:** o sistema registra a task como exemplo de aprendizado do classificador (mesmo que o nível ainda estivesse em revisão), atualiza a saúde da sprint e, se quem concluiu foi um operacional, avisa os gerentes do projeto por e-mail.
+- **Ao ir para Pendente de aprovação:** os gerentes do projeto recebem e-mail.
 - **Ao entrar em andamento, em aprovação ou em concluída:** o nível da task é travado.
 - **Ao sair de Concluída (reabertura):** o contador de reaberturas sobe, o evento alimenta a dimensão Qualidade, pontos antigos fora da régua são convertidos e a aprovação da funcionalidade é revogada ("task reaberta"). Se a sprint de origem já fechou, o evento de Qualidade é contado na sprint ativa.
 - **Sempre:** o status das funcionalidades afetadas é recalculado, e o movimento entra no histórico da sprint como uma ingestão (seção 3.5.5).
@@ -1106,7 +1155,7 @@ Toda mudança de coluna, responsável ou sprint fica registrada no histórico da
 
 - **Quem entra:** a task marcada como "requer aprovação", quando o operacional declara o trabalho pronto. O checklist é conferido nessa entrada.
 - **Aprovar** (gerente ou líder): a task vai a Concluída, e o aprendizado do classificador e a saúde da sprint são atualizados. O checklist não é conferido de novo.
-- **Rejeitar** (gerente ou líder, com motivo obrigatório): a task volta a Planejado, **perde o responsável** e vai para o fim da fila. O relógio de travamento é zerado, e a rejeição não gera penalidade de travamento, porque o relógio já estava parado desde a entrada em Pendente de aprovação. O operacional recebe um e-mail com o motivo.
+- **Rejeitar** (gerente ou líder, com motivo obrigatório): em modo **Atribuição**, a task volta para **Em andamento com o mesmo responsável**, para ele corrigir. Em modo **Pull**, volta a Planejado, **perde o responsável** e vai para o fim da fila. O relógio de travamento é zerado, e a rejeição não gera penalidade de travamento, porque o relógio já estava parado desde a entrada em Pendente de aprovação. O operacional recebe um e-mail com o motivo.
 - O relógio de travamento fica desligado enquanto a task está em Pendente de aprovação ou Concluída.
 
 #### 3.2.6 Sugestões da IA para concluir
@@ -1119,14 +1168,18 @@ A tela mostra um banner com as sugestões. Aceitar uma sugestão passa pelas mes
 
 Etiquetas que podem aparecer no card:
 
-- o nível de dificuldade;
-- **+ extra**, para task extra;
+- o nível de dificuldade, em um chip de pontos que fica **verde** quando o nível está fechado e **amarelo** enquanto está provisório ou em revisão (o motivo da revisão aparece na leitura e na dica do chip);
+- **nível do gerente**, quando o gerente escolheu o nível à mão;
+- a **frente** da task (software, mobile, dados ou IA);
+- **+ extra**, para task extra, e **inovação**, para a task criada por uma proposta de melhoria aprovada (seção 3.6.4);
 - **Bloqueada** ou **Aguardando cliente**;
 - **Travada**, em amarelo, quando o alerta de travamento está ativo e não foi suprimido pelo gerente.
 
-A tela de edição tem a seção de bloqueio, o botão de suprimir o alerta de travamento, aprovação e rejeição, e o histórico de movimentos com a duração em cada fase.
+**A task abre na visão de leitura**, a mesma para todos os cargos, num modal centralizado que tem um botão para expandir. Para o gerente, o botão **Editar task** leva ao formulário completo. Salvar uma mudança de nível ou de frente atualiza a task sem fechar o modal nem perder o que já estava editado. Na leitura aparecem o material de apoio, o checklist, o histórico de movimentos com a duração em cada fase, a seção de bloqueio, o botão de suprimir o alerta de travamento e a aprovação e rejeição.
 
-E-mails disparados pelo Kanban: atribuição, conclusão por operacional, pendente de aprovação, rejeição e pedido de task extra. O envio é feito na melhor das hipóteses: a ação vale mesmo que o e-mail falhe. Os destinatários "gerentes e líderes" são todas as pessoas com esses cargos, sem filtro por projeto.
+Só para **líder e owner**, a leitura traz o bloco **Por que esse nível?**: a justificativa do classificador, o motivo da revisão, os sinais considerados e as tasks parecidas. Quando o nível ainda é provisório ou está em revisão, o botão **Reclassificar** aparece direto na leitura, sem abrir o formulário.
+
+E-mails disparados pelo Kanban: atribuição, conclusão por operacional, pendente de aprovação, rejeição e pedido de task extra. O envio é feito na melhor das hipóteses: a ação vale mesmo que o e-mail falhe. Os destinatários "gerentes" são os gerentes vinculados ao projeto (se não houver nenhum, os líderes e owners).
 
 ---
 
@@ -1156,9 +1209,9 @@ Em modo Pull, a pessoa se atribui a uma task da fila com o botão **Puxar esta t
 4. O limite de WIP precisa permitir.
 5. Se duas pessoas tentam puxar a mesma task ao mesmo tempo, só a primeira consegue. A outra recebe a informação de que a task já foi puxada.
 
-Ao puxar, a pessoa vira a responsável, a task vai para Em andamento, o relógio de travamento começa e o nível é travado.
+A task também precisa ter sprint. Ao puxar, a pessoa vira a responsável, a task vai para Em andamento, o relógio de travamento começa e o nível é travado.
 
-O botão **Devolver à fila** permite ao dono da task (ou ao gerente e líder) colocá-la de volta na fila, sem responsável, no fim da fila. Não vale para task em Pendente de aprovação: nesse caso, o caminho é aprovar ou rejeitar. Se a task já tinha sido marcada como travada, a devolução gera uma penalidade igual aos pontos da task, que aparece no extrato da pessoa. Quem devolve antes de travar não é punido.
+O botão **Devolver à fila** permite ao dono da task (ou ao gerente e líder) colocá-la de volta na fila, sem responsável, no fim da fila. Não vale para task em Pendente de aprovação: nesse caso, o caminho é aprovar ou rejeitar. Se a task já tinha sido marcada como travada, a devolução gera uma penalidade igual aos pontos da task, que aparece no extrato da pessoa. Quem devolve antes de travar não é punido. A penalidade fica com quem devolveu: os travamentos ativos da task são dispensados na devolução, para que a próxima pessoa que concluir a task não herde a penalidade. Devolver só vale em modo Pull e para task em Andamento (ou parada em Planejado com dono).
 
 Duas decisões de produto: puxar e devolver são movimentos da fila, e por isso não entram no histórico de movimentos nem no histórico da sprint. E, para medir tempo de trabalho, o início de uma task puxada é o momento do puxar, não o da criação, para que a espera na fila não conte como trabalho.
 
@@ -1171,7 +1224,7 @@ O WIP é o limite de tasks em andamento ao mesmo tempo. Há dois limites possív
 | **Por coluna Em andamento** | Máximo de tasks em andamento no projeto inteiro |
 | **Por pessoa** | Máximo de tasks em andamento por operacional |
 
-A checagem só age quando a task vai entrar em Em andamento, e a contagem é por projeto, não por sprint. Quando o limite estoura, o movimento é recusado com a mensagem do limite atingido. Gerente e líder configuram os limites. Em modo Pull, o limite por pessoa é sempre 1, independentemente do que for configurado.
+A checagem só age quando a task vai entrar em Em andamento, e a contagem é por projeto, não por sprint. Quando o limite estoura, o movimento é recusado com a mensagem do limite atingido. Gerente e líder configuram os limites. Em modo Pull, o limite por pessoa é sempre 1, independentemente do que for configurado. Quando o projeto volta de Pull para Atribuição, o limite por pessoa que existia antes do Pull é restaurado.
 
 ---
 
@@ -1216,6 +1269,8 @@ Sprints Pull já fechadas que, sem nenhuma task regular, tinham gravado Entrega 
 #### 3.5.1 O relógio
 
 A contagem de tempo parado começa quando a task está ativa (Planejado ou Em andamento) **e** a sprint dela já foi iniciada. Task de sprint futura não conta tempo.
+
+Em modo Pull, o relógio **não conta o tempo na fila**: ao iniciar a sprint, as tasks da fila (sem dono) não ganham relógio, e ele só começa quando alguém puxa a task. Assim, quem puxa não é punido pela espera anterior.
 
 Quando a sprint é iniciada, pelo botão **Iniciar próxima sprint** ou pela confirmação da Avaliação Semanal, todas as tasks não concluídas dela ganham o relógio naquele instante (a contagem não é retroativa) e a foto do previsto é tirada. O relógio é desligado quando a task entra em Pendente de aprovação ou Concluída, ou quando deixa de ter sprint iniciada.
 
@@ -1273,7 +1328,7 @@ O fluxo:
 
 1. O operacional zera suas tasks abertas.
 2. No Kanban aparece o cartão **Você concluiu tudo que estava com você**, com o botão **Quero mais uma task**. O pedido aceita uma sugestão opcional em texto livre.
-3. Gerente e líder recebem um e-mail e veem no Kanban o aviso de pedidos de nova task.
+3. Os gerentes do projeto recebem um e-mail e veem no Kanban o aviso de pedidos de nova task.
 4. O gerente escolhe **Criar task extra** (marca o pedido como atendido e abre a criação de task) ou **Recusar**.
 
 Regras:
@@ -1304,6 +1359,18 @@ O encaminhamento permite que um projeto da subárea de Produto seja passado para
 Para a Avaliação Semanal e o fechamento de pontuação, são avaliados os operacionais **vinculados ao projeto naquele momento**: quem já tinha entrado e ainda não tinha saído.
 
 Isso substitui a antiga definição "elegível = tem task na sprint". Na prática, quem entrou antes e ainda não saiu é avaliado e entra na média do time mesmo sem task na sprint. Quem já saiu, não.
+
+#### 3.6.4 Propor melhoria (projetos PTA)
+
+Nos projetos PTA, o candidato pode ir além das tasks que recebeu e **propor uma melhoria** para o cliente. É a forma de mostrar iniciativa dentro do processo seletivo.
+
+- **Quem propõe:** só o operacional da equipe do projeto, pelo botão **Propor melhoria** no Kanban. Em projeto que não é PTA, o recurso não existe.
+- **O que a proposta tem:** título (de 3 a 200 caracteres), **valor para o cliente** (o que o cliente ganha) e **esforço**, na mesma régua das tasks (1, 2, 3 ou 5).
+- **Quem decide:** gerente, líder ou owner, num painel de propostas no Kanban. O operacional vê só as próprias. As opções são **Aprovar**, **Recusar** (o motivo é obrigatório) e **Deixar para depois**; uma proposta adiada continua podendo ser aprovada ou recusada mais tarde. Depois de aprovada ou recusada, a decisão não muda.
+- **Ao aprovar:** o sistema cria uma **task extra** com a marca **inovação**, com o nível igual ao esforço informado (sem passar pelo classificador), na sprint atual. Em modo Atribuição ela vai para quem propôs; em Pull, vai para a fila.
+- **Bônus:** no fechamento da sprint, o esforço das propostas aprovadas naquela sprint vira bônus no score de quem propôs, com **metade do valor** de um ponto de task extra e sob o mesmo teto de 5 pontos de bônus. A task de inovação, ao ser concluída, não soma de novo no bônus de task extra. O bônus aparece no extrato de pontos como "Proposta de melhoria aprovada".
+
+Como o PTA fica fora do ranking real, esse bônus não interfere na performance dos projetos do CITi.
 
 ---
 
@@ -1464,8 +1531,9 @@ Cada classificação tem um estado:
 | **Em revisão** | Aguarda decisão do líder | Não, até alguém resolver |
 | **Provisória** | O agente falhou; vale um nível provisório | Não, até o sistema reclassificar ou o líder resolver |
 | **Resolvida** | O líder definiu o nível | Sim |
+| **Manual** | O gerente escolheu o nível à mão (seção 3.1.2) | Sim, quando o trabalho começa |
 
-Motivos que levam uma task à revisão: leituras divergentes, texto com instrução ao classificador, texto editado após a classificação, texto insuficiente para classificar e classificador indisponível.
+Motivos que levam uma task à revisão: leituras divergentes, texto com instrução ao classificador, texto insuficiente para classificar e classificador indisponível. Editar o texto de uma task cujo nível ainda não travou **não** manda mais para revisão: o sistema reclassifica na hora, e só cai em revisão se o classificador falhar nessa nova tentativa.
 
 **Nível provisório.** Se o agente falhar por qualquer motivo (chave, modelo, busca de parecidas, tempo esgotado), a task é criada mesmo assim, com um nível provisório: a opinião do gerente, se ele deu uma, ou o nível 2. A task fica marcada como "provisório" na tela.
 
@@ -1490,6 +1558,8 @@ Depois, todo o aprendizado é recalculado a partir de todos os exemplos, na orde
 - os trechos de **bloqueio por cliente**. Bloqueio interno não é descontado.
 
 Se a task não tem como determinar o início ou o fim, ela fica sem tempo e não alimenta nenhum cálculo.
+
+Tasks de projetos **PTA** também alimentam o aprendizado: o processo seletivo existe, entre outras coisas, para treinar o classificador. Task com nível escolhido pelo gerente entra com esse nível como rótulo.
 
 **Ritmo de cada pessoa.** O sistema mede quão rápida a pessoa é em relação à média de cada nível. Quem leva o dobro da média tem ritmo 2; quem leva metade, 0,5. Para que quem tem uma ou duas tasks não receba um ritmo extremo, o cálculo "puxa" para o ritmo neutro (1,0) até que a pessoa acumule histórico. O **tempo normalizado** de uma task é o tempo limpo dividido pelo ritmo da pessoa, o que torna comparáveis tasks feitas por pessoas de ritmos diferentes.
 
@@ -1529,7 +1599,7 @@ Em resumo: **o gerente corrige o nível pela revisão e pela opinião, e o tempo
 
 O nível é **travado** quando o trabalho começa: ao criar a task numa sprint já iniciada ou direto em andamento, ao puxá-la da fila e ao movê-la para Em andamento, Pendente de aprovação ou Concluída. O nível só trava se a classificação está Aplicada ou Resolvida (ou se a task é antiga, sem classificação). Uma task provisória ou em revisão fica destravada até ser resolvida.
 
-Com o nível travado, não há reclassificação, e a tela mostra "nível travado desde" a data. Isso impede que o nível mude no meio do trabalho, o que bagunçaria o previsto da sprint, a Entrega e o aprendizado.
+Tasks com nível do gerente travam do mesmo jeito. Com o nível travado, não há reclassificação, e a tela mostra "nível travado desde" a data. Isso impede que o nível mude no meio do trabalho, o que bagunçaria o previsto da sprint, a Entrega e o aprendizado.
 
 #### 3.8.10 Quando a régua muda
 
@@ -1641,7 +1711,7 @@ Só quem tem acesso ao projeto pode criar sprints, e o cargo operacional não in
 | **Em aberto** | Iniciada, não é a atual e a avaliação ainda não foi confirmada | Linha recolhida com rótulo âmbar "Em aberto". |
 | **Fechada** | Iniciada, não é a atual e a avaliação foi confirmada | Linha recolhida com rótulo cinza "Fechada". |
 
-Para o resto do sistema (commits, Motor de Score), a "sprint vigente" é a da Planning mais recente. Se o projeto ainda não tem nenhuma Planning, vale a de maior número. Essa definição pode diferir da visual da aba Sprints, que usa a maior sprint iniciada.
+Para o resto do sistema (commits, abas Tasks, Painel e Tecnologias, Motor de Score), a "sprint vigente" é a mesma: **a iniciada mais recente**. Uma sprint apenas planejada não vira vigente e não recebe commits. Só quando nenhuma sprint foi iniciada o sistema recorre à da Planning mais recente (e, sem Planning, à de maior número).
 
 #### 4.1.4 O que acontece quando uma sprint é iniciada
 
@@ -1651,9 +1721,12 @@ Iniciar uma sprint é um passo sem volta. Ao iniciar, o sistema faz, nesta ordem
 2. Se for a primeira vez, **tira a foto do previsto** (4.1.5).
 3. Começa a contar o relógio de travamento automático das tasks da sprint que ainda não estão concluídas e ainda não tinham essa contagem. A medida não é retroativa.
 4. Trava o nível de dificuldade das tasks.
+5. Guarda o **modo de trabalho** (Atribuição ou Pull) em que a sprint começou. O fechamento e o histórico de avaliações usam essa foto do modo, e não o modo que o projeto tiver depois.
 
 Outras ações sobre a sprint:
 
+- **Renomear:** o número (o nome) da sprint pode ser trocado, desde que o novo número não exista no projeto. Ingestões, documentos e a sprint alvo das funcionalidades acompanham a troca. Se sobrar uma única sprint no projeto, ela volta a se chamar Sprint 1.
+- **Planejar próxima sprint:** depois de avaliar uma sprint, um botão no card cria a próxima já como planejada. O chip da avaliação se atualiza assim que a avaliação é feita.
 - **Reabrir fechamento:** no menu "···" do card, só para líder e owner, e só em sprint já fechada. Apaga a pontuação travada e devolve a sprint a "Em aberto". As respostas do questionário da avaliação são mantidas.
 - **Semáforo e plano de correção:** podem ser editados à mão. O semáforo também é recalculado sozinho toda vez que uma task é concluída: divide-se os pontos concluídos (sem extras) pelo previsto, e o resultado dá **verde a partir de 0,9**, **amarelo a partir de 0,7** e **vermelho abaixo disso**. Se o previsto for zero, o semáforo manual é mantido.
 - **Excluir sprint:** apaga tudo que pertence a ela, de forma irreversível: as tasks, os arquivos enviados, os documentos gerados, o rascunho de planning e a própria sprint. As funcionalidades afetadas têm o status reajustado. A tela pede confirmação antes.
@@ -1671,7 +1744,7 @@ Detalhe importante: a foto **não é tirada pelo documento de Planning**. Ela é
 
 #### 4.1.6 O card da sprint e o checklist de documentação
 
-A **documentação mínima obrigatória** de uma sprint é **Planning e Review**. As **Dailys** são recomendadas. A Retrospectiva e a Avaliação aparecem no checklist visual, mas não entram na conta das pendências.
+A **documentação mínima obrigatória** de uma sprint é **Planning e Review**. As **Dailys** são recomendadas (obrigatórias nos projetos PTA). A Retrospectiva e a Avaliação aparecem no checklist visual, mas não entram na conta das pendências.
 
 Cada card mostra os itens abaixo como chips clicáveis:
 
@@ -1681,7 +1754,7 @@ Cada card mostra os itens abaixo como chips clicáveis:
 | **Review** | Existe uma Review registrada | O formulário de Review (4.3.1) |
 | **Retrospectiva** | Existe uma retrospectiva gerada | O formulário de Retrospectiva (4.3.3) |
 | **Avaliação** (oculto para operacional) | A avaliação foi confirmada ou todos os elegíveis foram avaliados | A Avaliação Semanal |
-| **Dailys** | Há ao menos uma Daily; senão aparece como "opcional" | O formulário de Daily (4.3.2) |
+| **Dailys** | Há ao menos uma Daily; senão aparece como "opcional" (em projetos PTA, como pendente, pois a daily é obrigatória) | O formulário de Daily (4.3.2) |
 
 Os estados visuais são três: círculo verde com check (feito), círculo âmbar (pendente) e círculo tracejado (opcional). Na linha recolhida, uma mini-barra por item obrigatório e o texto "N de M documentos" resumem o andamento.
 
@@ -1780,7 +1853,7 @@ No fim aparece "Planning gerado e salvo com sucesso", com o documento renderizad
 
 Aberto pelo link roxo da tela inicial.
 
-1. **Entrada.** Duas abas: **Arquivo / Kanban** (arraste ou escolha um arquivo; aceita imagens PNG, JPG, JPEG e WEBP, além de PDF, DOCX e TXT) ou **Texto** (cole a lista, por exemplo "Criar modelo de ML — Responsável: Ana").
+1. **Entrada.** Duas abas: **Arquivo / Kanban** (arraste ou escolha um arquivo; aceita imagens PNG, JPG, JPEG e WEBP, além de PDF, DOCX, TXT e Markdown) ou **Texto** (cole a lista, por exemplo "Criar modelo de ML — Responsável: Ana").
 2. **Analisar com IA.** A IA faz duas leituras em sequência. Primeiro extrai o planejamento: descrição, itens de backlog, horas, período, dependências, riscos e carry-over. Imagens e PDFs escaneados são lidos por visão; textos longos são cortados em cerca de 30 mil caracteres. Depois **correlaciona** cada task extraída com a funcionalidade mais provável do escopo do projeto, ou deixa sem funcionalidade quando não couber. Se o projeto não tem funcionalidades cadastradas, as tasks ficam sem funcionalidade.
 3. **Nada é salvo nessa etapa.** Serve apenas para pré-popular a tela seguinte.
 4. **Conferência das correlações.** Uma tabela *Task × Funcionalidade*, com uma lista de seleção por linha (incluindo "Sem funcionalidade"), botão de remover e um campo para adicionar task manualmente. Se o projeto não tem funcionalidades, aparece um aviso amarelo orientando a ir à aba de Planejamento/Escopo. O botão seguinte é **Próximo: preencher campos**.
@@ -2259,13 +2332,13 @@ O card **Métricas de fluxo** da aba Painel olha para **funcionalidades**, não 
 |---|---|
 | **WIP agora** | Número de funcionalidades **Em Andamento** ou **Em Ajuste** neste momento |
 | **Cycle time (dias)** | Para cada funcionalidade concluída, do primeiro momento em Em Andamento até a última conclusão (só vale se o fim for depois do início). Mostra mediana e percentil 85 |
-| **Throughput por semana** | Funcionalidades concluídas (com cycle time calculável) divididas pelo número de semanas desde que a primeira funcionalidade foi criada, com mínimo de 1 semana |
+| **Throughput por semana** | Todas as funcionalidades concluídas (mesmo sem a passagem por Em andamento registrada) divididas pelo número de semanas desde que a primeira funcionalidade foi criada, com mínimo de 1 semana. O cycle time, esse sim, só usa as que têm início e fim registrados |
 
 Uma funcionalidade em andamento há mais de 7 dias sem movimentação de task nem de status passa a aparecer como "travada" no bloco de atenção do Painel.
 
 **Limite de WIP:** a gestão pode configurar limites por projeto. Ao mover ou puxar uma task para **Em Andamento**, o sistema recusa a ação se o limite da coluna (total do projeto) ou o limite da pessoa já foi atingido. Os dois limites são opcionais; sem valor, não há limite. **Em projetos PULL, o limite por pessoa é sempre 1**, para que cada pessoa trabalhe numa task por vez.
 
-**Acompanhamento de projetos:** a tela de Acompanhamento tem a sua própria visão de SPI, com a mesma regra de previsto da seção 5.1, e o selo "projeto em risco" (SPI da última sprint fechada abaixo de 0,7, entre outras regras). Ela é descrita em outra parte desta Bíblia.
+**Acompanhamento de projetos:** a tela de Acompanhamento tem a sua própria visão de SPI, com a mesma regra de previsto da seção 5.1, e o status do projeto (Crítico quando o SPI fica abaixo de 0,7, entre outras regras). Ela é descrita em outra parte desta Bíblia.
 
 ---
 
@@ -2369,6 +2442,8 @@ Quando a pessoa fica sem nada alocado, a Entrega fica **sem dado** e o score é 
 
 - **Bônus = soma dos pontos de task extra concluídos na janela, vezes 1,0, limitado a 5,0.**
 
+Nos projetos PTA há ainda o **bônus de inovação**: o esforço das propostas de melhoria aprovadas na sprint (seção 3.6.4) conta pela metade, somado aos pontos de task extra antes do teto.
+
 O bônus é somado ao score final (5.4.3), com teto de 5 pontos de score por janela. O teto existe para que o ranking não vire "quem pediu mais task".
 
 O que cada linha congelada de uma pessoa guarda no fechamento:
@@ -2384,7 +2459,7 @@ O que cada linha congelada de uma pessoa guarda no fechamento:
 | Nota de commit | Média das notas de 0 a 10 dos commits do projeto no período |
 | Modo da sprint | O modo de trabalho e de avaliação vigentes ficam gravados na própria sprint, para que períodos ATRIBUICAO e PULL continuem identificáveis mesmo que o projeto troque de modo depois |
 
-**Extrato auditável:** cada ponto ganho ou descontado vira um evento no extrato da pessoa (entrega concluída, bônus extra, penalidade de travamento, reabertura com 0 pontos, penalidade de devolução). Gerente e Líder podem consultá-lo. A gravação do extrato é complementar e, se falhar, não desfaz o fechamento.
+**Extrato auditável:** cada ponto ganho ou descontado vira um evento no extrato da pessoa (entrega concluída, bônus extra, penalidade de travamento, reabertura com 0 pontos, penalidade de devolução, bônus de inovação). Gerente e Líder podem consultá-lo. A gravação do extrato é complementar e, se falhar, não desfaz o fechamento.
 
 ---
 
@@ -2506,7 +2581,7 @@ Peso aproximado de cada pergunta no score de um projeto padrão: 50% dividido po
 
 **Janela de correção de 48 horas:** ao criar a avaliação, o sistema dá 48 horas para reenviar o questionário. Depois disso, o reenvio é recusado com a mensagem de que a janela de edição de 48h já encerrou. O prazo conta da **criação**, não da última edição.
 
-**Correção posterior e histórico de edições:** a tela de Avaliações (acesso de Gerente, Líder e Owner) lista todas as avaliações, com projeto, sprint, avaliador, as seis notas, a média vezes 20 e um resumo das edições. Há filtros por projeto e por sprint.
+**Correção posterior e histórico de edições:** a tela de Avaliações (acesso de Líder e Owner; o gerente só dá a nota semanal e não vê o histórico nem corrige) lista todas as avaliações, com projeto, sprint, avaliador, as seis notas, a média vezes 20 e um resumo das edições. Há filtros por projeto e por sprint.
 
 - A correção feita por essa tela **não tem prazo de 48h**: serve para corrigir uma nota dada errado a qualquer tempo.
 - Exige um **motivo** preenchido, é recusada se nenhuma nota mudou e mantém o avaliador original.
@@ -2525,7 +2600,7 @@ O fechamento **é** a confirmação da Avaliação Semanal. É o único momento 
 
 **O que acontece, em ordem:**
 
-1. **Pontuação é calculada e travada.** Se a sprint já tem linhas travadas, nada é recalculado (isso protege contra clique duplo). O sistema grava o modo vigente na sprint, aplica o marco de corte (5.3.3), define quem completou cada task, aloca pontos, calcula penalidades, bônus, reaberturas, bloqueios, nota de commit e eventos tardios, e grava **uma linha por operacional**, seguida do extrato.
+1. **Pontuação é calculada e travada.** Se a sprint já tem linhas travadas, nada é recalculado (isso protege contra clique duplo). O sistema usa o modo que foi guardado quando a sprint começou (só recorre ao modo atual do projeto se a sprint não tiver essa foto), aplica o marco de corte (5.3.3), define quem completou cada task, aloca pontos, calcula penalidades, bônus, reaberturas, bloqueios, nota de commit e eventos tardios, e grava **uma linha por operacional**, seguida do extrato.
 2. **A sprint é marcada como fechada.** O card passa de "Em aberto" para **"Fechada"**.
 3. **A próxima sprint é iniciada**, se existir e ainda não tiver começado: o sistema tira a foto do previsto, ancora o relógio de travamento das tasks que já estavam nela e trava o nível das tasks (classificador). Se essa etapa falhar, o fechamento continua valendo.
 
@@ -2538,7 +2613,7 @@ O fechamento **é** a confirmação da Avaliação Semanal. É o único momento 
 | Sprint inexistente | Recusado, não encontrada |
 | Sprint não fechada | Recusado: "Esta sprint não está fechada." |
 
-Ao reabrir, o sistema apaga as linhas travadas da sprint, devolve à fila os eventos tardios que tinham sido redirecionados para ela e tira o status de fechada. **As avaliações do questionário não são apagadas**: o gerente não responde tudo de novo e a janela de 48h segue valendo. O marco de corte se ajusta sozinho. O extrato de pontos daquela sprint não é apagado. Reabrir é conserto, não rotina.
+Ao reabrir, o sistema apaga as linhas travadas da sprint **e o extrato de pontos dela** (o fechamento o recria, sem duplicar), devolve à fila os eventos tardios que tinham sido redirecionados para ela e tira o status de fechada. **As avaliações do questionário não são apagadas**: o gerente não responde tudo de novo e a janela de 48h segue valendo. O marco de corte se ajusta sozinho. Reconfirmar uma sprint que já está fechada não faz nada de novo e não muda a data do fechamento. Reabrir é conserto, não rotina.
 
 ---
 
@@ -2552,8 +2627,9 @@ Ao reabrir, o sistema apaga as linhas travadas da sprint, devolve à fila os eve
 | Reabrir fechamento | sim | sim | não | não |
 | Aba Métricas e Painel do projeto | sim | sim | sim | não |
 | Entrega por pessoa e extrato de pontos | sim | sim | sim | não |
-| Questionário e tela de Avaliações | sim | sim | sim | não |
-| Kanban, tasks, sprints | sim | sim | sim | só nos projetos em que está vinculado |
+| Questionário da avaliação semanal | sim | sim | sim | não |
+| Tela de Avaliações (histórico e correção de nota) | sim | sim | não | não |
+| Kanban, tasks, sprints | todos os projetos | todos os projetos | só nos projetos em que está vinculado | só nos projetos em que está vinculado |
 
 - O Gerente produz o insumo (as seis notas) e vê a entrega consolidada do projeto, mas **nunca vê o score final nem a posição de ninguém**.
 - Cada abertura da tela de Performance é **registrada em auditoria**: quem abriu e quando.
@@ -2701,18 +2777,25 @@ A aba **Documentos** reúne todos os documentos institucionais. O botão
 |---|---|
 | **Arquétipo** | Tipo do projeto (padrão ou consultoria/discovery), que define os pesos da performance |
 | **Atribuição / Pull** | Modos de trabalho. Na Atribuição, o gerente define o responsável. No Pull, o operacional puxa a próxima task da fila |
+| **Backlog** | Quadro pessoal de coisas a fazer (Planejado, Andamento, Concluído), só para Gerente, Líder e Owner, visível apenas para quem o criou |
 | **Bloqueio** | Marca de task impedida, com tipo (por exemplo, dependência do cliente). Afeta travamento e pontuação |
 | **Checklist** | Critério de pronto (DoD) da task. Precisa estar completo para mover a task para Concluída |
 | **Classificador** | Agente de IA que sugere o nível da task e aprende com o tempo real |
 | **Cycle time** | Tempo da task de Em andamento até Concluída |
 | **Fechamento** | Ato do gerente no fim da sprint, que congela pontuação e avaliações em snapshot |
 | **Foto do previsto** | Registro das tasks e pontos no início da sprint, base do SPI e do planejado × entregue |
+| **Frente** | Área da task (software, mobile, dados ou IA), identificada pela IA e corrigível pelo gerente |
 | **Funcionalidade** | Item de escopo (MoSCoW). O status é derivado das tasks ligadas a ela |
+| **Gerente vinculado** | Gerente ligado a um projeto. Só ele (além de Líder e Owner) acessa o projeto e recebe os avisos de gestão |
 | **Ingestão** | Arquivo ou texto processado pela IA e guardado como conhecimento estruturado da sprint |
+| **Inovação** | Marca da task criada quando uma proposta de melhoria (PTA) é aprovada. Rende bônus no score de quem propôs |
 | **Janela** | Período de sprints usado para agregar performance e montar o ranking |
 | **Meta da sprint** | Conjunto de funcionalidades que o gerente se compromete a entregar na sprint, com histórico de mudanças |
+| **Nível do gerente** | Nível de uma task escolhido pelo gerente em vez do classificador. Não é reclassificado e serve de rótulo no aprendizado |
+| **PTA** | Subárea dos projetos do processo seletivo do CITi, com ranking próprio e propostas de melhoria |
 | **Régua** | Níveis válidos de dificuldade: 1, 2, 3 e 5 |
 | **SPI** | Pontos concluídos da sprint ÷ previsto da foto. 1,0 significa que entregou o previsto |
+| **Status do projeto** | Crítico, Atenção, Faltam dados ou Saudável, derivado de sinais como ritmo, prazo, meta e tasks travadas |
 | **Snapshot** | Cópia congelada dos números no fechamento. O ranking lê dela, não do Kanban ao vivo |
 | **Tempo limpo** | Tempo efetivo da task, descontado o tempo bloqueado por cliente, usado pelo classificador para aprender |
 | **Travamento** | Task parada há mais tempo que os pontos dela multiplicados por 1,5, em dias. O sistema marca automaticamente uma vez por dia |

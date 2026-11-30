@@ -21,7 +21,7 @@ def _nome_ou_404(nome: str) -> str:
 
 
 @router.get("/{task_id}/anexos")
-async def listar_anexos(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def listar_anexos(task_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     project_id = exigir_acesso_por(client, pessoa, "task", task_id)
     try:
@@ -46,7 +46,7 @@ async def anexar_imagem(task_id: str, arquivo: UploadFile = File(...), pessoa: d
 
 
 @router.get("/{task_id}/anexos/{nome}")
-async def baixar_imagem(task_id: str, nome: str, pessoa: dict = Depends(get_current_pessoa)):
+def baixar_imagem(task_id: str, nome: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     project_id = exigir_acesso_por(client, pessoa, "task", task_id)
     _nome_ou_404(nome)
@@ -66,7 +66,7 @@ async def baixar_imagem(task_id: str, nome: str, pessoa: dict = Depends(get_curr
 
 
 @router.delete("/{task_id}/anexos/{nome}", status_code=204)
-async def remover_imagem(task_id: str, nome: str, pessoa: dict = Depends(require_not_operacional)):
+def remover_imagem(task_id: str, nome: str, pessoa: dict = Depends(require_not_operacional)):
     client = get_client()
     project_id = exigir_acesso_por(client, pessoa, "task", task_id)
     _nome_ou_404(nome)

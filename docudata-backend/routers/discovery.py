@@ -60,18 +60,18 @@ async def _reuniao_com_acesso(client, reuniao_id: str, pessoa: dict) -> dict:
 
 
 @router.get("/projetos/{project_id}/requisitos", response_model=list[RequisitoResponse], dependencies=_ACESSO)
-async def listar_requisitos(project_id: str, status: StatusRequisito | None = Query(default=None)):
+def listar_requisitos(project_id: str, status: StatusRequisito | None = Query(default=None)):
     client = get_client()
     return _com_contagem(client, store.listar_requisitos(client, project_id, status))
 
 
 @router.get("/projetos/{project_id}/reunioes", response_model=list[ReuniaoResponse], dependencies=_ACESSO)
-async def listar_reunioes(project_id: str):
+def listar_reunioes(project_id: str):
     return store.listar_reunioes(get_client(), project_id)  # response_model descarta conteúdo e transcrição
 
 
 @router.get("/projetos/{project_id}/contexto", dependencies=_ACESSO)
-async def contexto(project_id: str):
+def contexto(project_id: str):
     return compilar_contexto(get_client(), project_id)
 
 

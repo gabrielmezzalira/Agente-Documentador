@@ -15,7 +15,7 @@ router = APIRouter(prefix="/pessoas", tags=["pessoas"])
 
 
 @router.get("", response_model=list[PessoaResponse], dependencies=[Depends(require_role("lider"))])
-async def listar_pessoas():
+def listar_pessoas():
     client = get_client()
     pessoas = (
         client.table("pessoa")
@@ -66,7 +66,7 @@ async def listar_pessoas():
     response_model=PessoaResponse,
     dependencies=[Depends(require_role("owner"))],
 )
-async def alterar_cargo(
+def alterar_cargo(
     pessoa_id: str,
     data: PessoaCargoUpdate,
     solicitante: dict = Depends(get_current_pessoa),

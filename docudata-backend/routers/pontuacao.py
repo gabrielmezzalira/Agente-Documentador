@@ -30,7 +30,7 @@ router = APIRouter(tags=["pontuacao"])
     "/operacionais/{operacional_id}/spi",
     response_model=SpiOperacionalResponse,
 )
-async def get_spi_operacional(operacional_id: str, pessoa: dict = Depends(require_not_operacional)):
+def get_spi_operacional(operacional_id: str, pessoa: dict = Depends(require_not_operacional)):
     client = get_client()
     exigir_acesso_por(client, pessoa, "operacional", operacional_id)
     return calcular_spi_operacional(client, operacional_id)
@@ -40,7 +40,7 @@ async def get_spi_operacional(operacional_id: str, pessoa: dict = Depends(requir
     "/projects/{projeto_id}/spi",
     response_model=list[SpiPorOperacionalDoProjetoResponse],
 )
-async def get_spi_do_projeto(projeto_id: str, pessoa: dict = Depends(require_not_operacional)):
+def get_spi_do_projeto(projeto_id: str, pessoa: dict = Depends(require_not_operacional)):
     """SPI travado de cada operacional do projeto — a leitura que o gerente
     usa na conversa de feedback. Não expõe score final nem ranking."""
     client = get_client()
@@ -55,7 +55,7 @@ async def get_spi_do_projeto(projeto_id: str, pessoa: dict = Depends(require_not
     "/operacionais/{operacional_id}/extrato",
     response_model=list[PontuacaoEventoResponse],
 )
-async def get_extrato_pontos(
+def get_extrato_pontos(
     operacional_id: str, sprint_id: Optional[str] = None, pessoa: dict = Depends(require_not_operacional)
 ):
     """Extrato de todo ponto ganho ou descontado do operacional (extra do

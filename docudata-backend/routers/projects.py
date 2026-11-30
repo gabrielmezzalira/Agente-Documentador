@@ -19,13 +19,14 @@ from models.schemas import (
     GerenteVinculoCreate,
 )
 from core.observability import falha_externa
-from services.acesso import _tabela_ausente, emails_da_gerencia, projetos_visiveis, tem_acesso, vincular_gerente
+from services.acesso import _tabela_ausente, papel_no_projeto, emails_da_gerencia, projetos_visiveis, tem_acesso, vincular_gerente, gerentes_por_projeto
 from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa, require_not_operacional, require_project_access, require_role
 from services.discovery_promocao import promover_validados_do_projeto
 from services.discovery_requisitos import RegraRequisitoErro
 from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, validar_origem
 from services.email_service import email_modo_pull_ativado, send_email
+from services.paralelo import em_paralelo
 from services.supabase_client import get_client
 from services.tech_timeline import build_tech_timeline
 from services.sprints import get_current_sprint_id
@@ -55,7 +56,7 @@ def _sanitize(row: dict) -> dict:
 
 
 @router.post("", response_model=ProjectResponse, status_code=201)
-async def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pessoa)):
+def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pessoa)):
     """Create a new project. Returns the inserted row with its generated UUID.
     O criador (gerente/líder/owner) já nasce vinculado como gerente do projeto."""
     if pessoa["cargo"] == "operacional":
@@ -76,7 +77,7 @@ async def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current
 
 
 @router.get("", response_model=list[ProjectResponse])
-async def list_projects(
+def list_projects(
     subarea: Subarea = Query(...),
     pessoa: dict = Depends(get_current_pessoa),
 ):
@@ -86,16 +87,17 @@ async def list_projects(
     isso, a home page expunha a existência (nome, cliente) de todo projeto do
     CITi a qualquer conta, mesmo projetos em que a pessoa nunca trabalhou."""
     client = get_client()
-    response = (
-        client.table("projects")
-        .select(_CAMPOS_PROJETO)
-        .eq("subarea", subarea)
-        .order("created_at", desc=True)
-        .execute()
-    )
-    rows = response.data or []
 
-    if pessoa["cargo"] == "operacional":
+    def _projetos():
+        return (
+            client.table("projects")
+            .select(_CAMPOS_PROJETO)
+            .eq("subarea", subarea)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+    def _ids_do_operacional():
         vinculos = (
             client.table("operacionais")
             .select("project_id")
@@ -104,12 +106,19 @@ async def list_projects(
             .execute()
             .data or []
         )
-        ids_permitidos = {v["project_id"] for v in vinculos}
-        rows = [r for r in rows if r["id"] in ids_permitidos]
+        return {v["project_id"] for v in vinculos}
+
+    # A lista de projetos e o filtro de acesso não dependem um do outro.
+    if pessoa["cargo"] == "operacional":
+        response, ids_permitidos = em_paralelo(_projetos, _ids_do_operacional)
+        rows = [r for r in (response.data or []) if r["id"] in ids_permitidos]
     elif pessoa["cargo"] == "gerente":
-        visiveis = projetos_visiveis(client, pessoa)
+        response, visiveis = em_paralelo(_projetos, lambda: projetos_visiveis(client, pessoa))
+        rows = response.data or []
         if visiveis is not None:
             rows = [r for r in rows if r["id"] in visiveis]
+    else:
+        rows = _projetos().data or []
 
     projects = [_sanitize(row) for row in rows]
 
@@ -119,37 +128,60 @@ async def list_projects(
         # inclusive os que o operacional não pode ver — para preencher uma
         # data de cada projeto da página.
         ids_da_pagina = [p["id"] for p in projects]
-        ing_resp = (
-            client.table("ingestions")
-            .select("project_id, created_at")
-            .in_("project_id", ids_da_pagina)
-            .order("created_at", desc=True)
-            .execute()
+        # Ingestões, sprints e gerentes não dependem entre si: em paralelo.
+        ing_resp, sprints_resp, gerentes = em_paralelo(
+            lambda: (
+                client.table("ingestions")
+                .select("project_id, created_at")
+                .in_("project_id", ids_da_pagina)
+                .order("created_at", desc=True)
+                .execute()
+            ),
+            lambda: (
+                client.table("sprints")
+                .select("project_id, numero, iniciada")
+                .in_("project_id", ids_da_pagina)
+                .execute()
+            ),
+            # Quem gerencia o projeto é informação de gestão: operacional não recebe.
+            lambda: gerentes_por_projeto(client) if pessoa["cargo"] != "operacional" else {},
         )
         latest_by_project: dict = {}
         for ing in (ing_resp.data or []):
             pid = ing["project_id"]
             if pid not in latest_by_project:
                 latest_by_project[pid] = ing["created_at"]
+        # Sprint atual: a maior já iniciada; sem nenhuma iniciada, a maior que existir.
+        iniciadas: dict[str, int] = {}
+        todas: dict[str, int] = {}
+        for sp in (sprints_resp.data or []):
+            pid, n = sp["project_id"], sp["numero"]
+            todas[pid] = max(todas.get(pid, n), n)
+            if sp.get("iniciada"):
+                iniciadas[pid] = max(iniciadas.get(pid, n), n)
         for p in projects:
             p["last_ingestion_at"] = latest_by_project.get(p["id"])
+            p["sprint_atual"] = iniciadas.get(p["id"], todas.get(p["id"]))
+            lista = gerentes.get(p["id"])
+            p["gerente_nome"] = lista[0]["nome"] if lista else None
 
     return projects
 
 
 @router.get("/{project_id}", response_model=ProjectResponse, dependencies=[Depends(require_project_access)])
-async def get_project(project_id: str):
+def get_project(project_id: str, pessoa: dict = Depends(get_current_pessoa)):
     """Get a single project by UUID. Returns 404 if not found, 403 se o
-    operacional não estiver vinculado a este projeto."""
+    operacional não estiver vinculado a este projeto. `meu_papel` é o papel
+    da pessoa NESTE projeto (gerente só onde está vinculado)."""
     client = get_client()
     response = client.table("projects").select(_CAMPOS_PROJETO).eq("id", project_id).execute()
     if not response.data:
         raise HTTPException(status_code=404, detail="Project not found")
-    return _sanitize(response.data[0])
+    return {**_sanitize(response.data[0]), "meu_papel": papel_no_projeto(client, pessoa, project_id)}
 
 
 @router.patch("/{project_id}/delivered", response_model=ProjectResponse, dependencies=[Depends(require_project_access)])
-async def toggle_delivered(project_id: str):
+def toggle_delivered(project_id: str):
     """Toggle the delivered status of a project."""
     client = get_client()
     check = client.table("projects").select("id, is_delivered").eq("id", project_id).execute()
@@ -168,7 +200,7 @@ async def toggle_delivered(project_id: str):
 
 
 @router.get("/{project_id}/technologies", response_model=TechTimelineResponse, dependencies=[Depends(require_project_access)])
-async def get_technologies(project_id: str):
+def get_technologies(project_id: str):
     """Retorna stack atual + timeline de introdução/abandono por tecnologia."""
     client = get_client()
     check = client.table("projects").select("id").eq("id", project_id).execute()
@@ -190,7 +222,7 @@ async def get_technologies(project_id: str):
 
 
 @router.delete("/{project_id}", status_code=204, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])
-async def delete_project(project_id: str):
+def delete_project(project_id: str):
     """Delete a project and all its ingestions and generated docs (cascade)."""
     client = get_client()
     response = client.table("projects").select("id").eq("id", project_id).execute()
@@ -212,7 +244,7 @@ async def delete_project(project_id: str):
 
 
 @router.patch("/{project_id}/gerente-email", response_model=ProjectResponse, dependencies=[Depends(require_project_access)])
-async def update_gerente_email(project_id: str, data: GerenteEmailUpdate):
+def update_gerente_email(project_id: str, data: GerenteEmailUpdate):
     """Atualiza ou limpa o email do gerente responsável pelo projeto."""
     client = get_client()
     check = client.table("projects").select("id").eq("id", project_id).execute()
@@ -305,7 +337,7 @@ async def encaminhar_projeto(
 
 
 @router.patch("/{project_id}/contrato", response_model=ProjectResponse, dependencies=[Depends(require_project_access)])
-async def update_contrato(project_id: str, data: ContratoUpdate):
+def update_contrato(project_id: str, data: ContratoUpdate):
     """Atualiza campos de contrato do projeto: datas, tolerância, garantia e arquétipo."""
     client = get_client()
     check = client.table("projects").select("id").eq("id", project_id).execute()

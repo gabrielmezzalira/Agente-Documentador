@@ -193,7 +193,7 @@ async def importar_funcionalidades_arquivo(
 
 
 @router.post("/importar/confirmar", response_model=list[FuncionalidadeResponse], status_code=201)
-async def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(get_current_pessoa)):
+def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(get_current_pessoa)):
     """Cria as funcionalidades confirmadas e descarta as rejeitadas."""
     client = get_client()
     exigir_acesso(client, pessoa, data.project_id)
@@ -232,7 +232,7 @@ async def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depe
 
 
 @router.post("", response_model=FuncionalidadeResponse, status_code=201)
-async def create_funcionalidade(data: FuncionalidadeCreate, pessoa: dict = Depends(get_current_pessoa)):
+def create_funcionalidade(data: FuncionalidadeCreate, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     exigir_acesso(client, pessoa, data.project_id)
     payload = {
@@ -254,7 +254,7 @@ async def create_funcionalidade(data: FuncionalidadeCreate, pessoa: dict = Depen
 
 
 @router.get("", response_model=list[FuncionalidadeResponse])
-async def list_funcionalidades(project_id: str = Query(...), pessoa: dict = Depends(get_current_pessoa)):
+def list_funcionalidades(project_id: str = Query(...), pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     exigir_acesso(client, pessoa, project_id)
     response = (
@@ -268,7 +268,7 @@ async def list_funcionalidades(project_id: str = Query(...), pessoa: dict = Depe
 
 
 @router.get("/{funcionalidade_id}/transicoes", response_model=list[TransicaoStatusResponse])
-async def list_transicoes(funcionalidade_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def list_transicoes(funcionalidade_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     exigir_acesso_por(client, pessoa, "funcionalidade", funcionalidade_id)
     response = (
@@ -282,21 +282,21 @@ async def list_transicoes(funcionalidade_id: str, pessoa: dict = Depends(get_cur
 
 
 @router.post("/{funcionalidade_id}/aprovar", response_model=FuncionalidadeResponse)
-async def aprovar_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(require_not_operacional)):
+def aprovar_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(require_not_operacional)):
     client = get_client()
     exigir_acesso_por(client, pessoa, "funcionalidade", funcionalidade_id)
     return aprovar(client, funcionalidade_id, pessoa["id"])
 
 
 @router.delete("/{funcionalidade_id}/aprovacao", response_model=FuncionalidadeResponse)
-async def desfazer_aprovacao_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(require_not_operacional)):
+def desfazer_aprovacao_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(require_not_operacional)):
     client = get_client()
     exigir_acesso_por(client, pessoa, "funcionalidade", funcionalidade_id)
     return desfazer_aprovacao(client, funcionalidade_id, pessoa["id"])
 
 
 @router.get("/{funcionalidade_id}", response_model=FuncionalidadeResponse)
-async def get_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def get_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     response = client.table("funcionalidades").select("*").eq("id", funcionalidade_id).execute()
     if not response.data:
@@ -306,7 +306,7 @@ async def get_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(get_
 
 
 @router.patch("/{funcionalidade_id}", response_model=FuncionalidadeResponse)
-async def patch_funcionalidade(
+def patch_funcionalidade(
     funcionalidade_id: str,
     data: FuncionalidadeUpdate,
     pessoa: dict = Depends(get_current_pessoa),
@@ -352,7 +352,7 @@ async def patch_funcionalidade(
 
 
 @router.delete("/{funcionalidade_id}", status_code=204)
-async def delete_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def delete_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     check = client.table("funcionalidades").select("id, project_id").eq("id", funcionalidade_id).execute()
     if not check.data:

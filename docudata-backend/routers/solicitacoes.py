@@ -30,7 +30,7 @@ router = APIRouter(prefix="/solicitacoes-task", tags=["solicitacoes-task"])
 
 
 @router.post("", response_model=SolicitacaoTaskResponse, status_code=201)
-async def criar_solicitacao(data: SolicitacaoTaskCreate, pessoa: dict = Depends(get_current_pessoa)):
+def criar_solicitacao(data: SolicitacaoTaskCreate, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
 
     op_resp = (
@@ -118,7 +118,7 @@ def _avisar_gerente(
     response_model=list[SolicitacaoTaskResponse],
     dependencies=[Depends(require_project_access)],
 )
-async def listar_solicitacoes(project_id: str, status: str = "pendente"):
+def listar_solicitacoes(project_id: str, status: str = "pendente"):
     client = get_client()
     rows = (
         client.table("solicitacoes_task")
@@ -149,7 +149,7 @@ async def listar_solicitacoes(project_id: str, status: str = "pendente"):
     "/{solicitacao_id}",
     response_model=SolicitacaoTaskResponse,
 )
-async def resolver_solicitacao(
+def resolver_solicitacao(
     solicitacao_id: str, data: SolicitacaoTaskResolve, pessoa: dict = Depends(require_not_operacional)
 ):
     client = get_client()

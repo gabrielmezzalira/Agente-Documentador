@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from services.auth import require_project_access
 
+from services.paralelo import em_paralelo
 from services.supabase_client import get_client
 from core.observability import registrar_falha_interna
 from services.supabase_paginacao import ler_tudo
@@ -300,49 +301,48 @@ def calcular_bloco_d(funcs: list[dict], transicoes: list[dict]) -> dict:
 
 
 @router.get("/{project_id}/painel", dependencies=[Depends(require_project_access)])
-async def get_painel(project_id: str):
+def get_painel(project_id: str):
     step = "init"
     try:
         client = get_client()
 
-        step = "projects"
-        proj_result = client.table("projects").select("*").eq("id", project_id).single().execute()
+        step = "consultas"
+        # Projeto, funcionalidades e última revisão não dependem entre si.
+        proj_result, func_result, revisao_resp = em_paralelo(
+            lambda: client.table("projects").select("*").eq("id", project_id).single().execute(),
+            lambda: client.table("funcionalidades").select("*").eq("project_id", project_id).execute(),
+            lambda: (
+                client.table("revisoes_diarias")
+                .select("achados, relatorio_gerente, relatorio_tecnico, data_revisao")
+                .eq("project_id", project_id)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            ),
+        )
         if not proj_result.data:
             raise HTTPException(status_code=404, detail="Projeto não encontrado")
         proj = proj_result.data
-
-        step = "funcionalidades"
-        func_result = client.table("funcionalidades").select("*").eq("project_id", project_id).execute()
         func_list: list[dict] = func_result.data or []
+        revisao_recente = revisao_resp.data[0] if revisao_resp.data else None
 
         trans_list: list[dict] = []
+        ultimo_movimento: dict[str, datetime] = {}
         if func_list:
             step = "transicoes_status"
             func_ids = [f["id"] for f in func_list]
-            trans_result = (
-                client.table("transicoes_status")
-                .select("*")
-                .in_("funcionalidade_id", func_ids)
-                .order("timestamp", desc=False)
-                .execute()
+            # Dependem das funcionalidades, mas não uma da outra.
+            trans_result, ultimo_movimento = em_paralelo(
+                lambda: (
+                    client.table("transicoes_status")
+                    .select("*")
+                    .in_("funcionalidade_id", func_ids)
+                    .order("timestamp", desc=False)
+                    .execute()
+                ),
+                lambda: ultimo_movimento_das_tasks(client, func_ids),
             )
             trans_list = trans_result.data or []
-
-        ultimo_movimento: dict[str, datetime] = {}
-        if func_list:
-            step = "task_transicoes"
-            ultimo_movimento = ultimo_movimento_das_tasks(client, [f["id"] for f in func_list])
-
-        step = "revisoes_diarias"
-        revisao_resp = (
-            client.table("revisoes_diarias")
-            .select("achados, relatorio_gerente, relatorio_tecnico, data_revisao")
-            .eq("project_id", project_id)
-            .order("created_at", desc=True)
-            .limit(1)
-            .execute()
-        )
-        revisao_recente = revisao_resp.data[0] if revisao_resp.data else None
 
         step = "calc"
         bloco_a = calcular_bloco_a(proj, func_list)

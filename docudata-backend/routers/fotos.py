@@ -19,7 +19,7 @@ def _exigir_permissao(client, pessoa: dict, chave: str) -> None:
 
 
 @router.get("")
-async def listar_fotos(pessoa: dict = Depends(get_current_pessoa)):
+def listar_fotos(pessoa: dict = Depends(get_current_pessoa)):
     try:
         return fotos.versoes(get_client())
     except Exception as exc:
@@ -27,7 +27,7 @@ async def listar_fotos(pessoa: dict = Depends(get_current_pessoa)):
 
 
 @router.get("/{chave}")
-async def baixar_foto(chave: str, tam: str = "", pessoa: dict = Depends(get_current_pessoa)):
+def baixar_foto(chave: str, tam: str = "", pessoa: dict = Depends(get_current_pessoa)):
     if not fotos.chave_valida(chave):
         raise HTTPException(status_code=404, detail="Foto não encontrada")
     try:
@@ -61,7 +61,7 @@ async def trocar_foto(
 
 
 @router.delete("/{chave}", status_code=204)
-async def remover_foto(chave: str, pessoa: dict = Depends(get_current_pessoa)):
+def remover_foto(chave: str, pessoa: dict = Depends(get_current_pessoa)):
     if not fotos.chave_valida(chave):
         raise HTTPException(status_code=404, detail="Foto não encontrada")
     client = get_client()
