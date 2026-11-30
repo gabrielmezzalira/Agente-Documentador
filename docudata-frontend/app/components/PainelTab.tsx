@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useAtualizacaoAutomatica } from "../lib/useAtualizacaoAutomatica";
 import TutorialBanner from "./TutorialBanner";
 import {
   getPainel,
@@ -70,7 +71,7 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
       .finally(() => setLoading(false));
   }, [projectId]);
 
-  useEffect(() => {
+  const carregarContagens = useCallback(() => {
     listTasksKanban({ project_id: projectId }).then((tasks) => {
       // Extras não ditam o status da funcionalidade (mesma regra do backend).
       const map = new Map<string, TaskCount>();
@@ -87,6 +88,8 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
     }).catch(() => {});
   }, [projectId]);
 
+  useEffect(() => { carregarContagens(); }, [carregarContagens]);
+
   const selectedSprintObj = sprints.find((s) => s.numero === sprintSelecionada);
 
   useEffect(() => {
@@ -95,6 +98,14 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
       .then(setSprintFuncs)
       .catch(() => setSprintFuncs([]));
   }, [selectedSprintObj?.id]);
+
+  // O que outra pessoa mexeu (tasks arrastadas, funcionalidades) aparece sem F5; nunca no meio de um arraste.
+  useAtualizacaoAutomatica(() => {
+    getPainel(projectId).then(setData).catch(() => {});
+    listFuncionalidades(projectId).then(setFuncionalidades).catch(() => {});
+    carregarContagens();
+    if (selectedSprintObj) getSprintFuncionalidades(selectedSprintObj.id).then(setSprintFuncs).catch(() => {});
+  }, { pausado: !!dragFuncId || kanbanSaving || addingFunc });
 
   if (loading) {
     return (

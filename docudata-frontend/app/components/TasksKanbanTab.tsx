@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useAtualizacaoAutomatica } from "../lib/useAtualizacaoAutomatica";
 import ReactMarkdown from "react-markdown";
 import TutorialBanner from "./TutorialBanner";
 import PropostasMelhoria from "./PropostasMelhoria";
@@ -1578,26 +1579,37 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
   const [confirming, setConfirming] = useState(false);
   const [motivoReabertura, setMotivoReabertura] = useState("");
 
+  const buscarTasks = useCallback(() => listTasksKanban({
+    project_id: projectId,
+    sprint_id: filterSprintId || undefined,
+    operacional_id: filterOpId || undefined,
+    funcionalidade_id: filterFuncId || undefined,
+  }), [projectId, filterSprintId, filterOpId, filterFuncId]);
+
   const load = useCallback(() => {
     setLoading(true);
-    listTasksKanban({
-      project_id: projectId,
-      sprint_id: filterSprintId || undefined,
-      operacional_id: filterOpId || undefined,
-      funcionalidade_id: filterFuncId || undefined,
-    })
+    buscarTasks()
       .then((data) => { setTasks(data); setErr(""); })
       .catch((e) => setErr(e instanceof Error ? e.message : "Erro"))
       .finally(() => setLoading(false));
-  }, [projectId, filterSprintId, filterOpId, filterFuncId]);
+  }, [buscarTasks]);
 
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
+  const carregarSugestoes = useCallback(() => {
     listTaskSugestoes(projectId)
       .then(setSugestoes)
       .catch(() => {});
   }, [projectId]);
+
+  useEffect(() => { carregarSugestoes(); }, [carregarSugestoes]);
+
+  // O que outra pessoa mexeu aparece sem F5; em silêncio (sem "carregando") e nunca no meio de um arraste ou confirmação.
+  useAtualizacaoAutomatica(() => {
+    buscarTasks().then((data) => { setTasks(data); setErr(""); }).catch(() => {});
+    carregarSugestoes();
+    carregarSolicitacoes();
+  }, { pausado: !!dragId || !!pendingMove || !!pendingSugestao || confirming });
 
   async function handleResolveSugestao(id: string, aceita: boolean) {
     setResolvingId(id);
