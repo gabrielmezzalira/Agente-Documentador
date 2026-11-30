@@ -86,13 +86,22 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
 
     cutoff_resp = (
         client.table("pontuacao_operacional_sprint")
-        .select("finalizado_em")
+        .select("finalizado_em, sprint_id")
         .eq("projeto_id", project_id)
         .order("finalizado_em", desc=True)
         .limit(1)
         .execute()
     )
     cutoff = cutoff_resp.data[0]["finalizado_em"] if cutoff_resp.data else None
+
+    # A sprint fechada antes desta deixa de acompanhar as tasks a partir de agora:
+    # atualiza a Entrega dela uma última vez, senão o que foi concluído desde a
+    # última leitura de painel/ranking ficaria de fora para sempre.
+    if cutoff_resp.data and cutoff_resp.data[0].get("sprint_id"):
+        try:
+            atualizar_entrega_snapshot(client, cutoff_resp.data[0]["sprint_id"])
+        except Exception:
+            log.warning("Falha ao atualizar a Entrega da sprint anterior a %s", sprint_id, exc_info=True)
 
     tasks = (
         client.table("tasks")
@@ -637,9 +646,9 @@ def listar_spi_do_projeto(client, projeto_id: str) -> list[dict]:
         return []
 
     _sprints_travadas = (
-        client.table("pontuacao_operacional_sprint").select("sprint_id").eq("projeto_id", projeto_id).execute().data or []
+        client.table("pontuacao_operacional_sprint").select("sprint_id, projeto_id, finalizado_em").eq("projeto_id", projeto_id).execute().data or []
     )
-    atualizar_entrega_das_sprints(client, [r["sprint_id"] for r in _sprints_travadas if r.get("sprint_id")])
+    atualizar_entrega_das_sprints(client, ultima_sprint_por_projeto(_sprints_travadas))
 
     linhas = (
         client.table("pontuacao_operacional_sprint")
@@ -676,9 +685,9 @@ def calcular_spi_operacional(client, operacional_id: str) -> dict:
     """SPI em duas camadas: soma dentro de cada projeto, depois média simples
     entre projetos se o operacional atuou em mais de um. Teto 100."""
     _sprints_travadas = (
-        client.table("pontuacao_operacional_sprint").select("sprint_id").eq("operacional_id", operacional_id).execute().data or []
+        client.table("pontuacao_operacional_sprint").select("sprint_id, projeto_id, finalizado_em").eq("operacional_id", operacional_id).execute().data or []
     )
-    atualizar_entrega_das_sprints(client, [r["sprint_id"] for r in _sprints_travadas if r.get("sprint_id")])
+    atualizar_entrega_das_sprints(client, ultima_sprint_por_projeto(_sprints_travadas))
 
     linhas = (
         client.table("pontuacao_operacional_sprint")
@@ -774,6 +783,20 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
     cutoff = anteriores[0]["finalizado_em"] if anteriores else None
 
     tasks = client.table("tasks").select("*").eq("sprint_id", sprint_id).execute().data or []
+    # Task que entrou na sprint depois do fechamento não fazia parte dela: trazer
+    # uma task concluída para cá inflaria a Entrega de uma sprint já avaliada.
+    if finalizado_em and tasks:
+        entraram_depois = {
+            r["task_id"]
+            for r in (
+                client.table("task_transicoes").select("task_id")
+                .in_("task_id", [t["id"] for t in tasks])
+                .eq("campo", "sprint_id").eq("para", sprint_id)
+                .gt("timestamp", finalizado_em)
+                .execute().data or []
+            )
+        }
+        tasks = [t for t in tasks if t["id"] not in entraram_depois]
     task_ids_concluidas = [t["id"] for t in tasks if t.get("coluna_kanban") == "concluida"]
     quem_completou = _resolver_quem_completou(client, task_ids_concluidas)
 
@@ -809,7 +832,10 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
         teto = float(projeto_row.get("pull_teto") or 1.5)
         tem_o_que_puxar = any(not t.get("extra") and not _aguardando_cliente(t) for t in tasks)
         isentos = {op for op in aguardando_cliente_por_op if concluidos.get(op, 0) == 0}
-        base_media = {l["operacional_id"] for l in linhas} - isentos
+        # Mesma base do fechamento: quem estava vinculado naquele momento (não todas
+        # as linhas, que incluem quem saiu do projeto com task concluída).
+        momento = finalizado_em or datetime.now(timezone.utc).isoformat()
+        base_media = {op["id"] for op in listar_vinculados_no_projeto(client, project_id, momento)} - isentos
         if tem_o_que_puxar:
             valores = [concluidos.get(op, 0) for op in base_media] or [0]
             piso = float(projeto_row.get("pull_piso_pontos") or 1)
@@ -821,7 +847,11 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
         op = linha["operacional_id"]
         novo = {
             "entrega_pontos_concluidos": concluidos.get(op, 0),
-            "entrega_pontos_alocados": alocados.get(op, 0),
+            # O alocado nunca encolhe: task pendente levada para outra sprint,
+            # reatribuída ou devolvida à fila (migração para Pull) depois do
+            # fechamento continua contando como não entregue para quem a tinha.
+            # Só concluir sobe a Entrega.
+            "entrega_pontos_alocados": max(alocados.get(op, 0), linha.get("entrega_pontos_alocados") or 0),
             "entrega_pontos_penalizados": penalizados.get(op, 0),
         }
         if modo_avaliacao == "PONTOS_RELATIVO":
@@ -837,6 +867,19 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
             client.table("pontuacao_operacional_sprint").update(novo).eq("id", linha["id"]).execute()
             mudaram += 1
     return mudaram
+
+
+def ultima_sprint_por_projeto(linhas: list[dict]) -> list[str]:
+    """Das linhas travadas, só a sprint fechada mais recente de cada projeto: é a
+    única que acompanha as tasks, então não vale consultar as outras."""
+    ultima: dict[str, dict] = {}
+    for l in linhas:
+        if not l.get("sprint_id"):
+            continue
+        atual = ultima.get(l.get("projeto_id"))
+        if atual is None or (l.get("finalizado_em") or "") > (atual.get("finalizado_em") or ""):
+            ultima[l.get("projeto_id")] = l
+    return [l["sprint_id"] for l in ultima.values()]
 
 
 def atualizar_entrega_das_sprints(client, sprint_ids) -> None:

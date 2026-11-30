@@ -180,7 +180,7 @@ def get_project(project_id: str, pessoa: dict = Depends(get_current_pessoa)):
     return {**_sanitize(response.data[0]), "meu_papel": papel_no_projeto(client, pessoa, project_id)}
 
 
-@router.patch("/{project_id}/delivered", response_model=ProjectResponse, dependencies=[Depends(require_project_access)])
+@router.patch("/{project_id}/delivered", response_model=ProjectResponse, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])
 def toggle_delivered(project_id: str):
     """Toggle the delivered status of a project."""
     client = get_client()
@@ -243,7 +243,7 @@ def delete_project(project_id: str):
         raise HTTPException(status_code=409, detail=f"Não foi possível excluir o projeto: {str(exc)[:300]}")
 
 
-@router.patch("/{project_id}/gerente-email", response_model=ProjectResponse, dependencies=[Depends(require_project_access)])
+@router.patch("/{project_id}/gerente-email", response_model=ProjectResponse, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])
 def update_gerente_email(project_id: str, data: GerenteEmailUpdate):
     """Atualiza ou limpa o email do gerente responsável pelo projeto."""
     client = get_client()
@@ -659,13 +659,26 @@ def aplicar_migracao_modo(
         if novo_wip != wip_atual:
             client.table("projects").update({"wip_config": novo_wip}).eq("id", project_id).execute()
 
-    tasks = client.table("tasks").select("id, coluna_kanban, operacional_id, titulo, pontos, descricao, checklist, bloqueado").eq("project_id", project_id).execute().data or []
+    tasks = client.table("tasks").select("id, coluna_kanban, operacional_id, titulo, pontos, descricao, checklist, bloqueado, sprint_id").eq("project_id", project_id).execute().data or []
+
+    # Migração agendada (início de uma sprint): as tasks de sprints já iniciadas
+    # pertencem ao modo antigo — tirar o dono delas mudaria a Entrega de quem as
+    # tinha quando essas sprints fecharem. Só o que ainda não começou vai para a fila.
+    sprints_preservadas: set[str] = set()
+    if not ajustar_sprint_atual:
+        sprints_preservadas = {
+            s["id"]
+            for s in (client.table("sprints").select("id, iniciada").eq("project_id", project_id).execute().data or [])
+            if s.get("iniciada")
+        }
 
     contagem = {"entrando_na_fila": 0, "mantem_responsavel": 0, "sem_alteracao": 0}
     for task in tasks:
         coluna = task.get("coluna_kanban")
         if task.get("bloqueado"):
             # Mantém responsável e estado de bloqueio — nunca reclassifica.
+            contagem["mantem_responsavel"] += 1
+        elif task.get("sprint_id") in sprints_preservadas and coluna != "concluida":
             contagem["mantem_responsavel"] += 1
         elif coluna == "planejado" and para == "PULL":
             updates = {

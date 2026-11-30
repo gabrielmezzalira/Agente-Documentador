@@ -136,9 +136,10 @@ class PontuacaoEventoResponse(BaseModel):
     task_id: Optional[str] = None
     tipo: Literal[
         "entrega_concluida", "travamento_penalidade", "devolucao_penalidade",
-        "bonus_extra", "reabertura",
+        "bonus_extra", "bonus_inovacao", "reabertura",
     ]
-    pontos: int
+    # Desconto por atraso é fracionário (25% a 50% dos pontos da task).
+    pontos: float
     descricao: Optional[str] = None
     criado_em: datetime
 
@@ -999,7 +1000,7 @@ class SpiPorOperacionalDoProjetoResponse(BaseModel):
     nome: str
     spi: Optional[float] = None
     sprints_avaliadas: int
-    pontos_penalizados: int
+    pontos_penalizados: float
 
 
 class OperacionalDisponivelResponse(BaseModel):

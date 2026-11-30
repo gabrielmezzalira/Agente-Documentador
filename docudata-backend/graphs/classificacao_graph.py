@@ -341,7 +341,9 @@ async def _combinar(e: _Estado) -> dict:
             "descartada": r["descartada"],
             "espalhamento_bruto": r["espalhamento_bruto"],
             "espalhamento": r["espalhamento"],
-            "baixa_confianca": r["espalhamento"] > _ESPALHAMENTO_CONFIANCA,
+            # Descartar uma leitura também é divergência: sem isso, "Gemini diz 5 e as
+            # leituras numéricas dizem 1" virava nível 1 sem nenhum sinal para o líder.
+            "baixa_confianca": r["espalhamento"] > _ESPALHAMENTO_CONFIANCA or r["descartada"] is not None,
         }},
     }
 

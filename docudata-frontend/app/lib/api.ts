@@ -632,7 +632,7 @@ export interface PontuacaoEvento {
   sprint_id: string;
   projeto_id: string;
   task_id: string | null;
-  tipo: "entrega_concluida" | "travamento_penalidade" | "devolucao_penalidade" | "bonus_extra" | "reabertura";
+  tipo: "entrega_concluida" | "travamento_penalidade" | "devolucao_penalidade" | "bonus_extra" | "bonus_inovacao" | "reabertura";
   pontos: number;
   descricao: string | null;
   criado_em: string;

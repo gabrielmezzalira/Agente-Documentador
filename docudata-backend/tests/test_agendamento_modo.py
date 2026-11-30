@@ -132,6 +132,21 @@ def test_iniciar_sprint_agendada_migra_e_nao_toca_a_sprint_anterior(monkeypatch)
     assert not [u for u in banco.updates if u[0] == "sprints"]  # Sprint 1 intacta
 
 
+def test_iniciar_sprint_agendada_nao_tira_o_dono_das_tasks_da_sprint_anterior(monkeypatch):
+    import routers.projects as projects_router
+    monkeypatch.setattr(projects_router, "_avisar_mudanca_para_pull", lambda *a, **k: None)
+    banco = _banco({"modo_agendado": "PULL", "modo_agendado_sprint": 2})
+    banco.tabelas["tasks"] = [
+        {"id": "t-velha", "project_id": "p1", "sprint_id": "s1", "coluna_kanban": "planejado", "operacional_id": "ana"},
+        {"id": "t-nova", "project_id": "p1", "sprint_id": "s2", "coluna_kanban": "planejado", "operacional_id": "ana"},
+    ]
+
+    sprints_service.aplicar_agendamento_de_modo(banco, "s2")
+
+    donos = {t["id"]: t["operacional_id"] for t in banco.tabelas["tasks"]}
+    assert donos == {"t-velha": "ana", "t-nova": None}
+
+
 def test_iniciar_sprint_anterior_ao_agendamento_nao_migra():
     banco = _banco(
         {"modo_agendado": "PULL", "modo_agendado_sprint": 3},

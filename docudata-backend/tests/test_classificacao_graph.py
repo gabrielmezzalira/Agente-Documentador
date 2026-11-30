@@ -52,6 +52,17 @@ async def test_espalhamento_ate_um_nao_tem_selo(monkeypatch):
     assert r["parametros"]["diagnostico"]["baixa_confianca"] is False
 
 
+@pytest.mark.asyncio
+async def test_leitura_descartada_aplica_com_baixa_confianca(monkeypatch):
+    # sinais 0 e parecidas ausentes não bastam para maioria: usa três leituras com o geral destoando
+    _patch(monkeypatch, _sinais(nota=0), g.SaidaGeral(nivel=5, justificativa="x"),
+           parecidas=[{"task_id": "x", "nivel_real": 1, "similaridade": 0.9, "tempo_normalizado_s": 10}])
+    r = await g.classificar(**TEXTO, client=FakeClient())
+    d = r["parametros"]["diagnostico"]
+    assert d["descartada"] == "geral" and d["espalhamento"] == pytest.approx(0.0)
+    assert r["status"] == "aplicada" and d["baixa_confianca"] is True
+
+
 def test_ajuste_tempo_no_maximo_um_degrau():
     medias = {0: 2.0, 1: 4.0, 2: 8.0, 3: 30.0}
     assert g.ajuste_tempo(1, [{"tempo_normalizado_s": 29}, {"tempo_normalizado_s": 31}], medias) == 1

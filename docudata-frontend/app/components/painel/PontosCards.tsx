@@ -19,6 +19,7 @@ const ROTULO_TIPO: Record<PontuacaoEvento["tipo"], string> = {
   travamento_penalidade: "Travamento (penalidade)",
   devolucao_penalidade: "Devolução após travamento (penalidade)",
   bonus_extra: "Bônus de task extra",
+  bonus_inovacao: "Bônus de proposta de melhoria",
   reabertura: "Reabertura",
 };
 
@@ -86,7 +87,7 @@ export function ExtratoPontosCard({ operacionais, sprints }: { operacionais: Ope
               {ev.descricao && <span style={{ fontSize: 12.5, color: ds.muted }}>{ev.descricao}</span>}
             </span>,
             <span key="p" style={{ fontFamily: ds.fontMono, fontWeight: 600, color: ev.pontos > 0 ? ds.green : ev.pontos < 0 ? ds.red : ds.muted }}>
-              {ev.pontos > 0 ? `+${ev.pontos}` : ev.pontos}
+              {ev.pontos > 0 ? `+${Number(ev.pontos.toFixed(2))}` : Number(ev.pontos.toFixed(2))}
             </span>,
           ])}
         />
