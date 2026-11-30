@@ -121,7 +121,8 @@ def test_acerto_de_opiniao_nao_conta_o_proprio_ajuste():
 
 
 def test_peso_opiniao_gerente_limitado_ao_teto_e_pelo_tempo():
-    exs = [_ex(i, 2, 4, op=f"o{i}", opiniao_gerente=2) for i in range(1, 41)]
+    # tempos iguais caem na faixa mais baixa dos quartis (nível 1): a opinião 1 acerta o tempo
+    exs = [_ex(i, 2, 4, op=f"o{i}", opiniao_gerente=1) for i in range(1, 41)]
     valor, n = recalcular(exs)["parametros"][("peso_opiniao_gerente", "g1")]
     assert n == 40
     assert valor == 0.15
@@ -137,3 +138,43 @@ def test_nnls_com_doze_exemplos_recupera_padrao_de_pesos():
     assert r[("peso_sinal", "partes")][1] == 12
     assert all(r[("peso_sinal", s)][0] >= 0 for s in ("partes", "novidade", "incerteza"))
     assert r[("peso_sinal", "incerteza")][0] == 0.0
+
+
+def _quartis(n=40, **kw):
+    """n tasks com tempos de 1h a n h, todas sugeridas como nível 1 (sugestão não deve decidir o rótulo)."""
+    return [_ex(i, 1, i, op=f"o{i}", **kw) for i in range(1, n + 1)]
+
+
+def test_quartis_dividem_as_tasks_em_quatro_niveis_independente_do_sugerido():
+    r = recalcular(_quartis(40))["rotulos"]
+    assert r["t1"]["nivel_real"] == 1 and r["t10"]["nivel_real"] == 1
+    assert r["t20"]["nivel_real"] == 2 and r["t30"]["nivel_real"] == 3
+    assert r["t40"]["nivel_real"] == 5
+    from collections import Counter
+    assert sorted(Counter(v["nivel_real"] for v in r.values()).values()) == [10, 10, 10, 10]
+
+
+def test_quartis_media_do_nivel_e_a_mediana_da_faixa():
+    p = recalcular(_quartis(40))["parametros"]
+    assert p[("media_nivel", "1")][1] == 10 and p[("media_nivel", "5")][1] == 10
+    assert p[("media_nivel", "1")][0] < p[("media_nivel", "2")][0] < p[("media_nivel", "3")][0] < p[("media_nivel", "5")][0]
+
+
+def test_quartis_task_com_menos_de_dez_minutos_fica_sem_nivel_e_nao_entra_na_media():
+    exs = _quartis(40) + [_ex(99, 3, 0.1, op="curta")]   # 6 min
+    r = recalcular(exs)
+    assert r["rotulos"]["t99"]["nivel_real"] is None and r["rotulos"]["t99"]["nivel_pelo_tempo"] is None
+    assert r["parametros"][("media_nivel", "1")][1] == 10
+    assert ("ritmo_pessoa", "curta") not in r["parametros"]
+
+
+def test_quartis_excluida_nao_define_os_cortes():
+    exs = _quartis(40) + [_ex(98, 1, 5000, op="x", excluida=True)]
+    r = recalcular(exs)["rotulos"]
+    assert r["t10"]["nivel_real"] == 1 and r["t40"]["nivel_real"] == 5
+    assert r["t98"]["nivel_real"] == 5   # recebe faixa, mas não entrou nos cortes
+
+
+def test_poucos_exemplos_mantem_o_rotulo_antigo_pelo_sugerido():
+    r = recalcular([_ex(i, 3, i) for i in range(1, 10)])["rotulos"]
+    assert all(v["nivel_real"] == 3 for v in r.values())

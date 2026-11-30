@@ -59,7 +59,7 @@ def buscar_parecidas(client, vetor: list[float], k: int = K_PARECIDAS) -> list[d
     saida = []
     for a in achadas:
         r = por_id.get(a["task_id"])
-        if r is None:
+        if r is None or r.get("nivel_real") is None:  # task curta demais para ter nível real
             continue
         saida.append({
             "task_id": a["task_id"],

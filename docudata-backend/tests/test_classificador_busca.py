@@ -30,6 +30,15 @@ def test_buscar_parecidas_junta_rpc_e_aprendizado():
     assert chamadas[0]["consulta"] == "[0.0,0.0,0.0]" and chamadas[0]["n"] == 2
 
 
+def test_buscar_parecidas_descarta_task_sem_nivel_real():
+    fake = FakeClient({"task_aprendizado": [
+        {"task_id": "a", "nivel_real": None, "tempo_normalizado_s": 0.0},
+        {"task_id": "b", "nivel_real": 2, "tempo_normalizado_s": 10},
+    ]})
+    fake.rpcs = {"buscar_tasks_parecidas": lambda p: [{"task_id": "a", "similaridade": 0.9}, {"task_id": "b", "similaridade": 0.5}]}
+    assert [x["task_id"] for x in b.buscar_parecidas(fake, [0.0] * 3, k=2)] == ["b"]
+
+
 def test_buscar_parecidas_sem_resultado_da_rpc():
     fake = FakeClient({"task_aprendizado": []})
     fake.rpcs = {"buscar_tasks_parecidas": lambda p: []}

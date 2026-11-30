@@ -1,6 +1,8 @@
 """Recálculo do aprendizado do classificador de nível (spec A2 §4). Puro: sem banco, sem numpy."""
 from __future__ import annotations
 
+import statistics
+
 from services.classificador_regua import (
     FATOR_ALERTA,
     IDX,
@@ -12,6 +14,9 @@ from services.classificador_regua import (
 )
 
 MIN_EXEMPLOS_PESOS = 12
+# Rótulo por quartis do tempo: abaixo disso não há dado para cortar em 4 faixas e vale o rótulo antigo.
+MIN_EXEMPLOS_QUARTIS = 20
+TEMPO_MIN_S = 600  # task concluída em menos de 10 min não diz nada sobre complexidade (arraste em lote)
 
 
 def pesos_iniciais() -> dict[str, float]:
@@ -20,6 +25,19 @@ def pesos_iniciais() -> dict[str, float]:
 
 def _media(valores: list[float]) -> float:
     return sum(valores) / len(valores)
+
+
+def _mediana(valores: list[float]) -> float:
+    return statistics.median(valores)
+
+
+def _cortes_quartis(tempos: list[float]) -> list[float]:
+    return statistics.quantiles(sorted(tempos), n=4, method="inclusive")
+
+
+def _faixa(tempo: float, cortes: list[float]) -> int:
+    """Degrau (0 a 3) da faixa de quartil em que o tempo cai; empate com o corte fica na faixa de baixo."""
+    return sum(1 for c in cortes if tempo > c)
 
 
 def _encolher(soma: float, n: int, alvo: float) -> float:
@@ -60,11 +78,34 @@ def recalcular(exemplos: list[dict]) -> dict:
     rotulos: dict[str, dict] = {}
     reais: list[tuple[dict, int, int]] = []  # (exemplo, degrau real, degrau pelo tempo)
 
+    # Rótulo por quartis: o tempo bruto de todas as tasks válidas define 4 faixas, uma por nível.
+    # O nível real deixa de depender do nível sugerido (que tornava o rótulo circular).
+    usaveis = [e["tempo_limpo_s"] for e in exemplos
+               if not e.get("excluida") and (e.get("tempo_limpo_s") or 0) >= TEMPO_MIN_S]
+    cortes = _cortes_quartis(usaveis) if len(usaveis) >= MIN_EXEMPLOS_QUARTIS else None
+    mediana_faixa: dict[int, float] = {}
+    if cortes:
+        por_faixa: dict[int, list[float]] = {}
+        for t in usaveis:
+            por_faixa.setdefault(_faixa(t, cortes), []).append(t)
+        mediana_faixa = {d: _mediana(v) for d, v in por_faixa.items()}
+    agregar = _mediana if cortes else _media
+
     for e in ordenados:
         pessoa = e.get("operacional_id")
         razoes = ritmo_obs.get(pessoa, []) if pessoa else []
         ritmo = _encolher(sum(razoes), len(razoes), 1.0) if razoes else 1.0
         tempo = e.get("tempo_limpo_s")
+        if cortes and tempo is not None and 0 < tempo < TEMPO_MIN_S:
+            # Curta demais para rotular: fica sem nível real e não alimenta nenhum parâmetro.
+            rotulos[e["task_id"]] = {
+                "ritmo_usado": ritmo,
+                "tempo_normalizado_s": 0.0,
+                "nivel_pelo_tempo": None,
+                "nivel_real": None,
+                "alerta": False,
+            }
+            continue
         if tempo is None or tempo <= 0:
             # Sem tempo utilizável: só rotula (nível sugerido); não alimenta nenhum parâmetro.
             nivel = e["nivel_sugerido"]
@@ -77,24 +118,29 @@ def recalcular(exemplos: list[dict]) -> dict:
             }
             continue
         tn = tempo / ritmo
-        m = {d: _media(v) for d, v in medias.items() if v}
-        sug = IDX[e["nivel_sugerido"]]
-        atual = _mais_proximo(tn, m) if sug in m else sug
+        if cortes:
+            atual = _faixa(tempo, cortes)
+            ref, valor = mediana_faixa, tempo
+        else:
+            ref = {d: _media(v) for d, v in medias.items() if v}
+            valor = tn
+            sug = IDX[e["nivel_sugerido"]]
+            atual = _mais_proximo(tn, ref) if sug in ref else sug
         pelo_tempo = atual
 
         real = atual
         op = e.get("opiniao_operacional")
-        if op is not None and pessoa and m:
+        if op is not None and pessoa and ref:
             op_d = IDX[op]
             acertos, n_op = op_hist.get(pessoa, [0, 0])
-            if op_d != atual and _peso_opiniao(acertos, n_op) > 0 and atual in m:
+            if op_d != atual and _peso_opiniao(acertos, n_op) > 0 and atual in ref:
                 viz = atual + (1 if op_d > atual else -1)
-                if viz in m:
-                    fronteira = (m[atual] + m[viz]) / 2
-                    if abs(tn - fronteira) <= MARGEM_OPINIAO_OPERACIONAL * abs(m[viz] - m[atual]):
+                if viz in ref:
+                    fronteira = cortes[min(atual, viz)] if cortes else (ref[atual] + ref[viz]) / 2
+                    if abs(valor - fronteira) <= MARGEM_OPINIAO_OPERACIONAL * abs(ref[viz] - ref[atual]):
                         real = viz
 
-        alerta = real in m and tn > FATOR_ALERTA * m[real]
+        alerta = real in ref and valor > FATOR_ALERTA * ref[real]
         rotulos[e["task_id"]] = {
             "ritmo_usado": ritmo,
             "tempo_normalizado_s": tn,
@@ -113,13 +159,13 @@ def recalcular(exemplos: list[dict]) -> dict:
         if not e.get("excluida"):
             medias.setdefault(real, []).append(tn)
             if pessoa:
-                m_pos = _media(medias[real])
+                m_pos = agregar(medias[real])
                 ritmo_obs.setdefault(pessoa, []).append(e["tempo_limpo_s"] / m_pos)
 
     parametros: dict[tuple[str, str], tuple[float, int]] = {}
     for d in sorted(vistos):
         v = medias.get(d, [])
-        parametros[("media_nivel", str(NIVEL_DO_IDX[d]))] = (_media(v) if v else 0.0, len(v))
+        parametros[("media_nivel", str(NIVEL_DO_IDX[d]))] = (agregar(v) if v else 0.0, len(v))
 
     for pessoa, razoes in ritmo_obs.items():
         parametros[("ritmo_pessoa", pessoa)] = (_encolher(sum(razoes), len(razoes), 1.0), len(razoes))
