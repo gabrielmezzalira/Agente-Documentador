@@ -134,6 +134,115 @@ def _calcular_janela(client, linhas: list[dict], tamanho_esperado: int, pesos_po
         "bonus_extra": bonus,
         "janela_parcial": len(linhas) < tamanho_esperado,
         "arquetipo_usado": arquetipo_usado,
+        "explicacao": _explicar(linhas, sub_scores, pesos, base, bonus, score_final),
+    }
+
+
+def _explicar(linhas: list[dict], sub_scores: dict, pesos: dict, base, bonus: float, score_final) -> dict:
+    """A conta que gerou a nota, para a tela de Performance mostrar de onde veio
+    cada ponto. Usa as mesmas somas das funções de cálculo acima; não decide
+    nada. O ranking é por projeto, então as linhas da janela são de um projeto só."""
+    mapa_peso = {
+        "entrega": float(pesos["peso_entrega"]),
+        "gerente": float(pesos["peso_gerente"]),
+        "qualidade": float(pesos["peso_qualidade"]),
+        "autonomia": float(pesos["peso_autonomia"]),
+    }
+    peso_disponivel = sum(p for k, p in mapa_peso.items() if sub_scores.get(k) is not None)
+    detalhes = {
+        "entrega": _detalhe_entrega(linhas),
+        "gerente": _detalhe_gerente(linhas),
+        "qualidade": _detalhe_qualidade(linhas, float(pesos.get("peso_commit_qualidade") or 0.5)),
+        "autonomia": _detalhe_autonomia(linhas, float(pesos.get("peso_pergunta3_autonomia") or 0.5)),
+    }
+    dimensoes = []
+    for key in ("entrega", "gerente", "qualidade", "autonomia"):
+        valor = sub_scores.get(key)
+        efetivo = mapa_peso[key] / peso_disponivel if valor is not None and peso_disponivel > 0 else 0
+        dimensoes.append({
+            "key": key,
+            "valor": valor,
+            "peso": mapa_peso[key],
+            "peso_efetivo": round(efetivo, 4),
+            "contribuicao": None if valor is None else round(valor * efetivo, 2),
+            "detalhe": detalhes[key],
+        })
+
+    pontos_extra = sum(l.get("bonus_pontos_extra") or 0 for l in linhas)
+    pontos_inovacao = sum(l.get("bonus_pontos_inovacao") or 0 for l in linhas)
+    return {
+        "dimensoes": dimensoes,
+        "base": base,
+        "bonus": {
+            "pontos_extra": pontos_extra,
+            "pontos_inovacao": pontos_inovacao,
+            "fator_inovacao": BONUS_INOVACAO_FATOR,
+            "bruto": float((pontos_extra + pontos_inovacao * BONUS_INOVACAO_FATOR) * BONUS_EXTRA_POR_PONTO),
+            "teto": BONUS_EXTRA_TETO,
+            "aplicado": bonus,
+        },
+        "score_final": score_final,
+        "limitado_a_100": base is not None and base + bonus > 100.0,
+        "sprints": len(linhas),
+    }
+
+
+def _detalhe_entrega(linhas: list[dict]) -> dict:
+    relativas = [l for l in linhas if l.get("entrega_modo") == "PONTOS_RELATIVO"]
+    if relativas and len(relativas) == len(linhas):
+        return {
+            "modo": "PONTOS_RELATIVO",
+            "notas_relativas": [l.get("entrega_nota_relativa") for l in relativas],
+            "pontos_pessoa": [l.get("entrega_pontos_pessoa") for l in relativas],
+            "denominadores": [l.get("entrega_denominador") for l in relativas],
+        }
+    atribuidas = [l for l in linhas if l.get("entrega_modo") != "PONTOS_RELATIVO"]
+    concluidos = sum(l["entrega_pontos_concluidos"] for l in atribuidas)
+    penalizados = sum(l.get("entrega_pontos_penalizados") or 0 for l in atribuidas)
+    detalhe = {
+        "modo": "PONTOS_ATRIBUIDOS",
+        "concluidos": concluidos,
+        "penalizados": penalizados,
+        "alocados": sum(l["entrega_pontos_alocados"] for l in atribuidas),
+        "efetivos": max(concluidos - penalizados, 0),
+    }
+    if relativas:
+        detalhe["modo"] = "MISTO"
+        detalhe["notas_relativas"] = [l.get("entrega_nota_relativa") for l in relativas]
+    return detalhe
+
+
+def _detalhe_gerente(linhas: list[dict]) -> dict:
+    notas = [l["gerente_media"] for l in linhas if l.get("gerente_media") is not None]
+    return {"notas": notas, "media": round(sum(notas) / len(notas), 2) if notas else None}
+
+
+def _detalhe_qualidade(linhas: list[dict], peso_commit: float) -> dict:
+    reaberturas = sum(l["qualidade_reaberturas"] for l in linhas)
+    tasks_concluidas = sum(l["qualidade_tasks_concluidas"] for l in linhas)
+    notas_commit = [l["qualidade_commit_media"] for l in linhas if l.get("qualidade_commit_media") is not None]
+    commit_media = round(sum(notas_commit) / len(notas_commit), 2) if notas_commit else None
+    return {
+        "reaberturas": reaberturas,
+        "tasks_concluidas": tasks_concluidas,
+        "retrabalho_score": None if tasks_concluidas <= 0 else round(max(1 - reaberturas / tasks_concluidas, 0) * 100, 2),
+        "commit_media": commit_media,
+        "commit_score": None if commit_media is None else round(min(commit_media * 10, 100), 2),
+        "peso_commit": peso_commit,
+    }
+
+
+def _detalhe_autonomia(linhas: list[dict], peso_pergunta3: float) -> dict:
+    resolvidos = sum(l["autonomia_bloqueios_resolvidos_proprio"] for l in linhas)
+    totais = sum(l["autonomia_bloqueios_totais"] for l in linhas)
+    notas3 = [l["gerente_pergunta3"] for l in linhas if l.get("gerente_pergunta3") is not None]
+    return {
+        "bloqueios_resolvidos": resolvidos,
+        "bloqueios_totais": totais,
+        "bloqueio_score": round(resolvidos / totais * 100, 2) if totais > 0 else None,
+        "pergunta3_notas": notas3,
+        "pergunta3_score": round(min(sum(notas3) / len(notas3) * 20, 100), 2) if notas3 else None,
+        "peso_pergunta3": peso_pergunta3,
     }
 
 

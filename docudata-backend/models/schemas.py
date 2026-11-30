@@ -967,6 +967,10 @@ class PerformanceOperacionalResponse(BaseModel):
     autonomia: Optional[float] = None
     janela_parcial: bool
     arquetipo_usado: str
+    # A conta que gerou a nota (services/performance.py::_explicar) e as linhas
+    # operacionais da pessoa no projeto, para buscar as tasks da janela.
+    explicacao: Optional[dict] = None
+    operacional_ids: list[str] = []
 
 
 class PerformanceProjetoResponse(BaseModel):

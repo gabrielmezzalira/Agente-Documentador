@@ -30,6 +30,7 @@ def performance(escopo: str = Query("citi", pattern="^(citi|pta)$"), pessoa: dic
                 janelas[nome_janela].append({
                     "email": pessoa_ranking["email"],
                     "nome": pessoa_ranking["nome"],
+                    "operacional_ids": pessoa_ranking["operacional_ids"],
                     **dados,
                 })
         for nome_janela in janelas:
