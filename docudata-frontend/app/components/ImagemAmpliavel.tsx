@@ -31,13 +31,13 @@ function Ampliada({ src, alt, onClose }: { src: string; alt: string; onClose: ()
       <div style={{ position: "absolute", top: 14, right: 16, display: "flex", gap: 8 }} onClick={(e) => e.stopPropagation()}>
         <a
           href={src} target="_blank" rel="noreferrer noopener"
-          style={{ display: "inline-flex", alignItems: "center", height: 34, padding: "0 14px", borderRadius: 10, fontSize: 13, fontWeight: 600, color: ds.text, background: "rgba(255,255,255,0.08)", border: `1px solid ${ds.borderStrong}`, textDecoration: "none" }}
+          style={{ display: "inline-flex", alignItems: "center", height: 34, padding: "0 14px", borderRadius: 10, fontSize: 13, fontWeight: 600, color: ds.text, background: "rgb(var(--ds-fg-rgb) / 0.08)", border: `1px solid ${ds.borderStrong}`, textDecoration: "none" }}
         >
           Abrir em nova aba
         </a>
         <button
           ref={fecharRef} type="button" onClick={onClose} aria-label="Fechar imagem"
-          style={{ height: 34, padding: "0 14px", borderRadius: 10, fontFamily: "inherit", fontSize: 13, fontWeight: 600, color: ds.text, background: "rgba(255,255,255,0.08)", border: `1px solid ${ds.borderStrong}`, cursor: "pointer" }}
+          style={{ height: 34, padding: "0 14px", borderRadius: 10, fontFamily: "inherit", fontSize: 13, fontWeight: 600, color: ds.text, background: "rgb(var(--ds-fg-rgb) / 0.08)", border: `1px solid ${ds.borderStrong}`, cursor: "pointer" }}
         >
           Fechar
         </button>

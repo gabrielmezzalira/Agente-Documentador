@@ -107,7 +107,7 @@ export default function AvaliacaoSemanalModal({ sprintId, sprintNumero, modoTrab
     width: 38, height: 38, borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
     border: active ? `1px solid ${ds.green}` : `1px solid ${ds.innerBorder}`,
     background: active ? ds.green : ds.inner,
-    color: active ? "#04120a" : ds.text,
+    color: active ? "var(--ds-on-green)" : ds.text,
   });
 
   return (

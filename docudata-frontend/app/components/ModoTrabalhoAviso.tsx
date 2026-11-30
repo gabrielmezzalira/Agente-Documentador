@@ -25,7 +25,7 @@ export default function ModoTrabalhoAviso({ modo }: { modo: "ATRIBUICAO" | "PULL
   return (
     <section
       aria-label="Modo de trabalho do projeto"
-      style={{ border: `1px solid ${ds.border}`, borderRadius: 12, background: "rgba(255,255,255,0.025)", padding: "12px 16px" }}
+      style={{ border: `1px solid ${ds.border}`, borderRadius: 12, background: "rgb(var(--ds-fg-rgb) / 0.025)", padding: "12px 16px" }}
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
         <span style={{ fontSize: 13.5, color: ds.text2, lineHeight: 1.55, flex: "1 1 320px" }}>

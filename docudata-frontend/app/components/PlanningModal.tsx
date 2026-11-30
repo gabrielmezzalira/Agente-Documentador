@@ -45,7 +45,7 @@ const overlay: CSSProperties = {
 };
 
 const modal: CSSProperties = {
-  background: "#0d1711",
+  background: "var(--ds-modal-bg)",
   borderRadius: 16,
   width: "100%",
   maxWidth: 640,
@@ -58,14 +58,14 @@ const modal: CSSProperties = {
 const heading: CSSProperties = {
   fontSize: 20,
   fontWeight: 800,
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   margin: "0 0 4px",
   letterSpacing: "-0.02em",
 };
 
 const sub: CSSProperties = {
   fontSize: 13,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   margin: "0 0 20px",
 };
 
@@ -75,7 +75,7 @@ const lbl: CSSProperties = {
   gap: 6,
   fontSize: 13,
   fontWeight: 600,
-  color: "#c3cbc6",
+  color: "var(--ds-text-2)",
   marginBottom: 6,
   marginTop: 14,
 };
@@ -83,8 +83,8 @@ const lbl: CSSProperties = {
 const aiBadge: CSSProperties = {
   fontSize: 10,
   fontWeight: 700,
-  background: "rgba(177,151,252,0.10)",
-  color: "#b197fc",
+  background: "rgb(var(--ds-violet-rgb) / 0.10)",
+  color: "var(--ds-violet)",
   borderRadius: 4,
   padding: "1px 5px",
   letterSpacing: "0.04em",
@@ -92,12 +92,12 @@ const aiBadge: CSSProperties = {
 
 const inp: CSSProperties = {
   width: "100%",
-  border: "1px solid rgba(62,224,111,0.2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 8,
   padding: "8px 10px",
   fontSize: 13,
   outline: "none",
-  background: "#0d1711",
+  background: "var(--ds-modal-bg)",
   boxSizing: "border-box",
 };
 
@@ -115,9 +115,9 @@ const tabBtnStyle = (active: boolean): CSSProperties => ({
   borderRadius: 8,
   border: "1px solid",
   cursor: "pointer",
-  background: active ? "#3ee06f" : "rgba(62,224,111,0.055)",
-  color: active ? "#ffffff" : "#c3cbc6",
-  borderColor: active ? "rgba(255,255,255,0.14)" : "rgba(62,224,111,0.2)",
+  background: active ? "var(--ds-green)" : "rgb(var(--ds-accent-rgb) / 0.055)",
+  color: active ? "var(--ds-white)" : "var(--ds-text-2)",
+  borderColor: active ? "rgb(var(--ds-fg-rgb) / 0.14)" : "rgb(var(--ds-accent-rgb) / 0.2)",
 });
 
 const btnPrimary: CSSProperties = buttonStyle("primary");
@@ -125,13 +125,13 @@ const btnPrimary: CSSProperties = buttonStyle("primary");
 const btnSecondary: CSSProperties = buttonStyle("secondary");
 
 const banner = (color: "yellow" | "green"): CSSProperties => ({
-  background: color === "yellow" ? "rgba(242,193,78,0.10)" : "rgba(62,224,111,0.12)",
-  border: `1px solid ${color === "yellow" ? "rgba(242,193,78,0.30)" : "rgba(62,224,111,0.35)"}`,
+  background: color === "yellow" ? "rgb(var(--ds-amber-rgb) / 0.10)" : "rgb(var(--ds-accent-rgb) / 0.12)",
+  border: `1px solid ${color === "yellow" ? "rgb(var(--ds-amber-rgb) / 0.30)" : "rgb(var(--ds-accent-rgb) / 0.35)"}`,
   borderRadius: 10,
   padding: "12px 16px",
   marginBottom: 16,
   fontSize: 13,
-  color: color === "yellow" ? "#f2c14e" : "#3ee06f",
+  color: color === "yellow" ? "var(--ds-amber)" : "var(--ds-green)",
 });
 
 const tableHeader: CSSProperties = {
@@ -139,10 +139,10 @@ const tableHeader: CSSProperties = {
   gridTemplateColumns: "1fr 1fr 36px",
   gap: 8,
   padding: "8px 0",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
+  borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
   fontWeight: 700,
   fontSize: 12,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   textTransform: "uppercase",
   letterSpacing: "0.05em",
 };
@@ -153,29 +153,29 @@ const tableRow: CSSProperties = {
   gap: 8,
   alignItems: "center",
   padding: "8px 0",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
+  borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
 };
 
 const cellText: CSSProperties = {
   fontSize: 13,
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   lineHeight: 1.4,
 };
 
 const sel: CSSProperties = {
   width: "100%",
-  border: "1px solid rgba(62,224,111,0.2)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 8,
   padding: "7px 10px",
   fontSize: 13,
-  background: "#0d1711",
+  background: "var(--ds-modal-bg)",
   outline: "none",
 };
 
 const tinyBtn: CSSProperties = {
   background: "transparent",
   border: "none",
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   fontSize: 16,
   cursor: "pointer",
   lineHeight: 1,
@@ -184,24 +184,24 @@ const tinyBtn: CSSProperties = {
 
 const mdContainer: CSSProperties = {
   marginTop: 16,
-  background: "rgba(62,224,111,0.055)",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 10,
   padding: "16px 20px",
   lineHeight: 1.7,
-  color: "#c3cbc6",
+  color: "var(--ds-text-2)",
   fontSize: 13,
   maxHeight: 400,
   overflowY: "auto",
 };
 
 const dropZone = (dragging: boolean): CSSProperties => ({
-  border: `2px dashed ${dragging ? "rgba(62,224,111,0.35)" : "rgba(255,255,255,0.14)"}`,
+  border: `2px dashed ${dragging ? "rgb(var(--ds-accent-rgb) / 0.35)" : "rgb(var(--ds-fg-rgb) / 0.14)"}`,
   borderRadius: 10,
   padding: "28px 16px",
   textAlign: "center",
   cursor: "pointer",
-  background: dragging ? "rgba(62,224,111,0.12)" : "rgba(62,224,111,0.055)",
+  background: dragging ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-accent-rgb) / 0.055)",
   transition: "all 0.15s",
   marginTop: 8,
 });
@@ -215,17 +215,17 @@ const listRow: CSSProperties = {
 
 const addBtn: CSSProperties = {
   background: "transparent",
-  border: "1px dashed rgba(255,255,255,0.14)",
+  border: "1px dashed rgb(var(--ds-fg-rgb) / 0.14)",
   borderRadius: 8,
   padding: "6px 12px",
   fontSize: 12,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   cursor: "pointer",
   marginTop: 6,
 };
 
 const sectionDivider: CSSProperties = {
-  borderTop: "1px solid rgba(255,255,255,0.08)",
+  borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
   marginTop: 20,
   paddingTop: 4,
 };
@@ -613,7 +613,7 @@ export default function PlanningModal({
               {step === "doc" && "Planning gerado com sucesso."}
             </p>
           </div>
-          <button onClick={onClose} style={{ ...tinyBtn, fontSize: 20, color: "#8a948e" }}>×</button>
+          <button onClick={onClose} style={{ ...tinyBtn, fontSize: 20, color: "var(--ds-muted)" }}>×</button>
         </div>
 
         {/* Step indicator */}
@@ -623,7 +623,7 @@ export default function PlanningModal({
               height: 4,
               flex: 1,
               borderRadius: 4,
-              background: i <= stepIndex ? "#3ee06f" : "rgba(255,255,255,0.08)",
+              background: i <= stepIndex ? "var(--ds-green)" : "rgb(var(--ds-fg-rgb) / 0.08)",
               transition: "background 0.2s",
             }} />
           ))}
@@ -636,7 +636,7 @@ export default function PlanningModal({
               onClick={() => setStep("importar")}
               style={{
                 background: "none", border: "none", padding: 0, marginBottom: 14,
-                fontSize: 12, color: "#b197fc", cursor: "pointer", textDecoration: "underline",
+                fontSize: 12, color: "var(--ds-violet)", cursor: "pointer", textDecoration: "underline",
               }}
             >
               As tasks desta sprint estão em outro lugar (Notion, planilha, print)?
@@ -658,7 +658,7 @@ export default function PlanningModal({
 
             <span style={lbl}>Tasks desta sprint no Kanban</span>
             {carregandoTasks ? (
-              <p style={{ fontSize: 13, color: "#8a948e", margin: "6px 0 16px" }}>Carregando…</p>
+              <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: "6px 0 16px" }}>Carregando…</p>
             ) : tasksDaSprint.length === 0 ? (
               <div style={{ ...banner("yellow"), marginTop: 6 }}>
                 <strong>Nenhuma task cadastrada nesta sprint ainda.</strong> Vá na aba{" "}
@@ -667,33 +667,33 @@ export default function PlanningModal({
               </div>
             ) : (
               <div style={{
-                border: "1px solid rgba(62,224,111,0.2)", borderRadius: 8, marginTop: 6, marginBottom: 16,
+                border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, marginTop: 6, marginBottom: 16,
                 maxHeight: 220, overflowY: "auto",
               }}>
                 {tasksDaSprint.map((t) => (
                   <div key={t.id} style={{
                     display: "flex", alignItems: "center", gap: 8,
-                    padding: "8px 12px", borderBottom: "1px solid rgba(255,255,255,0.08)", fontSize: 13,
+                    padding: "8px 12px", borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)", fontSize: 13,
                   }}>
                     <span style={{
                       fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-                      color: t.coluna_kanban === "em_andamento" ? "#f2c14e" : "#8a948e",
+                      color: t.coluna_kanban === "em_andamento" ? "var(--ds-amber)" : "var(--ds-muted)",
                       minWidth: 84,
                     }}>
                       {t.coluna_kanban === "em_andamento" ? "em andamento" : "planejado"}
                     </span>
-                    <span style={{ flex: 1, color: "#c3cbc6" }}>{t.titulo}</span>
+                    <span style={{ flex: 1, color: "var(--ds-text-2)" }}>{t.titulo}</span>
                     {t.bloqueado && (
-                      <span style={{ fontSize: 11, color: "#ff6b6b", fontWeight: 700 }}>bloqueada</span>
+                      <span style={{ fontSize: 11, color: "var(--ds-red)", fontWeight: 700 }}>bloqueada</span>
                     )}
-                    <span style={{ fontSize: 12, color: "#8a948e", fontWeight: 600 }}>{t.pontos}pt</span>
+                    <span style={{ fontSize: 12, color: "var(--ds-muted)", fontWeight: 600 }}>{t.pontos}pt</span>
                   </div>
                 ))}
               </div>
             )}
 
             <span style={lbl}>Contexto da sprint (opcional)</span>
-            <p style={{ fontSize: 12, color: "#8a948e", margin: "2px 0 6px" }}>
+            <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "2px 0 6px" }}>
               Escreva do seu jeito, sem formatação. O que você contar aqui entra como
               insumo para a IA montar o documento: o porquê da sprint, o que mudou com o
               cliente, o que preocupa. É o que o Kanban não consegue dizer sozinho.
@@ -706,7 +706,7 @@ export default function PlanningModal({
               onChange={(e) => setContextoLivre(e.target.value)}
             />
 
-            {error && <p style={{ color: "#ff6b6b", fontSize: 13, marginTop: 10 }}>{error}</p>}
+            {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 10 }}>{error}</p>}
 
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button
@@ -767,15 +767,15 @@ export default function PlanningModal({
                   onClick={() => fileRef.current?.click()}
                 >
                   {arquivo ? (
-                    <p style={{ margin: 0, fontSize: 13, color: "#3ee06f", fontWeight: 600 }}>
+                    <p style={{ margin: 0, fontSize: 13, color: "var(--ds-green)", fontWeight: 600 }}>
                       ✓ {arquivo.name}
                     </p>
                   ) : (
                     <>
-                      <p style={{ margin: 0, fontSize: 13, color: "#8a948e" }}>
+                      <p style={{ margin: 0, fontSize: 13, color: "var(--ds-muted)" }}>
                         Arraste o print do kanban aqui, ou clique para selecionar
                       </p>
-                      <p style={{ margin: "4px 0 0", fontSize: 11, color: "#8a948e" }}>
+                      <p style={{ margin: "4px 0 0", fontSize: 11, color: "var(--ds-muted)" }}>
                         PNG, JPG, PDF, DOCX, TXT, MD
                       </p>
                     </>
@@ -804,7 +804,7 @@ export default function PlanningModal({
               </>
             )}
 
-            {error && <p style={{ color: "#ff6b6b", fontSize: 13, marginTop: 10 }}>{error}</p>}
+            {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 10 }}>{error}</p>}
 
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button
@@ -865,7 +865,7 @@ export default function PlanningModal({
             ))}
 
             {correlacoes.length === 0 && (
-              <p style={{ fontSize: 13, color: "#8a948e", padding: "12px 0", textAlign: "center" }}>
+              <p style={{ fontSize: 13, color: "var(--ds-muted)", padding: "12px 0", textAlign: "center" }}>
                 Nenhuma task extraída. Adicione manualmente abaixo.
               </p>
             )}
@@ -881,7 +881,7 @@ export default function PlanningModal({
               <button className={buttonClass("secondary")} style={btnSecondary} onClick={addManualTask}>+ Add</button>
             </div>
 
-            {error && <p style={{ color: "#ff6b6b", fontSize: 13, marginTop: 10 }}>{error}</p>}
+            {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 10 }}>{error}</p>}
 
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button className={buttonClass("secondary")} style={btnSecondary} onClick={() => setStep("input")}>← Voltar</button>
@@ -922,11 +922,11 @@ export default function PlanningModal({
             <span style={{ ...lbl, marginTop: 16 }}>Período da sprint {aiFilledFields.has("periodo") && <span style={aiBadge}>IA</span>}</span>
             <div style={{ display: "flex", gap: 10 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, color: "#8a948e", marginBottom: 4 }}>Início</div>
+                <div style={{ fontSize: 11, color: "var(--ds-muted)", marginBottom: 4 }}>Início</div>
                 <input type="date" style={inp} value={periodoInicio} onChange={(e) => setPeriodoInicio(e.target.value)} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, color: "#8a948e", marginBottom: 4 }}>Fim</div>
+                <div style={{ fontSize: 11, color: "var(--ds-muted)", marginBottom: 4 }}>Fim</div>
                 <input type="date" style={inp} value={periodoFim} onChange={(e) => setPeriodoFim(e.target.value)} />
               </div>
             </div>
@@ -936,7 +936,7 @@ export default function PlanningModal({
             <span style={{ ...lbl, marginTop: 16 }}>Capacidade da sprint {aiFilledFields.has("horas") && <span style={aiBadge}>IA</span>}</span>
             <div style={{ display: "flex", gap: 10 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, color: "#8a948e", marginBottom: 4 }}>Horas disponíveis</div>
+                <div style={{ fontSize: 11, color: "var(--ds-muted)", marginBottom: 4 }}>Horas disponíveis</div>
                 <input
                   type="number" style={inp} min={0}
                   placeholder="Ex: 80"
@@ -945,7 +945,7 @@ export default function PlanningModal({
                 />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, color: "#8a948e", marginBottom: 4 }}>Horas estimadas</div>
+                <div style={{ fontSize: 11, color: "var(--ds-muted)", marginBottom: 4 }}>Horas estimadas</div>
                 <input
                   type="number" style={inp} min={0}
                   placeholder="Ex: 72"
@@ -978,7 +978,7 @@ export default function PlanningModal({
             <button style={addBtn} onClick={() => setDependencias((prev) => [...prev, { item: "", prazo: "", consequencia: "", confianca: "" }])} disabled={semDependencias}>
               + Adicionar dependência
             </button>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "#c3cbc6" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "var(--ds-text-2)" }}>
               <input type="checkbox" checked={semDependencias} onChange={(e) => setSemDependencias(e.target.checked)} />
               Nenhuma dependência externa identificada nesta sprint
             </label>
@@ -1006,7 +1006,7 @@ export default function PlanningModal({
             <button style={addBtn} onClick={() => setRiscos((prev) => [...prev, { risco: "", consequencia: "" }])} disabled={semRiscos}>
               + Adicionar risco
             </button>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "#c3cbc6" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "var(--ds-text-2)" }}>
               <input type="checkbox" checked={semRiscos} onChange={(e) => setSemRiscos(e.target.checked)} />
               Nenhum risco identificado nesta sprint
             </label>
@@ -1034,12 +1034,12 @@ export default function PlanningModal({
             <button style={addBtn} onClick={() => setCarryOver((prev) => [...prev, { item: "", causa_raiz: "" }])} disabled={semCarryOver}>
               + Adicionar carry-over
             </button>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "#c3cbc6" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "var(--ds-text-2)" }}>
               <input type="checkbox" checked={semCarryOver} onChange={(e) => setSemCarryOver(e.target.checked)} />
               Nenhum item de carry-over da sprint anterior
             </label>
 
-            {error && <p style={{ color: "#ff6b6b", fontSize: 13, marginTop: 12 }}>{error}</p>}
+            {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 12 }}>{error}</p>}
 
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 24 }}>
               <button className={buttonClass("secondary")} style={btnSecondary} onClick={() => setStep("correlacoes")}>← Voltar</button>
@@ -1053,14 +1053,14 @@ export default function PlanningModal({
         {/* ── STEP: GERANDO ── */}
         {step === "gerando" && (
           <div style={{ textAlign: "center", padding: "40px 0" }}>
-            <p style={{ color: "#8a948e", fontSize: 14 }}>Gerando documentação da sprint…</p>
+            <p style={{ color: "var(--ds-muted)", fontSize: 14 }}>Gerando documentação da sprint…</p>
           </div>
         )}
 
         {/* ── STEP: MANUAL TEXT ── */}
         {step === "manual_text" && (
           <>
-            <div style={{ background: "rgba(62,224,111,0.055)", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 8, padding: "10px 14px", marginBottom: 16, fontSize: 12, color: "#8a948e" }}>
+            <div style={{ background: "rgb(var(--ds-accent-rgb) / 0.055)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, padding: "10px 14px", marginBottom: 16, fontSize: 12, color: "var(--ds-muted)" }}>
               Escreva do jeito que preferir. Não precisa de formatação nenhuma: o texto é
               salvo como o planning desta sprint exatamente como você escrever. Se quiser
               que a IA organize e formate para você, volte e use o caminho normal.
@@ -1071,7 +1071,7 @@ export default function PlanningModal({
               value={manualMarkdown}
               onChange={(e) => setManualMarkdown(e.target.value)}
             />
-            {error && <p style={{ color: "#ff6b6b", fontSize: 13, marginTop: 8 }}>{error}</p>}
+            {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 8 }}>{error}</p>}
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button className={buttonClass("secondary")} style={btnSecondary} onClick={() => setStep("input")}>← Voltar</button>
               <button

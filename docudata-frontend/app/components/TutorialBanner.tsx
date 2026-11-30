@@ -48,9 +48,9 @@ export default function TutorialBanner({ heading, steps }: Props) {
         gap: 6,
         padding: "4px 10px",
         borderRadius: 999,
-        background: "rgba(255,255,255,0.05)",
-        color: "#c3cbc6",
-        border: "1px solid rgba(255,255,255,0.08)",
+        background: "rgb(var(--ds-fg-rgb) / 0.05)",
+        color: "var(--ds-text-2)",
+        border: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
         fontSize: 12,
         fontWeight: 600,
         whiteSpace: "nowrap",
@@ -62,7 +62,7 @@ export default function TutorialBanner({ heading, steps }: Props) {
       <span aria-hidden="true" style={{
         display: "inline-flex", alignItems: "center", justifyContent: "center",
         width: 16, height: 16, borderRadius: "50%",
-        background: "rgba(62,224,111,0.12)", color: "#3ee06f",
+        background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)",
         fontSize: 10,
       }}>?</span>
       Como usar: {heading}
@@ -85,7 +85,7 @@ export default function TutorialBanner({ heading, steps }: Props) {
           }}
         >
           <div style={{
-            background: "#0d1711",
+            background: "var(--ds-modal-bg)",
             borderRadius: 16,
             width: "100%",
             maxWidth: 520,
@@ -102,7 +102,7 @@ export default function TutorialBanner({ heading, steps }: Props) {
                   onClick={() => setCurrent(i)}
                   style={{
                     flex: 1, height: 4, borderRadius: 99, cursor: "pointer",
-                    background: i <= current ? "#3ee06f" : "rgba(255,255,255,0.08)",
+                    background: i <= current ? "var(--ds-green)" : "rgb(var(--ds-fg-rgb) / 0.08)",
                     transition: "background 0.2s",
                   }}
                 />
@@ -114,10 +114,10 @@ export default function TutorialBanner({ heading, steps }: Props) {
               {/* Header */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
                 <div>
-                  <p style={{ fontSize: 11, fontWeight: 700, color: "#8a948e", letterSpacing: "0.08em", textTransform: "uppercase", margin: "0 0 4px" }}>
+                  <p style={{ fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", letterSpacing: "0.08em", textTransform: "uppercase", margin: "0 0 4px" }}>
                     {heading} · {current + 1} de {total}
                   </p>
-                  <h2 style={{ fontSize: 20, fontWeight: 800, color: "#f2f5f3", margin: 0, letterSpacing: "-0.02em" }}>
+                  <h2 style={{ fontSize: 20, fontWeight: 800, color: "var(--ds-text)", margin: 0, letterSpacing: "-0.02em" }}>
                     {step.title}
                   </h2>
                 </div>
@@ -125,13 +125,13 @@ export default function TutorialBanner({ heading, steps }: Props) {
                   onClick={handleClose}
                   style={{
                     background: "none", border: "none", cursor: "pointer",
-                    fontSize: 18, color: "#8a948e", lineHeight: 1, padding: 4, marginLeft: 12,
+                    fontSize: 18, color: "var(--ds-muted)", lineHeight: 1, padding: 4, marginLeft: 12,
                   }}
                 >×</button>
               </div>
 
               {/* Body */}
-              <p style={{ fontSize: 14, color: "#c3cbc6", lineHeight: 1.75, margin: 0, minHeight: 80 }}>
+              <p style={{ fontSize: 14, color: "var(--ds-text-2)", lineHeight: 1.75, margin: 0, minHeight: 80 }}>
                 {step.body}
               </p>
             </div>
@@ -140,14 +140,14 @@ export default function TutorialBanner({ heading, steps }: Props) {
             <div style={{
               display: "flex", justifyContent: "space-between", alignItems: "center",
               padding: "16px 28px 24px",
-              borderTop: "1px solid rgba(255,255,255,0.08)",
+              borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
             }}>
               <button
                 onClick={() => setCurrent((c) => Math.max(0, c - 1))}
                 disabled={current === 0}
                 style={{
-                  background: "rgba(62,224,111,0.055)", color: "#c3cbc6",
-                  border: "1px solid rgba(62,224,111,0.2)", borderRadius: 10,
+                  background: "rgb(var(--ds-accent-rgb) / 0.055)", color: "var(--ds-text-2)",
+                  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 10,
                   padding: "9px 18px", fontSize: 13, fontWeight: 600,
                   cursor: current === 0 ? "default" : "pointer",
                   opacity: current === 0 ? 0.4 : 1,
@@ -160,7 +160,7 @@ export default function TutorialBanner({ heading, steps }: Props) {
                 <button
                   onClick={() => setCurrent((c) => c + 1)}
                   style={{
-                    background: "#3ee06f", color: "#04120a",
+                    background: "var(--ds-green-fill)", color: "var(--ds-on-green)",
                     border: "none", borderRadius: 10,
                     padding: "9px 22px", fontSize: 13, fontWeight: 700,
                     cursor: "pointer",
@@ -172,7 +172,7 @@ export default function TutorialBanner({ heading, steps }: Props) {
                 <button
                   onClick={handleClose}
                   style={{
-                    background: "#3ee06f", color: "#04120a",
+                    background: "var(--ds-green-fill)", color: "var(--ds-on-green)",
                     border: "none", borderRadius: 10,
                     padding: "9px 22px", fontSize: 13, fontWeight: 700,
                     cursor: "pointer",

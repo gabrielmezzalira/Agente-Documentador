@@ -18,7 +18,7 @@ function CheckCircle({ state }: { state: ChecklistState }) {
   const base = { width: 18, height: 18, borderRadius: "50%", flexShrink: 0, boxSizing: "border-box" as const };
   if (state === "done") {
     return (
-      <span aria-hidden="true" style={{ ...base, background: ds.green, color: "#04120a", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800 }}>
+      <span aria-hidden="true" style={{ ...base, background: ds.greenFill, color: "var(--ds-on-green)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800 }}>
         ✓
       </span>
     );

@@ -50,7 +50,7 @@ export default function SettingsPage() {
   if (restrito) {
     return (
       <>
-        <PageHeader title="Configurações" subtitle="Configurações compartilhadas por toda a aplicação." />
+        <PageHeader eyebrow="Sistema" title="Configurações" subtitle="Configurações compartilhadas por toda a aplicação." />
         <p role="status" style={{ margin: 0, fontSize: 14, color: ds.muted }}>Acesso restrito a líderes.</p>
       </>
     );
@@ -60,7 +60,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Configurações" subtitle="Configurações compartilhadas por toda a aplicação." />
+      <PageHeader eyebrow="Sistema" title="Configurações" subtitle="Configurações compartilhadas por toda a aplicação." />
 
       <div style={{ maxWidth: 760 }}>
         <PanelCard

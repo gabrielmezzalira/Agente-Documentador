@@ -20,7 +20,7 @@ export function StatusDot({ tone = "green" }: { tone?: Tone }) {
   );
 }
 
-/** Pílula de 12px/600 com cor suave do estado. */
+/** Pílula de 22px, 12px/500, com cor suave do estado (sem contorno, como no protótipo). */
 export default function Chip({ tone = "neutral", dot = false, children }: { tone?: Tone; dot?: boolean; children: ReactNode }) {
   const c = toneColors[tone];
   return (
@@ -29,13 +29,13 @@ export default function Chip({ tone = "neutral", dot = false, children }: { tone
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        padding: "4px 10px",
+        height: 22,
+        padding: "0 9px",
         borderRadius: 999,
         background: c.bg,
         color: c.fg,
-        border: `1px solid ${c.line}`,
         fontSize: 12,
-        fontWeight: 600,
+        fontWeight: 500,
         whiteSpace: "nowrap",
       }}
     >

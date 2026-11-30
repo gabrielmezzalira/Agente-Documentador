@@ -6,6 +6,8 @@ import { useState } from "react";
 import { logout, type MeResponse } from "../../lib/api";
 import { cardStyle, ds } from "../../lib/ds";
 import { Chip } from "../ds";
+import Brand from "./Brand";
+import ThemeToggle from "./ThemeToggle";
 import { CARGO_LABEL, navItemsFor } from "./navItems";
 
 const ORDEM_CHOOSER = ["/metodologia", "/pessoas", "/performance", "/avaliacoes", "/settings", "/backlog"];
@@ -29,12 +31,7 @@ export default function ChooserHeader({ pessoa }: { pessoa: MeResponse }) {
 
   return (
     <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20, flexWrap: "wrap" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/citi-logo.png" alt="CITi" style={{ height: 28, width: "auto" }} />
-        <span aria-hidden="true" style={{ width: 1, height: 20, background: ds.borderStrong }} />
-        <span style={{ fontFamily: ds.fontMono, fontSize: 11, letterSpacing: "0.18em", color: ds.muted }}>AGENTE DOCUMENTADOR</span>
-      </div>
+      <Brand />
 
       <nav aria-label="Acessos globais" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
         {items.map((item) => (
@@ -44,6 +41,7 @@ export default function ChooserHeader({ pessoa }: { pessoa: MeResponse }) {
         ))}
       </nav>
 
+      <ThemeToggle />
       <div style={{ ...cardStyle, boxShadow: "none", borderRadius: 999, display: "flex", alignItems: "center", gap: 10, padding: "6px 6px 6px 14px" }}>
         <Avatar nome={pessoa.nome} size={26} />
         <span style={{ fontSize: 13.5, color: ds.text, fontWeight: 600 }}>{pessoa.nome}</span>

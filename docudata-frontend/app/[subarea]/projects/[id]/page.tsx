@@ -73,9 +73,10 @@ import {
 } from "../../../lib/api";
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
-import { Button as DsButton, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
+import Icon from "../../../components/shell/Icon";
+import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
-import { useAuth } from "../../../components/AuthGuard";
+import { PapelNoProjeto, useAuth } from "../../../components/AuthGuard";
 import SprintCard from "../../../components/SprintCard";
 import DocTypeCard from "../../../components/DocTypeCard";
 import { DocTypeGeneratePanel } from "../../../components/DocTypeCard";
@@ -91,7 +92,7 @@ import { DOC_TYPES, docTypeLabel, type DocTypeKey } from "../../../lib/doc_types
 // Métricas (recharts) e os seis modais pesavam no First Load de quem só
 // queria olhar a lista de sprints.
 const placeholderCarregando = (
-  <div style={{ padding: "24px 2px", fontSize: 13, color: "#8a948e" }}>Carregando…</div>
+  <div style={{ padding: "24px 2px", fontSize: 13, color: "var(--ds-muted)" }}>Carregando…</div>
 );
 const abaCarregando = () => placeholderCarregando;
 // Modal não mostra placeholder: aparece direto quando o chunk chega, em vez
@@ -201,18 +202,18 @@ function GerentesSection({ projectId }: { projectId: string }) {
   }
 
   return (
-    <section style={{ background: "#0d1711", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
-      <h2 style={{ fontSize: 14, fontWeight: 700, color: "#f2f5f3", margin: "0 0 14px" }}>Gerentes do projeto</h2>
+    <section style={{ background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
+      <h2 style={{ fontSize: 14, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 14px" }}>Gerentes do projeto</h2>
 
-      {erroCarga && <p style={{ fontSize: 13, color: "#8a948e", margin: 0 }}>{erroCarga}</p>}
-      {carregado && gerentes.length === 0 && <p style={{ fontSize: 13, color: "#8a948e", margin: 0 }}>Nenhum gerente vinculado.</p>}
+      {erroCarga && <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0 }}>{erroCarga}</p>}
+      {carregado && gerentes.length === 0 && <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0 }}>Nenhum gerente vinculado.</p>}
 
       {gerentes.map((g) => (
-        <div key={g.pessoa_id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <div key={g.pessoa_id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
           <AvatarEditavel nome={g.nome} onErro={(m) => alert(m)} />
-          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "#f2f5f3" }}>
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "var(--ds-text)" }}>
             {g.nome}
-            {g.email && <span style={{ fontWeight: 400, color: "#8a948e", marginLeft: 8 }}>{g.email}</span>}
+            {g.email && <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 8 }}>{g.email}</span>}
           </span>
           {podeGerir && podeRemover && (
             <DsButton variant="ghost" size="sm" onClick={() => handleRemover(g)}>
@@ -241,7 +242,7 @@ function GerentesSection({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {err && <p role="alert" style={{ fontSize: 12, color: "#ff6b6b", margin: "10px 0 0" }}>{err}</p>}
+      {err && <p role="alert" style={{ fontSize: 12, color: "var(--ds-red)", margin: "10px 0 0" }}>{err}</p>}
     </section>
   );
 }
@@ -286,11 +287,11 @@ function OperacionaisSection({
 
   const inputSm: React.CSSProperties = {
     padding: "6px 10px",
-    border: "1px solid rgba(62,224,111,0.2)",
+    border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
     borderRadius: 7,
     fontSize: 13,
-    color: "#f2f5f3",
-    background: "#0d1711",
+    color: "var(--ds-text)",
+    background: "var(--ds-modal-bg)",
   };
 
   async function handleAdd(e: React.FormEvent) {
@@ -363,13 +364,13 @@ function OperacionaisSection({
   }
 
   return (
-    <section style={{ background: "#0d1711", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
+    <section style={{ background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-        <h2 style={{ fontSize: 14, fontWeight: 700, color: "#f2f5f3", margin: 0 }}>Operacionais</h2>
+        <h2 style={{ fontSize: 14, fontWeight: 700, color: "var(--ds-text)", margin: 0 }}>Operacionais</h2>
         {!adding && (
           <button
             onClick={() => setAdding(true)}
-            style={{ background: "none", border: "none", fontSize: 12, color: "#8a948e", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+            style={{ background: "none", border: "none", fontSize: 12, color: "var(--ds-muted)", cursor: "pointer", textDecoration: "underline", padding: 0 }}
           >
             + Adicionar
           </button>
@@ -377,33 +378,33 @@ function OperacionaisSection({
       </div>
 
       {operacionais.length === 0 && !adding && (
-        <p style={{ fontSize: 13, color: "#8a948e", margin: 0 }}>Nenhum operacional cadastrado.</p>
+        <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0 }}>Nenhum operacional cadastrado.</p>
       )}
 
       {operacionais.map((op) => (
         <div key={op.id} style={{
           display: "flex", alignItems: "center", gap: 10,
-          padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.08)",
+          padding: "8px 0", borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
           opacity: op.ativo ? 1 : 0.5,
         }}>
           <AvatarEditavel nome={op.nome} onErro={(m) => alert(m)} />
-          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "#f2f5f3" }}>
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "var(--ds-text)" }}>
             {op.nome}
-            {op.papel && <span style={{ fontWeight: 400, color: "#8a948e", marginLeft: 8 }}>{op.papel}</span>}
+            {op.papel && <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 8 }}>{op.papel}</span>}
             {op.email
-              ? <span style={{ fontWeight: 400, color: "#8a948e", marginLeft: 8 }}>{op.email}</span>
-              : <span style={{ fontWeight: 400, color: "#f2c14e", marginLeft: 8 }} title="Sem e-mail, esta pessoa não é reconhecida entre projetos">sem e-mail</span>}
+              ? <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 8 }}>{op.email}</span>
+              : <span style={{ fontWeight: 400, color: "var(--ds-amber)", marginLeft: 8 }} title="Sem e-mail, esta pessoa não é reconhecida entre projetos">sem e-mail</span>}
           </span>
           <button
             onClick={() => handleRenomear(op)}
             title="Corrigir o nome desta pessoa. A foto é ligada ao nome: depois de renomear, coloque a foto de novo."
-            style={{ background: "none", border: "none", fontSize: 11, color: "#8a948e", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+            style={{ background: "none", border: "none", fontSize: 11, color: "var(--ds-muted)", cursor: "pointer", textDecoration: "underline", padding: 0 }}
           >
             Renomear
           </button>
           <button
             onClick={() => handleToggleAtivo(op)}
-            style={{ background: "none", border: "none", fontSize: 11, color: "#8a948e", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+            style={{ background: "none", border: "none", fontSize: 11, color: "var(--ds-muted)", cursor: "pointer", textDecoration: "underline", padding: 0 }}
           >
             {op.ativo ? "Desativar" : "Ativar"}
           </button>
@@ -411,7 +412,7 @@ function OperacionaisSection({
             <button
               onClick={() => handleRemover(op)}
               title="Sai do projeto, mas mantém a pontuação dele no acompanhamento"
-              style={{ background: "none", border: "none", fontSize: 11, color: "#8a948e", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+              style={{ background: "none", border: "none", fontSize: 11, color: "var(--ds-muted)", cursor: "pointer", textDecoration: "underline", padding: 0 }}
             >
               Remover do projeto
             </button>
@@ -419,7 +420,7 @@ function OperacionaisSection({
           <button
             onClick={() => handleDelete(op)}
             title="Apaga a pessoa e toda a pontuação dela. Irreversível."
-            style={{ background: "none", border: "none", fontSize: 11, color: "#ff6b6b", cursor: "pointer", padding: 0 }}
+            style={{ background: "none", border: "none", fontSize: 11, color: "var(--ds-red)", cursor: "pointer", padding: 0 }}
           >
             ×
           </button>
@@ -429,11 +430,11 @@ function OperacionaisSection({
       {adding && (
         <div style={{ marginTop: 12 }}>
           {disponiveis.length > 0 && (
-            <div style={{ background: "rgba(177,151,252,0.10)", border: "1px solid rgba(177,151,252,0.30)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
-              <p style={{ fontSize: 12, fontWeight: 700, color: "#b197fc", margin: "0 0 6px" }}>
+            <div style={{ background: "rgb(var(--ds-violet-rgb) / 0.10)", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
+              <p style={{ fontSize: 12, fontWeight: 700, color: "var(--ds-violet)", margin: "0 0 6px" }}>
                 Já trabalha em outro projeto?
               </p>
-              <p style={{ fontSize: 11, color: "#b197fc", margin: "0 0 8px" }}>
+              <p style={{ fontSize: 11, color: "var(--ds-violet)", margin: "0 0 8px" }}>
                 Selecione a pessoa para reaproveitar o cadastro. Redigitar com e-mail
                 diferente faz ela contar como duas pessoas no acompanhamento.
               </p>
@@ -443,7 +444,7 @@ function OperacionaisSection({
                     key={pessoa.email || pessoa.nome}
                     type="button"
                     onClick={() => preencherCom(pessoa)}
-                    style={{ background: "#0d1711", border: "1px solid rgba(177,151,252,0.30)", borderRadius: 999, padding: "5px 12px", fontSize: 12, cursor: "pointer", color: "#b197fc", fontWeight: 600 }}
+                    style={{ background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)", borderRadius: 999, padding: "5px 12px", fontSize: 12, cursor: "pointer", color: "var(--ds-violet)", fontWeight: 600 }}
                     title={pessoa.projetos.join(", ")}
                   >
                     {pessoa.nome}
@@ -455,35 +456,35 @@ function OperacionaisSection({
 
           <form onSubmit={handleAdd} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 3 }}>Nome *</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 3 }}>Nome *</label>
               <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: João Silva" style={{ ...inputSm, width: 180 }} required />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 3 }}>E-mail</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 3 }}>E-mail</label>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="joao@citi.com" style={{ ...inputSm, width: 190 }} />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 3 }}>Papel</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 3 }}>Papel</label>
               <input value={papel} onChange={(e) => setPapel(e.target.value)} placeholder="Front, Back, DS…" style={{ ...inputSm, width: 140 }} />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 3 }}>GitHub username</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 3 }}>GitHub username</label>
               <input value={githubLogin} onChange={(e) => setGithubLogin(e.target.value)} placeholder="ex: joaosilva" style={{ ...inputSm, width: 140 }} />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 3 }}>Email do GitHub</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 3 }}>Email do GitHub</label>
               <input type="email" value={githubEmail} onChange={(e) => setGithubEmail(e.target.value)} placeholder="se for diferente do e-mail" style={{ ...inputSm, width: 170 }} />
             </div>
-            <button type="submit" disabled={saving} style={{ background: "#3ee06f", color: "#04120a", border: "none", borderRadius: 8, padding: "7px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+            <button type="submit" disabled={saving} style={{ background: "var(--ds-green-fill)", color: "var(--ds-on-green)", border: "none", borderRadius: 8, padding: "7px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
               {saving ? "…" : "Salvar"}
             </button>
-            <button type="button" onClick={() => { setAdding(false); limparForm(); setErr(""); }} style={{ background: "none", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 8, padding: "7px 14px", fontSize: 12, cursor: "pointer", color: "#c3cbc6" }}>
+            <button type="button" onClick={() => { setAdding(false); limparForm(); setErr(""); }} style={{ background: "none", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 8, padding: "7px 14px", fontSize: 12, cursor: "pointer", color: "var(--ds-text-2)" }}>
               Cancelar
             </button>
-            {err && <span style={{ fontSize: 12, color: "#ff6b6b" }}>{err}</span>}
+            {err && <span style={{ fontSize: 12, color: "var(--ds-red)" }}>{err}</span>}
           </form>
 
-          <p style={{ fontSize: 11, color: "#8a948e", marginTop: 8 }}>
+          <p style={{ fontSize: 11, color: "var(--ds-muted)", marginTop: 8 }}>
             E-mail e GitHub username não são obrigatórios, mas sem eles a pessoa não é
             reconhecida entre projetos e os commits dela não contam na nota de qualidade.
             O email do commit é o que o Git usa localmente — se for diferente do e-mail
@@ -545,13 +546,13 @@ function MigrarModoModal({
       display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000,
     }}>
       <div style={{
-        background: "#0d1711", borderRadius: 16, padding: "28px 32px",
+        background: "var(--ds-modal-bg)", borderRadius: 16, padding: "28px 32px",
         width: "100%", maxWidth: 460, boxShadow: "0 20px 60px rgba(0,0,0,0.18)",
       }}>
-        <h3 style={{ fontSize: 17, fontWeight: 800, color: "#f2f5f3", margin: "0 0 12px" }}>
+        <h3 style={{ fontSize: 17, fontWeight: 800, color: "var(--ds-text)", margin: "0 0 12px" }}>
           Migrar para {para === "PULL" ? "Puxada (pull)" : "Atribuição"}
         </h3>
-        <p style={{ fontSize: 13, color: "#8a948e", margin: "0 0 16px", lineHeight: 1.5 }}>
+        <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: "0 0 16px", lineHeight: 1.5 }}>
           O modo de avaliação da Entrega também muda junto, para{" "}
           <strong>{derivarModoAvaliacaoLabel(para)}</strong>.
         </p>
@@ -561,16 +562,16 @@ function MigrarModoModal({
         </p>
 
         {loadingPreview ? (
-          <p style={{ fontSize: 13, color: "#8a948e" }}>Calculando impacto...</p>
+          <p style={{ fontSize: 13, color: "var(--ds-muted)" }}>Calculando impacto...</p>
         ) : preview ? (
-          <ul style={{ fontSize: 13, color: "#c3cbc6", lineHeight: 1.8, margin: "0 0 20px", paddingLeft: 20 }}>
+          <ul style={{ fontSize: 13, color: "var(--ds-text-2)", lineHeight: 1.8, margin: "0 0 20px", paddingLeft: 20 }}>
             <li>{preview.entrando_na_fila} task(s) entrando na fila de puxar</li>
             <li>{preview.mantem_responsavel} task(s) mantêm o responsável atual</li>
             <li>{preview.sem_alteracao} task(s) sem alteração</li>
           </ul>
         ) : null}
 
-        {err && <p style={{ fontSize: 12, color: "#ff6b6b", marginBottom: 12 }}>{err}</p>}
+        {err && <p style={{ fontSize: 12, color: "var(--ds-red)", marginBottom: 12 }}>{err}</p>}
 
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
           <button type="button" onClick={onClose} disabled={confirmando} className={buttonClass("secondary")} style={btnSecondary}>
@@ -707,7 +708,7 @@ function ModosTrabalhoSection({
   return (
     <section style={sectionStyle}>
       <h2 style={sectionTitle}>Modos de Trabalho e de Avaliação</h2>
-      <p style={{ fontSize: 13, color: "#8a948e", marginTop: 0, marginBottom: 16, lineHeight: 1.5 }}>
+      <p style={{ fontSize: 13, color: "var(--ds-muted)", marginTop: 0, marginBottom: 16, lineHeight: 1.5 }}>
         Define como as tasks chegam ao operacional (atribuição direta ou fila de puxada) e
         qual fórmula calcula a dimensão Entrega da pontuação. Trocar o modo de trabalho migra
         as tasks existentes — veja o impacto antes de confirmar.
@@ -715,7 +716,7 @@ function ModosTrabalhoSection({
 
       <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 16 }}>
         <div>
-          <label htmlFor="project-modo-trabalho" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 4 }}>
+          <label htmlFor="project-modo-trabalho" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
             Modo de trabalho
           </label>
           <select
@@ -723,7 +724,7 @@ function ModosTrabalhoSection({
             value={modoTrabalho}
             onChange={(e) => setMigrandoPara(e.target.value as ModoTrabalho)}
             disabled={savingModos}
-            style={{ ...inputStyle, width: 180, minHeight: 38, background: "#0d1711", cursor: "pointer" }}
+            style={{ ...inputStyle, width: 180, minHeight: 38, background: "var(--ds-modal-bg)", cursor: "pointer" }}
           >
             <option value="ATRIBUICAO">Atribuição</option>
             <option value="PULL">Puxada (pull)</option>
@@ -731,10 +732,10 @@ function ModosTrabalhoSection({
         </div>
 
         <div>
-          <span style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 4 }}>
+          <span style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
             Modo de avaliação da Entrega
           </span>
-          <div style={{ ...inputStyle, width: 200, minHeight: 38, display: "flex", alignItems: "center", background: "rgba(62,224,111,0.055)", color: "#c3cbc6" }}>
+          <div style={{ ...inputStyle, width: 200, minHeight: 38, display: "flex", alignItems: "center", background: "rgb(var(--ds-accent-rgb) / 0.055)", color: "var(--ds-text-2)" }}>
             {derivarModoAvaliacaoLabel(modoTrabalho)}
           </div>
         </div>
@@ -809,7 +810,7 @@ function ModosTrabalhoSection({
       {modoAvaliacao === "PONTOS_RELATIVO" && (
         <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 16 }}>
           <div>
-            <label htmlFor="project-pull-piso" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 4 }}>
+            <label htmlFor="project-pull-piso" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
               Piso mínimo (pontos)
             </label>
             <input
@@ -824,7 +825,7 @@ function ModosTrabalhoSection({
             />
           </div>
           <div>
-            <label htmlFor="project-pull-teto" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 4 }}>
+            <label htmlFor="project-pull-teto" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
               Teto do bônus (múltiplo da média)
             </label>
             <input
@@ -838,7 +839,7 @@ function ModosTrabalhoSection({
               style={{ ...inputStyle, width: 110 }}
             />
           </div>
-          <p style={{ fontSize: 11, color: "#8a948e", margin: 0, maxWidth: 320, alignSelf: "center" }}>
+          <p style={{ fontSize: 11, color: "var(--ds-muted)", margin: 0, maxWidth: 320, alignSelf: "center" }}>
             Padrão 1 e 1,5. Com denominador em pontos, o piso 1 tende a ficar baixo — recalibre depois da primeira sprint real.
           </p>
         </div>
@@ -854,20 +855,20 @@ function ModosTrabalhoSection({
           {savingModos ? "Salvando..." : "Salvar"}
         </button>
         {modosMsg && (
-          <span style={{ fontSize: 12, color: modosMsg.ok ? "#3ee06f" : "#ff6b6b" }}>{modosMsg.text}</span>
+          <span style={{ fontSize: 12, color: modosMsg.ok ? "var(--ds-green)" : "var(--ds-red)" }}>{modosMsg.text}</span>
         )}
       </div>
 
-      <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-        <h3 style={{ fontSize: 13, fontWeight: 700, color: "#f2f5f3", margin: "0 0 6px" }}>Limite de WIP por pessoa</h3>
+      <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
+        <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 6px" }}>Limite de WIP por pessoa</h3>
         {modoTrabalho === "PULL" ? (
-          <p style={{ fontSize: 12, color: "#8a948e", margin: 0 }}>
+          <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: 0 }}>
             Fixo em <strong>1</strong> — o modo pull opera com uma task em andamento por pessoa. O limite de WIP da coluna inteira continua editável na aba Tasks.
           </p>
         ) : (
           <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
             <div>
-              <label htmlFor="project-wip-por-pessoa" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#8a948e", marginBottom: 4 }}>
+              <label htmlFor="project-wip-por-pessoa" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
                 Limite de WIP por pessoa
               </label>
               <input
@@ -889,21 +890,21 @@ function ModosTrabalhoSection({
             >
               {savingWip ? "Salvando..." : "Salvar"}
             </button>
-            {wipMsg && <span style={{ fontSize: 12, color: wipMsg.ok ? "#3ee06f" : "#ff6b6b" }}>{wipMsg.text}</span>}
+            {wipMsg && <span style={{ fontSize: 12, color: wipMsg.ok ? "var(--ds-green)" : "var(--ds-red)" }}>{wipMsg.text}</span>}
           </div>
         )}
       </div>
 
-      <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-        <h3 style={{ fontSize: 13, fontWeight: 700, color: "#f2f5f3", margin: "0 0 10px" }}>Histórico de configuração</h3>
+      <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
+        <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 10px" }}>Histórico de configuração</h3>
         {loadingHistorico ? (
-          <p style={{ fontSize: 12, color: "#8a948e" }}>Carregando...</p>
+          <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Carregando...</p>
         ) : historico.length === 0 ? (
-          <p style={{ fontSize: 12, color: "#8a948e" }}>Nenhuma troca de modo registrada ainda.</p>
+          <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Nenhuma troca de modo registrada ainda.</p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {historico.map((h) => (
-              <div key={h.id} style={{ fontSize: 12, color: "#c3cbc6" }}>
+              <div key={h.id} style={{ fontSize: 12, color: "var(--ds-text-2)" }}>
                 <strong>{new Date(h.criado_em).toLocaleString("pt-BR")}</strong> — {h.usuario_email} mudou{" "}
                 {h.campo === "modo_trabalho" ? "modo de trabalho" : "modo de avaliação"} de{" "}
                 <em>{h.valor_anterior ?? "—"}</em> para <em>{h.valor_novo}</em>
@@ -936,7 +937,8 @@ export default function ProjectDashboard() {
   // O filtro "sem sprint" vale só para a ida a partir do aviso; ao sair da aba, volta ao normal.
   useEffect(() => { if (activeTab !== "escopo") setEscopoFiltro(undefined); }, [activeTab]);
   const auth = useAuth();
-  const cargo = auth?.cargo ?? "lider";
+  // Papel NESTE projeto: o gerente só age como gerente onde está vinculado.
+  const cargo = project?.meu_papel ?? auth?.cargo ?? "lider";
   const [descOpen, setDescOpen] = useState(false);
   const [docSubTab, setDocSubTab] = useState<"cross_sprint" | "por_sprint">("por_sprint");
   const [docTypeSel, setDocTypeSel] = useState<DocTypeKey | null>(null);
@@ -1507,60 +1509,60 @@ export default function ProjectDashboard() {
     );
   }
 
-  if (loading) return <p style={{ padding: 48, color: "#8a948e" }}>Carregando...</p>;
+  if (loading) return <p style={{ padding: 48, color: "var(--ds-muted)" }}>Carregando...</p>;
   if (semAcesso) {
     return (
       <div style={{ padding: 48 }}>
-        <p role="alert" style={{ color: "#f2f5f3", fontSize: 15, margin: "0 0 12px" }}>Você não tem acesso a este projeto.</p>
-        <Link href={`/${subarea}`} style={{ color: "#3ee06f", fontSize: 13 }}>Voltar para os projetos</Link>
+        <p role="alert" style={{ color: "var(--ds-text)", fontSize: 15, margin: "0 0 12px" }}>Você não tem acesso a este projeto.</p>
+        <Link href={`/${subarea}`} style={{ color: "var(--ds-green)", fontSize: 13 }}>Voltar para os projetos</Link>
       </div>
     );
   }
-  if (!project) return <p style={{ padding: 48, color: "#ff6b6b" }}>Projeto não encontrado.</p>;
+  if (!project) return <p style={{ padding: 48, color: "var(--ds-red)" }}>Projeto não encontrado.</p>;
 
   return (
+    <PapelNoProjeto papel={cargo}>
     <div>
       <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 28 }}>
-        <Link href={`/${subarea}`} style={{ fontSize: 13, color: "#8a948e" }}>← Projetos</Link>
+        <Link href={`/${subarea}`} style={{ fontSize: 13, color: "var(--ds-muted)", display: "inline-flex", alignItems: "center", gap: 4, width: "fit-content" }}>
+          <Icon name="chev" size={14} style={{ transform: "rotate(180deg)" }} />Projetos
+        </Link>
 
         {/* HEADER */}
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 20, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-            <h1 style={{ fontSize: 38, lineHeight: 1.05, fontWeight: 700, letterSpacing: "-0.03em", color: "#ffffff", margin: 0 }}>
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 24, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              {project.is_delivered
+                ? <Chip tone="green" dot>Entregue</Chip>
+                : <Chip tone="green" dot>Em andamento</Chip>}
+              {sprintAtual && <Chip>Sprint {sprintAtual.numero}</Chip>}
+            </div>
+            <h1 style={{ fontSize: 30, lineHeight: 1.1, fontWeight: 700, letterSpacing: "-0.035em", color: "var(--ds-white)", margin: 0 }}>
               {project.name}
             </h1>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 14, color: "#8a948e", flexWrap: "wrap" }}>
-              <span>Cliente <span style={{ color: "#3ee06f", fontWeight: 600 }}>{project.client}</span></span>
-              {sprintAtual && (
-                <>
-                  <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: "50%", background: "#5d6661" }} />
-                  <span>Sprint {sprintAtual.numero}</span>
-                </>
+            <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 13, color: "var(--ds-muted)", flexWrap: "wrap" }}>
+              <span>Cliente <b style={{ color: "var(--ds-text-2)", fontWeight: 500 }}>{project.client}</b></span>
+              {githubRepositories.find((r) => r.active) && (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{githubRepositories.find((r) => r.active)!.full_name}</span>
               )}
               {project.description && (
-                <>
-                  <span aria-hidden="true" style={{ width: 3, height: 3, borderRadius: "50%", background: "#5d6661" }} />
-                  <button
-                    type="button"
-                    aria-expanded={descOpen}
-                    onClick={() => setDescOpen((v) => !v)}
-                    style={{ background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 14, color: "#8a948e", fontFamily: "inherit" }}
-                  >
-                    {descOpen ? "Ocultar descrição ▴" : "Ver descrição ▾"}
-                  </button>
-                </>
+                <button
+                  type="button"
+                  aria-expanded={descOpen}
+                  onClick={() => setDescOpen((v) => !v)}
+                  style={{ background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 13, color: "var(--ds-muted)", fontFamily: "inherit" }}
+                >
+                  {descOpen ? "Ocultar descrição ▴" : "Ver descrição ▾"}
+                </button>
               )}
             </div>
             {descOpen && project.description && (
-              <p style={{ color: "#8a948e", fontSize: 14, lineHeight: 1.6, maxWidth: 640 }}>{project.description}</p>
+              <p style={{ color: "var(--ds-muted)", fontSize: 14, lineHeight: 1.6, maxWidth: 640 }}>{project.description}</p>
             )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {/* A pílula "Como usar" da aba ativa é renderizada aqui (TutorialBanner usa portal). */}
             <div id={PROJECT_HELP_SLOT_ID} style={{ display: "flex", alignItems: "center", gap: 8 }} />
-            {project.is_delivered && (
-              <span style={{ ...badgeChip, background: "rgba(62,224,111,0.12)", color: "#3ee06f" }}>✓ Entregue</span>
-            )}
           </div>
         </div>
       </div>
@@ -1568,8 +1570,8 @@ export default function ProjectDashboard() {
       <Tabs
         tabs={[
           { id: "sprints", label: "Sprints" },
-          { id: "escopo", label: "Planejamento", badge: funcionalidades.length || undefined },
-          { id: "painel", label: "Painel" },
+          { id: "escopo", label: "Escopo", badge: funcionalidades.length || undefined },
+          { id: "painel", label: "Visão geral" },
           { id: "tasks", label: "Tasks" },
           { id: "metricas", label: "Métricas" },
           { id: "tecnologias", label: "Tecnologias" },
@@ -1593,11 +1595,11 @@ export default function ProjectDashboard() {
       {githubVisible && githubRepositories.every((repo) => !repo.active) && activeTab !== "config" && (
         <div style={{
           display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16,
-          padding: "13px 16px", margin: "-8px 0 18px", border: "1px solid rgba(177,151,252,0.30)",
-          borderRadius: 12, background: "rgba(177,151,252,0.10)", color: "#b197fc", fontSize: 13,
+          padding: "13px 16px", margin: "-8px 0 18px", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)",
+          borderRadius: 12, background: "rgb(var(--ds-violet-rgb) / 0.10)", color: "var(--ds-violet)", fontSize: 13,
         }}>
           <span>Conecte os repositórios deste projeto para incorporar automaticamente os commits ao contexto.</span>
-          <button className={buttonClass("secondary")} style={{ ...btnSecondary, color: "#b197fc", borderColor: "rgba(177,151,252,0.30)" }} onClick={() => setActiveTab("config")}>
+          <button className={buttonClass("secondary")} style={{ ...btnSecondary, color: "var(--ds-violet)", borderColor: "rgb(var(--ds-violet-rgb) / 0.30)" }} onClick={() => setActiveTab("config")}>
             Configurar
           </button>
         </div>
@@ -1679,20 +1681,20 @@ export default function ProjectDashboard() {
                   background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", borderRadius: 16, textAlign: "left",
                 }}
               >
-                <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "#8a948e", fontWeight: 500 }}>
+                <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ds-muted)", fontWeight: 500 }}>
                   Planejadas, ainda não iniciadas
                 </span>
-                <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 10.5, padding: "1px 7px", borderRadius: 999, background: "rgba(62,224,111,0.12)", color: "#3ee06f" }}>
+                <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 10.5, padding: "1px 7px", borderRadius: 999, background: "rgb(var(--ds-accent-rgb) / 0.12)", color: "var(--ds-green)" }}>
                   {sprintsPlanejadas.length}
                 </span>
-                <span style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, color: "#c3cbc6" }}>{planejadasAbertas ? "Recolher ▴" : "Ver ▾"}</span>
+                <span style={{ marginLeft: "auto", fontSize: 13, fontWeight: 600, color: "var(--ds-text-2)" }}>{planejadasAbertas ? "Recolher ▴" : "Ver ▾"}</span>
               </button>
               {planejadasAbertas && (
                 <div style={{ padding: "0 28px 8px" }}>
                   {sprintsPlanejadas.map((s) => (
-                    <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 16, padding: "14px 0", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-                      <span style={{ fontSize: 15, fontWeight: 600, color: "#ffffff" }}>Sprint {s.numero}</span>
-                      <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 12, color: "#8a948e" }}>
+                    <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 16, padding: "14px 0", borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
+                      <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ds-white)" }}>Sprint {s.numero}</span>
+                      <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 12, color: "var(--ds-muted)" }}>
                         {`Previsto ${s.previsto} pts`}
                       </span>
                       <DsButton
@@ -1762,8 +1764,8 @@ export default function ProjectDashboard() {
                   style={{
                     display: "flex", alignItems: "center", height: 34, padding: "0 16px", borderRadius: 9, border: "none",
                     cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600,
-                    background: ativo ? "rgba(62,224,111,0.12)" : "transparent",
-                    color: ativo ? "#3ee06f" : "#8a948e",
+                    background: ativo ? "rgb(var(--ds-accent-rgb) / 0.12)" : "transparent",
+                    color: ativo ? "var(--ds-green)" : "var(--ds-muted)",
                   }}
                 >
                   {sub === "por_sprint" ? "Por sprint" : "Cross-sprint"}
@@ -1810,7 +1812,7 @@ export default function ProjectDashboard() {
                 { title: "Doc manual", body: "Adicione qualquer documento sem custo de IA: cole o texto diretamente. Útil para atas já escritas, contratos, ou qualquer conteúdo que não precisa ser gerado." },
                 { title: "Google Docs", body: "Exporte qualquer documento gerado para o Google Docs com um clique. Requer que o projeto tenha uma conta Google configurada." },
               ]} />
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#8a948e" }}>Documentos que olham o projeto como um todo.</p>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ds-muted)" }}>Documentos que olham o projeto como um todo.</p>
               <DsField label="Observações adicionais · opcional" htmlFor="doc-observacoes">
                 <DsTextarea
                   id="doc-observacoes"
@@ -1848,16 +1850,16 @@ export default function ProjectDashboard() {
               )}
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <DsButton variant="secondary" onClick={() => setManualModal({ sprintNumero: null })}>+ Adicionar documento manual</DsButton>
-                <span style={{ fontSize: 12.5, color: "#8a948e" }}>Sem custo de IA.</span>
+                <span style={{ fontSize: 12.5, color: "var(--ds-muted)" }}>Sem custo de IA.</span>
               </div>
-              {generating && <p role="status" style={{ margin: 0, color: "#8a948e", fontSize: 14 }}>Gerando documento com IA...</p>}
+              {generating && <p role="status" style={{ margin: 0, color: "var(--ds-muted)", fontSize: 14 }}>Gerando documento com IA...</p>}
               {generateError && <ErrorNotice>{generateError}</ErrorNotice>}
               {generatedDoc && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: "#ffffff" }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: "var(--ds-white)" }}>
                       {docTypeLabel(generatedDoc.doc_type)}
-                      {generatedDoc.sprint_number ? <span style={{ marginLeft: 10, fontFamily: "'Geist Mono', monospace", fontSize: 12, color: "#8a948e" }}>Sprint {generatedDoc.sprint_number}</span> : null}
+                      {generatedDoc.sprint_number ? <span style={{ marginLeft: 10, fontFamily: "'Geist Mono', monospace", fontSize: 12, color: "var(--ds-muted)" }}>Sprint {generatedDoc.sprint_number}</span> : null}
                     </span>
                     <DsButton variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(generatedDoc.content)}>Copiar markdown</DsButton>
                   </div>
@@ -1870,8 +1872,8 @@ export default function ProjectDashboard() {
                 const crossSprintDocs = docs.filter((d) => d.sprint_number == null);
                 if (crossSprintDocs.length === 0) return null;
                 return (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-                    <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "#8a948e" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 16, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
+                    <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ds-muted)" }}>
                       Histórico · {crossSprintDocs.length} {crossSprintDocs.length === 1 ? "documento" : "documentos"}
                     </span>
                     {crossSprintDocs.map((doc) => renderDocRow(doc))}
@@ -1887,11 +1889,11 @@ export default function ProjectDashboard() {
       {activeTab === "config" && (
         <>
           {githubVisible && (
-            <section style={{ ...sectionStyle, borderColor: "rgba(177,151,252,0.30)" }}>
+            <section style={{ ...sectionStyle, borderColor: "rgb(var(--ds-violet-rgb) / 0.30)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, marginBottom: 16, flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 320px" }}>
-                  <h2 style={{ ...sectionTitle, color: "#b197fc", marginBottom: 6 }}>Repositórios GitHub</h2>
-                  <p style={{ fontSize: 13, color: "#8a948e", margin: 0, lineHeight: 1.5 }}>
+                  <h2 style={{ ...sectionTitle, color: "var(--ds-violet)", marginBottom: 6 }}>Repositórios GitHub</h2>
+                  <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0, lineHeight: 1.5 }}>
                     Os commits de todos os repositórios conectados alimentam automaticamente o contexto deste projeto.
                   </p>
                 </div>
@@ -1905,26 +1907,26 @@ export default function ProjectDashboard() {
               </div>
 
               {githubError && (
-                <p role="alert" style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(255,107,107,0.10)", color: "#ff6b6b", fontSize: 13 }}>
+                <p role="alert" style={{ padding: "10px 12px", borderRadius: 8, background: "rgb(var(--ds-red-rgb) / 0.10)", color: "var(--ds-red)", fontSize: 13 }}>
                   {githubError}
                 </p>
               )}
 
               {githubRepositories.length === 0 ? (
                 <div style={{ padding: "18px 0 4px", textAlign: "center" }}>
-                  <strong style={{ display: "block", color: "#c3cbc6", fontSize: 14 }}>Nenhum repositório conectado</strong>
-                  <span style={{ color: "#8a948e", fontSize: 12 }}>Escolha somente os repositórios que fazem parte deste projeto.</span>
+                  <strong style={{ display: "block", color: "var(--ds-text-2)", fontSize: 14 }}>Nenhum repositório conectado</strong>
+                  <span style={{ color: "var(--ds-muted)", fontSize: 12 }}>Escolha somente os repositórios que fazem parte deste projeto.</span>
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {githubRepositories.map((repo) => (
-                    <div key={repo.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "11px 12px", border: "1px solid rgba(62,224,111,0.2)", borderRadius: 9, flexWrap: "wrap" }}>
+                    <div key={repo.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "11px 12px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)", borderRadius: 9, flexWrap: "wrap" }}>
                       <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-                        <a href={repo.html_url} target="_blank" rel="noreferrer" style={{ display: "block", color: "#b197fc", fontWeight: 700, fontSize: 13, textDecoration: "none", overflowWrap: "anywhere" }}>{repo.full_name}</a>
-                        <span style={{ display: "block", marginTop: 3, color: "#8a948e", fontSize: 12 }}>{repo.default_branch ?? "branch padrão não informada"}</span>
+                        <a href={repo.html_url} target="_blank" rel="noreferrer" style={{ display: "block", color: "var(--ds-violet)", fontWeight: 700, fontSize: 13, textDecoration: "none", overflowWrap: "anywhere" }}>{repo.full_name}</a>
+                        <span style={{ display: "block", marginTop: 3, color: "var(--ds-muted)", fontSize: 12 }}>{repo.default_branch ?? "branch padrão não informada"}</span>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, flexWrap: "wrap" }}>
-                        <span style={{ ...badgeChip, background: repo.active ? "rgba(62,224,111,0.12)" : "rgba(255,107,107,0.10)", color: repo.active ? "#3ee06f" : "#ff6b6b" }}>
+                        <span style={{ ...badgeChip, background: repo.active ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-red-rgb) / 0.10)", color: repo.active ? "var(--ds-green)" : "var(--ds-red)" }}>
                           {repo.active ? "✓ Ativo" : repo.permission_status === "disconnected" ? "Desconectado" : "Permissão revogada"}
                         </span>
                         {!repo.active && (
@@ -1995,7 +1997,7 @@ export default function ProjectDashboard() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
               <div style={{ flex: "1 1 220px" }}>
                 <h2 style={{ ...sectionTitle, marginBottom: 3 }}>Subárea</h2>
-                <span style={{ fontSize: 12, color: "#8a948e" }}>
+                <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>
                   Altera a lista e o destino das próximas exportações.
                 </span>
               </div>
@@ -2014,7 +2016,7 @@ export default function ProjectDashboard() {
                       setSubareaMsg(null);
                     }}
                     disabled={savingSubarea}
-                    style={{ ...inputStyle, width: 130, minHeight: 38, background: "#0d1711", cursor: "pointer" }}
+                    style={{ ...inputStyle, width: 130, minHeight: 38, background: "var(--ds-modal-bg)", cursor: "pointer" }}
                   >
                     <option value="dados">Dados</option>
                     <option value="dev">Dev</option>
@@ -2036,15 +2038,15 @@ export default function ProjectDashboard() {
                 </div>
             </div>
             {subareaMsg && (
-              <p role="status" style={{ margin: "8px 0 0", color: subareaMsg.ok ? "#3ee06f" : "#ff6b6b", fontSize: 12 }}>
+              <p role="status" style={{ margin: "8px 0 0", color: subareaMsg.ok ? "var(--ds-green)" : "var(--ds-red)", fontSize: 12 }}>
                 {subareaMsg.text}
               </p>
             )}
           </section>
 
-          <section style={{ ...sectionStyle, borderColor: "rgba(255,107,107,0.30)" }}>
-            <h2 style={{ ...sectionTitle, color: "#ff6b6b" }}>Zona perigosa</h2>
-            <p style={{ fontSize: 13, color: "#8a948e", marginBottom: 14 }}>
+          <section style={{ ...sectionStyle, borderColor: "rgb(var(--ds-red-rgb) / 0.30)" }}>
+            <h2 style={{ ...sectionTitle, color: "var(--ds-red)" }}>Zona perigosa</h2>
+            <p style={{ fontSize: 13, color: "var(--ds-muted)", marginBottom: 14 }}>
               Excluir o projeto remove todas as ingestões, sprints e documentos. Esta ação é irreversível.
             </p>
             <button onClick={handleDeleteProject} className={buttonClass("danger")} style={btnDanger}>Excluir projeto</button>
@@ -2216,16 +2218,17 @@ export default function ProjectDashboard() {
         />
       )}
     </div>
+    </PapelNoProjeto>
   );
 }
 
 // ---------- styles ----------
 
 const sectionStyle: React.CSSProperties = {
-  background: "linear-gradient(180deg, #0e1913 0%, #0a120d 100%)",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "linear-gradient(180deg, var(--ds-card-top) 0%, var(--ds-card-bottom) 100%)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 16,
-  boxShadow: "inset 0 1px 0 rgba(62,224,111,0.12), 0 12px 32px rgba(0,0,0,0.45)",
+  boxShadow: "inset 0 1px 0 rgb(var(--ds-accent-rgb) / 0.12), 0 12px 32px rgba(0,0,0,0.45)",
   padding: "24px 26px",
   marginBottom: 16,
 };
@@ -2236,7 +2239,7 @@ const sectionTitle: React.CSSProperties = {
   letterSpacing: "0.16em",
   textTransform: "uppercase",
   marginBottom: 16,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
 };
 const labelStyle: React.CSSProperties = {
   display: "block",
@@ -2244,19 +2247,19 @@ const labelStyle: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 500,
   marginBottom: 8,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   letterSpacing: "0.16em",
   textTransform: "uppercase",
 };
 const inputStyle: React.CSSProperties = {
   padding: "10px 14px",
-  background: "rgba(62,224,111,0.055)",
-  border: "1px solid rgba(62,224,111,0.17)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)",
   borderRadius: 10,
   fontSize: 14,
   width: "100%",
   outline: "none",
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   boxSizing: "border-box",
   fontFamily: "inherit",
 };
@@ -2264,18 +2267,18 @@ const btnPrimary: React.CSSProperties = buttonStyle("primary");
 const btnSecondary: React.CSSProperties = buttonStyle("secondary");
 const btnDanger: React.CSSProperties = buttonStyle("danger");
 const markdownContainer: React.CSSProperties = {
-  background: "rgba(62,224,111,0.055)",
-  border: "1px solid rgba(62,224,111,0.2)",
+  background: "rgb(var(--ds-accent-rgb) / 0.055)",
+  border: "1px solid rgb(var(--ds-accent-rgb) / 0.2)",
   borderRadius: 10,
   padding: "20px 24px",
   lineHeight: 1.8,
-  color: "#c3cbc6",
+  color: "var(--ds-text-2)",
 };
 const btnDelivered: React.CSSProperties = buttonStyle("secondary");
 const btnDeliveredActive: React.CSSProperties = buttonStyle("active");
 const alertBox: React.CSSProperties = {
-  background: "rgba(255,107,107,0.10)",
-  border: "1px solid rgba(255,107,107,0.30)",
+  background: "rgb(var(--ds-red-rgb) / 0.10)",
+  border: "1px solid rgb(var(--ds-red-rgb) / 0.30)",
   borderRadius: 12,
   padding: "16px 20px",
   marginBottom: 18,

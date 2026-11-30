@@ -20,7 +20,7 @@ export default function SubareaSelector() {
       <section style={{ marginTop: 110, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 20, maxWidth: 780 }}>
         {firstName && <Chip tone="green" dot>Bem-vindo de volta, {firstName}.</Chip>}
         <h1 style={{ fontSize: 76, lineHeight: 1, fontWeight: 700, letterSpacing: "-0.04em", color: ds.white }}>
-          Escolha uma <span style={{ color: ds.green, textShadow: "0 0 40px rgba(62, 224, 111, 0.35)" }}>subárea.</span>
+          Escolha uma <span style={{ color: ds.green, textShadow: "0 0 40px rgb(var(--ds-accent-rgb) / 0.35)" }}>subárea.</span>
         </h1>
         <p style={{ fontSize: 18, lineHeight: 1.55, color: ds.muted, textWrap: "pretty" }}>
           Projetos, buscas e novos cadastros permanecem separados entre Dados e Dev.
@@ -42,7 +42,7 @@ export default function SubareaSelector() {
                   gap: 14,
                   minHeight: 260,
                   height: "100%",
-                  ...(primary ? { background: "rgba(62, 224, 111, 0.06)", borderColor: ds.greenLine, boxShadow: "0 0 60px rgba(62, 224, 111, 0.10)" } : null),
+                  ...(primary ? { background: "rgb(var(--ds-accent-rgb) / 0.06)", borderColor: ds.greenLine, boxShadow: "0 0 60px rgb(var(--ds-accent-rgb) / 0.10)" } : null),
                 }}
               >
                 <span style={{ ...labelStyle, color: primary ? ds.green : ds.muted }}>{String(i + 1).padStart(2, "0")}</span>

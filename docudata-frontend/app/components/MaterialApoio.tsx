@@ -20,17 +20,17 @@ function erroDoArquivo(f: File): string | null {
 }
 
 const miniatura: React.CSSProperties = {
-  width: 88, height: 88, objectFit: "cover", borderRadius: 10, border: `1px solid ${ds.border}`, display: "block", background: "rgba(255,255,255,0.04)",
+  width: 88, height: 88, objectFit: "cover", borderRadius: 10, border: `1px solid ${ds.border}`, display: "block", background: "rgb(var(--ds-fg-rgb) / 0.04)",
 };
 
 /** Imagem na leitura da task: ocupa toda a largura disponível, na proporção original. */
 const imagemCheia: React.CSSProperties = {
-  display: "block", width: "100%", height: "auto", borderRadius: 10, border: `1px solid ${ds.border}`, background: "rgba(255,255,255,0.04)",
+  display: "block", width: "100%", height: "auto", borderRadius: 10, border: `1px solid ${ds.border}`, background: "rgb(var(--ds-fg-rgb) / 0.04)",
 };
 
 const campo: React.CSSProperties = {
-  width: "100%", padding: "10px 14px", border: "1px solid rgba(62,224,111,0.17)", borderRadius: 10, fontSize: 13.5, lineHeight: 1.6,
-  color: ds.text, background: "rgba(62,224,111,0.055)", boxSizing: "border-box", fontFamily: "inherit", resize: "vertical",
+  width: "100%", padding: "10px 14px", border: "1px solid rgb(var(--ds-accent-rgb) / 0.17)", borderRadius: 10, fontSize: 13.5, lineHeight: 1.6,
+  color: ds.text, background: "rgb(var(--ds-accent-rgb) / 0.055)", boxSizing: "border-box", fontFamily: "inherit", resize: "vertical",
 };
 
 function PreviewLocal({ arquivo }: { arquivo: File }) {

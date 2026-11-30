@@ -34,11 +34,11 @@ const TOM_STATUS: Record<StatusProposta, "neutral" | "amber" | "green" | "red"> 
 };
 
 const painel: React.CSSProperties = {
-  background: "rgba(62,224,111,0.12)", border: "1px solid rgba(62,224,111,0.35)", borderRadius: 10,
+  background: "rgb(var(--ds-accent-rgb) / 0.12)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)", borderRadius: 10,
   padding: "12px 16px", marginBottom: 14,
 };
 const linha: React.CSSProperties = {
-  background: "#0d1711", border: "1px solid rgba(62,224,111,0.35)", borderRadius: 7, padding: "8px 12px",
+  background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)", borderRadius: 7, padding: "8px 12px",
 };
 
 export default function PropostasMelhoria({ projectId, subarea, onAprovada }: Props) {
@@ -135,27 +135,27 @@ export default function PropostasMelhoria({ projectId, subarea, onAprovada }: Pr
             type="button"
             onClick={() => { setAviso(""); setAberto(true); }}
             style={{
-              background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 10,
-              height: 38, padding: "0 16px", fontSize: 13.5, fontWeight: 600, color: "#f2f5f3", cursor: "pointer", fontFamily: "inherit",
+              background: "rgb(var(--ds-fg-rgb) / 0.04)", border: "1px solid rgb(var(--ds-fg-rgb) / 0.14)", borderRadius: 10,
+              height: 38, padding: "0 16px", fontSize: 13.5, fontWeight: 600, color: "var(--ds-text)", cursor: "pointer", fontFamily: "inherit",
             }}
           >
             Propor melhoria
           </button>
-          {aviso && <span role="status" style={{ fontSize: 12.5, color: "#7cf0a0" }}>{aviso}</span>}
+          {aviso && <span role="status" style={{ fontSize: 12.5, color: "var(--ds-green-hover)" }}>{aviso}</span>}
         </div>
 
         {erroLista && <div style={{ marginTop: 8 }}><ErrorNotice>{erroLista}</ErrorNotice></div>}
 
         {propostas.length > 0 && (
           <div style={{ marginTop: 12 }}>
-            <p style={{ fontSize: 13, fontWeight: 700, color: "#c3cbc6", margin: "0 0 8px" }}>Minhas propostas</p>
+            <p style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text-2)", margin: "0 0 8px" }}>Minhas propostas</p>
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
               {propostas.map((p) => (
-                <li key={p.id} style={{ ...linha, border: "1px solid rgba(255,255,255,0.14)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: "#c3cbc6" }}>
-                    {p.titulo} <span style={{ color: "#8a948e" }}>· {rotuloNivel(p.esforco)}</span>
+                <li key={p.id} style={{ ...linha, border: "1px solid rgb(var(--ds-fg-rgb) / 0.14)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: "var(--ds-text-2)" }}>
+                    {p.titulo} <span style={{ color: "var(--ds-muted)" }}>· {rotuloNivel(p.esforco)}</span>
                     {p.status === "recusada" && p.motivo && (
-                      <span style={{ display: "block", fontSize: 12, color: "#ff6b6b", marginTop: 4 }}>Motivo: {p.motivo}</span>
+                      <span style={{ display: "block", fontSize: 12, color: "var(--ds-red)", marginTop: 4 }}>Motivo: {p.motivo}</span>
                     )}
                   </span>
                   <Chip tone={TOM_STATUS[p.status]}>{ROTULO_STATUS[p.status]}</Chip>
@@ -204,7 +204,7 @@ export default function PropostasMelhoria({ projectId, subarea, onAprovada }: Pr
 
   return (
     <section aria-label="Propostas de melhoria" style={painel}>
-      <p style={{ fontSize: 13, fontWeight: 700, color: "#3ee06f", margin: "0 0 8px" }}>
+      <p style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-green)", margin: "0 0 8px" }}>
         Propostas de melhoria ({abertas.length})
       </p>
       {erroLista && <ErrorNotice>{erroLista}</ErrorNotice>}
@@ -215,12 +215,12 @@ export default function PropostasMelhoria({ projectId, subarea, onAprovada }: Pr
           return (
             <li key={p.id} style={linha}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 13, color: "#f2f5f3" }}>{p.titulo}</strong>
+                <strong style={{ fontSize: 13, color: "var(--ds-text)" }}>{p.titulo}</strong>
                 <Chip>{rotuloNivel(p.esforco)}</Chip>
                 {p.status === "adiada" && <Chip tone="amber">Adiada</Chip>}
               </div>
-              <p style={{ fontSize: 12, color: "#8a948e", margin: "4px 0 0" }}>Proposta de {p.operacional_nome ?? "candidato"}</p>
-              <p style={{ fontSize: 12.5, color: "#c3cbc6", margin: "6px 0 0" }}>
+              <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "4px 0 0" }}>Proposta de {p.operacional_nome ?? "candidato"}</p>
+              <p style={{ fontSize: 12.5, color: "var(--ds-text-2)", margin: "6px 0 0" }}>
                 <strong>Valor para o cliente:</strong> {p.valor_cliente}
               </p>
               {recusandoId === p.id ? (

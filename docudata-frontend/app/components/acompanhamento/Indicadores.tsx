@@ -77,7 +77,7 @@ function MetaAtual({ projetos, onAbrir }: { projetos: AcompProjetoStatus[]; onAb
                   </span>
                   <span role="img" aria-label={`${p.meta_entregues} de ${p.meta_total} funcionalidades da meta entregues`} style={{ display: "flex", gap: 3 }}>
                     {Array.from({ length: p.meta_total }, (_, i) => (
-                      <span key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i < p.meta_entregues ? ds.green : "rgba(255, 255, 255, 0.08)" }} />
+                      <span key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i < p.meta_entregues ? ds.green : "rgb(var(--ds-fg-rgb) / 0.08)" }} />
                     ))}
                   </span>
                   <span style={legenda}>{Math.round(pct)}% da meta</span>
@@ -174,7 +174,7 @@ const CSS = `
 .ind-numero + .ind-numero{border-left:1px solid ${ds.border}}
 .ind-linha{display:grid;grid-template-columns:minmax(200px,1.1fr) minmax(150px,.8fr) minmax(220px,1.6fr);gap:12px 32px;align-items:center;width:100%;
   text-align:left;background:none;border:none;border-top:1px solid ${ds.border};padding:16px 24px;cursor:pointer;font-family:inherit;color:${ds.text};transition:background .15s}
-.ind-linha:hover{background:rgba(255,255,255,0.025)}
+.ind-linha:hover{background:rgb(var(--ds-fg-rgb) / 0.025)}
 .ind-linha:focus-visible{outline:2px solid ${ds.green};outline-offset:-2px}
 .ind-funcs{display:flex;flex-direction:column;gap:6px;min-width:0}
 .ind-tabela{width:100%;border-collapse:collapse;font-size:13.5px}

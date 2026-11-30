@@ -30,7 +30,7 @@ const overlay: CSSProperties = {
 };
 
 const modal: CSSProperties = {
-  background: "#0d1711",
+  background: "var(--ds-modal-bg)",
   borderRadius: 14,
   width: "100%",
   maxWidth: 480,
@@ -45,20 +45,20 @@ const row: CSSProperties = {
   justifyContent: "space-between",
   alignItems: "center",
   padding: "12px 0",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
+  borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
   gap: 12,
 };
 
 const funcTitle: CSSProperties = {
   fontSize: 13,
-  color: "#f2f5f3",
+  color: "var(--ds-text)",
   fontWeight: 600,
   lineHeight: 1.4,
 };
 
 const funcCode: CSSProperties = {
   fontSize: 11,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   marginTop: 2,
 };
 
@@ -69,9 +69,9 @@ const toggleBtn = (active: boolean, color: "green" | "amber"): CSSProperties => 
   fontWeight: 700,
   border: "1px solid",
   cursor: "pointer",
-  background: active ? (color === "green" ? "rgba(62,224,111,0.12)" : "rgba(242,193,78,0.10)") : "rgba(62,224,111,0.055)",
-  color: active ? (color === "green" ? "#3ee06f" : "#f2c14e") : "#8a948e",
-  borderColor: active ? (color === "green" ? "rgba(62,224,111,0.35)" : "rgba(242,193,78,0.30)") : "rgba(62,224,111,0.2)",
+  background: active ? (color === "green" ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-amber-rgb) / 0.10)") : "rgb(var(--ds-accent-rgb) / 0.055)",
+  color: active ? (color === "green" ? "var(--ds-green)" : "var(--ds-amber)") : "var(--ds-muted)",
+  borderColor: active ? (color === "green" ? "rgb(var(--ds-accent-rgb) / 0.35)" : "rgb(var(--ds-amber-rgb) / 0.30)") : "rgb(var(--ds-accent-rgb) / 0.2)",
   transition: "all 0.1s",
 });
 
@@ -142,29 +142,29 @@ export default function FuncionalidadesStatusModal({
       <div style={modal}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
           <div>
-            <h2 style={{ fontSize: 18, fontWeight: 800, color: "#f2f5f3", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, color: "var(--ds-text)", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
               Status das Funcionalidades
             </h2>
-            <p style={{ fontSize: 13, color: "#8a948e", margin: 0 }}>
+            <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0 }}>
               Sprint {sprintNumero} — marque o que foi concluído nesta sprint.
             </p>
           </div>
           <button
             onClick={onClose}
-            style={{ background: "none", border: "none", fontSize: 20, color: "#8a948e", cursor: "pointer" }}
+            style={{ background: "none", border: "none", fontSize: 20, color: "var(--ds-muted)", cursor: "pointer" }}
           >
             ×
           </button>
         </div>
 
         {loading && (
-          <p style={{ fontSize: 13, color: "#8a948e", padding: "20px 0", textAlign: "center" }}>
+          <p style={{ fontSize: 13, color: "var(--ds-muted)", padding: "20px 0", textAlign: "center" }}>
             Carregando…
           </p>
         )}
 
         {!loading && items.length === 0 && !error && (
-          <p style={{ fontSize: 13, color: "#8a948e", padding: "20px 0", textAlign: "center" }}>
+          <p style={{ fontSize: 13, color: "var(--ds-muted)", padding: "20px 0", textAlign: "center" }}>
             Nenhuma funcionalidade associada a esta sprint. Use o botão de Planning para vincular funcionalidades.
           </p>
         )}
@@ -196,7 +196,7 @@ export default function FuncionalidadesStatusModal({
         })}
 
         {error && (
-          <p style={{ color: "#ff6b6b", fontSize: 13, marginTop: 12 }}>{error}</p>
+          <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 12 }}>{error}</p>
         )}
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>

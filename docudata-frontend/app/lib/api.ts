@@ -4,7 +4,32 @@
 // Safari — desktop e iOS — bloqueia por padrão desde 2020.
 export const API = "/api";
 
+// Leituras que mudam pouco e são pedidas por várias telas ao mesmo tempo (shell,
+// paleta ⌘K, página). Chamadas iguais em andamento viram uma só e o resultado
+// vale por 30 s. Qualquer escrita (POST/PATCH/PUT/DELETE) esvazia o cache, então
+// o que o usuário acabou de salvar nunca aparece defasado.
+const CACHEAVEIS = [/^\/api\/auth\/me$/, /^\/api\/projects\?/, /^\/api\/metodologia/];
+const TTL_CACHE_MS = 30_000;
+const cacheGet = new Map<string, { t: number; p: Promise<Response> }>();
+
 export function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  const metodo = (init?.method ?? "GET").toUpperCase();
+  const cacheavel = metodo === "GET" && !init?.body && CACHEAVEIS.some((r) => r.test(input));
+  if (metodo !== "GET") cacheGet.clear();
+  if (cacheavel) {
+    const e = cacheGet.get(input);
+    if (e && Date.now() - e.t < TTL_CACHE_MS) return e.p.then((r) => r.clone());
+  }
+  const p = requisitar(input, init);
+  if (cacheavel) {
+    cacheGet.set(input, { t: Date.now(), p });
+    p.then((r) => { if (!r.ok) cacheGet.delete(input); }, () => cacheGet.delete(input));
+    return p.then((r) => r.clone());
+  }
+  return p.finally(() => { if (metodo !== "GET") cacheGet.clear(); });
+}
+
+function requisitar(input: string, init?: RequestInit): Promise<Response> {
   return globalThis.fetch(input, { ...init, credentials: "include" }).then((res) => {
     // Sessão expira em 8h. Sem isso, a aba continua parecendo logada (o badge
     // de usuário vem do estado carregado na abertura da página) e toda ação
@@ -172,6 +197,11 @@ export interface Project {
   pull_piso_pontos: number;
   pull_teto: number;
   wip_config?: { por_pessoa?: number | null; por_coluna_em_andamento?: number | null } | null;
+  /** Só na lista de projetos: sprint atual e gerente vinculado (o gerente não vem para operacional). */
+  sprint_atual?: number | null;
+  gerente_nome?: string | null;
+  /** Papel da pessoa neste projeto: gerente só onde está vinculado; onde é só da equipe, "operacional". */
+  meu_papel?: Cargo | null;
 }
 
 export type Subarea = "dados" | "dev" | "pta";

@@ -43,7 +43,7 @@ function KanbanItem({ f, count, color }: { f: FuncionalidadeResponse; count?: Ta
       <span style={{ fontSize: 14, fontWeight: 600, color: ds.white, lineHeight: 1.35 }}>{f.titulo}</span>
       {temTasks ? (
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div aria-hidden="true" style={{ flex: 1, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
+          <div aria-hidden="true" style={{ flex: 1, height: 5, borderRadius: 3, background: "rgb(var(--ds-fg-rgb) / 0.08)", overflow: "hidden" }}>
             <div style={{ width: `${pct}%`, height: "100%", background: completa ? ds.green : color }} />
           </div>
           <span style={{ fontFamily: ds.fontMono, fontSize: 11.5, color: completa ? ds.green : ds.text2 }}>
@@ -97,7 +97,7 @@ export default function SprintKanbanBoard(p: Props) {
                   <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 4px 6px" }}>
                     <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.color, boxShadow: `0 0 8px ${col.color}`, flexShrink: 0 }} />
                     <span style={{ fontFamily: ds.fontMono, fontSize: 11.5, letterSpacing: "0.14em", textTransform: "uppercase", color: col.color, fontWeight: 600 }}>{col.label}</span>
-                    <span style={{ fontFamily: ds.fontMono, fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgba(255,255,255,0.06)", color: ds.text2 }}>{itens.length}</span>
+                    <span style={{ fontFamily: ds.fontMono, fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.06)", color: ds.text2 }}>{itens.length}</span>
                   </div>
                   {itens.length === 0 && col.status !== "em_andamento" && <div style={dashedBox}>Nenhum item</div>}
                   {itens.map((f) => (

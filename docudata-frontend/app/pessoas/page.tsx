@@ -15,7 +15,7 @@ import {
 const CARGOS: { valor: Cargo; label: string; descricao: string }[] = [
   { valor: "owner", label: "Owner", descricao: "Tudo, mais a gestão dos cargos" },
   { valor: "lider", label: "Líder", descricao: "Tudo, incluindo ranking de performance" },
-  { valor: "gerente", label: "Gerente", descricao: "Todos os projetos, sem o ranking" },
+  { valor: "gerente", label: "Gerente", descricao: "Os projetos que gerencia, sem o ranking" },
   { valor: "operacional", label: "Operacional", descricao: "Só os projetos em que está" },
 ];
 
@@ -33,6 +33,7 @@ export default function PessoasPage() {
   const [pessoas, setPessoas] = useState<PessoaResponse[] | null>(null);
   const [erro, setErro] = useState("");
   const [salvandoId, setSalvandoId] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Cargo | null>(null);
 
   const podeVer = auth ? auth.cargo === "owner" || auth.cargo === "lider" : false;
   const podeEditar = auth?.cargo === "owner";
@@ -68,6 +69,7 @@ export default function PessoasPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Acesso"
         title="Pessoas"
         subtitle={`Quem tem acesso ao sistema e o que cada um enxerga.${podeEditar ? " Como Owner, você pode mudar o cargo de qualquer pessoa." : " Só o Owner altera cargos."}`}
       />
@@ -75,14 +77,30 @@ export default function PessoasPage() {
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
 
       <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 14 }}>
-        {CARGOS.map((c) => (
-          <Card key={c.valor}>
-            <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
-              <Chip tone={CARGO_TOM[c.valor]}>{c.label}</Chip>
-              <span style={{ fontSize: 13, lineHeight: 1.45, color: ds.muted }}>{c.descricao}</span>
-            </div>
-          </Card>
-        ))}
+        {CARGOS.map((c) => {
+          const ativo = filtro === c.valor;
+          const total = pessoas?.filter((p) => p.cargo === c.valor).length;
+          return (
+            <button
+              key={c.valor}
+              type="button"
+              aria-pressed={ativo}
+              onClick={() => setFiltro(ativo ? null : c.valor)}
+              title={ativo ? "Mostrar todos os cargos" : `Filtrar por ${c.label}`}
+              style={{ all: "unset", cursor: "pointer", display: "block", borderRadius: 18, boxShadow: ativo ? "0 0 32px rgb(var(--ds-accent-rgb) / 0.28)" : "none" }}
+            >
+              <Card style={ativo ? { borderColor: ds.greenLine } : undefined}>
+                <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
+                  <span style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
+                    <Chip tone={CARGO_TOM[c.valor]}>{c.label}</Chip>
+                    {total != null && <span style={{ fontFamily: ds.fontMono, fontSize: 13, color: ds.muted }}>{total}</span>}
+                  </span>
+                  <span style={{ fontSize: 13, lineHeight: 1.45, color: ds.muted }}>{c.descricao}</span>
+                </div>
+              </Card>
+            </button>
+          );
+        })}
       </div>
 
       {!pessoas && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
@@ -96,7 +114,7 @@ export default function PessoasPage() {
               <span role="columnheader" style={labelStyle}>Projetos</span>
               <span role="columnheader" style={labelStyle}>Cargo</span>
             </div>
-            {pessoas.map((p, i) => (
+            {pessoas.filter((p) => !filtro || p.cargo === filtro).map((p, i) => (
               <div key={p.id} role="row" style={{ display: "grid", gridTemplateColumns: COLUNAS, gap: 12, alignItems: "center", padding: "14px 16px", borderTop: i > 0 ? `1px solid ${ds.border}` : "none" }}>
                 <span role="cell" style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                   <AvatarEditavel nome={p.nome} onErro={(m) => alert(m)} />

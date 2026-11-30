@@ -12,6 +12,8 @@ interface Props {
   tabs: TabItem[];
   active: string;
   onChange: (id: string) => void;
+  /** Sem margens e sem linha própria: para abas dentro de um cabeçalho (drawer). */
+  compact?: boolean;
 }
 
 const stripStyle: React.CSSProperties = {
@@ -22,19 +24,19 @@ const stripStyle: React.CSSProperties = {
   overscrollBehaviorX: "contain",
   WebkitOverflowScrolling: "touch",
   scrollbarWidth: "thin",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
-  marginBottom: 28,
+  borderBottom: "1px solid var(--ds-border)",
+  marginBottom: 24,
   marginTop: 6,
 };
 
 const tabBaseStyle: React.CSSProperties = {
   background: "transparent",
   border: "none",
-  padding: "12px 14px",
-  fontSize: 14,
+  padding: "10px 12px",
+  fontSize: 13.5,
   fontFamily: "inherit",
   fontWeight: 500,
-  color: "#8a948e",
+  color: "var(--ds-muted)",
   cursor: "pointer",
   borderBottom: "2px solid transparent",
   marginBottom: -1,
@@ -47,21 +49,25 @@ const tabBaseStyle: React.CSSProperties = {
 
 const tabActiveStyle: React.CSSProperties = {
   ...tabBaseStyle,
-  color: "#ffffff",
-  fontWeight: 600,
-  borderBottom: "2px solid #3ee06f",
+  color: "var(--ds-white)",
+  fontWeight: 500,
+  // linha de destaque com brilho, recuada 10px de cada lado, como no protótipo
+  backgroundImage: "linear-gradient(var(--ds-green-fill), var(--ds-green-fill))",
+  backgroundSize: "calc(100% - 20px) 2px",
+  backgroundPosition: "center bottom",
+  backgroundRepeat: "no-repeat",
 };
 
 const badgeStyle: React.CSSProperties = {
   fontFamily: "'Geist Mono', ui-monospace, monospace",
   fontSize: 10.5,
-  background: "rgba(62,224,111,0.12)",
-  color: "#3ee06f",
-  padding: "1px 7px",
+  background: "rgb(var(--ds-fg-rgb) / 0.06)",
+  color: "var(--ds-muted)",
+  padding: "0 6px",
   borderRadius: 999,
 };
 
-export default function Tabs({ tabs, active, onChange }: Props) {
+export default function Tabs({ tabs, active, onChange, compact }: Props) {
   const activeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -69,7 +75,7 @@ export default function Tabs({ tabs, active, onChange }: Props) {
   }, [active]);
 
   return (
-    <div style={stripStyle} role="tablist" aria-label="Seções do projeto">
+    <div style={compact ? { ...stripStyle, margin: 0, borderBottom: "none" } : stripStyle} role="tablist" aria-label="Seções do projeto">
       {tabs.map((t) => (
         <button
           key={t.id}

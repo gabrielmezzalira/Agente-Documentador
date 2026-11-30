@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useAuth } from "../components/AuthGuard";
+import Tabs from "../components/Tabs";
 import { Button, Card, Chip, EmptyState, ErrorNotice, Field, Modal, PageHeader, Select, SegmentedControl, TabSectionHead, Textarea } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
 import { NIVEIS, rotuloNivel } from "../lib/regua";
@@ -308,6 +309,7 @@ export default function ClassificadorPage() {
   const [reclassificando, setReclassificando] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [aba, setAba] = useState<"alertas" | "excluidas">("alertas");
+  const [tab, setTab] = useState<"visao" | "alertas" | "revisao" | "parametros">("visao");
   const [mantidas, setMantidas] = useState<Set<string>>(new Set());
   const [excluindo, setExcluindo] = useState<{ id: string; titulo: string } | null>(null);
   const [aberta, setAberta] = useState<ClassificadorRevisaoItem | null>(null);
@@ -379,8 +381,20 @@ export default function ClassificadorPage() {
       {erroAcao && <ErrorNotice>{erroAcao}</ErrorNotice>}
       {!resumo && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
 
+      <Tabs
+        active={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        tabs={[
+          { id: "visao", label: "Visão geral" },
+          { id: "alertas", label: "Tasks em alerta", badge: resumo ? alertas.length : undefined },
+          { id: "revisao", label: "Fila de revisão", badge: fila ? fila.length : undefined },
+          { id: "parametros", label: "Como ele decide" },
+        ]}
+      />
+
       {resumo && (
         <>
+          {tab === "visao" && (
           <Bloco titulo="Tempo típico por nível" descricao="Tempo normalizado das tasks concluídas, por nível real. A média sem excluídas é a usada pelo classificador.">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
               {resumo.medias.map((m) => (
@@ -412,7 +426,9 @@ export default function ClassificadorPage() {
               )}
             </Card>
           </Bloco>
+          )}
 
+          {tab === "alertas" && (
           <Bloco
             titulo="Tasks em alerta"
             descricao="Tasks concluídas com tempo muito distante da média do nível. Tirar da contagem evita que distorçam as médias."
@@ -463,7 +479,9 @@ export default function ClassificadorPage() {
               )
             )}
           </Bloco>
+          )}
 
+          {tab === "visao" && (
           <Bloco
             titulo="Acurácia contra o tempo real"
             descricao="Nível sugerido no momento da criação contra o nível que o tempo real indicou."
@@ -535,7 +553,9 @@ export default function ClassificadorPage() {
               </>
             )}
           </Bloco>
+          )}
 
+          {tab === "parametros" && (
           <Bloco titulo="Por que o classificador decide assim" descricao="Parâmetros que o classificador aprendeu com as tasks concluídas.">
             <p role="note" style={{ margin: 0, fontSize: 13.5, color: ds.amber }}>Ajuste interno, não é nota de desempenho.</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
@@ -589,9 +609,11 @@ export default function ClassificadorPage() {
               <Card style={{ padding: 20 }}><TabelaOpinioes titulo="Opiniões dos operacionais" linhas={resumo.opinioes.operacionais} /></Card>
             </div>
           </Bloco>
+          )}
         </>
       )}
 
+      {tab === "revisao" && (
       <Bloco titulo="Fila de revisão" descricao="Tasks cuja classificação está em revisão ou ainda é provisória.">
         {!fila && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
         {fila && fila.length === 0 && <EmptyState>Nenhuma task aguardando revisão.</EmptyState>}
@@ -649,6 +671,7 @@ export default function ClassificadorPage() {
           </Card>
         )}
       </Bloco>
+      )}
 
       {excluindo && (
         <ExclusaoModal

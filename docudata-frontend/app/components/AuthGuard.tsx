@@ -16,6 +16,13 @@ export function useAuth(): MeResponse | null {
   return useContext(AuthContext);
 }
 
+/** Dentro de um projeto, o cargo efetivo é o papel da pessoa nele (gerente só onde está vinculado). */
+export function PapelNoProjeto({ papel, children }: { papel: MeResponse["cargo"]; children: React.ReactNode }) {
+  const auth = useAuth();
+  const valor = auth ? { ...auth, cargo: papel } : auth;
+  return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
+}
+
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();

@@ -1,94 +1,65 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, type FormEvent } from "react";
-import { buttonClass, buttonStyle } from "../ds/Button";
-import { ds, cardStyle } from "../../lib/ds";
-import { SUBAREAS, type SubareaSlug } from "./navItems";
+import { usePathname } from "next/navigation";
+import Brand from "./Brand";
+import Icon from "./Icon";
+import ThemeToggle from "./ThemeToggle";
+import { SUBAREAS, TITULO_DA_TELA, type SubareaSlug } from "./navItems";
 import styles from "./shell.module.css";
 
-/** Barra superior de 72px: busca (⌘K), seletor de subárea e ação primária. */
-export default function Topbar({ subarea }: { subarea: SubareaSlug }) {
-  const router = useRouter();
-  // Páginas com seletor de subárea próprio (o da barra levaria para a lista de projetos e confunde).
-  const seletorProprio = usePathname().startsWith("/acompanhamento");
-  const inputRef = useRef<HTMLInputElement>(null);
+function migalhas(pathname: string, subarea: SubareaSlug): { rotulo: string; href?: string }[] {
+  const rotuloSubarea = SUBAREAS.find((s) => s.slug === subarea)?.label ?? "";
+  const tela = TITULO_DA_TELA.find((t) => pathname.startsWith(t.prefixo));
+  if (tela) return [{ rotulo: tela.titulo }];
+  const partes = [{ rotulo: rotuloSubarea, href: `/${subarea}` }, { rotulo: "Projetos", href: `/${subarea}` }];
+  if (pathname.includes("/projects/new")) return [...partes, { rotulo: "Novo projeto" }];
+  if (pathname.includes("/projects/")) return [...partes, { rotulo: "Projeto" }];
+  return [{ rotulo: rotuloSubarea }, { rotulo: "Projetos" }];
+}
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const q = inputRef.current?.value.trim() ?? "";
-    router.push(q ? `/${subarea}?q=${encodeURIComponent(q)}` : `/${subarea}`);
-  }
+/** Barra superior: migalhas, busca rápida (⌘K), tema e ação primária. */
+export default function Topbar({ subarea, onBuscar }: { subarea: SubareaSlug; onBuscar: () => void }) {
+  const pathname = usePathname();
+  const trilha = migalhas(pathname, subarea);
 
   return (
     <header className={styles.topbar}>
-      <Link href="/" className={styles.mobileLogo} aria-label="Agente Documentador — início">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/citi-logo.png" alt="CITi" style={{ height: 22, width: "auto" }} />
+      <Link href="/" className={styles.mobileLogo} aria-label="DocuData — início">
+        <Brand />
       </Link>
 
-      <form onSubmit={submit} role="search" style={{ flex: 1, maxWidth: 520 }}>
-        <label className={styles.searchWrap} style={{ ...cardStyle, borderRadius: 12, boxShadow: "none", height: 42, display: "flex", alignItems: "center", gap: 10, padding: "0 16px", fontSize: 13.5, color: ds.muted }}>
-          <span aria-hidden="true" style={{ width: 11, height: 11, border: `1.5px solid ${ds.muted}`, borderRadius: "50%", flexShrink: 0 }} />
-          <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Buscar projetos e tecnologias</span>
-          <input
-            ref={inputRef}
-            type="search"
-            placeholder="Buscar projetos ou tecnologias"
-            style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: ds.text, fontSize: 13.5, fontFamily: "inherit" }}
-          />
-          <kbd style={{ fontFamily: ds.fontMono, fontSize: 11, padding: "2px 7px", border: `1px solid ${ds.borderStrong}`, borderRadius: 6, color: ds.muted }}>⌘K</kbd>
-        </label>
-      </form>
-
-      {/* Seletor de subárea logo depois da busca, como no protótipo */}
-      {!seletorProprio && <div role="group" aria-label="Subárea" style={{ ...cardStyle, boxShadow: "none", borderRadius: 12, display: "flex", padding: 4, flexShrink: 0 }}>
-        {SUBAREAS.map((s) => {
-          const active = s.slug === subarea;
+      <nav className={styles.crumbs} aria-label="Você está em">
+        {trilha.map((m, i) => {
+          const ultimo = i === trilha.length - 1;
           return (
-            <Link
-              key={s.slug}
-              href={`/${s.slug}`}
-              aria-current={active ? "true" : undefined}
-              style={{
-                height: 32,
-                padding: "0 14px",
-                borderRadius: 9,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-                fontSize: 13,
-                fontWeight: 600,
-                background: active ? ds.greenSoft : "transparent",
-                color: active ? ds.green : ds.muted,
-              }}
-            >
-              {active && (
-                <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: ds.green, boxShadow: `0 0 8px ${ds.green}`, flexShrink: 0 }} />
-              )}
-              {s.label}
-            </Link>
+            <span key={`${m.rotulo}-${i}`} style={{ display: "contents" }}>
+              {i > 0 && <span className={styles.crumbSep}>/</span>}
+              {ultimo ? <b aria-current="page">{m.rotulo}</b> : m.href ? <Link href={m.href}>{m.rotulo}</Link> : <span>{m.rotulo}</span>}
+            </span>
           );
         })}
-      </div>}
+      </nav>
 
-      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
-        <Link href={`/${subarea}/projects/new`} className={buttonClass("primary")} style={buttonStyle("primary")}>
-          + Novo projeto
-        </Link>
-      </div>
+      <div className={styles.spacer} />
+
+      {/* Em telas estreitas a lateral some; o seletor de subárea passa para cá. */}
+      {!pathname.startsWith("/acompanhamento") && (
+        <div className={`${styles.seg} ${styles.segMobile}`} role="group" aria-label="Subárea">
+          {SUBAREAS.map((s) => (
+            <Link key={s.slug} href={`/${s.slug}`} aria-pressed={s.slug === subarea} className={styles.segBtn}>
+              {s.label}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <button type="button" className={styles.searchBtn} onClick={onBuscar}>
+        <Icon name="search" size={15} />
+        <span>Buscar projeto, tecnologia ou tela</span>
+        <kbd className={styles.kbd}>⌘K</kbd>
+      </button>
+      <ThemeToggle />
     </header>
   );
 }

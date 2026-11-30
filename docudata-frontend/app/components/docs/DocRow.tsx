@@ -118,7 +118,7 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
       )}
 
       {expanded && !editing && (
-        <div className="ds-markdown" style={{ padding: "18px 20px", borderRadius: 10, background: "rgba(0,0,0,0.25)", border: `1px solid ${ds.border}`, lineHeight: 1.75, color: ds.text2, fontSize: 14 }}>
+        <div className="ds-markdown" style={{ padding: "18px 20px", borderRadius: 10, background: "rgb(var(--ds-fg-rgb) / 0.05)", border: `1px solid ${ds.border}`, lineHeight: 1.75, color: ds.text2, fontSize: 14 }}>
           <ReactMarkdown>{doc.content}</ReactMarkdown>
         </div>
       )}

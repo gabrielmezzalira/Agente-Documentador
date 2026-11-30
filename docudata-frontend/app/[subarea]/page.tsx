@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { listProjects, searchStack, type Project, type StackSearchResult, type Subarea } from "../lib/api";
 import { ds, innerStyle } from "../lib/ds";
-import { Card, EmptyState, ErrorNotice, PageHeader, StatusDot } from "../components/ds";
-import ProjectListCard, { isStale } from "../components/projects/ProjectListCard";
+import { ButtonLink, Card, EmptyState, ErrorNotice, PageHeader, StatusDot } from "../components/ds";
+import Icon from "../components/shell/Icon";
+import ProjectListCard, { ProjectMiniRow, isStale } from "../components/projects/ProjectListCard";
 
 const SUBAREA_COPY: Record<Subarea, { label: string; description: string }> = {
   dados: { label: "Dados", description: "Acompanhe sprints, decisões e documentação dos projetos de dados em um só lugar." },
@@ -80,6 +81,8 @@ function SubareaHome() {
   const activeProjects = projects.filter((p) => !p.is_delivered).length;
   const deliveredProjects = projects.filter((p) => p.is_delivered).length;
   const attentionProjects = projects.filter(isStale).length;
+  const ativos = projects.filter((p) => !p.is_delivered);
+  const entregues = projects.filter((p) => p.is_delivered);
   const statValue = (value: number) => (loading ? "—" : String(value));
 
   const stats = [
@@ -90,7 +93,12 @@ function SubareaHome() {
 
   return (
     <>
-      <PageHeader eyebrow={`Visão geral · ${copy.label}`} title={`Projetos de ${copy.label}`} subtitle={copy.description} />
+      <PageHeader
+        eyebrow="Visão geral"
+        title={`Projetos de ${copy.label}`}
+        subtitle={copy.description}
+        actions={<ButtonLink href={`/${subarea}/projects/new`} variant="primary"><Icon name="plus" size={15} /> Novo projeto</ButtonLink>}
+      />
 
       <Card>
         <div role="group" aria-label="Resumo dos projetos" aria-live="polite" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
@@ -112,7 +120,8 @@ function SubareaHome() {
           <strong id="search-title" style={{ fontSize: 15, fontWeight: 600, color: ds.white }}>Busca entre projetos</strong>
           <span style={{ fontSize: 13, color: ds.muted }}>Encontre tecnologias utilizadas nesta subárea</span>
         </div>
-        <div style={{ ...innerStyle, borderRadius: 10, height: 52, display: "flex", alignItems: "center", gap: 10, padding: "0 14px" }}>
+        <div style={{ background: "var(--ds-surface)", border: "1px solid var(--ds-card-line)", borderRadius: 10, height: 42, display: "flex", alignItems: "center", gap: 10, padding: "0 12px", color: ds.muted }}>
+          <Icon name="search" size={15} />
           <label htmlFor="project-search" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Buscar tecnologia nos projetos</label>
           <input
             id="project-search"
@@ -120,7 +129,7 @@ function SubareaHome() {
             placeholder="Busque por Python, Spark, React…"
             value={searchQuery}
             onChange={(e) => runSearch(e.target.value, 400)}
-            style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: ds.text2, fontSize: 15, fontFamily: "inherit" }}
+            style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: ds.text2, fontSize: 13.5, fontFamily: "inherit" }}
           />
           {searching && <span style={{ fontSize: 12, color: ds.muted }}>Buscando…</span>}
           {searchQuery && (
@@ -163,18 +172,31 @@ function SubareaHome() {
         )}
       </section>
 
-      <section style={{ display: "flex", flexDirection: "column", gap: 12 }} aria-label="Todos os projetos">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600, color: ds.white }}>Todos os projetos</h2>
-          {!loading && <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.muted }}>{projects.length} projeto{projects.length !== 1 ? "s" : ""}</span>}
-        </div>
+      {loading && <p style={{ color: ds.muted }}>Carregando…</p>}
+      {error && <ErrorNotice>{error}</ErrorNotice>}
+      {!loading && !error && projects.length === 0 && <EmptyState>Nenhum projeto ainda. Crie o primeiro projeto para começar.</EmptyState>}
 
-        {loading && <p style={{ color: ds.muted }}>Carregando…</p>}
-        {error && <ErrorNotice>{error}</ErrorNotice>}
-        {!loading && !error && projects.length === 0 && <EmptyState>Nenhum projeto ainda. Crie o primeiro projeto para começar.</EmptyState>}
+      {ativos.length > 0 && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 12 }} aria-label="Projetos em andamento">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <h2 style={{ fontSize: 17, fontWeight: 600, color: ds.white }}>Em andamento</h2>
+            <span style={{ fontSize: 12.5, color: ds.muted }}>{ativos.length} projeto{ativos.length !== 1 ? "s" : ""}</span>
+          </div>
+          {ativos.map((p) => <ProjectListCard key={p.id} project={p} subarea={subarea} />)}
+        </section>
+      )}
 
-        {projects.map((p) => <ProjectListCard key={p.id} project={p} subarea={subarea} />)}
-      </section>
+      {entregues.length > 0 && (
+        <section style={{ display: "flex", flexDirection: "column", gap: 10 }} aria-label="Projetos entregues">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <h2 style={{ fontSize: 15, fontWeight: 600, color: ds.text2 }}>Entregues</h2>
+            <span style={{ fontSize: 12.5, color: ds.muted }}>{entregues.length} projeto{entregues.length !== 1 ? "s" : ""}</span>
+          </div>
+          <div className="ds-plmini-wrap">
+            {entregues.map((p) => <ProjectMiniRow key={p.id} project={p} subarea={subarea} />)}
+          </div>
+        </section>
+      )}
     </>
   );
 }

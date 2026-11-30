@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "../../lib/api";
 import ChooserHeader from "./ChooserHeader";
+import Palette from "./Palette";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { subareaFromPath } from "./navItems";
@@ -17,6 +18,18 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
   const pathname = usePathname();
   const subarea = subareaFromPath(pathname) ?? "dados";
   const isChooser = pathname === "/";
+  const [buscando, setBuscando] = useState(false);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscando(true);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (isChooser) {
     return (
@@ -31,9 +44,10 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
     <div className={styles.root}>
       <Sidebar pessoa={pessoa} subarea={subarea} includeProjects />
       <div className={styles.main}>
-        <Topbar subarea={subarea} />
+        <Topbar subarea={subarea} onBuscar={() => setBuscando(true)} />
         <main className={styles.content}>{children}</main>
       </div>
+      <Palette aberta={buscando} onFechar={() => setBuscando(false)} cargo={pessoa.cargo} subarea={subarea} />
     </div>
   );
 }

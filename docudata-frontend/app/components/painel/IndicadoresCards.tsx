@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { updateContrato, type BlocoD, type PainelData, type Project } from "../../lib/api";
+import { useEffect, useState } from "react";
+import { getMetricasSpi, updateContrato, type BlocoD, type SpiPoint, type PainelData, type Project } from "../../lib/api";
 import { ds } from "../../lib/ds";
 import { Button, ErrorNotice, Field, InfoTip, Input, ProgressBar, Select } from "../ds";
 import { BigNumber, CardTextAction, Metric, Muted, PanelCard, fmtNum } from "./PanelCard";
@@ -117,6 +117,14 @@ export function TempoEscopoCard({
             <Metric caption="Prazo consumido" info={INFO.prazo} value={`${fmtNum(bloco.pct_prazo_consumido ?? 0)}%`} />
             <Metric caption="Escopo concluído" info={INFO.escopo} value={`${fmtNum(bloco.pct_escopo_concluido ?? 0)}%`} color={ds.green} />
           </div>
+          <div
+            role="img"
+            aria-label={`Escopo concluído ${fmtNum(bloco.pct_escopo_concluido ?? 0)}% e prazo consumido ${fmtNum(bloco.pct_prazo_consumido ?? 0)}%`}
+            style={{ position: "relative", height: 8, borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.08)" }}
+          >
+            <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, bloco.pct_escopo_concluido ?? 0)}%`, borderRadius: "inherit", background: ds.greenFill, boxShadow: "0 0 12px rgb(62 224 111 / 0.5)" }} />
+            <span style={{ position: "absolute", top: -4, bottom: -4, width: 2, borderRadius: 2, background: ds.amber, left: `${Math.min(100, bloco.pct_prazo_consumido ?? 0)}%` }} />
+          </div>
           {bloco.desvio_detectado ? (
             <p role="status" style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: ds.amber }}>
               <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: ds.amber }} />
@@ -225,6 +233,40 @@ export function TempoPorFaseCard({ bloco }: { bloco: BlocoD }) {
             );
           })}
         </div>
+      )}
+    </PanelCard>
+  );
+}
+
+const INFO_SPI = "Pontos realizados ÷ pontos previstos na sprint (a foto do início da sprint mais o que surgiu depois). Abaixo de 0,7 o ritmo é crítico; de 0,7 a 0,9, atenção.";
+
+/** Ritmo · SPI da sprint mais recente com pontos previstos. */
+export function RitmoSpiCard({ projectId }: { projectId: string }) {
+  const [pontos, setPontos] = useState<SpiPoint[] | null>(null);
+  useEffect(() => {
+    getMetricasSpi(projectId).then(setPontos).catch(() => setPontos([]));
+  }, [projectId]);
+
+  const atual = pontos ? [...pontos].reverse().find((p) => p.spi != null && (p.pontos_previstos ?? 0) > 0) : undefined;
+  const spi = atual?.spi ?? null;
+  const cor = spi == null ? ds.muted : spi < 0.7 ? ds.red : spi < 0.9 ? ds.amber : ds.green;
+  const tom: "green" | "amber" | "red" = spi == null || spi >= 0.9 ? "green" : spi >= 0.7 ? "amber" : "red";
+
+  return (
+    <PanelCard label="Ritmo · SPI" info={INFO_SPI}>
+      {pontos == null ? (
+        <Muted>Carregando…</Muted>
+      ) : atual == null ? (
+        <Muted>Ainda não há sprint com pontos previstos para calcular o ritmo.</Muted>
+      ) : (
+        <>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <span style={{ fontSize: 44, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, color: cor }}>{(spi as number).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span style={{ fontSize: 13, color: ds.muted }}>sprint {atual.sprint_numero}</span>
+          </div>
+          <ProgressBar pct={Math.min(100, (spi as number) * 100)} tone={tom} label="SPI da sprint" />
+          <Muted small>{fmtNum(atual.pontos_realizados)} de {fmtNum(atual.pontos_previstos)} pontos · crítico abaixo de 0,7</Muted>
+        </>
       )}
     </PanelCard>
   );

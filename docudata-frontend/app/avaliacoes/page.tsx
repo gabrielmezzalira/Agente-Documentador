@@ -83,7 +83,7 @@ export default function AvaliacoesPage() {
 
   return (
     <>
-      <PageHeader title="Avaliações do gerente" subtitle="Notas da avaliação semanal por operacional e sprint. Corrigir uma nota atualiza o ranking." />
+      <PageHeader eyebrow="Gestão de pessoas" title="Avaliações do gerente" subtitle="Notas da avaliação semanal por operacional e sprint. Corrigir uma nota atualiza o ranking." />
 
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
         <Field label="Projeto" htmlFor="filtro-projeto">
@@ -164,7 +164,7 @@ function NotaCelula({ valor, pergunta }: { valor: number | null | undefined; per
       style={{
         display: "inline-flex", alignItems: "center", justifyContent: "center", width: 30, height: 30, borderRadius: 8,
         fontFamily: ds.fontMono, fontSize: 13, fontWeight: 600,
-        background: v > 0 ? `rgba(62,224,111,${(0.055 * v).toFixed(3)})` : "rgba(255,255,255,0.03)",
+        background: v > 0 ? `rgba(62,224,111,${(0.055 * v).toFixed(3)})` : "rgb(var(--ds-fg-rgb) / 0.03)",
         color: v > 0 ? ds.white : ds.dim,
       }}
     >
@@ -295,5 +295,5 @@ function HistoricoModal({ avaliacao, onClose }: { avaliacao: AvaliacaoHistoricoI
   );
 }
 
-const btnLinkStyle: React.CSSProperties = { background: "none", border: "none", color: "#3ee06f", fontSize: 13.5, fontWeight: 600, cursor: "pointer", padding: 0, fontFamily: "inherit" };
+const btnLinkStyle: React.CSSProperties = { background: "none", border: "none", color: "var(--ds-green)", fontSize: 13.5, fontWeight: 600, cursor: "pointer", padding: 0, fontFamily: "inherit" };
 const srOnly: React.CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" };
