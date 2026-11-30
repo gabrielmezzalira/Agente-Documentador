@@ -319,10 +319,12 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
             "entrega_denominador": entrega_denominador,
             "entrega_nota_relativa": entrega_nota_relativa,
         })
-        # Só entra no payload quando há bônus: antes da migração v14 a coluna não
-        # existe, e um projeto sem propostas deve gravar exatamente como antes.
-        if inovacao_por_op.get(operacional_id, 0) > 0:
-            linhas[-1]["bonus_pontos_inovacao"] = inovacao_por_op[operacional_id]
+        # Só entra no payload quando há bônus no lote: antes da migração v14 a
+        # coluna não existe, e um projeto sem propostas deve gravar exatamente
+        # como antes. Mas quando entra, vai em todas as linhas: no insert em lote
+        # o PostgREST grava null (não o DEFAULT 0) em quem não tem a chave.
+        if any(v > 0 for v in inovacao_por_op.values()):
+            linhas[-1]["bonus_pontos_inovacao"] = inovacao_por_op.get(operacional_id, 0)
 
     resp = client.table("pontuacao_operacional_sprint").insert(linhas).execute()
 

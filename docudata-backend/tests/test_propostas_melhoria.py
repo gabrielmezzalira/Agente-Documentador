@@ -283,6 +283,9 @@ def test_pessoa_so_com_inovacao_ganha_linha():
     _com_propostas(client, [{"id": "pr1", "operacional_id": "op-z", "esforco": 5, "task_id": "t1"}])
     por_op = {r["operacional_id"]: r for r in calcular_e_travar_pontuacao(client, "sprint-1")}
     assert por_op["op-z"]["bonus_pontos_inovacao"] == 5
+    # quem não tem bônus no mesmo lote leva 0 explícito: no insert em lote a
+    # chave ausente vira null e viola o NOT NULL da coluna
+    assert por_op["op-a"]["bonus_pontos_inovacao"] == 0
 
 
 def test_task_de_inovacao_concluida_nao_gera_bonus_extra():
