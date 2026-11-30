@@ -223,6 +223,10 @@ input[type="file"]::file-selector-button:hover { background: rgb(var(--ds-fg-rgb
 @media (max-width: 640px) {
   .ds-perf-dims { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
+.ds-perf-metrica:hover:not([aria-pressed="true"]) { border-color: var(--ds-border-strong) !important; }
+@media (max-width: 900px) {
+  .ds-perf-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
 
 /* Lista de projetos (protótipo: .plrow / .plmini) */
 .ds-plrow { grid-template-columns: minmax(220px, 1.5fr) minmax(160px, 1.2fr) 190px 90px 18px; }

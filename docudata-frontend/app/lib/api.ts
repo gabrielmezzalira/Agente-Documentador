@@ -2513,31 +2513,39 @@ export interface PerformanceExplicacao {
   sprints: number;
 }
 
-export type TipoEventoPontos =
-  | "entrega_concluida" | "travamento_penalidade" | "devolucao_penalidade"
-  | "bonus_extra" | "bonus_inovacao" | "reabertura";
-
-export interface PerformanceSprintTasks {
+export interface EventoHistorico {
+  quando: string | null;
   sprint_id: string;
-  numero: number | null;
-  concluidos: number;
-  alocados: number;
-  penalizados: number;
-  itens: { task_id: string | null; titulo: string | null; tipo: TipoEventoPontos; pontos: number; descricao: string | null }[];
-  pendentes: { task_id: string; titulo: string | null; pontos: number }[];
-  ajuste_concluidos: number;
+  titulo: string;
+  o_que: string;
+  pontos: number | null;
+  efeito: string | null;
+  tom: "pos" | "neg" | "neutro";
+  /** false quando o evento aconteceu mas ficou fora da conta (ex.: depois do fechamento). */
+  conta: boolean;
+  nota: string | null;
+  respostas?: Record<string, number | null>;
 }
 
-export async function getPerformanceTasks(
+export interface PerformanceHistorico {
+  sprints: { sprint_id: string; numero: number | null; inicio: string | null; fim: string | null; modo_trabalho: "ATRIBUICAO" | "PULL" }[];
+  entrega: EventoHistorico[];
+  gerente: EventoHistorico[];
+  qualidade: EventoHistorico[];
+  autonomia: EventoHistorico[];
+  bonus: EventoHistorico[];
+}
+
+export async function getPerformanceHistorico(
   projetoId: string, operacionalIds: string[], janela: "sprint" | "quinzenal" | "mensal",
-): Promise<PerformanceSprintTasks[]> {
+): Promise<PerformanceHistorico> {
   const qs = new URLSearchParams({ operacional_ids: operacionalIds.join(","), janela });
-  const res = await apiFetch(`${API}/performance/${projetoId}/tasks?${qs}`);
+  const res = await apiFetch(`${API}/performance/${projetoId}/historico?${qs}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error((err as { detail?: string }).detail ?? "Erro ao buscar as tasks da nota");
+    throw new Error((err as { detail?: string }).detail ?? "Erro ao buscar o histórico da nota");
   }
-  return (await res.json()).sprints;
+  return res.json();
 }
 
 export interface PerformanceProjeto {
