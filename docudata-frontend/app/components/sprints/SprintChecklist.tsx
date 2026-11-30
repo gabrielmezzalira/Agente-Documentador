@@ -8,6 +8,8 @@ export interface ChecklistItem {
   state: ChecklistState;
   /** Texto em mono ao lado do rótulo (ex.: "1/1", "opcional"). */
   count: string;
+  /** Aviso curto depois do contador (ex.: "confirmar" quando falta o último clique). */
+  hint?: string;
   onClick?: () => void;
   title?: string;
 }
@@ -38,7 +40,7 @@ export default function SprintChecklist({ items }: { items: ChecklistItem[] }) {
           className="ds-check-item"
           onClick={item.onClick}
           title={item.title}
-          aria-label={`${item.label}: ${item.count} (${STATE_LABEL[item.state]})`}
+          aria-label={`${item.label}: ${item.count}${item.hint ? `, ${item.hint}` : ""} (${STATE_LABEL[item.state]})`}
           style={{
             display: "flex", alignItems: "center", gap: 8, padding: 0,
             background: "none", border: "none", cursor: item.onClick ? "pointer" : "default",
@@ -49,7 +51,7 @@ export default function SprintChecklist({ items }: { items: ChecklistItem[] }) {
           <CheckCircle state={item.state} />
           {item.label}
           <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: item.state === "pending" ? ds.amber : ds.muted }}>
-            {item.count}
+            {item.count}{item.hint ? ` · ${item.hint}` : ""}
           </span>
         </button>
       ))}

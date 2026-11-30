@@ -324,8 +324,11 @@ export default function SprintCard({
     ...(cargo !== "operacional"
       ? [{
           key: "avaliacao", label: "Avaliação",
-          state: (sprint.avaliacao_completa_em || (sprint.elegiveis_avaliacao_count > 0 && !avaliacaoPendente) ? "done" : "pending") as ChecklistItem["state"],
+          // Verde só depois de confirmar: avaliar todo mundo não fecha a sprint,
+          // falta o clique em "Confirmar Avaliação Semanal".
+          state: (sprint.avaliacao_completa_em ? "done" : "pending") as ChecklistItem["state"],
           count: `${sprint.avaliados_count}/${sprint.elegiveis_avaliacao_count}`,
+          hint: !sprint.avaliacao_completa_em && sprint.elegiveis_avaliacao_count > 0 && !avaliacaoPendente ? "confirmar" : undefined,
           onClick: () => onOpenAvaliacaoSemanal?.(sprint), title: "Avaliação Semanal",
         }]
       : []),
