@@ -49,6 +49,7 @@ class Q:
     def eq(self, c, v): self.f.append((c, lambda x: x == v)); return self
     def in_(self, c, vs): self.f.append((c, lambda x: x in vs)); return self
     def insert(self, p): self.op, self.payload = "insert", p; return self
+    def upsert(self, p, **k): self.op, self.payload = "insert", p; return self
     def update(self, p): self.op, self.payload = "update", p; return self
     def delete(self): self.op = "delete"; return self
 
@@ -207,3 +208,10 @@ def test_sprint_funcionalidade_conclui_na_mao_e_volta_pelas_tasks(api):
     assert func()["status"] == "concluida"
     assert api.patch("/sprint-funcionalidades/sf-in", json={"status": "em_andamento"}).status_code == 200
     assert func()["status"] == "em_andamento"
+
+
+def test_planning_registra_quando_a_funcionalidade_entrou_em_andamento(api):
+    body = {"sprint_id": "s-in", "correlacoes": [{"funcionalidade_id": "f-in", "tasks": []}]}
+    assert api.post("/sprint-funcionalidades", json=body).status_code == 200
+    trans = [t for t in api.fake.t["transicoes_status"] if t["funcionalidade_id"] == "f-in"]
+    assert [(t["de"], t["para"]) for t in trans] == [("nao_iniciada", "em_andamento")]

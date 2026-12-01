@@ -88,13 +88,29 @@ def ultimo_movimento_das_tasks(client, func_ids: list[str], lote: int = 50) -> d
     return ultimo
 
 
+def entrada_na_sprint_das_funcionalidades(client, func_ids: list[str], lote: int = 50) -> dict[str, datetime]:
+    """Quando cada funcionalidade entrou na sprint mais recente (sprint_funcionalidades.created_at)."""
+    entrada: dict[str, datetime] = {}
+    for i in range(0, len(func_ids), lote):
+        parte = func_ids[i:i + lote]
+        rows = ler_tudo(lambda: client.table("sprint_funcionalidades").select("id, funcionalidade_id, created_at").in_("funcionalidade_id", parte).order("id"))
+        for r in rows:
+            ts = _parse_dt(r.get("created_at"))
+            fid = r.get("funcionalidade_id")
+            if ts is not None and fid and (fid not in entrada or ts > entrada[fid]):
+                entrada[fid] = ts
+    return entrada
+
+
 def calcular_bloco_b(
     funcs: list[dict],
     transicoes: list[dict],
     revisao_recente: dict | None = None,
     ultimo_movimento_task: dict[str, datetime] | None = None,
+    entrada_na_sprint: dict[str, datetime] | None = None,
 ) -> dict:
     ultimo_movimento_task = ultimo_movimento_task or {}
+    entrada_na_sprint = entrada_na_sprint or {}
     hoje = datetime.now(timezone.utc)
 
     ultima_transicao_status: dict[str, datetime] = {}
@@ -119,7 +135,9 @@ def calcular_bloco_b(
         titulo = f.get("titulo", "")
 
         if status == "em_andamento":
-            ref_ts = ultimo_movimento_task.get(fid) or ultima_transicao_status.get(fid)
+            # O sinal de vida mais recente: task mexida, mudança de status ou entrada numa sprint.
+            sinais = [ultimo_movimento_task.get(fid), ultima_transicao_status.get(fid), entrada_na_sprint.get(fid)]
+            ref_ts = max((x for x in sinais if x is not None), default=None)
             if ref_ts is None:
                 created_dt = _parse_dt(f.get("created_at"))
                 ref_ts = created_dt if created_dt else hoje
@@ -328,11 +346,12 @@ def get_painel(project_id: str):
 
         trans_list: list[dict] = []
         ultimo_movimento: dict[str, datetime] = {}
+        entrada_sprint: dict[str, datetime] = {}
         if func_list:
             step = "transicoes_status"
             func_ids = [f["id"] for f in func_list]
             # Dependem das funcionalidades, mas não uma da outra.
-            trans_result, ultimo_movimento = em_paralelo(
+            trans_result, ultimo_movimento, entrada_sprint = em_paralelo(
                 lambda: (
                     client.table("transicoes_status")
                     .select("*")
@@ -341,12 +360,13 @@ def get_painel(project_id: str):
                     .execute()
                 ),
                 lambda: ultimo_movimento_das_tasks(client, func_ids),
+                lambda: entrada_na_sprint_das_funcionalidades(client, func_ids),
             )
             trans_list = trans_result.data or []
 
         step = "calc"
         bloco_a = calcular_bloco_a(proj, func_list)
-        bloco_b = calcular_bloco_b(func_list, trans_list, revisao_recente, ultimo_movimento)
+        bloco_b = calcular_bloco_b(func_list, trans_list, revisao_recente, ultimo_movimento, entrada_sprint)
         bloco_c = calcular_bloco_c(func_list, trans_list)
         bloco_d = calcular_bloco_d(func_list, trans_list)
 

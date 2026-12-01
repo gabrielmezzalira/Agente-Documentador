@@ -1,5 +1,6 @@
 """Sprint Funcionalidades — vincula funcionalidades a sprints com tasks e status de conclusão."""
 import logging
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,7 +9,7 @@ from pydantic import BaseModel
 from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa
 from services.aprovacao_funcionalidade import revogar_se_aprovada
-from services.status_funcionalidade import funcionalidade_tem_tasks, sincronizar_status
+from services.status_funcionalidade import funcionalidade_tem_tasks, registrar_transicao_status, sincronizar_status
 from services.supabase_client import get_client
 
 _LOG = logging.getLogger("docudata.sprint_funcionalidades")
@@ -87,9 +88,13 @@ def create_sprint_funcionalidades(data: BatchCreate, pessoa: dict = Depends(get_
     # Promove funcionalidades de nao_iniciada → em_andamento
     for func_id in func_ids_to_update:
         try:
-            func_resp = client.table("funcionalidades").select("status").eq("id", func_id).execute()
+            func_resp = client.table("funcionalidades").select("*").eq("id", func_id).execute()
             if func_resp.data and func_resp.data[0]["status"] == "nao_iniciada":
+                antes = dict(func_resp.data[0])
                 client.table("funcionalidades").update({"status": "em_andamento"}).eq("id", func_id).execute()
+                # Sem a transição, o Painel contaria os dias parada desde a criação da funcionalidade.
+                registrar_transicao_status(client, antes, "em_andamento", pessoa.get("nome") or "sistema",
+                                           "entrou na sprint", datetime.now(timezone.utc))
         except Exception as exc:
             _LOG.warning("status_funcionalidade_falhou func_id=%s exc=%s", func_id, type(exc).__name__)
 

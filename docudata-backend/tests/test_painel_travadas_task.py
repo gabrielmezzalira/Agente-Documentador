@@ -52,3 +52,15 @@ def test_ultimo_movimento_das_tasks_em_lote():
     assert set(out) == {"f1", "f2"}
     assert (AGORA - out["f1"]).days == 1
     assert (AGORA - out["f2"]).days == 15
+
+
+def test_entrou_na_sprint_recentemente_nao_trava():
+    # Criada há 40 dias, sem transição registrada, mas entrou na sprint anteontem.
+    b = calcular_bloco_b([_func()], [], None, {}, {"f1": AGORA - timedelta(days=2)})
+    assert b["travadas"] == []
+
+
+def test_vale_o_sinal_mais_recente():
+    # Task mexida há 10 dias, mas o status mudou ontem: não está parada.
+    b = calcular_bloco_b([_func()], [_trans_status(1)], None, {"f1": AGORA - timedelta(days=10)})
+    assert b["travadas"] == []
