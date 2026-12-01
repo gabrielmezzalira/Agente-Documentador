@@ -206,8 +206,10 @@ def test_sprint_funcionalidade_conclui_na_mao_e_volta_pelas_tasks(api):
     func = lambda: next(f for f in api.fake.t["funcionalidades"] if f["id"] == "f-in")
     assert api.patch("/sprint-funcionalidades/sf-in", json={"status": "concluida"}).status_code == 200
     assert func()["status"] == "concluida"
+    assert func().get("aprovada_em")  # gerente arrastou para Concluído: já conta no escopo
     assert api.patch("/sprint-funcionalidades/sf-in", json={"status": "em_andamento"}).status_code == 200
     assert func()["status"] == "em_andamento"
+    assert not func().get("aprovada_em")
 
 
 def test_planning_registra_quando_a_funcionalidade_entrou_em_andamento(api):

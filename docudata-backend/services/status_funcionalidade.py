@@ -1,13 +1,15 @@
 """Status da funcionalidade derivado das tasks (Rodada B1, entrega 1).
 
 Regra (extras ignoradas): sem tasks → não mexe; todas em planejado →
-nao_iniciada; todas concluídas → concluida; senão → em_andamento.
-Com tasks o derivado sempre vence (inclusive sobre em_ajuste); sem tasks o
-status é manual."""
+nao_iniciada; senão → em_andamento. Concluída nunca vem das tasks: só o
+gerente conclui (a próxima sprint pode trazer tasks novas para a mesma
+funcionalidade), e só ele tira de concluída.
+Com tasks o derivado vence sobre os outros status (inclusive em_ajuste); sem
+tasks o status é manual."""
 import logging
 from datetime import datetime, timezone
 
-from services.aprovacao_funcionalidade import revogar_se_aprovada
+from services.aprovacao_funcionalidade import aprovar_sem_checar, revogar_se_aprovada
 
 logger = logging.getLogger(__name__)
 
@@ -18,13 +20,13 @@ def status_derivado(tasks: list[dict]) -> str | None:
         return None
     if all(c == "planejado" for c in colunas):
         return "nao_iniciada"
-    if all(c == "concluida" for c in colunas):
-        return "concluida"
     return "em_andamento"
 
 
 def status_alvo(atual: str | None, tasks: list[dict]) -> str | None:
     """Status para o qual a funcionalidade deve ir, ou None se nada muda."""
+    if atual == "concluida":
+        return None
     novo = status_derivado(tasks)
     if novo is None or novo == atual:
         return None
@@ -94,9 +96,37 @@ def sincronizar_status(client, funcionalidade_id: str | None, autor: str | None 
         if not atualizada.data:
             return None
         registrar_transicao_status(client, func, novo, autor, "derivado das tasks", agora, com_duracao=com_duracao)
-        if atual == "concluida":
-            revogar_se_aprovada(client, funcionalidade_id, "revogada: status derivado das tasks")
         return novo
     except Exception:
         logger.exception("falha ao sincronizar status da funcionalidade %s", funcionalidade_id)
         return None
+
+
+def concluir_pelo_gerente(client, funcionalidade_id: str, pessoa: dict) -> None:
+    """Gerente arrastou para Concluído: conclui (mesmo com task aberta) e já
+    aprova, para contar no Escopo concluído. Operacional só conclui."""
+    resp = client.table("funcionalidades").select("*").eq("id", funcionalidade_id).execute()
+    if not resp.data:
+        return
+    func = resp.data[0]
+    autor = pessoa.get("nome") or pessoa.get("email")
+    if func.get("status") != "concluida":
+        registrar_transicao_status(client, func, "concluida", autor, "concluída pelo gerente", datetime.now(timezone.utc))
+        client.table("funcionalidades").update({"status": "concluida"}).eq("id", funcionalidade_id).execute()
+        func = {**func, "status": "concluida"}
+    if pessoa.get("cargo") != "operacional" and not func.get("aprovada_em"):
+        aprovar_sem_checar(client, func, pessoa["id"])
+
+
+def reabrir_pelo_gerente(client, funcionalidade_id: str, autor: str | None) -> None:
+    """Tirar de Concluído: perde a aprovação e o status volta a vir das tasks
+    (sem tasks, fica em andamento)."""
+    resp = client.table("funcionalidades").select("*").eq("id", funcionalidade_id).execute()
+    if not resp.data or resp.data[0].get("status") != "concluida":
+        return
+    func = resp.data[0]
+    novo = status_derivado(tasks_da_funcionalidade(client, funcionalidade_id)) or "em_andamento"
+    if not client.table("funcionalidades").update({"status": novo}).eq("id", funcionalidade_id).eq("status", "concluida").execute().data:
+        return
+    registrar_transicao_status(client, func, novo, autor, "reaberta pelo gerente", datetime.now(timezone.utc))
+    revogar_se_aprovada(client, funcionalidade_id, "revogada: status alterado")

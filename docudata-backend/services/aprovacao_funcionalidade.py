@@ -109,23 +109,18 @@ def aprovar(client, funcionalidade_id: str, pessoa_id: str) -> dict:
         raise HTTPException(status_code=409, detail="Só dá para aprovar uma funcionalidade concluída.")
     if func.get("aprovada_em"):
         raise HTTPException(status_code=409, detail="Funcionalidade já está aprovada.")
-    abertas = (
-        client.table("tasks")
-        .select("id")
-        .eq("funcionalidade_id", funcionalidade_id)
-        .neq("coluna_kanban", "concluida")
-        .limit(1)
-        .execute()
-    )
-    if abertas.data:
-        raise HTTPException(status_code=409, detail="Há tasks desta funcionalidade ainda não concluídas.")
+    # Concluir é decisão do gerente, mesmo com task aberta: aprovar segue a mesma regra.
+    resp = aprovar_sem_checar(client, func, pessoa_id)
+    return com_tem_tasks(client, nomes_dos_aprovadores(client, resp))[0]
+
+
+def aprovar_sem_checar(client, func: dict, pessoa_id: str) -> list[dict]:
     agora = datetime.now(timezone.utc)
     _registrar(client, func, "pendente", "aprovada", pessoa_id, None, agora)
-    resp = client.table("funcionalidades").update({
+    return client.table("funcionalidades").update({
         "aprovada_em": agora.isoformat(),
         "aprovada_por": pessoa_id,
-    }).eq("id", funcionalidade_id).execute()
-    return com_tem_tasks(client, nomes_dos_aprovadores(client, resp.data))[0]
+    }).eq("id", func["id"]).execute().data
 
 
 def desfazer_aprovacao(client, funcionalidade_id: str, autor: str | None) -> dict:

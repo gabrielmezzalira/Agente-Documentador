@@ -19,8 +19,9 @@ def t(coluna, extra=False):
     ([t("planejado"), t("em_andamento")], "em_andamento"),
     ([t("planejado"), t("concluida")], "em_andamento"),
     ([t("pendente_aprovacao")], "em_andamento"),
-    ([t("concluida"), t("concluida")], "concluida"),
-    ([t("concluida"), t("planejado", extra=True)], "concluida"),
+    # Concluída nunca vem das tasks: só o gerente conclui.
+    ([t("concluida"), t("concluida")], "em_andamento"),
+    ([t("concluida"), t("planejado", extra=True)], "em_andamento"),
 ])
 def test_status_derivado(tasks, esperado):
     assert status_derivado(tasks) == esperado
@@ -56,12 +57,18 @@ def test_em_ajuste_cede_para_o_derivado():
     assert [(t["de"], t["para"]) for t in c.tables["transicoes_status"]] == [("em_ajuste", "em_andamento")]
 
 
-def test_concluida_aprovada_revoga_ao_voltar():
+def test_concluida_so_sai_pelo_gerente():
     c = _client("concluida", ["em_andamento"], aprovada_em="2026-10-10T10:00:00+00:00", aprovada_por="p1")
-    assert sincronizar_status(c, "f1") == "em_andamento"
+    assert sincronizar_status(c, "f1") is None
     f = c.tables["funcionalidades"][0]
-    assert f["status"] == "em_andamento"
-    assert f["aprovada_em"] is None
+    assert f["status"] == "concluida"
+    assert f["aprovada_em"] == "2026-10-10T10:00:00+00:00"
+
+
+def test_tasks_todas_concluidas_nao_concluem_sozinhas():
+    c = _client("em_andamento", ["concluida", "concluida"])
+    assert sincronizar_status(c, "f1") is None
+    assert c.tables["funcionalidades"][0]["status"] == "em_andamento"
 
 
 def test_sem_tasks_nao_escreve():
@@ -112,7 +119,7 @@ def _rota(monkeypatch, autenticar, colunas):
     return fake, autenticar(TestClient(app), "gerente")
 
 
-@pytest.mark.parametrize("novo", ["concluida", "em_andamento", "em_ajuste"])
+@pytest.mark.parametrize("novo", ["em_andamento", "em_ajuste"])
 def test_patch_status_com_tasks_409(monkeypatch, autenticar, novo):
     fake, tc = _rota(monkeypatch, autenticar, ["em_andamento"])
     resp = tc.patch("/funcionalidades/f1", json={"status": novo})
@@ -183,7 +190,7 @@ def test_backfill():
     assert all(t["autor"] == "backfill" and t["duracao_fase_anterior_segundos"] is None
                for t in c.tables["transicoes_status"] if t["campo"] == "status")
     status = {f["id"]: f["status"] for f in c.tables["funcionalidades"]}
-    assert status == {"a": "nao_iniciada", "b": "em_andamento", "c": "concluida"}
+    assert status == {"a": "nao_iniciada", "b": "em_andamento", "c": "em_andamento"}
     assert main(dry_run=False, client=c) == {"ajustadas": 0, "total": 3, "aprovacoes_revogadas": 0}
 
 
@@ -201,7 +208,7 @@ def test_backfill_em_ajuste_com_tasks_segue_o_derivado():
     assert c.tables["funcionalidades"][0]["status"] == "em_andamento"
 
 
-def test_backfill_conta_aprovacoes_revogadas(capsys):
+def test_backfill_nao_mexe_em_concluida(capsys):
     from scripts.status_funcionalidade_backfill import main
     def montar():
         f = _func("a", status="concluida")
@@ -212,10 +219,11 @@ def test_backfill_conta_aprovacoes_revogadas(capsys):
                       {"id": "t2", "funcionalidade_id": "b", "coluna_kanban": "em_andamento", "extra": False}],
             "transicoes_status": [],
         })
-    assert main(dry_run=True, client=montar())["aprovacoes_revogadas"] == 1
+    # Concluída é decisão do gerente: o backfill não mexe nela nem na aprovação.
+    assert main(dry_run=True, client=montar())["aprovacoes_revogadas"] == 0
     c = montar()
-    assert main(dry_run=False, client=c) == {"ajustadas": 2, "total": 2, "aprovacoes_revogadas": 1}
-    assert c.tables["funcionalidades"][0]["aprovada_em"] is None
+    assert main(dry_run=False, client=c) == {"ajustadas": 0, "total": 2, "aprovacoes_revogadas": 0}
+    assert c.tables["funcionalidades"][0]["aprovada_em"] == "2026-10-10T10:00:00+00:00"
     assert "aprovações revogadas" in capsys.readouterr().out
 
 
@@ -247,3 +255,23 @@ def test_nomes_dos_aprovadores_nao_traz_tem_tasks():
     from services.aprovacao_funcionalidade import nomes_dos_aprovadores
     c = FakeClient({"pessoa": [], "tasks": []})
     assert "tem_tasks" not in nomes_dos_aprovadores(c, [{"id": "a"}])[0]
+
+
+def test_patch_concluir_com_tasks_abertas_conclui_e_aprova(monkeypatch, autenticar):
+    fake, tc = _rota(monkeypatch, autenticar, ["em_andamento"])
+    resp = tc.patch("/funcionalidades/f1", json={"status": "concluida"})
+    assert resp.status_code == 200, resp.text
+    f = fake.tables["funcionalidades"][0]
+    assert f["status"] == "concluida"
+    assert f["aprovada_em"] is not None
+    assert resp.json()["aprovada_em"] is not None
+
+
+def test_patch_reabrir_com_tasks_volta_para_as_tasks_e_revoga(monkeypatch, autenticar):
+    fake, tc = _rota(monkeypatch, autenticar, ["concluida"])
+    fake.tables["funcionalidades"][0].update(status="concluida", aprovada_em="2026-10-10T10:00:00+00:00")
+    resp = tc.patch("/funcionalidades/f1", json={"status": "em_andamento"})
+    assert resp.status_code == 200, resp.text
+    f = fake.tables["funcionalidades"][0]
+    assert f["status"] == "em_andamento"
+    assert f["aprovada_em"] is None

@@ -79,14 +79,16 @@ def test_revogar_se_aprovada():
     assert revogar_se_aprovada(fake, None, "x") is False
 
 
-def test_task_nova_em_funcionalidade_aprovada_revoga(monkeypatch, autenticar):
+def test_task_nova_em_funcionalidade_aprovada_nao_revoga(monkeypatch, autenticar):
+    # Só o gerente tira de concluída: task nova na próxima sprint não mexe na aprovação.
     fake = _fake(aprovada_em="2026-10-01T00:00:00+00:00")
     resp = _tc(monkeypatch, autenticar, fake).post(
         "/tasks", json={"project_id": "p1", "titulo": "Ajuste", "pontos": 1, "funcionalidade_id": "f1",
                "operacional_id": "op1"}
     )
     assert resp.status_code == 201, resp.text
-    assert fake.tables["funcionalidades"][0]["aprovada_em"] is None
+    assert fake.tables["funcionalidades"][0]["aprovada_em"] == "2026-10-01T00:00:00+00:00"
+    assert fake.tables["funcionalidades"][0]["status"] == "concluida"
 
 
 def _task(**extra):
@@ -108,24 +110,23 @@ def _tc_tasks(monkeypatch, autenticar, fake):
     return _tc(monkeypatch, autenticar, fake)
 
 
-def test_reabrir_task_revoga_aprovacao(monkeypatch, autenticar):
+def test_reabrir_task_nao_revoga_aprovacao(monkeypatch, autenticar):
     fake = _fake(aprovada_em="2026-10-01T00:00:00+00:00")
     fake.tables["tasks"].append(_task())
     resp = _tc_tasks(monkeypatch, autenticar, fake).patch(
         "/tasks/t1", json={"coluna_kanban": "em_andamento", "motivo": "voltou"}
     )
     assert resp.status_code == 200, resp.text
-    assert fake.tables["funcionalidades"][0]["aprovada_em"] is None
-    assert fake.tables["transicoes_status"][0]["motivo"] == "revogada: task reaberta"
+    assert fake.tables["funcionalidades"][0]["aprovada_em"] == "2026-10-01T00:00:00+00:00"
+    assert fake.tables["funcionalidades"][0]["status"] == "concluida"
 
 
-def test_vincular_task_a_funcionalidade_aprovada_revoga(monkeypatch, autenticar):
+def test_vincular_task_a_funcionalidade_aprovada_nao_revoga(monkeypatch, autenticar):
     fake = _fake(aprovada_em="2026-10-01T00:00:00+00:00")
     fake.tables["tasks"].append(_task(funcionalidade_id=None, coluna_kanban="em_andamento"))
     resp = _tc_tasks(monkeypatch, autenticar, fake).patch("/tasks/t1", json={"funcionalidade_id": "f1"})
     assert resp.status_code == 200, resp.text
-    assert fake.tables["funcionalidades"][0]["aprovada_em"] is None
-    assert fake.tables["transicoes_status"][0]["motivo"] == "revogada: task nova"
+    assert fake.tables["funcionalidades"][0]["aprovada_em"] == "2026-10-01T00:00:00+00:00"
 
 
 def test_mudar_status_da_funcionalidade_revoga_aprovacao(monkeypatch, autenticar):
@@ -142,13 +143,13 @@ def test_aprovar_inexistente_404(monkeypatch, autenticar):
     assert resp.status_code == 404
 
 
-def test_aprovar_com_task_aberta_409(monkeypatch, autenticar):
+def test_aprovar_com_task_aberta_vale(monkeypatch, autenticar):
+    # Concluir é decisão do gerente, mesmo com task aberta.
     fake = _fake()
     fake.tables["tasks"].append(_task(coluna_kanban="em_andamento"))
     resp = _tc(monkeypatch, autenticar, fake).post("/funcionalidades/f1/aprovar")
-    assert resp.status_code == 409
-    assert resp.json()["detail"] == "Há tasks desta funcionalidade ainda não concluídas."
-    assert fake.tables["funcionalidades"][0]["aprovada_em"] is None
+    assert resp.status_code == 200, resp.text
+    assert fake.tables["funcionalidades"][0]["aprovada_em"] is not None
 
 
 def test_aprovar_com_todas_as_tasks_concluidas(monkeypatch, autenticar):

@@ -70,16 +70,17 @@ def test_criar_task_em_andamento_muda_status(monkeypatch, autenticar):
     assert _status(fake, "fA") == "em_andamento"
 
 
-def test_mover_para_em_andamento_e_concluir(monkeypatch, autenticar):
+def test_mover_para_em_andamento_e_concluir_a_task(monkeypatch, autenticar):
     fake = _fake()
     fake.tables["tasks"].append(_task())
     tc = _tc(monkeypatch, autenticar, fake)
     assert tc.post("/tasks/t1/mover", params={"coluna_destino": "em_andamento"}).status_code == 200
     assert _status(fake, "fA") == "em_andamento"
     assert len(_transicoes(fake, "fA")) == 1
+    # Todas as tasks concluídas não concluem a funcionalidade: só o gerente conclui.
     assert tc.patch("/tasks/t1", json={"coluna_kanban": "concluida"}).status_code == 200
-    assert _status(fake, "fA") == "concluida"
-    assert len(_transicoes(fake, "fA")) == 2
+    assert _status(fake, "fA") == "em_andamento"
+    assert len(_transicoes(fake, "fA")) == 1
 
 
 def test_trocar_de_funcionalidade_sincroniza_antiga_e_nova(monkeypatch, autenticar):
@@ -109,13 +110,13 @@ def test_trocar_de_funcionalidade_recalcula_a_nova(monkeypatch, autenticar):
     assert _status(fake, "fA") == "em_andamento"  # sem tasks: mantém
 
 
-def test_excluir_ultima_task_aberta_conclui_funcionalidade(monkeypatch, autenticar):
+def test_excluir_ultima_task_aberta_nao_conclui_funcionalidade(monkeypatch, autenticar):
     fake = _fake()
     fake.tables["funcionalidades"][0]["status"] = "em_andamento"
     fake.tables["tasks"] += [_task("t1", coluna_kanban="concluida"), _task("t2", coluna_kanban="em_andamento")]
     resp = _tc(monkeypatch, autenticar, fake).delete("/tasks/t2")
     assert resp.status_code == 204, resp.text
-    assert _status(fake, "fA") == "concluida"
+    assert _status(fake, "fA") == "em_andamento"
 
 
 def test_excluir_sprint_sincroniza_funcionalidades(monkeypatch, autenticar):
@@ -131,7 +132,7 @@ def test_excluir_sprint_sincroniza_funcionalidades(monkeypatch, autenticar):
     monkeypatch.setattr(sprints_router, "get_client", lambda: fake)
     resp = autenticar(TestClient(app), "gerente").delete("/sprints/s1")
     assert resp.status_code in (200, 204), resp.text
-    assert _status(fake, "fA") == "concluida"
+    assert _status(fake, "fA") == "em_andamento"  # sobrou só task concluída: não conclui sozinha
 
 
 def test_falha_do_gancho_nao_muda_a_resposta(monkeypatch, autenticar):

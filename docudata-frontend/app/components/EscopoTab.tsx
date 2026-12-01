@@ -286,7 +286,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
     { title: "Importar do contrato", body: "Clique em 'Importar funcionalidades' e faça upload do PDF ou documento do contrato/proposta. O DocuData usa IA para extrair automaticamente as funcionalidades listadas. Você revisa antes de confirmar." },
     { title: "Adicionar manualmente", body: "Clique em '+ Adicionar manualmente' para criar uma funcionalidade sem IA. Preencha o nome, a prioridade (Must/Should/Could/Won't — metodologia MoSCoW) e a categoria." },
     { title: "Prioridades MoSCoW", body: "Must = obrigatório para entrega. Should = importante, mas não bloqueia. Could = desejável se houver tempo. Won't = fora do escopo desta versão. Use para alinhar expectativas com o cliente." },
-    { title: "Status das funcionalidades", body: "Cada funcionalidade passa por Não iniciada → Em andamento → Concluída. Concluída ainda precisa da sua aprovação: só funcionalidades aprovadas contam no 'Escopo concluído' do Painel. Se uma task dela for reaberta ou entrar task nova, a aprovação cai e ela volta a aguardar." },
+    { title: "Status das funcionalidades", body: "Cada funcionalidade passa por Não iniciada → Em andamento → Concluída. Com tasks, ela anda sozinha até Em andamento; Concluída é só quando o gerente arrasta para Concluído no Kanban de Sprint do Painel, mesmo com todas as tasks prontas. Arrastar já aprova e conta no 'Escopo concluído'. Task nova ou reaberta não tira de Concluída: para reabrir, arraste de volta." },
     { title: "Funcionalidade travada", body: "Marque uma funcionalidade como 'Travada' quando há um bloqueio externo (aguardando cliente, dependência técnica). Funcionalidades travadas aparecem em destaque no Painel > Itens em atenção." },
     { title: "Vincular à sprint", body: "Defina em qual sprint cada funcionalidade está planejada. Isso alimenta o Kanban de Sprint no Painel e ajuda a visualizar o progresso sprint a sprint." },
   ];
@@ -675,7 +675,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                         </Field>
                       ))}
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
-                        <Field label="Status" htmlFor={`edit-${f.id}-status`} hint={f.tem_tasks ? "O status vem das tasks." : undefined}>
+                        <Field label="Status" htmlFor={`edit-${f.id}-status`} hint={f.tem_tasks ? "Vem das tasks; para concluir, arraste no Kanban de Sprint do Painel." : undefined}>
                           <Select id={`edit-${f.id}-status`} value={editForm.status} disabled={f.tem_tasks} onChange={(e) => setEditForm((ef) => ({ ...ef, status: e.target.value }))}>
                             <option value="nao_iniciada">Não iniciada</option>
                             <option value="em_andamento">Em andamento</option>

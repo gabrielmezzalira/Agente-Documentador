@@ -20,7 +20,7 @@ from models.schemas import (
 from services.aprovacao_funcionalidade import aprovar, com_tem_tasks, desfazer_aprovacao, nomes_dos_aprovadores, revogar_se_aprovada
 from services.acesso import exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa, require_not_operacional
-from services.status_funcionalidade import registrar_transicao_status, status_derivado, tasks_da_funcionalidade
+from services.status_funcionalidade import concluir_pelo_gerente, reabrir_pelo_gerente, registrar_transicao_status, status_derivado, tasks_da_funcionalidade
 from services.supabase_client import get_client
 from services.gemini_key import get_gemini_api_key
 
@@ -321,8 +321,17 @@ def patch_funcionalidade(
     exigir_acesso(client, pessoa, func["project_id"])
 
     if data.status is not None and data.status != func.get("status"):
-        if status_derivado(tasks_da_funcionalidade(client, funcionalidade_id)) is not None:
+        # Com tasks, só concluir e reabrir são manuais; o resto vem das tasks.
+        if "concluida" not in (data.status, func.get("status")) and status_derivado(tasks_da_funcionalidade(client, funcionalidade_id)) is not None:
             raise HTTPException(status_code=409, detail="O status vem das tasks desta funcionalidade.")
+        if data.status == "concluida":
+            concluir_pelo_gerente(client, funcionalidade_id, pessoa)
+            data.status = None
+        elif func.get("status") == "concluida" and status_derivado(tasks_da_funcionalidade(client, funcionalidade_id)) is not None:
+            reabrir_pelo_gerente(client, funcionalidade_id, data.autor or pessoa.get("nome"))
+            data.status = None
+        if data.status is None:
+            func = client.table("funcionalidades").select("*").eq("id", funcionalidade_id).execute().data[0]
 
     agora = datetime.now(timezone.utc)
 
@@ -342,7 +351,7 @@ def patch_funcionalidade(
             updates[campo] = novo_valor
 
     if not updates:
-        return func
+        return com_tem_tasks(client, nomes_dos_aprovadores(client, [func]))[0]
 
     result = client.table("funcionalidades").update(updates).eq("id", funcionalidade_id).execute()
     if data.status is not None and data.status != "concluida":

@@ -44,7 +44,6 @@ from services.regua import ajuste_pontos_reabertura
 from services.classificador_aprendizado import registrar_conclusao, registrar_opiniao_operacional
 from services.classificador_regua import texto_da_task
 from services.supabase_paginacao import ler_tudo
-from services.aprovacao_funcionalidade import revogar_se_aprovada
 from services.status_funcionalidade import sincronizar_status
 from services.task_events import on_task_transition
 from services.spi_health import auto_update_sprint_health
@@ -452,7 +451,6 @@ async def create_task(
     if (sprint_iniciada and payload.get("coluna_kanban") != "concluida") or payload.get("coluna_kanban") == "em_andamento":
         criada = _travar_e_atualizar(client, criada)
 
-    revogar_se_aprovada(client, data.funcionalidade_id, "revogada: task nova")
     _sincronizar_funcionalidades(client, [data.funcionalidade_id], pessoa.get("email"))
 
     if payload.get("operacional_id"):
@@ -1300,10 +1298,7 @@ async def patch_task(
         result.data[0] = _travar_e_atualizar(client, result.data[0])
 
     func_efetiva = data.funcionalidade_id if data.funcionalidade_id is not None else task.get("funcionalidade_id")
-    if coluna_atual == "concluida" and coluna_nova is not None and coluna_nova != "concluida":
-        revogar_se_aprovada(client, func_efetiva, "revogada: task reaberta")
-    elif data.funcionalidade_id is not None and data.funcionalidade_id != task.get("funcionalidade_id"):
-        revogar_se_aprovada(client, data.funcionalidade_id, "revogada: task nova")
+    # Task nova ou reaberta não tira a funcionalidade de concluída nem a aprovação: só o gerente reabre.
     _sincronizar_funcionalidades(client, [func_efetiva, task.get("funcionalidade_id")], pessoa.get("email"))
 
     if virou_cliente:

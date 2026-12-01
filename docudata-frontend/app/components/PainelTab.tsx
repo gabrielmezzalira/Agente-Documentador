@@ -26,11 +26,10 @@ import { ElegibilidadeCard, ExtratoPontosCard } from "./painel/PontosCards";
 
 interface TaskCount { total: number; concluidas: number; planejadas: number }
 
-/** Mesma regra de services/status_funcionalidade.py: todas planejadas → não iniciada; todas concluídas → concluída. */
-function statusPelasTasks(c: TaskCount): "nao_iniciada" | "em_andamento" | "concluida" {
-  if (c.planejadas === c.total) return "nao_iniciada";
-  if (c.concluidas === c.total) return "concluida";
-  return "em_andamento";
+/** Mesma regra de services/status_funcionalidade.py: todas planejadas → não iniciada; senão em andamento.
+ *  Concluído nunca vem das tasks: só o gerente conclui (a próxima sprint pode trazer tasks novas). */
+function statusPelasTasks(c: TaskCount): "nao_iniciada" | "em_andamento" {
+  return c.planejadas === c.total ? "nao_iniciada" : "em_andamento";
 }
 
 interface Props {
@@ -120,27 +119,33 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   if (!data) return null;
 
   const sfByFuncId = new Map(sprintFuncs.map((sf) => [sf.funcionalidade_id, sf]));
+
+  // Concluído só pela mão do gerente (no Kanban de Sprint, ou aprovada na aba Escopo);
+  // fora disso, com tasks a coluna vem delas; sem tasks, vale o status manual.
+  const coluna = (f: FuncionalidadeResponse, statusNaSprint?: string): string => {
+    if (statusNaSprint === "concluida" || (f.status === "concluida" && f.aprovada_em)) return "concluida";
+    const contagem = taskCountsByFuncId.get(f.id);
+    if (!contagem || contagem.total === 0) return statusNaSprint ?? f.status;
+    return statusPelasTasks(contagem);
+  };
   const funcsNotInSprint = funcionalidades.filter((f) => !sfByFuncId.has(f.id));
 
   async function handleDrop(targetStatus: "nao_iniciada" | "em_andamento" | "concluida") {
     if (!dragFuncId) { setDragFuncId(null); return; }
     const contagem = taskCountsByFuncId.get(dragFuncId);
     const sf = sfByFuncId.get(dragFuncId);
-    if (contagem && contagem.total > 0 && !sf) {
-      // Sem vínculo com a sprint não há onde guardar a conclusão à mão.
-      setAvisoKanban("Esta funcionalidade tem tasks, então a coluna dela acompanha as tasks. Mova as tasks no Kanban de tasks.");
-      setDragFuncId(null);
-      return;
-    }
+    const f = funcionalidades.find((fn) => fn.id === dragFuncId);
+    const atual = f ? coluna(f, sf?.status) : undefined;
+    if (!f || atual === targetStatus) { setDragFuncId(null); return; }
     if (contagem && contagem.total > 0 && targetStatus !== "concluida") {
-      // Com tasks, só "Concluído" é manual; tirar de lá devolve a coluna às tasks.
+      // Com tasks, só concluir e reabrir são à mão; fora de Concluído a coluna acompanha as tasks.
       const pelasTasks = statusPelasTasks(contagem);
-      if (sf?.status !== "concluida" || pelasTasks !== targetStatus) {
-        const ondeVai = pelasTasks === "concluida" ? "Concluído" : pelasTasks === "nao_iniciada" ? "Planejado" : "Em andamento";
+      if (atual !== "concluida" || pelasTasks !== targetStatus) {
+        const ondeVai = pelasTasks === "nao_iniciada" ? "Planejado" : "Em andamento";
         setAvisoKanban(
-          sf?.status === "concluida"
-            ? `Fora de Concluído, a coluna acompanha as tasks: ela iria para ${ondeVai}. Arraste para lá ou mova as tasks no Kanban de tasks.`
-            : "Esta funcionalidade tem tasks, então a coluna dela acompanha as tasks. Mova as tasks no Kanban de tasks, ou arraste para Concluído para concluir à mão."
+          atual === "concluida"
+            ? `Fora de Concluído, a coluna acompanha as tasks: ela iria para ${ondeVai}. Arraste para lá.`
+            : "Esta funcionalidade tem tasks, então a coluna dela acompanha as tasks. Arraste para Concluído quando ela estiver pronta."
         );
         setDragFuncId(null);
         return;
@@ -159,22 +164,22 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
     }
     setKanbanSaving(true);
     try {
-      if (sf) {
-        // Fluxo novo: existe registro em sprint_funcionalidades — status só aceita em_andamento/concluida
-        // Planejado não existe em sprint_funcionalidades: tirar de Concluído grava em_andamento e a coluna volta às tasks.
-        const destino = targetStatus === "nao_iniciada" && sf.status === "concluida" ? "em_andamento" : targetStatus;
-        if (destino !== "nao_iniciada" && sf.status !== destino && selectedSprintObj) {
+      if (sf && selectedSprintObj) {
+        // sprint_funcionalidades só guarda em_andamento/concluida: tirar de Concluído grava em_andamento e a coluna volta às tasks.
+        const destino = targetStatus === "concluida" ? "concluida" : "em_andamento";
+        if (destino === "concluida" || atual === "concluida") {
           await updateSprintFuncionalidade(sf.id, { status: destino });
           setSprintFuncs(await getSprintFuncionalidades(selectedSprintObj.id));
         }
       } else {
         // Fluxo antigo (fallback): status mora direto em funcionalidades.status
-        const f = funcionalidades.find((fn) => fn.id === dragFuncId);
-        if (f && f.status !== targetStatus) {
-          await updateFuncionalidade(f.id, { status: targetStatus });
-          setFuncionalidades(await listFuncionalidades(projectId));
-        }
+        await updateFuncionalidade(f.id, { status: targetStatus });
       }
+      // Concluir aprova e mexe no Escopo concluído: recarrega o painel junto.
+      setFuncionalidades(await listFuncionalidades(projectId));
+      getPainel(projectId).then(setData).catch(() => {});
+    } catch (e) {
+      setAvisoKanban(e instanceof Error ? e.message : "Não foi possível mover a funcionalidade.");
     } finally {
       setKanbanSaving(false);
       setDragFuncId(null);
@@ -204,18 +209,12 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   let emAndamento: FuncionalidadeResponse[];
   let concluido: FuncionalidadeResponse[];
 
-  // Concluído à mão vale sempre; fora disso, com tasks a coluna vem delas; sem tasks, vale o status manual.
-  const coluna = (funcId: string, manual: string) => {
-    const contagem = taskCountsByFuncId.get(funcId);
-    if (manual === "concluida" || !contagem || contagem.total === 0) return manual;
-    return statusPelasTasks(contagem);
-  };
 
   if (sprintFuncs.length > 0) {
     // New planning flow: use sprint_funcionalidades as source of truth
     const daSprint = sprintFuncs
-      .map((sf) => ({ f: sfToFunc(sf), status: coluna(sf.funcionalidade_id, sf.status) }))
-      .filter((x): x is { f: FuncionalidadeResponse; status: string } => x.f !== null);
+      .map((sf) => { const f = sfToFunc(sf); return f && { f, status: coluna(f, sf.status) }; })
+      .filter((x): x is { f: FuncionalidadeResponse; status: string } => !!x);
     planejado = daSprint.filter((x) => x.status === "nao_iniciada").map((x) => x.f);
     emAndamento = daSprint.filter((x) => x.status === "em_andamento").map((x) => x.f);
     concluido = daSprint.filter((x) => x.status === "concluida").map((x) => x.f);
@@ -224,9 +223,9 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
     const funcsDaSprint = funcionalidades.filter(
       (f) => f.sprint_alvo !== null && f.sprint_alvo !== undefined && f.sprint_alvo === String(sprintSelecionada)
     );
-    planejado = funcsDaSprint.filter((f) => coluna(f.id, f.status) === "nao_iniciada");
-    emAndamento = funcsDaSprint.filter((f) => coluna(f.id, f.status) === "em_andamento");
-    concluido = funcsDaSprint.filter((f) => coluna(f.id, f.status) === "concluida");
+    planejado = funcsDaSprint.filter((f) => coluna(f) === "nao_iniciada");
+    emAndamento = funcsDaSprint.filter((f) => coluna(f) === "em_andamento");
+    concluido = funcsDaSprint.filter((f) => coluna(f) === "concluida");
   }
 
   const painelSteps = [
@@ -236,7 +235,7 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
     { title: "WIP e Throughput de funcionalidades", body: "WIP (Work in Progress) = funcionalidades em andamento agora. Throughput = quantas foram concluídas por semana. Cycle-time = tempo médio de uma funcionalidade do início ao fim. Métricas calculadas a partir do histórico de status das funcionalidades." },
     { title: "Eficiência de fluxo", body: "% do tempo total que as funcionalidades passaram em fase ativa (Em andamento) vs. em espera. Baixa eficiência indica que as funcionalidades ficam muito tempo paradas entre etapas." },
     { title: "Tempo por fase", body: "Mostra quanto tempo (média e p85) as funcionalidades passaram em cada status. Útil para identificar qual fase é o gargalo do projeto." },
-    { title: "Kanban de Sprint", body: "Visualize as funcionalidades planejadas para cada sprint e mova entre Planejado / Em andamento / Concluído. Funcionalidade com tasks muda de coluna sozinha, acompanhando as tasks; dá para arrastar para Concluído à mão e, tirando de lá, ela volta a acompanhar as tasks. Use o seletor de sprint no canto superior direito. Adicione funcionalidades existentes à sprint com '+ Adicionar funcionalidade'." },
+    { title: "Kanban de Sprint", body: "Visualize as funcionalidades planejadas para cada sprint e mova entre Planejado / Em andamento / Concluído. Funcionalidade com tasks anda sozinha entre Planejado e Em andamento, acompanhando as tasks, mas só vai para Concluído quando você arrasta (mesmo com todas as tasks prontas, a próxima sprint pode trazer tasks novas). Arrastar para Concluído já aprova e conta no Escopo concluído; tirando de lá, ela perde a aprovação e volta a acompanhar as tasks. Use o seletor de sprint no canto superior direito. Adicione funcionalidades existentes à sprint com '+ Adicionar funcionalidade'." },
   ];
 
   return (
