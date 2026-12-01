@@ -1,0 +1,3 @@
+# Roda com o venv do backend (reaproveita o código dele): instale lá.
+#   ../docudata-backend/.venv/bin/pip install -r requirements.txt
+mcp>=2.3,<3
