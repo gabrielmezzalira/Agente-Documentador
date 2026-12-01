@@ -5,7 +5,8 @@ as mesmas funções de cálculo do backend (Painel, Performance, Métricas,
 Acompanhamento), então os números batem com o que aparece na tela.
 
 Toda escrita é bloqueada no cliente (insert/update/upsert/delete/rpc/storage),
-e colunas com segredo (senha, token, chave de API) nunca saem.
+e colunas com segredo (senha, token, chave de API) nunca saem. A única leitura
+de storage é a das fotos de perfil (listar e baixar), na ferramenta `foto`.
 """
 import os
 import re
@@ -27,7 +28,7 @@ import logging  # noqa: E402
 import httpx  # noqa: E402
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
-from mcp.server.mcpserver import MCPServer  # noqa: E402
+from mcp.server.mcpserver import Image, MCPServer  # noqa: E402
 from mcp.types import ToolAnnotations  # noqa: E402
 
 import services.supabase_client as supabase_client  # noqa: E402
@@ -78,6 +79,7 @@ supabase_client.get_client = cliente
 import routers.metricas as r_metricas  # noqa: E402
 import routers.painel as r_painel  # noqa: E402
 import services.acompanhamento as s_acomp  # noqa: E402
+import services.fotos_perfil as s_fotos  # noqa: E402
 import services.performance as s_perf  # noqa: E402
 import services.performance_historico as s_hist  # noqa: E402
 from routers.avaliacoes import _montar_historico  # noqa: E402
@@ -533,6 +535,35 @@ def tabelas(tabela: str | None = None) -> Any:
         raise ValueError(f"Tabela '{tabela}' não existe ou não está disponível.")
     props = defs[tabela].get("properties", {})
     return {k: v.get("format") or v.get("type") for k, v in props.items() if not _SEGREDO.search(k)}
+
+
+def _fotos():
+    """Bucket das fotos, só para listar e baixar (o cliente só leitura bloqueia o storage inteiro)."""
+    return _original_get_client().storage.from_(s_fotos.BUCKET)
+
+
+@mcp.tool(annotations=LEITURA)
+def foto(pessoa: str, completa: bool = False) -> Image:
+    """Foto de perfil de uma pessoa pelo nome (o mesmo nome que aparece nos squads e na Performance).
+    Aceita parte do nome se só uma pessoa bater (ex.: "Theo"). completa=True traz a versão maior, sem recorte."""
+    chaves = sorted(
+        it["name"][:-5] for it in (_fotos().list("", {"limit": 1000}) or [])
+        if it.get("name", "").endswith(".webp") and s_fotos.chave_valida(it["name"][:-5])
+    )
+    alvo = s_fotos.chave_do_nome(pessoa)
+    if alvo not in chaves:
+        candidatas = [c for c in chaves if all(p in c.split("-") for p in alvo.split("-"))] or \
+                     [c for c in chaves if alvo and alvo in c]
+        if len(candidatas) != 1:
+            raise ValueError(f"Nenhuma foto única para '{pessoa}'. Com foto: {', '.join(candidatas or chaves)}")
+        alvo = candidatas[0]
+    dados = None
+    if completa:
+        try:
+            dados = _fotos().download(f"completa/{alvo}.webp")
+        except Exception:
+            pass  # foto antiga, sem versão ampliável
+    return Image(data=dados or _fotos().download(f"{alvo}.webp"), format="webp")
 
 
 _OPS = {"eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is_", "in_"}

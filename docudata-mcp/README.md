@@ -30,6 +30,7 @@ No Claude Desktop, coloque o mesmo comando em `claude_desktop_config.json`, em `
 | `acompanhamento` | Visão de todos os projetos da subárea |
 | `documentos` | Documentos gerados e arquivos enviados por projeto ou gerente, com a contagem por gerente |
 | `documento` | Conteúdo completo de um documento |
+| `foto` | Foto de perfil de uma pessoa pelo nome (aceita parte do nome); `completa=True` traz a versão maior |
 | `tabelas` / `consultar` | Lista o schema e faz SELECT livre em qualquer tabela, para o que as ferramentas acima não cobrem |
 
 **Limitação:** o banco não guarda quem gerou cada documento. Por isso, o "gerente" de um documento é o gerente vinculado ao projeto (`projeto_gerentes`).
