@@ -12,6 +12,7 @@ def _mock_client(task, fila_existente=None, modo_trabalho="PULL"):
     transicoes_insert = []
     envios = []
     client = MagicMock()
+    client.reaberturas = []
 
     def table_side_effect(name):
         tbl = MagicMock()
@@ -66,6 +67,8 @@ def _mock_client(task, fila_existente=None, modo_trabalho="PULL"):
 
             tbl.select = MagicMock(side_effect=select_side_effect)
             tbl.insert = MagicMock(side_effect=insert_side_effect)
+        elif name == "task_reaberturas":
+            tbl.insert = MagicMock(side_effect=lambda payload: client.reaberturas.append(payload) or MagicMock())
         elif name == "operacionais":
             q = MagicMock()
             q.eq = MagicMock(return_value=q)
@@ -117,6 +120,7 @@ def make_client(monkeypatch, autenticar):
             lambda to, subject, html: envios.append((to, subject, html)),
         )
         tc = autenticar(TestClient(app), cargo=cargo)
+        tc.reaberturas = mock_sb.reaberturas
         return tc, tasks_update, transicoes_insert, envios
     return _make
 
@@ -194,3 +198,16 @@ def test_rejeitar_em_atribuicao_sem_responsavel_volta_pra_planejado(make_client)
 
     assert resp.status_code == 200
     assert resp.json()["coluna_kanban"] == "planejado"
+
+
+@pytest.mark.parametrize("modo_trabalho", ["PULL", "ATRIBUICAO"])
+def test_rejeitar_conta_como_reabertura_de_quem_entregou(make_client, modo_trabalho):
+    tc, tasks_update, _, _ = make_client(modo_trabalho=modo_trabalho)
+
+    tc.post("/tasks/task-1/rejeitar", json={"motivo": "Contém erros"})
+
+    assert len(tc.reaberturas) == 1
+    assert tc.reaberturas[0]["operacional_id"] == "op-1"
+    assert tc.reaberturas[0]["transicao_id"] == "transicao-1"
+    assert tc.reaberturas[0]["motivo"] == "Contém erros"
+    assert tasks_update[-1]["contador_reaberturas"] == 1

@@ -304,7 +304,7 @@ def _registrar_reabertura(
     motivo: Optional[str],
     agora: datetime,
 ) -> None:
-    """TRANS-03: concluida -> em_andamento é a única transição que conta como reabertura."""
+    """Conta como reabertura (Qualidade): concluida -> em_andamento (TRANS-03) e a rejeição de Pendente de aprovação."""
     client.table("task_reaberturas").insert({
         "task_id": task_id,
         "transicao_id": transicao_id,
@@ -804,7 +804,10 @@ def rejeitar_task(
     destino = "em_andamento" if devolve_ao_dono else "planejado"
 
     agora = datetime.now(timezone.utc)
-    _registrar_task_transicao(client, task_id, task, "coluna_kanban", destino, data.autor, data.motivo, agora)
+    transicao_id = _registrar_task_transicao(client, task_id, task, "coluna_kanban", destino, data.autor, data.motivo, agora)
+    # Rejeitada pelo gerente é retrabalho de quem entregou: conta na Qualidade
+    # como reabertura, igual a concluida -> em_andamento.
+    _registrar_reabertura(client, task_id, transicao_id, task.get("operacional_id"), data.motivo, agora)
 
     if devolve_ao_dono:
         updates = {
@@ -825,9 +828,14 @@ def rejeitar_task(
             "ordem_fila": max_ordem + 1,
             "updated_at": agora.isoformat(),
         }
+    updates["contador_reaberturas"] = (task.get("contador_reaberturas") or 0) + 1
     result = client.table("tasks").update(updates).eq("id", task_id).execute()
 
     on_task_transition(client, task, "coluna_kanban", "pendente_aprovacao", destino)
+    try:
+        rotear_evento_pos_fechamento(client, task, "qualidade_reaberturas")
+    except Exception:
+        pass  # best-effort
     _sincronizar_funcionalidades(client, [task.get("funcionalidade_id")], pessoa.get("email"))
     _avisar_operacional_rejeicao(client, task, data.motivo)
 
@@ -1117,8 +1125,9 @@ async def patch_task(
         if campo == "operacional_id":
             houve_atribuicao_operacional = True
         transicao_id = _registrar_task_transicao(client, task_id, task, campo, novo_valor, data.autor, data.motivo, agora)
-        # TRANS-03: reabertura é estritamente a saída concluida -> em_andamento.
-        # Nenhuma outra saída de concluida (ex.: concluida -> planejado) conta.
+        # TRANS-03: saindo de concluida, só concluida -> em_andamento é reabertura
+        # (concluida -> planejado não conta). A rejeição de pendente_aprovacao
+        # também conta, registrada em /rejeitar.
         if campo == "coluna_kanban" and task.get("coluna_kanban") == "concluida" and novo_valor == "em_andamento":
             _registrar_reabertura(client, task_id, transicao_id, task.get("operacional_id"), data.motivo, agora)
             houve_reabertura = True
