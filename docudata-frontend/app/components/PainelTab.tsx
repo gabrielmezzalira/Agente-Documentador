@@ -120,12 +120,16 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
 
   const sfByFuncId = new Map(sprintFuncs.map((sf) => [sf.funcionalidade_id, sf]));
 
-  // Concluído só pela mão do gerente (no Kanban de Sprint, ou aprovada na aba Escopo);
-  // fora disso, com tasks a coluna vem delas; sem tasks, vale o status manual.
+  // Concluído = conta no Escopo concluído: só a funcionalidade concluída e aprovada pelo gerente.
+  // Concluída sem aprovação (arrastada antes de arrastar aprovar, ou por operacional) fica fora,
+  // para o gerente arrastar e aprovar. Fora disso, com tasks a coluna vem delas; sem tasks, do status.
   const coluna = (f: FuncionalidadeResponse, statusNaSprint?: string): string => {
-    if (statusNaSprint === "concluida" || (f.status === "concluida" && f.aprovada_em)) return "concluida";
+    if (f.status === "concluida" && f.aprovada_em) return "concluida";
     const contagem = taskCountsByFuncId.get(f.id);
-    if (!contagem || contagem.total === 0) return statusNaSprint ?? f.status;
+    if (!contagem || contagem.total === 0) {
+      const manual = statusNaSprint ?? f.status;
+      return manual === "concluida" ? "em_andamento" : manual;
+    }
     return statusPelasTasks(contagem);
   };
   const funcsNotInSprint = funcionalidades.filter((f) => !sfByFuncId.has(f.id));
