@@ -2311,6 +2311,17 @@ export async function moverTaskKanban(
   return res.json();
 }
 
+/** Grava a nova ordem (prioridade) de tasks de uma coluna. */
+export async function reordenarTasks(itens: { id: string; ordem: number }[]): Promise<void> {
+  const res = await apiFetch(`${API}/tasks/reordenar/batch`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(itens),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? "Não foi possível reordenar");
+  }
+}
+
 export async function overrideTravamentoTask(id: string, autor?: string): Promise<TaskKanbanResponse> {
   const q = new URLSearchParams();
   if (autor) q.set("autor", autor);

@@ -18,6 +18,7 @@ import {
   uploadTaskAnexo,
   patchTaskKanban,
   moverTaskKanban,
+  reordenarTasks,
   deleteTaskKanban,
   listTaskTransicoesKanban,
   listTaskSugestoes,
@@ -1357,7 +1358,7 @@ function formatDuration(sec: number): string {
 // Task card
 
 function TaskCard({
-  task, operacionais, arrastavel, onDragStart, onDragEnd, onClick,
+  task, operacionais, arrastavel, onDragStart, onDragEnd, onClick, prioridade, soltarAqui, soltarAbaixo, onDragOverCard,
 }: {
   task: TaskKanbanResponse;
   arrastavel: boolean;
@@ -1365,6 +1366,13 @@ function TaskCard({
   onDragStart: () => void;
   onDragEnd: () => void;
   onClick: () => void;
+  /** Posição no backlog (Planejado): 1 é a mais prioritária. */
+  prioridade?: number;
+  /** Marca onde o card arrastado vai entrar (acima deste). */
+  soltarAqui?: boolean;
+  /** Último card: a task arrastada vai para o fim do backlog. */
+  soltarAbaixo?: boolean;
+  onDragOverCard?: (e: React.DragEvent) => void;
 }) {
   const op = operacionais.find((o) => o.id === task.operacional_id);
   const done = task.checklist.filter((i) => i.done).length;
@@ -1376,14 +1384,19 @@ function TaskCard({
       draggable={arrastavel}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
+      onDragOver={onDragOverCard}
       onClick={onClick}
       className="ds-task-card"
       style={{
         ...card,
         ...(task.bloqueado ? { borderColor: "rgb(var(--ds-red-rgb) / 0.30)", background: "rgb(var(--ds-red-rgb) / 0.06)" } : null),
+        ...(soltarAqui ? { boxShadow: "0 -3px 0 0 var(--ds-green)" } : soltarAbaixo ? { boxShadow: "0 3px 0 0 var(--ds-green)" } : null),
       }}
     >
       <span style={{ fontSize: 14, fontWeight: 600, color: "var(--ds-white)", lineHeight: 1.35 }}>
+        {prioridade !== undefined && (
+          <span title="Prioridade no backlog: arraste para mudar" style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, fontWeight: 600, color: "var(--ds-muted)", marginRight: 6 }}>#{prioridade}</span>
+        )}
         {task.titulo}
       </span>
 
@@ -1488,6 +1501,8 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
 
   // drag
   const [dragId, setDragId] = useState<string | null>(null);
+  // Reordenar o backlog: card sobre o qual a task arrastada vai entrar (null = fim da coluna).
+  const [alvoReordem, setAlvoReordem] = useState<string | null>(null);
   const gradeRef = useRef<HTMLDivElement>(null);
   useAutoScrollDuranteArrasto(dragId !== null, gradeRef);
   const [wipError, setWipError] = useState("");
@@ -1624,10 +1639,42 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
     }
   }
 
+  // Backlog (Planejado) em ordem de prioridade: o gerente arrasta dentro da coluna para reordenar.
+  const reordenaBacklog = (t?: TaskKanbanResponse) => !ehOperacional && t?.coluna_kanban === "planejado";
+
+  async function reordenarBacklog(arrastadaId: string, antesDeId: string | null) {
+    const atuais = byColuna("planejado");
+    const semArrastada = atuais.filter((t) => t.id !== arrastadaId);
+    const arrastada = atuais.find((t) => t.id === arrastadaId);
+    if (!arrastada) return;
+    const pos = antesDeId ? semArrastada.findIndex((t) => t.id === antesDeId) : semArrastada.length;
+    const nova = [...semArrastada.slice(0, pos < 0 ? semArrastada.length : pos), arrastada, ...semArrastada.slice(pos < 0 ? semArrastada.length : pos)];
+    if (nova.every((t, i) => t.id === atuais[i].id)) return;
+    // Reaproveita os valores de ordem já usados pelas tasks visíveis, para não embaralhar
+    // as que o filtro esconde; se houver empate, numera em sequência.
+    const slots = atuais.map((t) => t.ordem).sort((a, b) => a - b);
+    const usar = slots.every((v, i) => i === 0 || v > slots[i - 1]) ? slots : slots.map((_, i) => (slots[0] ?? 0) + i);
+    const itens = nova.map((t, i) => ({ id: t.id, ordem: usar[i] }));
+    const anterior = tasks;
+    const porId = new Map(itens.map((i) => [i.id, i.ordem]));
+    setTasks((prev) => prev.map((t) => (porId.has(t.id) ? { ...t, ordem: porId.get(t.id)! } : t)));
+    try {
+      await reordenarTasks(itens.filter((i) => atuais.find((t) => t.id === i.id)?.ordem !== i.ordem));
+    } catch (e) {
+      setTasks(anterior);
+      alert(e instanceof Error ? e.message : "Não foi possível reordenar");
+    }
+  }
+
   function handleDrop(coluna: Coluna) {
     if (!dragId) return;
     const task = tasks.find((t) => t.id === dragId);
     setDragId(null);
+    if (task && coluna === "planejado" && reordenaBacklog(task)) {
+      reordenarBacklog(task.id, alvoReordem);
+      setAlvoReordem(null);
+      return;
+    }
     if (!task || task.coluna_kanban === coluna) return;
     if (!podeArrastar(task)) return;
     // Saída de Pendente de aprovação só por aprovar/rejeitar, que são
@@ -1706,7 +1753,10 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
     });
   }
 
-  const byColuna = (col: Coluna) => tasks.filter((t) => t.coluna_kanban === col);
+  const byColuna = (col: Coluna) => {
+    const lista = tasks.filter((t) => t.coluna_kanban === col);
+    return col === "planejado" ? [...lista].sort((a, b) => a.ordem - b.ordem) : lista;
+  };
 
   const tasksSteps = [
     { title: "Tasks vs Funcionalidades", body: "Funcionalidades (aba Planejamento) são entregas de alto nível para o cliente. Tasks são o trabalho técnico interno: 'Criar endpoint de login', 'Estilizar header', etc. Uma funcionalidade geralmente envolve várias tasks." },
@@ -1906,7 +1956,10 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
             return (
               <div
                 key={col.id}
-                onDragOver={(e) => e.preventDefault()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (col.id === "planejado" && alvoReordem !== null && e.target === e.currentTarget) setAlvoReordem(null);
+                }}
                 onDrop={() => handleDrop(col.id)}
                 style={{
                   display: "flex", flexDirection: "column", gap: 10, minWidth: 0, minHeight: 120,
@@ -1940,17 +1993,31 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                     Nenhuma task
                   </div>
                 ) : (
-                  visiveis.map((t) => (
-                    <TaskCard
-                      key={t.id}
-                      task={t}
-                      operacionais={operacionais}
-                      arrastavel={podeArrastar(t)}
-                      onDragStart={() => setDragId(t.id)}
-                      onDragEnd={() => setDragId(null)}
-                      onClick={() => { setEditando(false); setEditModal(t); }}
-                    />
-                  ))
+                  visiveis.map((t, i) => {
+                    const reordenando = col.id === "planejado" && reordenaBacklog(tasks.find((x) => x.id === dragId));
+                    return (
+                      <TaskCard
+                        key={t.id}
+                        task={t}
+                        operacionais={operacionais}
+                        arrastavel={podeArrastar(t)}
+                        onDragStart={() => setDragId(t.id)}
+                        onDragEnd={() => { setDragId(null); setAlvoReordem(null); }}
+                        onClick={() => { setEditando(false); setEditModal(t); }}
+                        prioridade={col.id === "planejado" ? i + 1 : undefined}
+                        soltarAqui={reordenando && alvoReordem === t.id && dragId !== t.id}
+                        soltarAbaixo={reordenando && alvoReordem === null && i === visiveis.length - 1 && dragId !== t.id}
+                        onDragOverCard={reordenando ? (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          // Metade de baixo do card: entra depois dele (antes do próximo).
+                          const r = e.currentTarget.getBoundingClientRect();
+                          const alvo = e.clientY > r.top + r.height / 2 ? visiveis[i + 1]?.id ?? null : t.id;
+                          if (alvo !== alvoReordem) setAlvoReordem(alvo);
+                        } : undefined}
+                      />
+                    );
+                  })
                 )}
                 {col.id === "concluida" && colTasks.length > CONCLUIDAS_VISIVEIS && (
                   <button
