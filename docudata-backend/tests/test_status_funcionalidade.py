@@ -275,3 +275,14 @@ def test_patch_reabrir_com_tasks_volta_para_as_tasks_e_revoga(monkeypatch, auten
     f = fake.tables["funcionalidades"][0]
     assert f["status"] == "em_andamento"
     assert f["aprovada_em"] is None
+
+
+def test_patch_concluir_concluida_sem_aprovacao_aprova(monkeypatch, autenticar):
+    # Concluída pelas tasks na regra antiga: fica fora de Concluído até o gerente arrastar,
+    # e arrastar manda o mesmo status que ela já tem.
+    fake, tc = _rota(monkeypatch, autenticar, ["concluida", "em_andamento"])
+    fake.tables["funcionalidades"][0].update(status="concluida", aprovada_em=None)
+    resp = tc.patch("/funcionalidades/f1", json={"status": "concluida"})
+    assert resp.status_code == 200, resp.text
+    assert fake.tables["funcionalidades"][0]["aprovada_em"] is not None
+    assert resp.json()["aprovada_em"] is not None

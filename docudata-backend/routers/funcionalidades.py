@@ -320,7 +320,10 @@ def patch_funcionalidade(
     func = resp.data[0]
     exigir_acesso(client, pessoa, func["project_id"])
 
-    if data.status is not None and data.status != func.get("status"):
+    # Concluída sem aprovação (concluída pelas tasks na regra antiga) fica fora de Concluído:
+    # o gerente arrastar para lá manda o mesmo status, e isso precisa aprovar.
+    concluir_de_novo = data.status == "concluida" and func.get("status") == "concluida" and not func.get("aprovada_em")
+    if data.status is not None and (data.status != func.get("status") or concluir_de_novo):
         # Com tasks, só concluir e reabrir são manuais; o resto vem das tasks.
         if "concluida" not in (data.status, func.get("status")) and status_derivado(tasks_da_funcionalidade(client, funcionalidade_id)) is not None:
             raise HTTPException(status_code=409, detail="O status vem das tasks desta funcionalidade.")
