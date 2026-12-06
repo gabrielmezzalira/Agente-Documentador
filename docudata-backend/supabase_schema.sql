@@ -1577,3 +1577,14 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     CHECK (modo_agendado IN ('ATRIBUICAO','PULL'));
 -- ALTER TABLE projects ADD COLUMN IF NOT EXISTS modo_agendado_sprint integer;
 -- Rollback: ALTER TABLE projects DROP COLUMN IF EXISTS modo_agendado_sprint, DROP COLUMN IF EXISTS modo_agendado;
+
+-- ============================================================
+-- v22 (2026-12-06): Dados e Dev viram uma subárea só, "Tech". No código, Tech
+-- continua sendo o valor 'dados' e "Produto" é o valor 'dev' (só o rótulo da
+-- tela mudou), então basta passar os projetos de dev para dados.
+-- ============================================================
+-- CREATE TABLE IF NOT EXISTS projects_subarea_backup_v22 AS
+--     SELECT id, subarea, now() AS salvo_em FROM projects WHERE subarea = 'dev';
+-- UPDATE projects SET subarea = 'dados' WHERE subarea = 'dev';
+-- Conferir: SELECT subarea, count(*) FROM projects GROUP BY subarea ORDER BY 1;
+-- Rollback: UPDATE projects p SET subarea = b.subarea FROM projects_subarea_backup_v22 b WHERE p.id = b.id;

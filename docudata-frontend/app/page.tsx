@@ -6,8 +6,8 @@ import { Chip } from "./components/ds";
 import { ds, cardStyle, labelStyle } from "./lib/ds";
 
 const subareas = [
-  { slug: "dados", title: "Dados", description: "Projetos de dados, analytics e inteligência artificial." },
-  { slug: "dev", title: "Dev", description: "Projetos de desenvolvimento de software e seus repositórios." },
+  { slug: "dados", title: "Tech", description: "Projetos de tecnologia: dados, inteligência artificial e desenvolvimento de software." },
+  { slug: "dev", title: "Produto", description: "Projetos de produto." },
   { slug: "pta", title: "PTA", description: "Projetos do processo seletivo do CITi." },
 ] as const;
 
@@ -23,7 +23,7 @@ export default function SubareaSelector() {
           Escolha uma <span style={{ color: ds.green }}>subárea.</span>
         </h1>
         <p style={{ fontSize: 18, lineHeight: 1.55, color: ds.muted, textWrap: "pretty" }}>
-          Projetos, buscas e novos cadastros permanecem separados entre Dados e Dev.
+          Projetos, buscas e novos cadastros permanecem separados entre Tech, Produto e PTA.
         </p>
       </section>
 

@@ -17,8 +17,8 @@ import {
 } from "../lib/api";
 
 const SUBAREAS: { value: Subarea; label: string }[] = [
-  { value: "dados", label: "Dados" },
-  { value: "dev", label: "Dev" },
+  { value: "dados", label: "Tech" },
+  { value: "dev", label: "Produto" },
   { value: "pta", label: "PTA" },
 ];
 

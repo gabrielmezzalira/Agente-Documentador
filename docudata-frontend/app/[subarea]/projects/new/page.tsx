@@ -7,7 +7,7 @@ import { createProject, type Subarea } from "../../../lib/api";
 import { ds } from "../../../lib/ds";
 import { Button, Card, Chip, ErrorNotice, Field, Input, Textarea } from "../../../components/ds";
 
-const LABEL: Record<Subarea, string> = { dados: "Dados", dev: "Dev", pta: "PTA" };
+const LABEL: Record<Subarea, string> = { dados: "Tech", dev: "Produto", pta: "PTA" };
 
 export default function NewProject() {
   const router = useRouter();
@@ -18,7 +18,7 @@ export default function NewProject() {
   const [squad, setSquad] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const subareaLabel = LABEL[subarea] ?? "Dados";
+  const subareaLabel = LABEL[subarea] ?? "Tech";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

@@ -2,8 +2,8 @@ import type { Cargo } from "../../lib/api";
 import type { IconName } from "./Icon";
 
 export const SUBAREAS = [
-  { slug: "dados", label: "Dados" },
-  { slug: "dev", label: "Dev" },
+  { slug: "dados", label: "Tech" },
+  { slug: "dev", label: "Produto" },
   { slug: "pta", label: "PTA" },
 ] as const;
 

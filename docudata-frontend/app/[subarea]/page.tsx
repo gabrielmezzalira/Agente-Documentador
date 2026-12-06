@@ -10,8 +10,8 @@ import Icon from "../components/shell/Icon";
 import ProjectListCard, { ProjectMiniRow, isStale } from "../components/projects/ProjectListCard";
 
 const SUBAREA_COPY: Record<Subarea, { label: string; description: string }> = {
-  dados: { label: "Dados", description: "Acompanhe sprints, decisões e documentação dos projetos de dados em um só lugar." },
-  dev: { label: "Dev", description: "Centralize o contexto técnico, as decisões e a documentação dos projetos de desenvolvimento." },
+  dados: { label: "Tech", description: "Acompanhe sprints, decisões e documentação dos projetos de tecnologia em um só lugar." },
+  dev: { label: "Produto", description: "Centralize o contexto, as decisões e a documentação dos projetos de produto." },
   pta: { label: "PTA", description: "Acompanhe sprints, decisões e documentação dos projetos do processo seletivo do CITi." },
 };
 

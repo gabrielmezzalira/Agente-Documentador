@@ -180,7 +180,7 @@ mcp = MCPServer(
 @mcp.tool(annotations=LEITURA)
 def projetos(subarea: str | None = None) -> list[dict]:
     """Lista os projetos: id, nome, cliente, subárea, datas, modo de trabalho, gerentes e se já foi entregue.
-    subarea: 'dados', 'dev' ou 'pta' (opcional)."""
+    subarea: 'dados' (Tech), 'dev' (Produto) ou 'pta' (opcional)."""
     q = cliente().table("projects").select("*").order("name")
     if subarea:
         q = q.eq("subarea", subarea)
@@ -453,7 +453,7 @@ def historico_pessoa(projeto: str, pessoa: str, janela: str = "sprint") -> Any:
 @mcp.tool(annotations=LEITURA)
 def acompanhamento(subarea: str = "dados", gerente: str | None = None) -> dict:
     """Visão de acompanhamento de todos os projetos da subárea (igual à tela Acompanhamento): saúde, prazo,
-    escopo, SPI e alertas por projeto. subarea: dados | dev | pta. gerente: e-mail do gerente (opcional)."""
+    escopo, SPI e alertas por projeto. subarea: dados (Tech) | dev (Produto) | pta. gerente: e-mail do gerente (opcional)."""
     return s_acomp.montar_acompanhamento(cliente(), subarea, gerente_email=gerente)
 
 

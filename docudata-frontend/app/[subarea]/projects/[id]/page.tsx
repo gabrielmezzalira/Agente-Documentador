@@ -1099,7 +1099,7 @@ export default function ProjectDashboard() {
   // ---------- handlers ----------
   async function handleChangeSubarea() {
     if (!project || !subareaDestino || subareaDestino === project.subarea) return;
-    const rotuloSubarea = (sub: Subarea) => (sub === "dev" ? "Dev" : sub === "pta" ? "PTA" : "Dados");
+    const rotuloSubarea = (sub: Subarea) => (sub === "dev" ? "Produto" : sub === "pta" ? "PTA" : "Tech");
     const origem = rotuloSubarea(project.subarea);
     const destino = rotuloSubarea(subareaDestino);
     const confirmado = confirm(
@@ -2018,8 +2018,8 @@ export default function ProjectDashboard() {
                     disabled={savingSubarea}
                     style={{ ...inputStyle, width: 130, minHeight: 38, background: "var(--ds-modal-bg)", cursor: "pointer" }}
                   >
-                    <option value="dados">Dados</option>
-                    <option value="dev">Dev</option>
+                    <option value="dados">Tech</option>
+                    <option value="dev">Produto</option>
                     {project.subarea === "pta" && <option value="pta">PTA</option>}
                   </select>
                   <button
