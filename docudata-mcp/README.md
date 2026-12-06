@@ -30,6 +30,7 @@ No Claude Desktop, coloque o mesmo comando em `claude_desktop_config.json`, em `
 | `acompanhamento` | Visão de todos os projetos da subárea |
 | `documentos` | Documentos gerados e arquivos enviados por projeto ou gerente, com a contagem por gerente |
 | `documento` | Conteúdo completo de um documento |
+| `documentacao` | O que o squad registrou num projeto, já lido e por sprint: dailies (o que cada operacional fez), planning, review, retro, atas e uploads; `incluir_gerados=True` traz também o markdown gerado |
 | `foto` | Foto de perfil de uma pessoa pelo nome (aceita parte do nome); `completa=True` traz a versão maior |
 | `tabelas` / `consultar` | Lista o schema e faz SELECT livre em qualquer tabela, para o que as ferramentas acima não cobrem |
 

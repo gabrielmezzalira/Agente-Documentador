@@ -167,6 +167,8 @@ mcp = MCPServer(
     instructions=(
         "Banco de produção do DocuData (CITi), só leitura. Projetos aceitam nome ou id. "
         "Comece por `projetos` para ver o que existe; `resumo_projeto` traz Painel, escopo, SPI e saúde. "
+        "O que os squads registraram (dailies com o que cada operacional fez, planning, review, atas, uploads) "
+        "sai em `documentacao`, por projeto e sprint. "
         "Para qualquer coisa que as outras ferramentas não cobrem, use `tabelas` e depois `consultar`. "
         "Documentos gerados não guardam quem os criou: o 'gerente' de um documento é o gerente vinculado ao projeto."
     ),
@@ -514,6 +516,52 @@ def documento(id: str) -> dict:
     if i:
         return {"origem": "ingestao", **_limpo(i)[0]}
     raise ValueError("Documento não encontrado.")
+
+
+@mcp.tool(annotations=LEITURA)
+def documentacao(projeto: str, sprint: int | None = None, tipo: str | None = None,
+                 incluir_gerados: bool = False) -> dict:
+    """Conteúdo da documentação de um projeto, já lido, em ordem cronológica: dailies (o que cada operacional
+    fez, o próximo passo e os impedimentos), planning (backlog, squad, riscos), review, atas, retro e arquivos
+    enviados. Use para saber o que o squad fez no dia a dia, além dos números das tasks.
+    sprint (opcional): número da sprint. tipo (opcional): daily | planning | review | retrospectiva | ata...
+    incluir_gerados=True também traz o markdown dos documentos que a IA gerou a partir desses registros.
+    Commits do GitHub e movimentações do Kanban ficam fora (estão em `tasks` e em `consultar`)."""
+    c = cliente()
+    p = _projeto(projeto)
+
+    def montar(tabela, colunas):
+        def q():
+            b = c.table(tabela).select(colunas).eq("project_id", p["id"])
+            if sprint is not None:
+                b = b.eq("sprint_number", sprint)
+            return b.order("id")
+        return q
+
+    registros = []
+    for r in _ler_tudo(montar("ingestions", "id, sprint_number, file_name, tipo_documentacao, extracted_content, created_at")):
+        t = r.get("tipo_documentacao")
+        # Commits e movimentações do Kanban viram ingestão automática; são ruído
+        # aqui e já saem em `tasks` e `consultar`.
+        if t == "commit" or (r.get("file_name") or "").startswith("task_event:") or (tipo and t != tipo):
+            continue
+        conteudo = {k: v for k, v in (r.get("extracted_content") or {}).items() if v not in ("", [], {}, None)}
+        # A daily guarda o texto do gerente em campos_daily; o resto é o mesmo texto repetido.
+        if "campos_daily" in conteudo:
+            conteudo = conteudo["campos_daily"]
+        registros.append({"id": r["id"], "sprint": r["sprint_number"], "tipo": t, "arquivo": r.get("file_name"),
+                          "criado_em": r.get("created_at"), "conteudo": conteudo})
+    # Pela data de registro: a data digitada na daily às vezes vem com o ano errado.
+    registros.sort(key=lambda r: r["criado_em"] or "")
+
+    out = {"projeto": p["name"], "sprint": sprint, "total": len(registros), "registros": registros}
+    if incluir_gerados:
+        out["gerados"] = sorted(
+            [d for d in _ler_tudo(montar("generated_docs", "id, sprint_number, doc_type, content, created_at"))
+             if not tipo or d["doc_type"] == tipo],
+            key=lambda d: d.get("created_at") or "",
+        )
+    return out
 
 
 def _openapi() -> dict:
