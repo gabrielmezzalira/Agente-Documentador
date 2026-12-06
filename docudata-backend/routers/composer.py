@@ -9,6 +9,7 @@ from pydantic import BaseModel, field_validator
 from services.acesso import exigir_acesso
 from services.auth import get_current_pessoa
 from services.gemini_key import get_gemini_api_key
+from services.previsto_sprint import tasks_da_planning
 from services.supabase_client import get_client
 from core.observability import falha_externa, registrar_falha_interna
 from core.rate_limit import GEMINI_RATE_LIMIT, limiter
@@ -161,7 +162,7 @@ def get_rascunho(project_id: str, sprint_numero: int, pessoa: dict = Depends(get
         backlog_tasks: list[dict] = []
         sprint_resp = (
             client.table("sprints")
-            .select("id")
+            .select("id, iniciada")
             .eq("project_id", project_id)
             .eq("numero", sprint_numero)
             .limit(1)
@@ -171,14 +172,18 @@ def get_rascunho(project_id: str, sprint_numero: int, pessoa: dict = Depends(get
             sprint_id = sprint_resp.data[0]["id"]
             tasks_resp = (
                 client.table("tasks")
-                .select("id, titulo, pontos, coluna_kanban, operacional_id, funcionalidade_id, bloqueado, checklist")
+                .select(
+                    "id, titulo, pontos, coluna_kanban, operacional_id, funcionalidade_id, "
+                    "bloqueado, checklist, extra, prevista_no_inicio"
+                )
                 .eq("sprint_id", sprint_id)
-                .in_("coluna_kanban", ["planejado", "em_andamento"])
                 .order("coluna_kanban")
                 .order("ordem")
                 .execute()
             )
-            backlog_tasks = tasks_resp.data or []
+            backlog_tasks = tasks_da_planning(
+                tasks_resp.data or [], bool(sprint_resp.data[0].get("iniciada"))
+            )
 
         return RascunhoResponse(
             rascunho=rascunho,

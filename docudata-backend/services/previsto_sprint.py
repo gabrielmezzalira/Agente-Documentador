@@ -35,3 +35,17 @@ def previsto_da_sprint(client, sprint_id: str) -> dict:
         if not t.get("extra") and t.get("surgiu_na_sprint") and not t.get("prevista_no_inicio")
     )
     return {"previsto": planejado + surgiu, "planejado_no_inicio": planejado, "surgiu_na_sprint": surgiu}
+
+
+def tasks_da_planning(tasks: list[dict], sprint_iniciada: bool) -> list[dict]:
+    """Tasks que entram no backlog da Planning.
+
+    Antes da sprint começar, o backlog é o que ainda não foi feito. Depois que
+    ela começou (planning registrada atrasada), as tasks já andaram de coluna;
+    o backlog verdadeiro é a foto do início, em qualquer coluna. Sprint
+    iniciada antes da foto existir cai em todas as tasks não extras."""
+    if not sprint_iniciada:
+        return [t for t in tasks if t.get("coluna_kanban") in ("planejado", "em_andamento")]
+    nao_extras = [t for t in tasks if not t.get("extra")]
+    da_foto = [t for t in nao_extras if t.get("prevista_no_inicio")]
+    return da_foto or nao_extras

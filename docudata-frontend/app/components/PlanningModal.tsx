@@ -33,6 +33,15 @@ type InputTab = "texto" | "arquivo";
 
 // ---------- styles ----------
 
+// Planning registrada depois da sprint começar lista as tasks da foto do
+// início, que já podem ter andado de coluna.
+const COLUNA_LABEL: Record<string, string> = {
+  planejado: "planejado",
+  em_andamento: "em andamento",
+  pendente_aprovacao: "aguardando",
+  concluida: "concluída",
+};
+
 const overlay: CSSProperties = {
   position: "fixed",
   inset: 0,
@@ -680,7 +689,7 @@ export default function PlanningModal({
                       color: t.coluna_kanban === "em_andamento" ? "var(--ds-amber)" : "var(--ds-muted)",
                       minWidth: 84,
                     }}>
-                      {t.coluna_kanban === "em_andamento" ? "em andamento" : "planejado"}
+                      {COLUNA_LABEL[t.coluna_kanban] ?? "planejado"}
                     </span>
                     <span style={{ flex: 1, color: "var(--ds-text-2)" }}>{t.titulo}</span>
                     {t.bloqueado && (

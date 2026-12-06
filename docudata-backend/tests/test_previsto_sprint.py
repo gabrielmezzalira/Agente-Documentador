@@ -3,6 +3,7 @@ from services.previsto_sprint import (
     marcar_foto_do_inicio,
     marcas_ao_entrar_na_sprint,
     previsto_da_sprint,
+    tasks_da_planning,
 )
 from fastapi.testclient import TestClient
 
@@ -240,3 +241,33 @@ def test_listar_sprints_traz_previsto(monkeypatch, autenticar):
     assert resp.status_code == 200, resp.text
     s = resp.json()[0]
     assert (s["previsto"], s["planejado_no_inicio"], s["surgiu_na_sprint"]) == (10, 5, 5)
+
+
+def test_planning_antes_de_iniciar_lista_so_o_que_falta_fazer():
+
+    tasks = [
+        {"id": "a", "coluna_kanban": "planejado"},
+        {"id": "b", "coluna_kanban": "em_andamento"},
+        {"id": "c", "coluna_kanban": "concluida"},
+    ]
+    assert [t["id"] for t in tasks_da_planning(tasks, False)] == ["a", "b"]
+
+
+def test_planning_atrasada_usa_a_foto_do_inicio_em_qualquer_coluna():
+
+    tasks = [
+        {"id": "a", "coluna_kanban": "concluida", "prevista_no_inicio": True},
+        {"id": "b", "coluna_kanban": "pendente_aprovacao", "prevista_no_inicio": True},
+        {"id": "c", "coluna_kanban": "concluida", "prevista_no_inicio": False},
+        {"id": "d", "coluna_kanban": "planejado", "extra": True, "prevista_no_inicio": False},
+    ]
+    assert [t["id"] for t in tasks_da_planning(tasks, True)] == ["a", "b"]
+
+
+def test_planning_atrasada_sem_foto_cai_nas_tasks_nao_extras():
+
+    tasks = [
+        {"id": "a", "coluna_kanban": "concluida"},
+        {"id": "b", "coluna_kanban": "concluida", "extra": True},
+    ]
+    assert [t["id"] for t in tasks_da_planning(tasks, True)] == ["a"]
