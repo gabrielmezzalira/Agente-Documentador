@@ -3118,10 +3118,7 @@ export interface ConexaoClaude {
   ultimo_uso_em: string | null;
 }
 
-/** Só aceita caminho do próprio site ("/x"), nunca "//outro.site" nem URL absoluta. */
-export function voltarSeguro(valor: string | null): string {
-  return valor && valor.startsWith("/") && !valor.startsWith("//") ? valor : "/";
-}
+export { voltarSeguro } from "./voltar.mjs";
 
 async function jsonOuErro<T>(res: Response, padrao: string): Promise<T> {
   if (!res.ok) {
