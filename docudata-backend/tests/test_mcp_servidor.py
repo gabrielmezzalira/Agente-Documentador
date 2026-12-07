@@ -52,3 +52,22 @@ def test_ferramentas_de_lider_somem_para_quem_nao_e_lider(monkeypatch):
         nomes = {t.name for t in asyncio.run(srv.list_tools())}
         assert "comum_teste" in nomes
         assert ("so_lider_teste" in nomes) == (cargo in ("lider", "owner"))
+
+
+def test_lista_completa_de_ferramentas_e_nada_de_sql_livre(monkeypatch):
+    _ligar(monkeypatch)
+    srv = servidor.criar_servidor()
+    monkeypatch.setattr(chamada, "pessoa_atual", lambda: {"id": "p", "email": "e", "nome": "n", "cargo": "owner"})
+    nomes = {t.name for t in asyncio.run(srv.list_tools())}
+    assert {"meus_projetos", "documentacao", "mover_task", "registrar_daily", "rejeitar_task",
+            "avaliar_operacional", "performance"} <= nomes
+    assert not ({"consultar", "tabelas", "foto"} & nomes)
+
+
+def test_ferramentas_nao_leem_tabelas_direto_nem_senha():
+    import pathlib
+    pasta = pathlib.Path(__file__).resolve().parents[1] / "mcp_remoto"
+    for nome in ("ferramentas_leitura.py", "ferramentas_acoes.py"):
+        fonte = (pasta / nome).read_text(encoding="utf-8")
+        assert ".table(" not in fonte and "senha_hash" not in fonte, nome
+    assert "senha_hash" not in (pasta / "chamada.py").read_text(encoding="utf-8")
