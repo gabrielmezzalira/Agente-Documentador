@@ -2,9 +2,11 @@
 aceita `autor`, o histórico mostra "<nome> (via Claude)"."""
 import json
 
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
 from mcp_remoto import chamada
+from mcp_remoto import confirmacao as conf
 
 ACAO = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 SENSIVEL = ToolAnnotations(readOnlyHint=False, destructiveHint=True)
@@ -186,10 +188,90 @@ async def responder_sugestao(sugestao_id: str, aceita: bool) -> dict:
     return await chamada.chamar("PATCH", f"/tasks/sugestoes/{sugestao_id}", pessoa=chamada.pessoa_atual(), json={"aceita": aceita})
 
 
+# ---------- Sensíveis: prévia + confirmação ----------
+
+def _previa(pessoa: dict, ferramenta: str, args: dict, texto: str) -> dict:
+    return {"previa": texto, "codigo_confirmacao": conf.gerar(pessoa["id"], ferramenta, args),
+            "como_confirmar": "Mostre a prévia à pessoa. Se ela aceitar, chame de novo com os mesmos argumentos e confirmacao=<codigo_confirmacao>."}
+
+
+def _conferir(pessoa: dict, ferramenta: str, args: dict, codigo: str) -> None:
+    if not conf.conferir(pessoa["id"], ferramenta, args, codigo):
+        raise ToolError(conf.RECUSA)
+
+
+async def apagar_task(task_id: str, confirmacao: str | None = None) -> dict | None:
+    """(Gerente) Apaga uma task. Sensível: primeiro devolve uma prévia e um código de confirmação."""
+    pessoa, args = chamada.pessoa_atual(), {"task_id": task_id}
+    if confirmacao is None:
+        t = await chamada.chamar("GET", f"/tasks/{task_id}", pessoa=pessoa)
+        return _previa(pessoa, "apagar_task", args, f"Apaga a task '{t['titulo']}'. Isso não dá para desfazer.")
+    _conferir(pessoa, "apagar_task", args, confirmacao)
+    return await chamada.chamar("DELETE", f"/tasks/{task_id}", pessoa=pessoa)
+
+
+async def rejeitar_task(task_id: str, motivo: str, confirmacao: str | None = None) -> dict:
+    """(Gerente) Rejeita uma task em Pendente de aprovação. Sensível: prévia + confirmação."""
+    pessoa, args = chamada.pessoa_atual(), {"task_id": task_id, "motivo": motivo}
+    if confirmacao is None:
+        t = await chamada.chamar("GET", f"/tasks/{task_id}", pessoa=pessoa)
+        return _previa(pessoa, "rejeitar_task", args,
+                       f"Rejeita a task '{t['titulo']}' com o motivo \"{motivo}\". Em Atribuição ela volta para Em andamento "
+                       "com o mesmo responsável; em Pull volta para a fila, sem dono. Nos dois casos a rejeição conta "
+                       "como reabertura na Qualidade de quem entregou.")
+    _conferir(pessoa, "rejeitar_task", args, confirmacao)
+    return await chamada.chamar("POST", f"/tasks/{task_id}/rejeitar", pessoa=pessoa,
+                                json={"motivo": motivo, "autor": chamada.autor(pessoa)})
+
+
+async def reabrir_funcionalidade(funcionalidade_id: str, motivo: str, confirmacao: str | None = None) -> dict:
+    """(Gerente) Tira a funcionalidade de Concluído. Sensível: prévia + confirmação."""
+    pessoa, args = chamada.pessoa_atual(), {"funcionalidade_id": funcionalidade_id, "motivo": motivo}
+    if confirmacao is None:
+        f = await chamada.chamar("GET", f"/funcionalidades/{funcionalidade_id}", pessoa=pessoa)
+        return _previa(pessoa, "reabrir_funcionalidade", args,
+                       f"Tira '{f['titulo']}' de Concluído e remove a aprovação. O status volta a seguir as tasks.")
+    _conferir(pessoa, "reabrir_funcionalidade", args, confirmacao)
+    return await chamada.chamar("PATCH", f"/funcionalidades/{funcionalidade_id}", pessoa=pessoa,
+                                json={"status": "em_andamento", "autor": chamada.autor(pessoa), "motivo": motivo})
+
+
+async def avaliar_operacional(projeto: str, sprint: int, operacional_id: str, resposta_1: int, resposta_2: int,
+                              resposta_3: int, resposta_4: int, resposta_5: int, resposta_7: int,
+                              resposta_6: int | None = None, confirmacao: str | None = None) -> dict:
+    """(Gerente) Avaliação semanal de um operacional (respostas de 0 a 5, como no site). Sensível: prévia + confirmação."""
+    pessoa = chamada.pessoa_atual()
+    args = {"projeto": projeto, "sprint": sprint, "operacional_id": operacional_id, "r": [resposta_1, resposta_2,
+            resposta_3, resposta_4, resposta_5, resposta_6, resposta_7]}
+    p = await chamada.projeto(pessoa, projeto)
+    s = await chamada.sprint(pessoa, p["id"], sprint)
+    if confirmacao is None:
+        return _previa(pessoa, "avaliar_operacional", args,
+                       f"Registra a avaliação semanal do operacional {operacional_id} na sprint {sprint} de {p['name']} "
+                       f"(respostas {args['r']}). A nota entra na pontuação da sprint.")
+    _conferir(pessoa, "avaliar_operacional", args, confirmacao)
+    corpo = {"operacional_id": operacional_id, "sprint_id": s["id"], "resposta_1": resposta_1, "resposta_2": resposta_2,
+             "resposta_3": resposta_3, "resposta_4": resposta_4, "resposta_5": resposta_5, "resposta_7": resposta_7,
+             **({"resposta_6": resposta_6} if resposta_6 is not None else {})}
+    return await chamada.chamar("POST", "/avaliacoes", pessoa=pessoa, json=corpo)
+
+
+async def confirmar_avaliacoes_da_sprint(projeto: str, sprint: int, confirmacao: str | None = None) -> dict:
+    """(Gerente) Confirma as avaliações da sprint. Sensível: prévia + confirmação."""
+    pessoa, args = chamada.pessoa_atual(), {"projeto": projeto, "sprint": sprint}
+    p = await chamada.projeto(pessoa, projeto)
+    s = await chamada.sprint(pessoa, p["id"], sprint)
+    if confirmacao is None:
+        return _previa(pessoa, "confirmar_avaliacoes_da_sprint", args,
+                       f"Confirma as avaliações da sprint {sprint} de {p['name']}. Depois disso, só um líder consegue desfazer.")
+    _conferir(pessoa, "confirmar_avaliacoes_da_sprint", args, confirmacao)
+    return await chamada.chamar("POST", f"/avaliacoes/{s['id']}/confirmar", pessoa=pessoa)
+
+
 ACOES = [criar_task, editar_task, mover_task, puxar_task, devolver_task, registrar_daily, registrar_planning,
          registrar_review, registrar_retro, registrar_ata, gerar_documento, aprovar_task, concluir_funcionalidade,
          propor_melhoria, decidir_proposta, pedir_task_extra, responder_sugestao]
-SENSIVEIS: list = []  # preenchida na Task 9
+SENSIVEIS = [apagar_task, rejeitar_task, reabrir_funcionalidade, avaliar_operacional, confirmar_avaliacoes_da_sprint]
 
 
 def registrar(servidor) -> None:
