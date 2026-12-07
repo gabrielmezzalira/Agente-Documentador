@@ -84,3 +84,56 @@ def test_codigo_de_outro_cliente_nao_vale():
     _, codigo = _pedido_para_codigo(db, prov, cliente)
     outro = OAuthClientInformationFull(client_id="c2", redirect_uris=["https://claude.ai/api/mcp/auth_callback"])
     assert _rodar(prov.load_authorization_code(outro, codigo)) is None
+
+
+# ---------- redirect_uri permitido ----------
+
+import pytest
+from mcp.server.auth.provider import AuthorizeError, RegistrationError
+
+
+def _registrar(prov, *uris):
+    return _rodar(prov.register_client(OAuthClientInformationFull(client_id="x", client_name="X", redirect_uris=list(uris))))
+
+
+@pytest.mark.parametrize("uri", ["javascript:alert(1)", "https://evil.com/cb", "http://evil.com/cb",
+                                 "https://claude.ai.evil.com/api/mcp/auth_callback", "http://localhost.evil.com/cb",
+                                 "https://localhost/cb"])
+def test_registro_recusa_redirect_fora_da_lista(uri):
+    _, prov, _ = _setup()
+    with pytest.raises(RegistrationError) as e:
+        _registrar(prov, uri)
+    assert e.value.error == "invalid_redirect_uri"
+
+
+def test_registro_recusa_se_qualquer_redirect_for_ruim():
+    _, prov, _ = _setup()
+    with pytest.raises(RegistrationError):
+        _registrar(prov, "https://claude.ai/api/mcp/auth_callback", "https://evil.com/cb")
+
+
+@pytest.mark.parametrize("uri", ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback",
+                                 "http://localhost:54321/callback", "http://127.0.0.1:8080/cb", "http://localhost/cb"])
+def test_registro_aceita_claude_e_loopback(uri):
+    _, prov, _ = _setup()
+    _registrar(prov, uri)
+
+
+def test_env_amplia_a_lista(monkeypatch):
+    _, prov, _ = _setup()
+    with pytest.raises(RegistrationError):
+        _registrar(prov, "https://app.exemplo.com/cb")
+    monkeypatch.setenv("MCP_REDIRECTS_PERMITIDOS", "https://app.exemplo.com/cb, https://outro.exemplo.com/cb")
+    _registrar(prov, "https://app.exemplo.com/cb")
+    _registrar(prov, "https://outro.exemplo.com/cb")
+
+
+def test_authorize_recusa_redirect_de_cliente_antigo():
+    db, prov, _ = _setup()
+    ruim = OAuthClientInformationFull(client_id="velho", client_name="V", redirect_uris=["https://evil.com/cb"])
+    params = AuthorizationParams(state="st", scopes=["docudata"], code_challenge="x" * 43,
+                                 redirect_uri="https://evil.com/cb", redirect_uri_provided_explicitly=True)
+    with pytest.raises(AuthorizeError) as e:
+        _rodar(prov.authorize(ruim, params))
+    assert e.value.error == "invalid_request"
+    assert db.tables["mcp_tokens"] == []

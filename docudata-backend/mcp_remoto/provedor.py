@@ -1,12 +1,37 @@
 """Provedor OAuth do conector do Claude. O login em si acontece no site
 (/conectar-claude): aqui só nascem e morrem pedidos, códigos e tokens."""
-from mcp.server.auth.provider import AccessToken, AuthorizationCode, AuthorizationParams, RefreshToken
+import os
+from urllib.parse import urlparse
+
+from mcp.server.auth.provider import (
+    AccessToken, AuthorizationCode, AuthorizationParams, AuthorizeError, RefreshToken, RegistrationError,
+)
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
 from mcp_remoto import tokens
 from services.supabase_client import get_client
 
 ESCOPO = "docudata"
+
+
+REDIRECTS_FIXOS = {
+    "https://claude.ai/api/mcp/auth_callback",
+    "https://claude.com/api/mcp/auth_callback",
+}
+
+
+def redirect_permitido(uri: str) -> bool:
+    """Quem registra escolhe o redirect_uri; sem esta lista, qualquer um conseguiria um
+    código/token de outra pessoa que clicasse em Permitir. Loopback é o Claude Code."""
+    uri = str(uri)
+    extras = {u.strip() for u in os.environ.get("MCP_REDIRECTS_PERMITIDOS", "").split(",") if u.strip()}
+    if uri in REDIRECTS_FIXOS or uri in extras:
+        return True
+    try:
+        p = urlparse(uri)
+        return p.scheme == "http" and p.hostname in {"localhost", "127.0.0.1"} and not p.username and p.port != 0
+    except ValueError:
+        return False
 
 
 def _ts(linha: dict) -> int:
@@ -23,11 +48,18 @@ class ProvedorDocuData:
         return OAuthClientInformationFull.model_validate(linhas[0]["dados"]) if linhas else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        for uri in client_info.redirect_uris or []:
+            if not redirect_permitido(str(uri)):
+                raise RegistrationError(error="invalid_redirect_uri",
+                                        error_description=f"redirect_uri não permitido: {uri}")
         self._db().table("mcp_clientes").upsert(
             {"client_id": client_info.client_id, "dados": client_info.model_dump(mode="json")}, on_conflict="client_id",
         ).execute()
 
     async def authorize(self, client: OAuthClientInformationFull, params: AuthorizationParams) -> str:
+        # Defesa em profundidade: cliente registrado antes da lista existir.
+        if not redirect_permitido(str(params.redirect_uri)):
+            raise AuthorizeError(error="invalid_request", error_description="redirect_uri não permitido")
         dados = {
             "redirect_uri": str(params.redirect_uri),
             "redirect_uri_provided_explicitly": params.redirect_uri_provided_explicitly,

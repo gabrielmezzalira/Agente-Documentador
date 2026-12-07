@@ -63,3 +63,23 @@ def test_listar_e_desconectar(monkeypatch, autenticar):
     assert [c["client_id"] for c in api.get("/mcp-oauth/conexoes").json()] == ["c1"]
     assert api.delete("/mcp-oauth/conexoes/c1").status_code == 204
     assert api.get("/mcp-oauth/conexoes").json() == []
+
+
+def test_consentir_e_recusar_recusam_redirect_que_nao_e_http(monkeypatch, autenticar):
+    db, api = _api(monkeypatch, autenticar)
+    for ruim in ("javascript:alert(1)", "data:text/html,x", "ftp://x.com/cb"):
+        pedido, _ = tokens.emitir(db, "pedido", client_id="c1", dados={
+            "redirect_uri": ruim, "state": "st", "scopes": ["docudata"], "code_challenge": "x" * 43,
+            "redirect_uri_provided_explicitly": True, "cliente_nome": "Claude"})
+        assert api.post("/mcp-oauth/consentir", json={"pedido": pedido}).status_code == 400
+        assert api.post("/mcp-oauth/recusar", json={"pedido": pedido}).status_code == 400
+    assert [l for l in db.tables["mcp_tokens"] if l["tipo"] == "codigo"] == []
+
+
+def test_destino_mostra_so_o_hostname(monkeypatch, autenticar):
+    db, api = _api(monkeypatch, autenticar)
+    for uri, esperado in (("https://user:senha@claude.ai/cb", "claude.ai"), ("http://localhost:54321/callback", "localhost:54321")):
+        pedido, _ = tokens.emitir(db, "pedido", client_id="c1", dados={
+            "redirect_uri": uri, "state": "st", "scopes": ["docudata"], "code_challenge": "x" * 43,
+            "redirect_uri_provided_explicitly": True, "cliente_nome": "Claude"})
+        assert api.get(f"/mcp-oauth/pedido/{pedido}").json()["destino"] == esperado

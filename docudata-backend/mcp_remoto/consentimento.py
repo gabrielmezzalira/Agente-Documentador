@@ -25,19 +25,33 @@ def _pedido_valido(db, pedido: str) -> dict:
     return linha
 
 
+def _redirect_http(d: dict) -> str:
+    """O navegador vai para esse endereço: nada de javascript:, data: etc."""
+    uri = d.get("redirect_uri", "")
+    if urlparse(uri).scheme not in ("http", "https"):
+        raise HTTPException(status_code=400, detail="Endereço de retorno inválido. Volte ao Claude e conecte de novo.")
+    return uri
+
+
+def _destino(uri: str) -> str:
+    p = urlparse(uri)
+    return f"{p.hostname}:{p.port}" if p.port else (p.hostname or "")
+
+
 @router.get("/pedido/{pedido}")
 def ver_pedido(pedido: str, pessoa: dict = Depends(get_current_pessoa)):
     dados = _pedido_valido(get_client(), pedido)["dados"]
     # O nome do cliente é livre (quem registra escolhe); o destino real é o que a pessoa pode conferir.
-    return {"cliente": dados.get("cliente_nome", "Claude"), "destino": urlparse(dados["redirect_uri"]).netloc}
+    return {"cliente": dados.get("cliente_nome", "Claude"), "destino": _destino(dados["redirect_uri"])}
 
 
 @router.post("/consentir")
 def consentir(body: PedidoRequest, pessoa: dict = Depends(get_current_pessoa)):
     db = get_client()
     linha = _pedido_valido(db, body.pedido)
-    tokens.revogar(db, body.pedido)
     d = linha["dados"]
+    _redirect_http(d)
+    tokens.revogar(db, body.pedido)
     codigo, _ = tokens.emitir(db, "codigo", client_id=linha["client_id"], pessoa_id=pessoa["id"], dados=d)
     return {"redirect": construct_redirect_uri(d["redirect_uri"], code=codigo, state=d.get("state"))}
 
@@ -46,6 +60,7 @@ def consentir(body: PedidoRequest, pessoa: dict = Depends(get_current_pessoa)):
 def recusar(body: PedidoRequest, pessoa: dict = Depends(get_current_pessoa)):
     db = get_client()
     d = _pedido_valido(db, body.pedido)["dados"]
+    _redirect_http(d)
     tokens.revogar(db, body.pedido)
     return {"redirect": construct_redirect_uri(d["redirect_uri"], error="access_denied", state=d.get("state"))}
 
