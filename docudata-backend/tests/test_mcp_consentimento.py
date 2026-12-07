@@ -26,7 +26,7 @@ def _pedido(db):
 def test_consentir_gera_codigo_da_pessoa_e_volta_para_o_claude(monkeypatch, autenticar):
     db, api = _api(monkeypatch, autenticar)
     pedido = _pedido(db)
-    assert api.get(f"/mcp-oauth/pedido/{pedido}").json() == {"cliente": "Claude"}
+    assert api.get(f"/mcp-oauth/pedido/{pedido}").json() == {"cliente": "Claude", "destino": "claude.ai"}
     resp = api.post("/mcp-oauth/consentir", json={"pedido": pedido})
     assert resp.status_code == 200
     url = urlparse(resp.json()["redirect"])

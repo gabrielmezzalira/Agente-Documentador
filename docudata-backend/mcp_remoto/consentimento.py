@@ -1,5 +1,7 @@
 """Rotas que a tela "Conectar o Claude" e a página "Conexões com o Claude" usam.
 Todas exigem a sessão normal do site: é aqui que o pedido do Claude ganha dono."""
+from urllib.parse import urlparse
+
 from fastapi import APIRouter, Depends, HTTPException
 from mcp.server.auth.provider import construct_redirect_uri
 from pydantic import BaseModel
@@ -25,7 +27,9 @@ def _pedido_valido(db, pedido: str) -> dict:
 
 @router.get("/pedido/{pedido}")
 def ver_pedido(pedido: str, pessoa: dict = Depends(get_current_pessoa)):
-    return {"cliente": _pedido_valido(get_client(), pedido)["dados"].get("cliente_nome", "Claude")}
+    dados = _pedido_valido(get_client(), pedido)["dados"]
+    # O nome do cliente é livre (quem registra escolhe); o destino real é o que a pessoa pode conferir.
+    return {"cliente": dados.get("cliente_nome", "Claude"), "destino": urlparse(dados["redirect_uri"]).netloc}
 
 
 @router.post("/consentir")
