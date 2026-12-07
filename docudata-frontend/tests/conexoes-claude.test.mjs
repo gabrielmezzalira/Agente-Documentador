@@ -24,7 +24,7 @@ test("login volta para onde a pessoa estava, só caminho relativo", () => {
 });
 
 test("voltarSeguro bloqueia redirecionamento para fora", () => {
-  for (const ruim of ["//evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "https://x", "javascript:alert(1)", null, ""]) {
+  for (const ruim of ["//evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "https://x", "/.//evil.com", "/a/..//evil.com", "/%2e//evil.com", "/./\\evil.com", "javascript:alert(1)", null, ""]) {
     assert.equal(voltarSeguro(ruim), "/", JSON.stringify(ruim));
   }
   assert.equal(voltarSeguro("/projects/1?a=b#c"), "/projects/1?a=b#c");
