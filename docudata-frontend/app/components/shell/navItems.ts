@@ -41,6 +41,7 @@ export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, incl
   if (isOwnerOrLider(cargo)) items.push({ href: "/pessoas", label: "Pessoas", icon: "users", group: "Liderança", active: (p) => p.startsWith("/pessoas") });
   if (cargo && cargo !== "operacional") items.push({ href: "/backlog", label: "Meu backlog", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/backlog") });
   items.push({ href: "/metodologia", label: "Documentos", icon: "book", group: "Sistema", active: (p) => p.startsWith("/metodologia") });
+  items.push({ href: "/conexoes-claude", label: "Conexões com o Claude", icon: "plug", group: "Sistema", active: (p) => p.startsWith("/conexoes-claude") });
   if (isOwnerOrLider(cargo)) items.push({ href: "/settings", label: "Configurações", icon: "gear", group: "Sistema", active: (p) => p.startsWith("/settings") });
   return items;
 }
@@ -77,6 +78,7 @@ export const TITULO_DA_TELA: { prefixo: string; titulo: string }[] = [
   { prefixo: "/pessoas", titulo: "Pessoas" },
   { prefixo: "/backlog", titulo: "Meu backlog" },
   { prefixo: "/metodologia", titulo: "Documentos" },
+  { prefixo: "/conexoes-claude", titulo: "Conexões com o Claude" },
   { prefixo: "/settings", titulo: "Configurações" },
 ];
 

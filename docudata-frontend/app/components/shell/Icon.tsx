@@ -19,6 +19,7 @@ const PATHS = {
   check: "M5 12.5l4.5 4.5L19 7.5",
   chev: "M9 6l6 6-6 6",
   lock: "M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3",
+  plug: "M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5",
 } as const;
 
 export type IconName = keyof typeof PATHS;
