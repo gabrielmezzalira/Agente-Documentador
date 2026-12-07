@@ -248,7 +248,8 @@ async def avaliar_operacional(projeto: str, sprint: int, operacional_id: str, re
     if confirmacao is None:
         return _previa(pessoa, "avaliar_operacional", args,
                        f"Registra a avaliação semanal do operacional {operacional_id} na sprint {sprint} de {p['name']} "
-                       f"(respostas {args['r']}). A nota entra na pontuação da sprint.")
+                       f"(respostas {args['r']}). A nota entra na pontuação da sprint. Se esse operacional já tiver uma avaliação "
+                       "nessa sprint, esta substitui a anterior (dentro da janela de edição de 48h).")
     _conferir(pessoa, "avaliar_operacional", args, confirmacao)
     corpo = {"operacional_id": operacional_id, "sprint_id": s["id"], "resposta_1": resposta_1, "resposta_2": resposta_2,
              "resposta_3": resposta_3, "resposta_4": resposta_4, "resposta_5": resposta_5, "resposta_7": resposta_7,
@@ -263,7 +264,8 @@ async def confirmar_avaliacoes_da_sprint(projeto: str, sprint: int, confirmacao:
     s = await chamada.sprint(pessoa, p["id"], sprint)
     if confirmacao is None:
         return _previa(pessoa, "confirmar_avaliacoes_da_sprint", args,
-                       f"Confirma as avaliações da sprint {sprint} de {p['name']}. Depois disso, só um líder consegue desfazer.")
+                       f"Confirma as avaliações da sprint {sprint} de {p['name']}. Isso trava a pontuação da sprint; "
+                       "depois disso, só um líder consegue desfazer.")
     _conferir(pessoa, "confirmar_avaliacoes_da_sprint", args, confirmacao)
     return await chamada.chamar("POST", f"/avaliacoes/{s['id']}/confirmar", pessoa=pessoa)
 

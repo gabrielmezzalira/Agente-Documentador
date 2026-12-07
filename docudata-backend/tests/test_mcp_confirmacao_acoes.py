@@ -60,3 +60,84 @@ def test_todas_as_sensiveis_registradas_como_destrutivas():
     nomes = {fn.__name__ for fn in a.SENSIVEIS}
     assert nomes == {"apagar_task", "rejeitar_task", "reabrir_funcionalidade", "avaliar_operacional",
                      "confirmar_avaliacoes_da_sprint"}
+
+
+# ---------- avaliar_operacional, confirmar_avaliacoes_da_sprint, reabrir_funcionalidade ----------
+
+@pytest.fixture
+def rotas_projeto(monkeypatch):
+    chamadas = []
+
+    async def falso(metodo, caminho, *, pessoa, params=None, json=None, data=None, files=None):
+        chamadas.append((metodo, caminho, json))
+        if caminho == "/projects":
+            return [{"id": "pA", "name": "Projeto A"}] if (params or {}).get("subarea") == "dados" else []
+        if caminho == "/projects/pA/sprints":
+            return [{"id": "s3", "numero": 3}]
+        if caminho == "/funcionalidades/f1":
+            return {"id": "f1", "titulo": "Painel de vendas"}
+        return {"ok": True}
+
+    monkeypatch.setattr(chamada, "chamar", falso)
+    monkeypatch.setattr(chamada, "pessoa_atual", lambda: PESSOA)
+    return chamadas
+
+
+RESPOSTAS = dict(resposta_1=4, resposta_2=3, resposta_3=5, resposta_4=4, resposta_5=2, resposta_7=3)
+
+
+def test_avaliar_previa_nao_grava_e_avisa_que_substitui(rotas_projeto):
+    previa = asyncio.run(a.avaliar_operacional("Projeto A", 3, "op1", **RESPOSTAS))
+    assert "substitui" in previa["previa"] and "op1" in previa["previa"]
+    assert previa["codigo_confirmacao"]
+    assert _escritas(rotas_projeto) == []
+
+
+def test_avaliar_codigo_certo_manda_o_corpo_da_rota(rotas_projeto):
+    codigo = asyncio.run(a.avaliar_operacional("Projeto A", 3, "op1", **RESPOSTAS))["codigo_confirmacao"]
+    asyncio.run(a.avaliar_operacional("Projeto A", 3, "op1", **RESPOSTAS, confirmacao=codigo))
+    assert _escritas(rotas_projeto) == [("POST", "/avaliacoes", {
+        "operacional_id": "op1", "sprint_id": "s3", "resposta_1": 4, "resposta_2": 3, "resposta_3": 5,
+        "resposta_4": 4, "resposta_5": 2, "resposta_7": 3})]
+
+
+def test_avaliar_mudar_uma_resposta_invalida_o_codigo(rotas_projeto):
+    codigo = asyncio.run(a.avaliar_operacional("Projeto A", 3, "op1", **RESPOSTAS))["codigo_confirmacao"]
+    mudada = {**RESPOSTAS, "resposta_5": 5}
+    with pytest.raises(ToolError, match="não bate"):
+        asyncio.run(a.avaliar_operacional("Projeto A", 3, "op1", **mudada, confirmacao=codigo))
+    assert _escritas(rotas_projeto) == []
+
+
+def test_confirmar_avaliacoes_previa_avisa_que_trava_a_pontuacao_e_so_o_codigo_executa(rotas_projeto):
+    previa = asyncio.run(a.confirmar_avaliacoes_da_sprint("Projeto A", 3))
+    assert "trava" in previa["previa"] and "pontuação" in previa["previa"]
+    assert _escritas(rotas_projeto) == []
+    with pytest.raises(ToolError, match="não bate"):
+        asyncio.run(a.confirmar_avaliacoes_da_sprint("Projeto A", 3, confirmacao="1.abc"))
+    asyncio.run(a.confirmar_avaliacoes_da_sprint("Projeto A", 3, confirmacao=previa["codigo_confirmacao"]))
+    assert _escritas(rotas_projeto) == [("POST", "/avaliacoes/s3/confirmar", None)]
+
+
+def test_reabrir_funcionalidade_previa_e_execucao(rotas_projeto):
+    previa = asyncio.run(a.reabrir_funcionalidade("f1", "faltou validar"))
+    assert "Painel de vendas" in previa["previa"]
+    assert _escritas(rotas_projeto) == []
+    with pytest.raises(ToolError, match="não bate"):
+        asyncio.run(a.reabrir_funcionalidade("f1", "outro motivo", confirmacao=previa["codigo_confirmacao"]))
+    asyncio.run(a.reabrir_funcionalidade("f1", "faltou validar", confirmacao=previa["codigo_confirmacao"]))
+    assert _escritas(rotas_projeto) == [("PATCH", "/funcionalidades/f1", {
+        "status": "em_andamento", "autor": "Gabi (via Claude)", "motivo": "faltou validar"})]
+
+
+def test_registrar_aplica_destructive_hint_so_as_sensiveis(monkeypatch):
+    from mcp_remoto import servidor
+    monkeypatch.setenv("MCP_HABILITADO", "true")
+    monkeypatch.setenv("MCP_URL_PUBLICA", "https://backend.test")
+    srv = servidor.criar_servidor()
+    monkeypatch.setattr(chamada, "pessoa_atual", lambda: {**PESSOA, "cargo": "owner"})
+    por_nome = {t.name: t for t in asyncio.run(srv.list_tools())}
+    for fn in a.SENSIVEIS:
+        assert por_nome[fn.__name__].annotations.destructive_hint is True, fn.__name__
+    for fn in a.ACOES:
+        assert por_nome[fn.__name__].annotations.destructive_hint is False, fn.__name__
