@@ -3128,7 +3128,7 @@ async function jsonOuErro<T>(res: Response, padrao: string): Promise<T> {
   return res.json();
 }
 
-export async function verPedidoClaude(pedido: string): Promise<{ cliente: string }> {
+export async function verPedidoClaude(pedido: string): Promise<{ cliente: string; destino: string }> {
   return jsonOuErro(await apiFetch(`${API}/mcp-oauth/pedido/${encodeURIComponent(pedido)}`), "Pedido de conexão inválido");
 }
 

@@ -29,3 +29,11 @@ test("voltarSeguro bloqueia redirecionamento para fora", () => {
   }
   assert.equal(voltarSeguro("/projects/1?a=b#c"), "/projects/1?a=b#c");
 });
+
+test("tela de consentimento", () => {
+  const c = ler("app/conectar-claude/page.tsx");
+  for (const t of ["Conectar o Claude à sua conta", "Permitir", "Cancelar", "o mesmo que você faz no site",
+    "consentirClaude(", "recusarClaude(", "window.location.href = ", "Suspense", "você volta para"]) {
+    assert.ok(c.includes(t), t);
+  }
+});
