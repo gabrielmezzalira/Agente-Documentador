@@ -71,7 +71,6 @@ CREATE TABLE IF NOT EXISTS mcp_tokens (
     token_hash    text NOT NULL UNIQUE,
     expira_em     timestamptz NOT NULL,
     dados         jsonb,                   -- code_challenge, redirect_uri, escopos
-    nome_conexao  text,                    -- ex.: "Claude"
     criado_em     timestamptz NOT NULL DEFAULT now(),
     ultimo_uso_em timestamptz,
     revogado_em   timestamptz
