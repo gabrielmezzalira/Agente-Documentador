@@ -3108,3 +3108,52 @@ export async function deleteBacklogItem(id: string): Promise<void> {
   const res = await apiFetch(`${API}/backlog/${id}`, { method: "DELETE" });
   if (!res.ok) throw await erroDoBacklog(res, "Não foi possível apagar o item");
 }
+
+// ---------- Conexões com o Claude (MCP por pessoa) ----------
+
+export interface ConexaoClaude {
+  client_id: string;
+  nome: string;
+  criado_em: string;
+  ultimo_uso_em: string | null;
+}
+
+/** Só aceita caminho do próprio site ("/x"), nunca "//outro.site" nem URL absoluta. */
+export function voltarSeguro(valor: string | null): string {
+  return valor && valor.startsWith("/") && !valor.startsWith("//") ? valor : "/";
+}
+
+async function jsonOuErro<T>(res: Response, padrao: string): Promise<T> {
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? padrao);
+  }
+  return res.json();
+}
+
+export async function verPedidoClaude(pedido: string): Promise<{ cliente: string }> {
+  return jsonOuErro(await apiFetch(`${API}/mcp-oauth/pedido/${encodeURIComponent(pedido)}`), "Pedido de conexão inválido");
+}
+
+export async function consentirClaude(pedido: string): Promise<{ redirect: string }> {
+  const res = await apiFetch(`${API}/mcp-oauth/consentir`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedido }),
+  });
+  return jsonOuErro(res, "Não foi possível conectar");
+}
+
+export async function recusarClaude(pedido: string): Promise<{ redirect: string }> {
+  const res = await apiFetch(`${API}/mcp-oauth/recusar`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedido }),
+  });
+  return jsonOuErro(res, "Não foi possível cancelar");
+}
+
+export async function listarConexoesClaude(): Promise<ConexaoClaude[]> {
+  return jsonOuErro(await apiFetch(`${API}/mcp-oauth/conexoes`), "Conexões com o Claude indisponíveis");
+}
+
+export async function desconectarClaude(clientId: string): Promise<void> {
+  const res = await apiFetch(`${API}/mcp-oauth/conexoes/${encodeURIComponent(clientId)}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Não foi possível desconectar");
+}

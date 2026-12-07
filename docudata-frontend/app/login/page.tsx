@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { login } from "../lib/api";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { login, voltarSeguro } from "../lib/api";
 import AuthBrand from "../components/shell/AuthBrand";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [err, setErr] = useState("");
@@ -18,7 +19,7 @@ export default function LoginPage() {
     setErr("");
     try {
       await login(email, senha);
-      router.push("/");
+      router.push(voltarSeguro(params.get("voltar")));
       router.refresh();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Erro ao fazer login");
@@ -107,3 +108,11 @@ const btnPrimary: React.CSSProperties = {
   cursor: "pointer",
   marginTop: 4,
 };
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
+  );
+}

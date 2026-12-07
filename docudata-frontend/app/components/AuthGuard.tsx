@@ -40,7 +40,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         setChecked(true);
       })
       .catch(() => {
-        router.replace("/login");
+        router.replace(`/login?voltar=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       });
   }, [pathname, router]);
 
