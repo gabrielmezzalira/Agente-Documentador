@@ -36,6 +36,10 @@ test("tela de consentimento", () => {
     "consentirClaude(", "recusarClaude(", "window.location.href = ", "Suspense", "você volta para"]) {
     assert.ok(c.includes(t), t);
   }
+  // só navega para http/https (nada de javascript:), e o aviso aparece em destaque
+  assert.ok(c.includes("new URL(redirect).protocol"), "checagem de protocolo");
+  assert.ok(c.indexOf("new URL(redirect).protocol") < c.indexOf("window.location.href = "), "checa antes de navegar");
+  assert.ok(c.includes("ds.amberSoft") && c.includes("ds.amberLine"), "aviso em destaque");
 });
 
 test("página de conexões: tutorial, exemplos por papel, lista e desconectar", () => {

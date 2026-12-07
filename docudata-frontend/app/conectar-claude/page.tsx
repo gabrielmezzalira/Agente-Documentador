@@ -24,6 +24,11 @@ function Consentimento() {
     setErro("");
     try {
       const { redirect } = permitir ? await consentirClaude(pedido) : await recusarClaude(pedido);
+      let protocolo = "";
+      try { protocolo = new URL(redirect).protocol; } catch { /* endereço inválido cai no erro abaixo */ }
+      if (protocolo !== "https:" && protocolo !== "http:") {
+        throw new Error("Endereço de retorno inválido. Volte ao Claude e conecte de novo.");
+      }
       window.location.href = redirect;
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível concluir");
@@ -41,7 +46,7 @@ function Consentimento() {
             O <b style={{ color: ds.white }}>{info.cliente}</b> vai acessar o DocuData como{" "}
             <b style={{ color: ds.white }}>{pessoa.nome}</b> ({pessoa.email}).
           </p>
-          <p style={{ color: ds.text2, fontSize: 13, lineHeight: 1.5 }}>
+          <p style={{ color: ds.text, lineHeight: 1.6, background: ds.amberSoft, border: `1px solid ${ds.amberLine}`, borderRadius: 8, padding: "10px 14px" }}>
             Depois de permitir, você volta para <b style={{ color: ds.white }}>{info.destino}</b>. Só continue se você
             mesmo pediu essa conexão no Claude.
           </p>
