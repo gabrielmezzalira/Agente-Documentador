@@ -172,3 +172,28 @@ def test_reset_password_senha_curta_retorna_422(monkeypatch):
     resp = tc.post("/auth/reset-password", json={"token": token, "nova_senha": "123"})
 
     assert resp.status_code == 422
+
+
+def test_reset_password_derruba_conexoes_do_claude(monkeypatch):
+    from mcp_remoto import tokens
+    revogadas = []
+    monkeypatch.setattr(tokens, "revogar_tudo", lambda client, pessoa_id: revogadas.append(pessoa_id))
+    tc = _patch_and_client(monkeypatch, _mock_client_pessoa(_PESSOA))
+    token = criar_jwt_reset_senha("pessoa-1", "gerente@citi.com")
+
+    assert tc.post("/auth/reset-password", json={"token": token, "nova_senha": "senha-nova-123"}).status_code == 200
+    assert revogadas == ["pessoa-1"]
+
+
+def test_reset_password_funciona_sem_a_tabela_mcp_tokens(monkeypatch):
+    """A migração v23 é manual: sem a tabela, a troca de senha não pode quebrar."""
+    from mcp_remoto import tokens
+
+    def _sem_tabela(client, pessoa_id):
+        raise RuntimeError('relation "mcp_tokens" does not exist')
+
+    monkeypatch.setattr(tokens, "revogar_tudo", _sem_tabela)
+    tc = _patch_and_client(monkeypatch, _mock_client_pessoa(_PESSOA))
+    token = criar_jwt_reset_senha("pessoa-1", "gerente@citi.com")
+
+    assert tc.post("/auth/reset-password", json={"token": token, "nova_senha": "senha-nova-123"}).status_code == 200

@@ -51,3 +51,23 @@ def test_conexoes_lista_por_cliente_com_ultimo_uso():
     lista = tokens.conexoes(db, "p1", agora=AGORA + timedelta(minutes=5))
     assert lista == [{"client_id": "c1", "nome": "Claude", "criado_em": AGORA.isoformat(),
                       "ultimo_uso_em": (AGORA + timedelta(minutes=3)).isoformat()}]
+
+
+def test_ler_data_aceita_formatos_do_postgres():
+    esperado = datetime(2026, 12, 7, 12, 0, 0, 123450, tzinfo=timezone.utc)
+    assert tokens.ler_data("2026-12-07T12:00:00.12345+00:00") == esperado
+    assert tokens.ler_data("2026-12-07T12:00:00Z") == datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+    assert tokens.ler_data("2026-12-07T12:00:00.1+00:00").microsecond == 100000
+    assert tokens.ler_data("2026-12-07T12:00:00.1234567+00:00").microsecond == 123456
+    assert tokens.ler_data("2026-12-07T12:00:00").tzinfo == timezone.utc
+
+
+def test_revogar_tudo_derruba_todas_as_conexoes_da_pessoa():
+    db = _fake()
+    a, _ = tokens.emitir(db, "access", client_id="c1", pessoa_id="p1", agora=AGORA)
+    r, _ = tokens.emitir(db, "refresh", client_id="c2", pessoa_id="p1", agora=AGORA)
+    o, _ = tokens.emitir(db, "refresh", client_id="c1", pessoa_id="p2", agora=AGORA)
+    tokens.revogar_tudo(db, "p1", agora=AGORA)
+    assert tokens.buscar(db, "access", a, agora=AGORA) is None
+    assert tokens.buscar(db, "refresh", r, agora=AGORA) is None
+    assert tokens.buscar(db, "refresh", o, agora=AGORA) is not None

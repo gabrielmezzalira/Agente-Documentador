@@ -1,3 +1,4 @@
+import logging
 import os
 
 import jwt
@@ -14,6 +15,7 @@ from models.schemas import (
     SignupClaimRequest,
     SignupNovoRequest,
 )
+from mcp_remoto import tokens
 from services.auth import (
     COOKIE_NAME,
     criar_jwt,
@@ -26,6 +28,7 @@ from services.auth import (
 from services.email_service import email_esqueci_senha, send_email
 from services.supabase_client import get_client
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # O limite é por IP e conta tentativas antes de qualquer consulta ao banco: o
@@ -200,4 +203,9 @@ def reset_password(request: Request, data: ResetPasswordRequest, response: Respo
     resp = client.table("pessoa").update({"senha_hash": senha_hash}).eq("id", payload["sub"]).execute()
     if not resp.data:
         raise HTTPException(status_code=400, detail="Link inválido ou expirado. Solicite um novo.")
+    try:
+        # Senha nova derruba as conexões do Claude; a tabela só existe depois da migração v23 (manual).
+        tokens.revogar_tudo(client, payload["sub"])
+    except Exception:
+        logger.warning("Não foi possível revogar as conexões do Claude de %s", payload["sub"], exc_info=True)
     return {"message": "Senha redefinida com sucesso."}

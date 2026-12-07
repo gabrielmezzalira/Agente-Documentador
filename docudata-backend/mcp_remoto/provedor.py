@@ -1,7 +1,5 @@
 """Provedor OAuth do conector do Claude. O login em si acontece no site
 (/conectar-claude): aqui só nascem e morrem pedidos, códigos e tokens."""
-from datetime import datetime
-
 from mcp.server.auth.provider import AccessToken, AuthorizationCode, AuthorizationParams, RefreshToken
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
@@ -12,7 +10,7 @@ ESCOPO = "docudata"
 
 
 def _ts(linha: dict) -> int:
-    return int(datetime.fromisoformat(linha["expira_em"]).timestamp())
+    return int(tokens.ler_data(linha["expira_em"]).timestamp())
 
 
 class ProvedorDocuData:
