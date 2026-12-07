@@ -1609,4 +1609,6 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     revogado_em   timestamptz
 -- );
 -- CREATE INDEX IF NOT EXISTS mcp_tokens_pessoa_idx ON mcp_tokens (pessoa_id);
+-- ALTER TABLE mcp_clientes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE mcp_tokens ENABLE ROW LEVEL SECURITY;
 -- Rollback: DROP TABLE mcp_tokens; DROP TABLE mcp_clientes;

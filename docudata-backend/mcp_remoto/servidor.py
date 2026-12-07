@@ -38,7 +38,10 @@ class ServidorDocuData(MCPServer):
 
 
 def criar_servidor() -> ServidorDocuData:
-    url = os.environ["MCP_URL_PUBLICA"].rstrip("/")
+    url = os.environ.get("MCP_URL_PUBLICA", "").strip().rstrip("/")
+    if not url:
+        raise RuntimeError("MCP_HABILITADO está ligado, mas falta a variável MCP_URL_PUBLICA "
+                           "(a URL pública do backend, ex.: https://docudata-backend.up.railway.app).")
     frontend = os.environ.get("FRONTEND_URL", "http://localhost:3000")
     srv = ServidorDocuData(
         name="DocuData",

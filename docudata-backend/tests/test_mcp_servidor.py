@@ -71,3 +71,22 @@ def test_ferramentas_nao_leem_tabelas_direto_nem_senha():
         fonte = (pasta / nome).read_text(encoding="utf-8")
         assert ".table(" not in fonte and "senha_hash" not in fonte, nome
     assert "senha_hash" not in (pasta / "chamada.py").read_text(encoding="utf-8")
+
+
+def test_register_http_recusa_redirect_arbitrario(monkeypatch):
+    _ligar(monkeypatch)
+    app = FastAPI()
+    servidor.montar(app)
+    with TestClient(app) as cli:
+        for ruim in ("javascript:alert(1)", "https://evil.com/cb"):
+            resp = cli.post("/register", json={"client_name": "X", "redirect_uris": [ruim], "token_endpoint_auth_method": "none"})
+            assert resp.status_code == 400, resp.text
+            assert resp.json()["error"] == "invalid_redirect_uri"
+
+
+def test_sem_url_publica_o_erro_e_claro(monkeypatch):
+    import pytest
+    monkeypatch.setenv("MCP_HABILITADO", "true")
+    monkeypatch.delenv("MCP_URL_PUBLICA", raising=False)
+    with pytest.raises(RuntimeError, match="MCP_URL_PUBLICA"):
+        servidor.criar_servidor()

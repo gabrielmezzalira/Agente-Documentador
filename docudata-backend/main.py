@@ -250,4 +250,5 @@ async def trigger_travamento_check(background_tasks: BackgroundTasks):
     background_tasks.add_task(check_travamento_automatico)
     return {"status": "ok", "message": "Check de travamento automático iniciado em background — veja os logs do Railway para detalhes."}
 
+# Tem que ser a última linha: o mount em "/" captura tudo o que for registrado depois.
 _mcp = montar_mcp(app)
