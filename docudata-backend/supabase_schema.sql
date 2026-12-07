@@ -1588,3 +1588,25 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- UPDATE projects SET subarea = 'dados' WHERE subarea = 'dev';
 -- Conferir: SELECT subarea, count(*) FROM projects GROUP BY subarea ORDER BY 1;
 -- Rollback: UPDATE projects p SET subarea = b.subarea FROM projects_subarea_backup_v22 b WHERE p.id = b.id;
+
+-- ===== v23 — MCP do DocuData por pessoa (conector do Claude) =====
+-- Rodar à mão no SQL Editor do Supabase antes de ligar MCP_HABILITADO.
+-- CREATE TABLE IF NOT EXISTS mcp_clientes (
+--     client_id     text PRIMARY KEY,
+--     dados         jsonb NOT NULL,
+--     criado_em     timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE TABLE IF NOT EXISTS mcp_tokens (
+--     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+--     pessoa_id     uuid REFERENCES pessoa(id) ON DELETE CASCADE,  -- nulo só em 'pedido'
+--     client_id     text NOT NULL,
+--     tipo          text NOT NULL CHECK (tipo IN ('pedido', 'codigo', 'access', 'refresh')),
+--     token_hash    text NOT NULL UNIQUE,
+--     expira_em     timestamptz NOT NULL,
+--     dados         jsonb,
+--     criado_em     timestamptz NOT NULL DEFAULT now(),
+--     ultimo_uso_em timestamptz,
+--     revogado_em   timestamptz
+-- );
+-- CREATE INDEX IF NOT EXISTS mcp_tokens_pessoa_idx ON mcp_tokens (pessoa_id);
+-- Rollback: DROP TABLE mcp_tokens; DROP TABLE mcp_clientes;

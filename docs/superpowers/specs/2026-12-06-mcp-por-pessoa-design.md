@@ -39,7 +39,8 @@ Claude (conector) ──HTTP──▶ backend /mcp  (MCP streamable HTTP, SDK mc
 - **Onde:** módulo novo `docudata-backend/mcp_remoto/`, montado no `main.py` em `/mcp` só quando `MCP_HABILITADO=true`.
 - **Chamada às rotas:** `httpx.AsyncClient(transport=ASGITransport(app=app))` com o cookie `docudata_session`. As ferramentas não acessam o Supabase direto, então toda regra do site vale sem ser reescrita.
 - **Dependência nova:** `mcp` (SDK 2.x) no `requirements.txt` do backend.
-- **Rastro:** as chamadas internas levam o cabeçalho `X-DocuData-Origem: mcp`. Onde a rota grava autor ou auditoria (transições de status, edições de avaliação, eventos de task), o autor recebe o sufixo " (via Claude)".
+- **Rastro:** onde a rota aceita `autor` (tasks e funcionalidades), a ferramenta manda `"<nome> (via Claude)"`.
+- **Rate limit:** cada pessoa tem o próprio balde (`client=("mcp:<pessoa_id>", 0)` no transporte).
 
 ## Login (OAuth)
 
@@ -64,9 +65,9 @@ CREATE TABLE IF NOT EXISTS mcp_clientes (
 
 CREATE TABLE IF NOT EXISTS mcp_tokens (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    pessoa_id     uuid NOT NULL REFERENCES pessoa(id) ON DELETE CASCADE,
+    pessoa_id     uuid REFERENCES pessoa(id) ON DELETE CASCADE,
     client_id     text NOT NULL,
-    tipo          text NOT NULL CHECK (tipo IN ('codigo', 'access', 'refresh')),
+    tipo          text NOT NULL CHECK (tipo IN ('pedido', 'codigo', 'access', 'refresh')),
     token_hash    text NOT NULL UNIQUE,
     expira_em     timestamptz NOT NULL,
     dados         jsonb,                   -- code_challenge, redirect_uri, escopos
@@ -77,6 +78,8 @@ CREATE TABLE IF NOT EXISTS mcp_tokens (
 );
 CREATE INDEX IF NOT EXISTS mcp_tokens_pessoa_idx ON mcp_tokens (pessoa_id);
 ```
+
+O pedido aberto pelo `/authorize` fica como `tipo = 'pedido'` (10 minutos, sem pessoa) até o consentimento.
 
 O código de autorização fica na mesma tabela (`tipo = 'codigo'`, vale 5 minutos, uso único).
 
@@ -110,7 +113,6 @@ Cada ferramenta chama a rota que o site usa para a mesma coisa. Projeto e sprint
 | `discovery` | Requisitos e discovery do projeto. |
 | `propostas` | Propostas de melhoria e status. |
 | `metodologia` | Texto da metodologia. |
-| `foto` | Foto do início ou do fim da sprint. |
 
 ### Leitura (gerente no projeto)
 
