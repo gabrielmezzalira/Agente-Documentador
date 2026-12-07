@@ -77,9 +77,13 @@ async def documentacao(projeto: str, sprint: int | None = None, tipo: str | None
             continue
         if tipo and i.get("tipo_documentacao") != tipo:
             continue
+        conteudo = {k: v for k, v in (i.get("extracted_content") or {}).items() if v not in ("", [], {}, None)}
+        # A daily guarda o texto do gerente em campos_daily; o resto é o mesmo texto repetido.
+        if "campos_daily" in conteudo:
+            conteudo = conteudo["campos_daily"]
         saida.append({"id": i["id"], "sprint": i.get("sprint_number"), "tipo": i.get("tipo_documentacao"),
                       "arquivo": i.get("file_name"), "criado_em": i.get("created_at"),
-                      "conteudo": i.get("extracted_content")})
+                      "conteudo": conteudo})
     # A data digitada na daily às vezes tem o ano errado; a ordem real é a de criação.
     return sorted(saida, key=lambda d: d["criado_em"] or "")
 

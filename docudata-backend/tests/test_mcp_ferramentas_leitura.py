@@ -19,8 +19,9 @@ def rotas(monkeypatch):
         ("GET", "/tasks"): lambda params: [{"id": "t1", "operacional_id": params.get("operacional_id")}],
         ("GET", "/operacionais/projects/pA"): lambda params: [{"id": "op-g", "email": "G@citi.org.br"}],
         ("GET", "/ingestions/pA/1"): lambda params: [
-            {"id": "i1", "tipo_documentacao": "daily", "file_name": "daily", "extracted_content": {"feito": "x"}, "created_at": "2026-12-01"},
+            {"id": "i1", "tipo_documentacao": "daily", "file_name": "daily", "extracted_content": {"resumo": "r", "tarefas": ["x"], "campos_daily": {"feito": "x", "bloqueio": "y"}, "tecnologias": []}, "created_at": "2026-12-01"},
             {"id": "i2", "tipo_documentacao": "commit", "file_name": "c", "created_at": "2026-12-01"},
+            {"id": "i4", "tipo_documentacao": "ata", "file_name": "ata", "extracted_content": {"resumo": "r", "tarefas": [], "decisoes": [], "contexto_cliente": ""}, "created_at": "2026-12-02"},
             {"id": "i3", "tipo_documentacao": None, "file_name": "task_event:abc", "created_at": "2026-12-01"}],
     }
     chamadas = []
@@ -60,8 +61,9 @@ def test_tasks_minhas_filtra_pelo_operacional_da_pessoa(rotas):
 
 def test_documentacao_pula_commits_e_eventos_de_task(rotas):
     docs = asyncio.run(f.documentacao("Alfa", sprint=1))
-    assert [d["id"] for d in docs] == ["i1"]
-    assert docs[0]["conteudo"] == {"feito": "x"}
+    assert [d["id"] for d in docs] == ["i1", "i4"]
+    assert docs[0]["conteudo"] == {"feito": "x", "bloqueio": "y"}
+    assert docs[1]["conteudo"] == {"resumo": "r"}
 
 
 def test_nenhuma_ferramenta_de_leitura_le_o_banco_direto():
