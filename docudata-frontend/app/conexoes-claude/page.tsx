@@ -28,7 +28,8 @@ export default function ConexoesClaudePage() {
     setErro("");
     listarConexoesClaude().then(setConexoes).catch((e: Error) => { setErro(e.message); setConexoes([]); });
   }
-  useEffect(carregar, []);
+  // Sem URL o conector está desligado e o backend nem monta /mcp-oauth: buscar daria 404.
+  useEffect(() => { if (URL_MCP) carregar(); }, []);
 
   async function desconectar(clientId: string) {
     setErro("");
@@ -58,7 +59,7 @@ export default function ConexoesClaudePage() {
       <PageHeader title="Conexões com o Claude"
         subtitle="Use o DocuData de dentro do Claude, com a sua conta: ele vê e faz só o que você vê e faz no site." />
 
-      <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
         <SectionLabel>Como conectar</SectionLabel>
         {URL_MCP ? (
           <>
@@ -85,11 +86,11 @@ export default function ConexoesClaudePage() {
             </p>
           </>
         ) : (
-          <p style={passo}>O conector ainda não está disponível. Assim que for liberado, o passo a passo aparece aqui.</p>
+          <p style={{ ...passo, margin: 0 }}>O conector ainda não está disponível. Assim que for liberado, o passo a passo aparece aqui.</p>
         )}
       </Card>
 
-      <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {URL_MCP && <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
         <SectionLabel>Conexões ativas</SectionLabel>
         {erro && <ErrorNotice>{erro}</ErrorNotice>}
         {conexoes && conexoes.length === 0 && !erro && <EmptyState>Nenhum Claude conectado à sua conta.</EmptyState>}
@@ -101,7 +102,7 @@ export default function ConexoesClaudePage() {
             <Button aria-label={`Desconectar ${c.nome}`} onClick={() => desconectar(c.client_id)}>Desconectar</Button>
           </div>
         ))}
-      </Card>
+      </Card>}
     </div>
   );
 }
