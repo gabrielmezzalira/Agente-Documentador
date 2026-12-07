@@ -1,0 +1,56 @@
+"""Rotas que a tela "Conectar o Claude" e a página "Conexões com o Claude" usam.
+Todas exigem a sessão normal do site: é aqui que o pedido do Claude ganha dono."""
+from fastapi import APIRouter, Depends, HTTPException
+from mcp.server.auth.provider import construct_redirect_uri
+from pydantic import BaseModel
+
+from mcp_remoto import tokens
+from services.auth import get_current_pessoa
+from services.supabase_client import get_client
+
+router = APIRouter(prefix="/mcp-oauth", tags=["mcp-oauth"])
+PEDIDO_EXPIRADO = "Esse pedido de conexão expirou. Volte ao Claude e conecte de novo."
+
+
+class PedidoRequest(BaseModel):
+    pedido: str
+
+
+def _pedido_valido(db, pedido: str) -> dict:
+    linha = tokens.buscar(db, "pedido", pedido)
+    if not linha:
+        raise HTTPException(status_code=404, detail=PEDIDO_EXPIRADO)
+    return linha
+
+
+@router.get("/pedido/{pedido}")
+def ver_pedido(pedido: str, pessoa: dict = Depends(get_current_pessoa)):
+    return {"cliente": _pedido_valido(get_client(), pedido)["dados"].get("cliente_nome", "Claude")}
+
+
+@router.post("/consentir")
+def consentir(body: PedidoRequest, pessoa: dict = Depends(get_current_pessoa)):
+    db = get_client()
+    linha = _pedido_valido(db, body.pedido)
+    tokens.revogar(db, body.pedido)
+    d = linha["dados"]
+    codigo, _ = tokens.emitir(db, "codigo", client_id=linha["client_id"], pessoa_id=pessoa["id"], dados=d)
+    return {"redirect": construct_redirect_uri(d["redirect_uri"], code=codigo, state=d.get("state"))}
+
+
+@router.post("/recusar")
+def recusar(body: PedidoRequest, pessoa: dict = Depends(get_current_pessoa)):
+    db = get_client()
+    d = _pedido_valido(db, body.pedido)["dados"]
+    tokens.revogar(db, body.pedido)
+    return {"redirect": construct_redirect_uri(d["redirect_uri"], error="access_denied", state=d.get("state"))}
+
+
+@router.get("/conexoes")
+def listar_conexoes(pessoa: dict = Depends(get_current_pessoa)):
+    return tokens.conexoes(get_client(), pessoa["id"])
+
+
+@router.delete("/conexoes/{client_id}", status_code=204)
+def desconectar(client_id: str, pessoa: dict = Depends(get_current_pessoa)):
+    tokens.revogar_conexao(get_client(), pessoa["id"], client_id)
