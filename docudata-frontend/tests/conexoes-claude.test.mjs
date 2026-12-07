@@ -42,7 +42,7 @@ test("página de conexões: tutorial, exemplos por papel, lista e desconectar", 
   const c = ler("app/conexoes-claude/page.tsx");
   for (const t of ["Conexões com o Claude", "Copiar URL", "NEXT_PUBLIC_MCP_URL", "Conectores", "Adicionar conector personalizado",
     "quais tasks estão comigo?", "registra a daily de hoje", "quem ainda não foi avaliado nesta sprint?",
-    "Desconectar", "listarConexoesClaude(", "desconectarClaude(", "Último uso"]) {
+    "Desconectar", "listarConexoesClaude(", "desconectarClaude(", "Último uso", "Não foi possível copiar", "aria-live"]) {
     assert.ok(c.includes(t), t);
   }
   const nav = ler("app/components/shell/navItems.ts");

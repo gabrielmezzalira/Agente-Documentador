@@ -22,14 +22,16 @@ export default function ConexoesClaudePage() {
   const pessoa = useAuth();
   const [conexoes, setConexoes] = useState<ConexaoClaude[] | null>(null);
   const [erro, setErro] = useState("");
-  const [copiado, setCopiado] = useState(false);
+  const [copiado, setCopiado] = useState<"" | "ok" | "falhou">("");
 
   function carregar() {
+    setErro("");
     listarConexoesClaude().then(setConexoes).catch((e: Error) => { setErro(e.message); setConexoes([]); });
   }
   useEffect(carregar, []);
 
   async function desconectar(clientId: string) {
+    setErro("");
     try {
       await desconectarClaude(clientId);
       carregar();
@@ -39,9 +41,13 @@ export default function ConexoesClaudePage() {
   }
 
   async function copiar() {
-    await navigator.clipboard.writeText(URL_MCP);
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2000);
+    try {
+      await navigator.clipboard.writeText(URL_MCP);
+      setCopiado("ok");
+    } catch {
+      setCopiado("falhou");
+    }
+    setTimeout(() => setCopiado(""), 3000);
   }
 
   const exemplos = pessoa?.cargo === "operacional" ? EXEMPLOS.operacional : [...EXEMPLOS.gerente, ...EXEMPLOS.operacional.slice(0, 1)];
@@ -64,7 +70,10 @@ export default function ConexoesClaudePage() {
             </ol>
             <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               <code style={{ background: ds.inner, padding: "8px 12px", borderRadius: 8, color: ds.text, wordBreak: "break-all" }}>{URL_MCP}</code>
-              <Button onClick={copiar}>{copiado ? "Copiado" : "Copiar URL"}</Button>
+              <Button onClick={copiar}>Copiar URL</Button>
+              <span aria-live="polite" style={{ fontSize: 13, color: copiado === "falhou" ? ds.red : ds.text2 }}>
+                {copiado === "ok" ? "Copiado" : copiado === "falhou" ? "Não foi possível copiar; selecione a URL e copie." : ""}
+              </span>
             </div>
             <SectionLabel>Exemplos de pedido</SectionLabel>
             <ul style={{ ...passo, paddingLeft: 20, margin: 0 }}>
@@ -89,7 +98,7 @@ export default function ConexoesClaudePage() {
             <div style={{ color: ds.text2, fontSize: 14 }}>
               <b style={{ color: ds.white }}>{c.nome}</b> · conectado em {quando(c.criado_em)} · Último uso: {quando(c.ultimo_uso_em)}
             </div>
-            <Button onClick={() => desconectar(c.client_id)}>Desconectar</Button>
+            <Button aria-label={`Desconectar ${c.nome}`} onClick={() => desconectar(c.client_id)}>Desconectar</Button>
           </div>
         ))}
       </Card>
