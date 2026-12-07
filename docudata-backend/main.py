@@ -37,6 +37,10 @@ from services.auth import get_current_pessoa, require_not_operacional
 
 logging.basicConfig(level=logging.INFO)
 
+from mcp_remoto.servidor import montar as montar_mcp
+
+_mcp = None  # preenchido no fim do arquivo, depois de todas as rotas
+
 _scheduler = AsyncIOScheduler()
 
 
@@ -47,7 +51,11 @@ async def lifespan(app: FastAPI):
     _scheduler.add_job(reclassificar_provisorias, "interval", minutes=10, id="classificador_provisorias")
     _scheduler.add_job(recalcular_diario, "interval", hours=24, id="classificador_recalculo_diario")
     _scheduler.start()
-    yield
+    if _mcp is not None:
+        async with _mcp.session_manager.run():
+            yield
+    else:
+        yield
     _scheduler.shutdown()
 
 
@@ -241,3 +249,5 @@ async def trigger_travamento_check(background_tasks: BackgroundTasks):
     """Dispara manualmente o check de travamento automático (uso em testes). Retorna imediatamente."""
     background_tasks.add_task(check_travamento_automatico)
     return {"status": "ok", "message": "Check de travamento automático iniciado em background — veja os logs do Railway para detalhes."}
+
+_mcp = montar_mcp(app)
