@@ -68,3 +68,10 @@ def test_aprovar_e_concluir_mandam_autor(rotas):
     assert rotas[-1]["params"] == {"autor": "Gabi (via Claude)"}
     asyncio.run(a.concluir_funcionalidade("f1"))
     assert rotas[-1]["json"] == {"status": "concluida", "autor": "Gabi (via Claude)"}
+
+
+def test_gerar_documento_manda_ingestion_id(rotas):
+    asyncio.run(a.gerar_documento("Alfa", "daily", sprint=2, ingestion_id="i1"))
+    c = rotas[-1]
+    assert (c["metodo"], c["caminho"]) == ("POST", "/generate")
+    assert c["json"] == {"projeto_id": "pA", "tipo_doc": "daily", "sprint_numero": 2, "ingestion_id": "i1"}

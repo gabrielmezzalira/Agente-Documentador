@@ -133,10 +133,15 @@ async def registrar_ata(projeto: str, sprint: int, texto: str, titulo: str = "at
                                 files={"anexo": (f"{titulo}.txt", texto.encode("utf-8"), "text/plain")})
 
 
-async def gerar_documento(projeto: str, tipo_doc: str, sprint: int | None = None, observacoes: str | None = None) -> dict:
-    """Gera um documento. tipo_doc: sprint_status | sprint_retro | decisoes | completo."""
+async def gerar_documento(projeto: str, tipo_doc: str, sprint: int | None = None, observacoes: str | None = None,
+                          ingestion_id: str | None = None) -> dict:
+    """Gera um documento. tipo_doc: repasse_semanal | retrospectiva | log_decisoes | documentacao_final |
+    ata_reuniao | onboarding | planning | daily | review.
+    Exigem sprint: repasse_semanal, retrospectiva, review.
+    Exigem ingestion_id (o id vem da ferramenta `documentacao`): ata_reuniao, planning, daily."""
     pessoa, p = await _ctx(projeto)
-    corpo = {"projeto_id": p["id"], "tipo_doc": tipo_doc, "sprint_numero": sprint, "observacoes": observacoes}
+    corpo = {"projeto_id": p["id"], "tipo_doc": tipo_doc, "sprint_numero": sprint, "observacoes": observacoes,
+             "ingestion_id": ingestion_id}
     return await chamada.chamar("POST", "/generate", pessoa=pessoa, json={k: v for k, v in corpo.items() if v is not None})
 
 
