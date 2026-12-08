@@ -69,7 +69,7 @@ function conta(dim: Dimensao): string[] {
     return linhas;
   }
   if (dim.key === "gerente") {
-    return [`Média das 6 perguntas do gerente: ${fmt(num(d, "media"))} de 5, vezes 20 = ${fmt(dim.valor)}.`];
+    return [`Média das perguntas do gerente, sem a 3 (que conta em Autonomia): ${fmt(num(d, "media"))} de 5, vezes 20 = ${fmt(dim.valor)}.`];
   }
   if (dim.key === "qualidade") {
     const linhas: string[] = [];

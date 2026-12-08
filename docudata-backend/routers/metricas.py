@@ -270,7 +270,7 @@ def get_cfd(project_id: str):
 
 
 @router.get("/{project_id}/performance-operacional", dependencies=[Depends(require_project_access)])
-def get_performance_operacional(project_id: str):
+def get_performance_operacional(project_id: str, sprint_numero: int | None = None):
     """
     Performance por operacional (MET-01 + MET-06): pontos_atribuidos, pontos_realizados,
     tasks_concluidas e um SPI interino (estimado) por operacional.
@@ -278,6 +278,9 @@ def get_performance_operacional(project_id: str):
     O "spi" aqui é um proxy interino recomputado ao vivo a partir da soma de todos os
     pontos já atribuídos ao operacional (qualquer coluna) — NÃO é um baseline travado.
     O baseline formal por operacional é responsabilidade da Phase 18 / SCORE-03.
+
+    Com `sprint_numero`, só as tasks daquela sprint; sem ele, todas as do projeto.
+    Traz também a contagem de tasks (atribuídas e concluídas), não só os pontos.
     """
     client = get_client()
     proj = client.table("projects").select("id").eq("id", project_id).execute()
@@ -292,28 +295,32 @@ def get_performance_operacional(project_id: str):
         .data or []
     )
     operacionais = [o for o in operacionais_raw if o.get("ativo", True)]
-    tasks = (
-        client.table("tasks")
-        .select("operacional_id, pontos, coluna_kanban")
-        .eq("project_id", project_id)
-        .execute()
-        .data or []
-    )
+    q = client.table("tasks").select("operacional_id, pontos, coluna_kanban").eq("project_id", project_id)
+    if sprint_numero is not None:
+        sprint = (
+            client.table("sprints").select("id").eq("project_id", project_id).eq("numero", sprint_numero).execute().data or []
+        )
+        if not sprint:
+            raise HTTPException(status_code=404, detail="Sprint not found")
+        q = q.eq("sprint_id", sprint[0]["id"])
+    tasks = q.execute().data or []
 
+    vazio = {"pontos_atribuidos": 0, "pontos_realizados": 0, "tasks_atribuidas": 0, "tasks_concluidas": 0}
     by_op: dict = {}
     for t in tasks:
         op_id = t.get("operacional_id")
         if not op_id:
             continue
-        bucket = by_op.setdefault(op_id, {"pontos_atribuidos": 0, "pontos_realizados": 0, "tasks_concluidas": 0})
+        bucket = by_op.setdefault(op_id, dict(vazio))
         bucket["pontos_atribuidos"] += t["pontos"]
+        bucket["tasks_atribuidas"] += 1
         if t["coluna_kanban"] == "concluida":
             bucket["pontos_realizados"] += t["pontos"]
             bucket["tasks_concluidas"] += 1
 
     result = []
     for op in operacionais:
-        b = by_op.get(op["id"], {"pontos_atribuidos": 0, "pontos_realizados": 0, "tasks_concluidas": 0})
+        b = by_op.get(op["id"], vazio)
         spi = round(b["pontos_realizados"] / b["pontos_atribuidos"], 3) if b["pontos_atribuidos"] > 0 else None
         result.append({
             "operacional_id": op["id"],

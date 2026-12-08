@@ -2481,6 +2481,7 @@ export interface PerformanceOperacionalPoint {
   operacional_nome: string;
   pontos_atribuidos: number;
   pontos_realizados: number;
+  tasks_atribuidas: number;
   tasks_concluidas: number;
   spi: number | null;
 }
@@ -2490,8 +2491,10 @@ export interface CycleTimeStats {
   p85_horas: number | null;
 }
 
-export async function getMetricasPerformanceOperacional(projectId: string): Promise<PerformanceOperacionalPoint[]> {
-  const res = await apiFetch(`${API}/metricas/${projectId}/performance-operacional`);
+/** Sem `sprintNumero`, todas as sprints do projeto. */
+export async function getMetricasPerformanceOperacional(projectId: string, sprintNumero?: number): Promise<PerformanceOperacionalPoint[]> {
+  const qs = sprintNumero != null ? `?sprint_numero=${sprintNumero}` : "";
+  const res = await apiFetch(`${API}/metricas/${projectId}/performance-operacional${qs}`);
   if (!res.ok) throw new Error("Erro ao buscar performance por operacional");
   return res.json();
 }

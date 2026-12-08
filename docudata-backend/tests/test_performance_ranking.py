@@ -424,3 +424,15 @@ def test_score_final_so_com_avaliacao_do_gerente_quando_zero_tasks():
     peso_disponivel = 0.35 + 0.15
     esperado = round((0.35 * 80.0 + 0.15 * 80.0) / peso_disponivel, 2)
     assert resultado["sprint"]["score_final"] == esperado
+
+
+def test_pergunta3_conta_so_em_autonomia():
+    """A média do gerente no snapshot tem as 6 perguntas; a dimensão Gerente tira a 3."""
+    from services.performance import _autonomia_por_projeto, _gerente_por_projeto
+
+    # respostas 5, 5, 1, 5, 5, 5: média das 6 = 4,33; sem a 3 = 5
+    linha = {"gerente_media": 4.33, "gerente_pergunta3": 1,
+             "autonomia_bloqueios_resolvidos_proprio": 0, "autonomia_bloqueios_totais": 0}
+    assert _gerente_por_projeto([linha]) == 100.0
+    assert _autonomia_por_projeto([linha], 0.5) == 20.0
+    assert _gerente_por_projeto([{"gerente_media": 4.0, "gerente_pergunta3": None}]) == 80.0

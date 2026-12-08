@@ -230,7 +230,7 @@ def _detalhe_entrega(linhas: list[dict]) -> dict:
 
 
 def _detalhe_gerente(linhas: list[dict]) -> dict:
-    notas = [l["gerente_media"] for l in linhas if l.get("gerente_media") is not None]
+    notas = [m for m in (_media_gerente(l) for l in linhas) if m is not None]
     return {"notas": notas, "media": round(sum(notas) / len(notas), 2) if notas else None}
 
 
@@ -335,8 +335,20 @@ def _entrega_relativa(linhas: list[dict]) -> float | None:
     return round(sum(valores) / len(valores), 2)
 
 
+def _media_gerente(linha: dict) -> float | None:
+    """Média do gerente SEM a pergunta 3: ela já é a Autonomia (que na prática quase
+    nunca tem bloqueio registrado), então contar de novo aqui fazia uma pergunta só
+    pesar ~21% da nota (decisão do usuário, 2026-12-08). O snapshot guarda a média
+    das 6 perguntas; tirar a 3 dela vale também para as avaliações passadas."""
+    media = linha.get("gerente_media")
+    p3 = linha.get("gerente_pergunta3")
+    if media is None or p3 is None:
+        return media
+    return round((media * 6 - p3) / 5, 2)
+
+
 def _gerente_por_projeto(linhas: list[dict]) -> float | None:
-    valores = [l["gerente_media"] for l in linhas if l.get("gerente_media") is not None]
+    valores = [m for m in (_media_gerente(l) for l in linhas) if m is not None]
     if not valores:
         return None
     return round(min(sum(valores) / len(valores) * 20, 100), 2)

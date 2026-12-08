@@ -153,7 +153,7 @@ def test_gerente_avaliacao_com_respostas_e_edicao():
     aval = next(e for e in g if e["titulo"] == "Avaliação do gerente")
     assert aval["respostas"]["resposta_7"] == 3
     assert "resposta_6" not in aval["respostas"]
-    assert aval["efeito"] == "média 4 de 5"
+    assert aval["efeito"] == "média 4,2 de 5"  # sem a pergunta 3, que conta em Autonomia
     ed = next(e for e in g if e["titulo"] == "Avaliação editada")
     assert ed["o_que"] == "pergunta 3: 2 → 3" and ed["nota"] == "revisei"
 

@@ -210,11 +210,13 @@ quem cumpriu tudo pontue alto mesmo tendo pego menos.
 **O que mede:** a leitura estruturada do gerente sobre o operacional, incluindo o
 sinal de colaboração.
 
-> **Avaliação do Gerente** = média das seis perguntas do questionário, convertida
-> da escala 0 a 5 para 0 a 100.
+> **Avaliação do Gerente** = média das perguntas do questionário **sem a pergunta 3**,
+> convertida da escala 0 a 5 para 0 a 100.
 
-Isso é a média simples das seis perguntas do questionário — o questionário
-não tem mais uma sétima pergunta de evolução (removida em 2026-09-23).
+A pergunta 3 fica de fora porque ela já é a Autonomia (seção 7.1). Até
+2026-12-08 ela entrava nas duas, e como quase nunca há bloqueio registrado, uma
+pergunta só chegava a pesar uns 21% da nota. O questionário não tem mais uma
+pergunta de evolução (removida em 2026-09-23).
 
 Se nenhuma sprint da janela tem avaliação, a dimensão fica indisponível.
 
@@ -385,14 +387,13 @@ escala de **0 a 5**. Todas as seis são obrigatórias, não existe "não sei".
 
 | Pergunta | Alimenta | Peso no score, em projeto padrão |
 |---|---|---|
-| 1, 2, 4, 5, 6 | Avaliação do Gerente | cerca de 8,3% cada |
-| 3 | Avaliação do Gerente **e** metade de Autonomia | cerca de 8,3% mais 7% |
+| 1, 2, 4, 5, 6 | Avaliação do Gerente | 8% cada (40% dividido por 5) |
+| 3 | Só Autonomia | 14% sem bloqueio registrado (o caso comum), 7% com bloqueio |
 
-A pergunta 3 é a única que alimenta duas coisas, e de propósito. Ela entra na
-média do gerente como qualquer outra, e ao mesmo tempo sustenta metade de
-Autonomia nas semanas em que ninguém registrou bloqueio, que são a maioria.
+A pergunta 3 alimenta só a Autonomia. Até 2026-12-08 ela também entrava na média
+do gerente, o que a fazia contar duas vezes.
 
-A pergunta 5, sobre colaboração, vale por volta de 8,3% do score. É um sinal
+A pergunta 5, sobre colaboração, vale 8% do score. É um sinal
 real, mas não é uma dimensão própria. Se o acompanhamento mostrar queda de
 colaboração, o caminho de correção é aumentar o peso da avaliação do gerente
 ou promover a colaboração a dimensão separada.
@@ -834,7 +835,7 @@ A Maria, na sprint 13, num projeto padrão.
 | Pontos que ela pegou | 10 |
 | Pontos que ela entregou | 10 |
 | Pontos descontados por atraso | 2 |
-| Média das seis perguntas do gerente | 4,50 |
+| Média das perguntas do gerente, sem a 3 | 4,40 |
 | Nota de autonomia percebida, pergunta 3 | 5 |
 | Tasks concluídas | 4 |
 | Tasks reabertas | 0 |
@@ -847,7 +848,7 @@ A Maria, na sprint 13, num projeto padrão.
 | Dimensão | Conta | Resultado |
 |---|---|---|
 | Entrega | (10 menos 2) sobre 10 | **80,00** |
-| Avaliação do Gerente | 4,50 vezes 20 | **90,00** |
+| Avaliação do Gerente | 4,40 vezes 20 | **88,00** |
 | Qualidade | retrabalho 100,00 e commits 85,00, meio a meio | **92,50** |
 | Autonomia | bloqueios 100,00 e pergunta 3 em 100,00, meio a meio | **100,00** |
 
@@ -859,22 +860,22 @@ que dá 100.
 
 | Dimensão | Nota | Peso | Contribuição |
 |---|---|---|---|
-| Avaliação do Gerente | 90,00 | 40% | 36,00 |
+| Avaliação do Gerente | 88,00 | 40% | 35,20 |
 | Entrega | 80,00 | 28% | 22,40 |
 | Qualidade | 92,50 | 18% | 16,65 |
 | Autonomia | 100,00 | 14% | 14,00 |
-| | | | **89,05** |
+| | | | **88,25** |
 
 Três coisas para reparar neste exemplo:
 
 **O atraso custou caro.** Sem os 2 pontos descontados, a Entrega teria sido 100
-e o score subiria para 94,65. Uma task entregue fora do prazo custou 5,60 pontos
+e o score subiria para 93,85. Uma task entregue fora do prazo custou 5,60 pontos
 de score.
 
 **A task extra teria compensado.** Se a Maria tivesse pedido e concluído uma task
-extra de 3 pontos, o bônus levaria o score de 89,05 para **92,05**.
+extra de 3 pontos, o bônus levaria o score de 88,25 para **91,25**.
 
-**Em consultoria a mesma pessoa daria 88,30.** A avaliação do gerente (40%) e a
+**Em consultoria a mesma pessoa daria 87,50.** A avaliação do gerente (40%) e a
 Autonomia (14%) pesam igual nos dois tipos de projeto; a única diferença está em
 como Entrega e Qualidade dividem o resto (seção 6.2).
 

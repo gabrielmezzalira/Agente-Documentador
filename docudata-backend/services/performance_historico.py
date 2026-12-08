@@ -262,7 +262,8 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
     )
     for aval in avals:
         respostas = {c: aval.get(c) for c in PERGUNTAS}
-        notas = [v for v in respostas.values() if v is not None]
+        # A pergunta 3 conta só em Autonomia (services/performance.py::_media_gerente).
+        notas = [v for c, v in respostas.items() if v is not None and c != "resposta_3"]
         media = round(sum(notas) / len(notas), 2) if notas else None
         out["gerente"].append(_evento(
             _iso(aval.get("criado_em")), sid, "Avaliação do gerente", "Respondeu o questionário da sprint",

@@ -2454,7 +2454,7 @@ O que cada linha congelada de uma pessoa guarda no fechamento:
 
 | Informação | Conteúdo |
 |---|---|
-| Média do gerente | Média das notas da avaliação semanal (as seis perguntas da seção 5.5), com 2 casas |
+| Média do gerente | Média das notas da avaliação semanal (as seis perguntas da seção 5.5), com 2 casas. Na dimensão Gerente a pergunta 3 é tirada dessa média, porque ela já é a Autonomia |
 | Nota da pergunta 3 | Alimenta metade da Autonomia |
 | Dados de Entrega | Pontos concluídos, alocados e penalizados; no PULL, também a nota relativa, os pontos da pessoa e o denominador |
 | Pontos de task extra | Extras concluídas, para o bônus |
@@ -2567,14 +2567,14 @@ O gerente avalia **cada operacional vinculado, a cada sprint**, numa escala inte
 |---|---|---|
 | 1 | ATRIBUICAO: "Entregou o que se comprometeu dentro do combinado nesta sprint?" / PULL: "Puxou e entregou num ritmo consistente?" | Média do gerente |
 | 2 | "A qualidade da entrega precisou de pouca ou nenhuma correção?" | Média do gerente |
-| 3 | "A pessoa destravou sozinha antes de te escalar?" | Média do gerente **e** metade da Autonomia |
+| 3 | "A pessoa destravou sozinha antes de te escalar?" | Só Autonomia |
 | 4 | "A comunicação da entrega foi clara a ponto de você não precisar perguntar?" | Média do gerente |
 | 5 | "Ajudou, desbloqueou ou ensinou outro membro nesta sprint?" | Média do gerente |
 | 6 | "Trouxe algo além do que foi pedido?" | Média do gerente |
 
-A média do gerente é a média simples das seis notas, com 2 casas, congelada no fechamento. A dimensão Gerente é essa média vezes 20.
+O fechamento congela a média simples das seis notas, com 2 casas, e a pergunta 3 separada. A dimensão Gerente tira a pergunta 3 dessa média (média das outras cinco) e multiplica por 20. Até 2026-12-08 a pergunta 3 entrava também na média do gerente e contava duas vezes.
 
-Peso aproximado de cada pergunta no score de um projeto padrão: 50% dividido por 6, ou cerca de 8,3% cada. A pergunta 3 pesa mais 7% (metade dos 14% de Autonomia) quando não houve bloqueio.
+Peso de cada pergunta no score de um projeto padrão: 40% dividido por 5, ou 8% cada. A pergunta 3 pesa 14% quando não houve bloqueio (o caso comum) e 7% quando houve.
 
 #### Fluxo na tela
 
@@ -2662,52 +2662,51 @@ Outros mecanismos de integridade: tasks que exigem aprovação do gerente só sa
 
 ### 5.8 Exemplo numérico do começo ao fim
 
-O cenário é o da **Maria**, num projeto **padrão** no modo ATRIBUICAO, com a janela **"Últimas 2 sprints"** (sprints 12 e 13). Os números abaixo foram conferidos rodando as contas reais do sistema.
+O cenário é o da **Maria**, num projeto **padrão** no modo ATRIBUICAO, na **sprint 13** escolhida no seletor da tela.
 
-#### a) O que está congelado nas duas sprints
+#### a) O que está congelado na sprint
 
-| Informação | Sprint 12 | Sprint 13 |
-|---|---|---|
-| Pontos alocados | 14 | 10 |
-| Pontos concluídos | 12 | 10 |
-| Pontos penalizados | 0 | 2 (uma task de 2 pontos concluída depois do alerta, sem dispensa) |
-| Média do gerente | 4,17 | 4,50 |
-| Nota da pergunta 3 | 4 | 5 |
-| Tasks concluídas | 6 | 4 |
-| Reaberturas | 1 | 0 |
-| Bloqueios totais | 3 | 1 |
-| Bloqueios resolvidos pela própria pessoa | 2 | 1 |
-| Nota de commit (média) | 7,5 | 8,5 |
-| Pontos de task extra | 0 | 0 |
+| Informação | Sprint 13 |
+|---|---|
+| Pontos alocados | 10 |
+| Pontos concluídos | 10 |
+| Pontos penalizados | 2 (uma task de 2 pontos concluída depois do alerta, sem dispensa) |
+| Respostas do gerente | 5, 4, **5** (pergunta 3), 5, 4, 4 |
+| Tasks concluídas | 4 |
+| Reaberturas | 0 |
+| Bloqueios totais | 1 |
+| Bloqueios resolvidos pela própria pessoa | 1 |
+| Nota de commit (média) | 8,5 |
+| Pontos de task extra | 0 |
 
 #### b) As quatro dimensões
 
 | Dimensão | Conta | Resultado |
 |---|---|---|
-| Entrega | (12 + 10 − 2) ÷ (14 + 10) × 100 = 20 ÷ 24 × 100 | **83,33** |
-| Gerente | média de 4,17 e 4,50 = 4,335, vezes 20 | **86,70** |
-| Qualidade | retrabalho = (1 − 1 ÷ 10) × 100 = 90; commit = média de 7,5 e 8,5 = 8,0, vezes 10 = 80; 0,5 × 80 + 0,5 × 90 | **85,00** |
-| Autonomia | bloqueio = 3 ÷ 4 × 100 = 75; pergunta 3 = média de 4 e 5 = 4,5, vezes 20 = 90; 0,5 × 90 + 0,5 × 75 | **82,50** |
+| Entrega | (10 − 2) ÷ 10 × 100 | **80,00** |
+| Gerente | média sem a pergunta 3 = (5 + 4 + 5 + 4 + 4) ÷ 5 = 4,40, vezes 20 | **88,00** |
+| Qualidade | retrabalho = (1 − 0 ÷ 4) × 100 = 100; commit = 8,5 vezes 10 = 85; 0,5 × 85 + 0,5 × 100 | **92,50** |
+| Autonomia | bloqueio = 1 ÷ 1 × 100 = 100; pergunta 3 = 5 vezes 20 = 100; 0,5 × 100 + 0,5 × 100 | **100,00** |
 
 #### c) Score final (pesos de projeto padrão)
 
 | Dimensão | Nota | Peso | Contribuição |
 |---|---|---|---|
-| Gerente | 86,70 | 0,50 | 43,35 |
-| Entrega | 83,33 | 0,18 | 15,00 |
-| Qualidade | 85,00 | 0,18 | 15,30 |
-| Autonomia | 82,50 | 0,14 | 11,55 |
-| **Total** (soma dos pesos = 1,00) | | | **85,20** |
+| Gerente | 88,00 | 0,40 | 35,20 |
+| Entrega | 80,00 | 0,28 | 22,40 |
+| Qualidade | 92,50 | 0,18 | 16,65 |
+| Autonomia | 100,00 | 0,14 | 14,00 |
+| **Total** (soma dos pesos = 1,00) | | | **88,25** |
 
 #### d) Variações
 
 | Variação | Resultado |
 |---|---|
-| Maria concluiu uma task **extra** de 3 pontos na sprint 13 (bônus = 3 × 1,0, limitado a 5,0 = 3,0) | 85,20 + 3,00 = **88,20** |
-| Mesmo histórico num projeto de **consultoria** (pesos 0,50 / 0,24 / 0,12 / 0,14, mantendo Qualidade em 85) | **85,10** |
-| Consultoria de verdade (sem nota de commit, Qualidade = retrabalho puro = 90) | 43,35 + 20,00 + 10,80 + 11,55 = **85,70** |
-| **Sem avaliação do gerente** nas duas sprints: Gerente some e a Autonomia cai para 75,00 (só bloqueio). Sobram Entrega, Qualidade e Autonomia, com pesos 0,18 + 0,18 + 0,14 = 0,50: (15,00 + 15,30 + 10,50) ÷ 0,50 | **81,60** |
-| Sem os 2 pontos de atraso (Entrega = 22 ÷ 24 = 91,67) | 43,35 + 16,50 + 15,30 + 11,55 = **86,70** (o atraso custou 1,50 ponto de score) |
+| Maria concluiu uma task **extra** de 3 pontos na sprint (bônus = 3 × 1,0, limitado a 5,0 = 3,0) | 88,25 + 3,00 = **91,25** |
+| Mesma sprint num projeto de **consultoria** (pesos 0,40 / 0,34 / 0,12 / 0,14, mantendo Qualidade em 92,50) | **87,50** |
+| Consultoria de verdade (sem nota de commit, Qualidade = retrabalho puro = 100) | 35,20 + 27,20 + 12,00 + 14,00 = **88,40** |
+| **Sem avaliação do gerente** na sprint: Gerente some e a Autonomia fica só com o bloqueio (100). Sobram Entrega, Qualidade e Autonomia, com pesos 0,28 + 0,18 + 0,14 = 0,60: (22,40 + 16,65 + 14,00) ÷ 0,60 | **88,42** |
+| Sem os 2 pontos de atraso (Entrega = 100) | 35,20 + 28,00 + 16,65 + 14,00 = **93,85** (o atraso custou 5,60 pontos de score) |
 
 #### e) Exemplo de SPI e semáforo (sprint 12)
 

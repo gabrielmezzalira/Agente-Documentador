@@ -1,11 +1,11 @@
 "use client";
 import { PessoaComFoto } from "./Avatar";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import TutorialBanner from "./TutorialBanner";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import { ds, labelStyle } from "../lib/ds";
-import { Chip, InfoTip } from "./ds";
+import { Chip, InfoTip, SegmentedControl, Select } from "./ds";
 import { BigNumber, PanelCard, fmtNum } from "./painel/PanelCard";
 import { SpiAnteriores } from "./painel/IndicadoresCards";
 import { BarGroups, ChartEmpty, ChartLegend } from "./metricas/Charts";
@@ -58,6 +58,80 @@ function _cfdLabel(v: string): string {
   return "Planejado";
 }
 
+type Unidade = "pontos" | "tasks";
+const UNIDADES: { value: Unidade; label: string }[] = [
+  { value: "pontos", label: "Pontos" },
+  { value: "tasks", label: "Tasks" },
+];
+
+/** Vinculados x realizados por pessoa, em todas as sprints ou numa só, contando pontos ou tasks. */
+function SpiPorOperacional({ projectId, inicial, sprints, labelVinculados, vazio }: {
+  projectId: string;
+  inicial: PerformanceOperacionalPoint[];
+  sprints: number[];
+  labelVinculados: string;
+  vazio: string;
+}) {
+  const [sprint, setSprint] = useState<number | null>(null);
+  const [unidade, setUnidade] = useState<Unidade>("pontos");
+  const [dados, setDados] = useState(inicial);
+  const [erro, setErro] = useState("");
+  const seletorId = useId();
+
+  useEffect(() => {
+    if (sprint === null) {
+      setDados(inicial);
+      setErro("");
+      return;
+    }
+    let ignore = false;
+    getMetricasPerformanceOperacional(projectId, sprint)
+      .then((d) => { if (!ignore) { setDados(d); setErro(""); } })
+      .catch((e: Error) => { if (!ignore) setErro(e.message); });
+    return () => { ignore = true; };
+  }, [projectId, sprint, inicial]);
+
+  const emTasks = unidade === "tasks";
+  const vinculados = dados.map((p) => (emTasks ? p.tasks_atribuidas : p.pontos_atribuidos));
+  const realizados = dados.map((p) => (emTasks ? p.tasks_concluidas : p.pontos_realizados));
+  const realizadosLabel = emTasks ? "Concluídas" : "Realizados";
+  const ordenadas = [...new Set(sprints)].sort((a, b) => b - a);
+  return (
+    <PanelCard label="SPI por operacional · estimado" action={<InfoTooltip id="perfop" />}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <label htmlFor={seletorId} style={labelStyle}>Sprint</label>
+        <Select
+          id={seletorId}
+          value={sprint === null ? "" : String(sprint)}
+          onChange={(e) => setSprint(e.target.value === "" ? null : Number(e.target.value))}
+          style={{ width: "auto", minWidth: 150 }}
+        >
+          <option value="">Todas as sprints</option>
+          {ordenadas.map((n) => <option key={n} value={n}>Sprint {n}</option>)}
+        </Select>
+        <SegmentedControl label="Contar por" options={UNIDADES} value={unidade} onChange={setUnidade} />
+      </div>
+      {erro ? (
+        <p role="alert" style={{ color: ds.red, fontSize: 13, margin: 0 }}>{erro}</p>
+      ) : dados.every((p) => p.tasks_atribuidas === 0) ? (
+        <ChartEmpty>{vazio}{sprint === null ? " ainda" : " nesta sprint"}.</ChartEmpty>
+      ) : (
+        <>
+          <BarGroups
+            label={`${emTasks ? "Tasks" : "Pontos"} ${labelVinculados.toLowerCase()} e ${realizadosLabel.toLowerCase()} por operacional`}
+            categories={dados.map((p) => p.operacional_nome)}
+            series={[
+              { key: "vinc", label: labelVinculados, color: ds.chartGrey, values: vinculados },
+              { key: "real", label: realizadosLabel, color: ds.green, values: realizados },
+            ]}
+          />
+          <ChartLegend items={[{ label: labelVinculados, color: ds.chartGrey }, { label: realizadosLabel, color: ds.green }]} />
+        </>
+      )}
+    </PanelCard>
+  );
+}
+
 export default function MetricasTab({ projectId, modoTrabalho = "ATRIBUICAO" }: Props) {
   const labelPontosVinculados = modoTrabalho === "PULL" ? "Puxados" : "Atribuídos";
   const [spi, setSpi] = useState<SpiPoint[]>([]);
@@ -104,7 +178,7 @@ export default function MetricasTab({ projectId, modoTrabalho = "ATRIBUICAO" }: 
     { title: "Throughput", body: "Quantas tasks foram concluídas por sprint. Mede o ritmo de entrega da equipe. Se o throughput cai de uma sprint pra outra, pode ser sinal de tasks muito grandes ou bloqueios." },
     { title: "Cycle-time", body: "Tempo que cada task ficou em 'Em andamento' antes de ser concluída. Tasks com mais de 3 dias merecem atenção — geralmente indicam bloqueio, escopo grande demais ou dependência externa. Requer tasks que passaram por 'Em andamento' antes de 'Concluída'." },
     { title: "CFD — Cumulative Flow Diagram", body: "Foto do estado das tasks por sprint: quantas estão em Planejado, Em andamento e Concluída. Se a coluna 'Em andamento' cresce sprint a sprint sem que 'Concluída' cresça junto, há gargalo de fluxo." },
-    { title: "SPI por operacional (estimado)", body: "Proxy calculado ao vivo sobre todas as tasks vinculadas a cada pessoa (atribuídas ou puxadas), em qualquer coluna. Serve para ver quem está sobrecarregado agora; não é o número que alimenta o acompanhamento de performance." },
+    { title: "SPI por operacional (estimado)", body: "Proxy calculado ao vivo sobre as tasks vinculadas a cada pessoa (atribuídas ou puxadas), em qualquer coluna, de todas as sprints ou só da sprint escolhida, em pontos ou em quantidade de tasks. Serve para ver quem está sobrecarregado agora; não é o número que alimenta o acompanhamento de performance." },
     { title: "Entrega por pessoa", body: "Só entram sprints já avaliadas; a última sprint fechada acompanha as tasks (concluir depois da avaliação sobe a Entrega). É o mesmo que alimenta o acompanhamento de performance. Entrega = (pontos concluídos − pontos perdidos por atraso) ÷ pontos alocados × 100, limitada entre 0 e 100, somando todas as sprints avaliadas. Mostra também quantas sprints já foram avaliadas, e quantos pontos ela perdeu por atraso. Use na conversa de feedback." },
   ];
 
@@ -252,23 +326,13 @@ export default function MetricasTab({ projectId, modoTrabalho = "ATRIBUICAO" }: 
           )}
         </PanelCard>
 
-        <PanelCard label="SPI por operacional · estimado" action={<InfoTooltip id="perfop" />}>
-          {perfOp.length === 0 ? (
-            <ChartEmpty>Nenhum operacional com tasks {modoTrabalho === "PULL" ? "puxadas" : "atribuídas"} ainda.</ChartEmpty>
-          ) : (
-            <>
-              <BarGroups
-                label={`Pontos ${labelPontosVinculados.toLowerCase()} e realizados por operacional`}
-                categories={perfOp.map((p) => p.operacional_nome)}
-                series={[
-                  { key: "vinc", label: labelPontosVinculados, color: chartGrey, values: perfOp.map((p) => p.pontos_atribuidos) },
-                  { key: "real", label: "Realizados", color: ds.green, values: perfOp.map((p) => p.pontos_realizados) },
-                ]}
-              />
-              <ChartLegend items={[{ label: labelPontosVinculados, color: chartGrey }, { label: "Realizados", color: ds.green }]} />
-            </>
-          )}
-        </PanelCard>
+        <SpiPorOperacional
+          projectId={projectId}
+          inicial={perfOp}
+          sprints={spi.map((p) => p.sprint_numero)}
+          labelVinculados={labelPontosVinculados}
+          vazio={`Nenhum operacional com tasks ${modoTrabalho === "PULL" ? "puxadas" : "atribuídas"}`}
+        />
       </div>
 
       <PanelCard label="Entrega por pessoa" action={<Chip tone="amber">Leitura restrita a líderes e gerentes</Chip>}>
