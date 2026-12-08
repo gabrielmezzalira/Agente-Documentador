@@ -219,6 +219,10 @@ class GerenteEmailUpdate(BaseModel):
     gerente_email: Optional[str] = None
 
 
+class DescricaoUpdate(BaseModel):
+    description: Optional[str] = None
+
+
 class IngestResponse(BaseModel):
     status: str          # "ok" | "error"
     sprint: int

@@ -58,7 +58,7 @@ def test_apagar_task_tambem_pede_confirmacao(rotas):
 
 def test_todas_as_sensiveis_registradas_como_destrutivas():
     nomes = {fn.__name__ for fn in a.SENSIVEIS}
-    assert nomes == {"apagar_task", "rejeitar_task", "reabrir_funcionalidade", "avaliar_operacional",
+    assert nomes == {"apagar_task", "rejeitar_task", "reabrir_funcionalidade", "avaliar_operacional", "editar_projeto", "editar_funcionalidade",
                      "confirmar_avaliacoes_da_sprint"}
 
 
@@ -149,3 +149,39 @@ def test_criar_servidor_aceita_url_publica_sem_esquema(monkeypatch):
     srv = servidor.criar_servidor()
     assert str(srv.settings.auth.issuer_url).rstrip("/") == "https://backend.test"
     assert str(srv.settings.auth.resource_server_url) == "https://backend.test/mcp"
+
+
+def test_editar_projeto_previa_mostra_arquetipo_e_so_o_codigo_grava(rotas_projeto):
+    previa = asyncio.run(a.editar_projeto("Projeto A", descricao="Escopo novo", arquetipo="consultoria_discovery"))
+    assert "padrão → consultoria e Discovery" in previa["previa"] and "Descrição" in previa["previa"]
+    assert _escritas(rotas_projeto) == []
+    with pytest.raises(ToolError, match="não bate"):
+        asyncio.run(a.editar_projeto("Projeto A", descricao="Outro", arquetipo="consultoria_discovery",
+                                     confirmacao=previa["codigo_confirmacao"]))
+    asyncio.run(a.editar_projeto("Projeto A", descricao="Escopo novo", arquetipo="consultoria_discovery",
+                                 confirmacao=previa["codigo_confirmacao"]))
+    assert _escritas(rotas_projeto) == [
+        ("PATCH", "/projects/pA/contrato", {"arquetipo": "consultoria_discovery"}),
+        ("PATCH", "/projects/pA/descricao", {"description": "Escopo novo"})]
+
+
+def test_editar_projeto_recusa_arquetipo_desconhecido(rotas_projeto):
+    with pytest.raises(ToolError, match="arquetipo"):
+        asyncio.run(a.editar_projeto("Projeto A", arquetipo="outro"))
+
+
+def test_editar_funcionalidade_previa_e_execucao_com_autor(rotas_projeto):
+    previa = asyncio.run(a.editar_funcionalidade("f1", titulo="Relatório de diagnóstico", sprint_alvo=2))
+    assert "Painel de vendas" in previa["previa"] and "Relatório de diagnóstico" in previa["previa"]
+    assert _escritas(rotas_projeto) == []
+    asyncio.run(a.editar_funcionalidade("f1", titulo="Relatório de diagnóstico", sprint_alvo=2,
+                                        confirmacao=previa["codigo_confirmacao"]))
+    assert _escritas(rotas_projeto) == [("PATCH", "/funcionalidades/f1", {
+        "titulo": "Relatório de diagnóstico", "sprint_alvo": "2", "autor": "Gabi (via Claude)"})]
+
+
+def test_criar_funcionalidade_manda_o_corpo_do_site(rotas_projeto):
+    asyncio.run(a.criar_funcionalidade("Projeto A", "F06", "Plano de ação", ["Plano aprovado pelo cliente"], 3))
+    assert _escritas(rotas_projeto) == [("POST", "/funcionalidades", {
+        "project_id": "pA", "id_funcional": "F06", "titulo": "Plano de ação",
+        "criterios_aceite": ["Plano aprovado pelo cliente"], "sprint_alvo": "3", "prioridade": "should"})]

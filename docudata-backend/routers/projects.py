@@ -7,6 +7,7 @@ from models.schemas import (
     TechTimelineResponse,
     ContratoUpdate,
     GerenteEmailUpdate,
+    DescricaoUpdate,
     ProjectSubareaUpdate,
     ProjectEncaminharRequest,
     Subarea,
@@ -258,6 +259,24 @@ def update_gerente_email(project_id: str, data: GerenteEmailUpdate):
     )
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to update gerente email")
+    return _sanitize(response.data[0])
+
+
+@router.patch("/{project_id}/descricao", response_model=ProjectResponse, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])
+def update_descricao(project_id: str, data: DescricaoUpdate):
+    """Atualiza ou limpa a descrição do projeto."""
+    client = get_client()
+    check = client.table("projects").select("id").eq("id", project_id).execute()
+    if not check.data:
+        raise HTTPException(status_code=404, detail="Project not found")
+    response = (
+        client.table("projects")
+        .update({"description": (data.description or "").strip() or None})
+        .eq("id", project_id)
+        .execute()
+    )
+    if not response.data:
+        raise HTTPException(status_code=500, detail="Failed to update description")
     return _sanitize(response.data[0])
 
 

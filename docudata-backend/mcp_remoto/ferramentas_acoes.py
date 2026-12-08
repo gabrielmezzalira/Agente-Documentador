@@ -162,6 +162,16 @@ async def concluir_funcionalidade(funcionalidade_id: str) -> dict:
                                 json={"status": "concluida", "autor": chamada.autor(pessoa)})
 
 
+async def criar_funcionalidade(projeto: str, id_funcional: str, titulo: str, criterios_aceite: list[str], sprint_alvo: int,
+                               descricao: str | None = None, prioridade: str = "should", responsavel: str | None = None) -> dict:
+    """(Gerente) Cria uma funcionalidade no escopo. id_funcional: ex. "F06". criterios_aceite: mínimo 1.
+    prioridade: must | should | could | wont. sprint_alvo: número da sprint."""
+    pessoa, p = await _ctx(projeto)
+    corpo = {"project_id": p["id"], "id_funcional": id_funcional, "titulo": titulo, "criterios_aceite": criterios_aceite,
+             "sprint_alvo": str(sprint_alvo), "prioridade": prioridade, "descricao": descricao, "responsavel": responsavel}
+    return await chamada.chamar("POST", "/funcionalidades", pessoa=pessoa, json={k: v for k, v in corpo.items() if v is not None})
+
+
 # ---------- Propostas e solicitações ----------
 
 async def propor_melhoria(projeto: str, titulo: str, valor_cliente: str, esforco: int) -> dict:
@@ -236,6 +246,60 @@ async def reabrir_funcionalidade(funcionalidade_id: str, motivo: str, confirmaca
                                 json={"status": "em_andamento", "autor": chamada.autor(pessoa), "motivo": motivo})
 
 
+ARQUETIPOS = {"padrao": "padrão", "consultoria_discovery": "consultoria e Discovery"}
+
+
+async def editar_projeto(projeto: str, descricao: str | None = None, arquetipo: str | None = None,
+                         confirmacao: str | None = None) -> dict:
+    """(Gerente) Muda a descrição e/ou o arquétipo do projeto. arquetipo: padrao | consultoria_discovery.
+    Sensível: prévia + confirmação."""
+    if descricao is None and arquetipo is None:
+        raise ToolError("Passe descricao, arquetipo ou os dois.")
+    if arquetipo is not None and arquetipo not in ARQUETIPOS:
+        raise ToolError("arquetipo deve ser padrao ou consultoria_discovery.")
+    pessoa, p = await _ctx(projeto)
+    args = {"projeto": p["id"], "descricao": descricao, "arquetipo": arquetipo}
+    if confirmacao is None:
+        partes = []
+        if arquetipo is not None:
+            partes.append(f"Arquétipo: {ARQUETIPOS.get(p.get('arquetipo') or 'padrao', p.get('arquetipo'))} → {ARQUETIPOS[arquetipo]}"
+                          " (muda como a entrega do projeto é avaliada).")
+        if descricao is not None:
+            partes.append(f"Descrição: troca o texto atual ({len(p.get('description') or '')} caracteres) "
+                          f"pelo novo ({len(descricao)} caracteres). O texto antigo não fica guardado.")
+        return _previa(pessoa, "editar_projeto", args, f"Em {p['name']}: " + " ".join(partes))
+    _conferir(pessoa, "editar_projeto", args, confirmacao)
+    resultado = p
+    if arquetipo is not None:
+        resultado = await chamada.chamar("PATCH", f"/projects/{p['id']}/contrato", pessoa=pessoa, json={"arquetipo": arquetipo})
+    if descricao is not None:
+        resultado = await chamada.chamar("PATCH", f"/projects/{p['id']}/descricao", pessoa=pessoa, json={"description": descricao})
+    return resultado
+
+
+async def editar_funcionalidade(funcionalidade_id: str, titulo: str | None = None, descricao: str | None = None,
+                                criterios_aceite: list[str] | None = None, prioridade: str | None = None,
+                                responsavel: str | None = None, sprint_alvo: int | None = None,
+                                confirmacao: str | None = None) -> dict:
+    """(Gerente) Reescreve uma funcionalidade do escopo. Só muda o que você passar; status fica com
+    concluir_funcionalidade e reabrir_funcionalidade. Sensível: prévia + confirmação."""
+    pessoa = chamada.pessoa_atual()
+    corpo = {"titulo": titulo, "descricao": descricao, "criterios_aceite": criterios_aceite, "prioridade": prioridade,
+             "responsavel": responsavel, "sprint_alvo": None if sprint_alvo is None else str(sprint_alvo)}
+    corpo = {k: v for k, v in corpo.items() if v is not None}
+    if not corpo:
+        raise ToolError("Passe ao menos um campo para mudar.")
+    args = {"funcionalidade_id": funcionalidade_id, **corpo}
+    if confirmacao is None:
+        f = await chamada.chamar("GET", f"/funcionalidades/{funcionalidade_id}", pessoa=pessoa)
+        mudancas = "; ".join(f"{k}: {json.dumps(f.get(k), ensure_ascii=False)} → {json.dumps(v, ensure_ascii=False)}"
+                             for k, v in corpo.items())
+        return _previa(pessoa, "editar_funcionalidade", args, f"Muda {f.get('id_funcional') or ''} '{f['titulo']}': {mudancas}.")
+    _conferir(pessoa, "editar_funcionalidade", args, confirmacao)
+    return await chamada.chamar("PATCH", f"/funcionalidades/{funcionalidade_id}", pessoa=pessoa,
+                                json={**corpo, "autor": chamada.autor(pessoa)})
+
+
 async def avaliar_operacional(projeto: str, sprint: int, operacional_id: str, resposta_1: int, resposta_2: int,
                               resposta_3: int, resposta_4: int, resposta_5: int, resposta_7: int,
                               resposta_6: int | None = None, confirmacao: str | None = None) -> dict:
@@ -272,8 +336,9 @@ async def confirmar_avaliacoes_da_sprint(projeto: str, sprint: int, confirmacao:
 
 ACOES = [criar_task, editar_task, mover_task, puxar_task, devolver_task, registrar_daily, registrar_planning,
          registrar_review, registrar_retro, registrar_ata, gerar_documento, aprovar_task, concluir_funcionalidade,
-         propor_melhoria, decidir_proposta, pedir_task_extra, responder_sugestao]
-SENSIVEIS = [apagar_task, rejeitar_task, reabrir_funcionalidade, avaliar_operacional, confirmar_avaliacoes_da_sprint]
+         criar_funcionalidade, propor_melhoria, decidir_proposta, pedir_task_extra, responder_sugestao]
+SENSIVEIS = [apagar_task, rejeitar_task, reabrir_funcionalidade, editar_projeto, editar_funcionalidade,
+             avaliar_operacional, confirmar_avaliacoes_da_sprint]
 
 
 def registrar(servidor) -> None:

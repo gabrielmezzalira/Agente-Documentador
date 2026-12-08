@@ -102,9 +102,11 @@ def test_marcar_entregue_e_trocar_gerente_email_exigem_gestao(api, autenticar, m
     # gerente que é só da equipe no OUTRO
     assert api.patch(f"/projects/{OUTRO}/delivered").status_code == 403
     assert api.patch(f"/projects/{OUTRO}/gerente-email", json={"gerente_email": None}).status_code == 403
+    assert api.patch(f"/projects/{OUTRO}/descricao", json={"description": "x"}).status_code == 403
     # operacional comum, vinculado ao projeto
     autenticar(api, "operacional")
     api.fake.t["operacionais"].append({"id": "o-me", "project_id": PID, "nome": "Eu", "email": "pessoa@citi.org.br", "ativo": True})
     assert api.patch(f"/projects/{PID}/delivered").status_code == 403
     assert api.patch(f"/projects/{PID}/gerente-email", json={"gerente_email": None}).status_code == 403
+    assert api.patch(f"/projects/{PID}/descricao", json={"description": "x"}).status_code == 403
     assert api.fake.writes == []
