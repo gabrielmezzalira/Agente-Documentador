@@ -17,6 +17,8 @@ interface Props {
   onDelete: () => void;
   onMove: (sprint: number) => void;
   onSaveContent: (content: string) => Promise<void>;
+  /** Editar, mover e excluir são de gestão; operacional só vê, copia e exporta. */
+  podeGerir?: boolean;
 }
 
 const actionBtn = (danger = false): React.CSSProperties => ({
@@ -25,7 +27,7 @@ const actionBtn = (danger = false): React.CSSProperties => ({
 });
 
 /** Linha de documento gerado (protótipo 08): título, sprint, data e ações. */
-export default function DocRow({ doc, expanded, exporting, exportError, onToggleExpand, onExport, onDelete, onMove, onSaveContent }: Props) {
+export default function DocRow({ doc, expanded, exporting, exportError, onToggleExpand, onExport, onDelete, onMove, onSaveContent, podeGerir = true }: Props) {
   const [moving, setMoving] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const [editing, setEditing] = useState(false);
@@ -67,19 +69,25 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
             {expanded ? "Fechar" : "Ver"}
           </button>
           <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => navigator.clipboard.writeText(doc.content)}>Copiar</button>
+          {podeGerir && (
           <button
-            type="button"
-            className="ds-row-link"
-            style={actionBtn()}
-            onClick={() => { if (!expanded) onToggleExpand(); setEditing(true); setDraft(doc.content); setEditErr(""); }}
-          >
-            Editar
-          </button>
+              type="button"
+              className="ds-row-link"
+              style={actionBtn()}
+              onClick={() => { if (!expanded) onToggleExpand(); setEditing(true); setDraft(doc.content); setEditErr(""); }}
+            >
+              Editar
+            </button>
+          )}
           <button type="button" className="ds-row-link" style={{ ...actionBtn(), opacity: exporting ? 0.6 : 1 }} disabled={exporting} onClick={onExport}>
             {exporting ? "Exportando…" : "Google Docs"}
           </button>
-          <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setMoving(true); setMoveTo(""); }}>Mover sprint</button>
-          <button type="button" style={actionBtn(true)} onClick={() => { if (confirm(`Excluir o documento "${titulo}"?`)) onDelete(); }}>Excluir</button>
+          {podeGerir && (
+            <>
+              <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setMoving(true); setMoveTo(""); }}>Mover sprint</button>
+              <button type="button" style={actionBtn(true)} onClick={() => { if (confirm(`Excluir o documento "${titulo}"?`)) onDelete(); }}>Excluir</button>
+            </>
+          )}
         </div>
       </div>
       {exportError && <span role="alert" style={{ fontSize: 12, color: ds.red }}>{exportError}</span>}

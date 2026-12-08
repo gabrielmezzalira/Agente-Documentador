@@ -1505,6 +1505,7 @@ export default function ProjectDashboard() {
         onDelete={() => handleDeleteDoc(doc.id)}
         onMove={(n) => handleMoveDoc(doc.id, n)}
         onSaveContent={(content) => handleUpdateDocContent(doc.id, content)}
+        podeGerir={cargo !== "operacional"}
       />
     );
   }
@@ -1656,6 +1657,7 @@ export default function ProjectDashboard() {
                 onAddManualDoc={(n) => setManualModal({ sprintNumero: n })}
                 onExportGdocs={handleExportGdocs}
                 exportingDocId={exportingDocId}
+                papel={cargo}
                 onDeleteDoc={handleDeleteDoc}
                 onMoveDoc={handleMoveDoc}
                 onSaveDocContent={handleUpdateDocContent}

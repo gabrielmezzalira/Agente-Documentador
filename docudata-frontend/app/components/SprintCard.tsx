@@ -43,6 +43,8 @@ interface Props {
   onDeleteSprint: (sprintId: string) => void;
   onRenameSprint: (sprintId: string, numeroAtual: number) => void;
   onSprintUpdated?: (updated: SprintWithStatus) => void;
+  /** Papel NESTE projeto (gerente só da equipe aqui é operacional). */
+  papel?: string;
   onOpenAvaliacaoSemanal?: (sprint: SprintWithStatus) => void;
 }
 
@@ -194,8 +196,11 @@ export default function SprintCard({
   onRenameSprint,
   onSprintUpdated,
   onOpenAvaliacaoSemanal,
+  papel,
 }: Props) {
-  const cargo = useAuth()?.cargo ?? "lider";
+  const contaCargo = useAuth()?.cargo;
+  const cargo = papel ?? contaCargo ?? "lider";
+  const gestao = cargo !== "operacional";
   const [expanded, setExpanded] = useState(false);
   const [reabrindo, setReabrindo] = useState(false);
 
@@ -496,17 +501,19 @@ export default function SprintCard({
                       >
                         Copiar
                       </button>
+                      {gestao && (
                       <button
-                        style={tinyBtn}
-                        onClick={() => {
-                          setExpandedDocId(d.id);
-                          setEditingDocId(d.id);
-                          setEditDraft(d.content);
-                          setEditError("");
-                        }}
-                      >
-                        Editar
-                      </button>
+                          style={tinyBtn}
+                          onClick={() => {
+                            setExpandedDocId(d.id);
+                            setEditingDocId(d.id);
+                            setEditDraft(d.content);
+                            setEditError("");
+                          }}
+                        >
+                          Editar
+                        </button>
+                      )}
                       <button
                         style={{ ...tinyBtn, opacity: exportingDocId === d.id ? 0.6 : 1 }}
                         onClick={() => onExportGdocs(d.id)}
@@ -514,20 +521,24 @@ export default function SprintCard({
                       >
                         {exportingDocId === d.id ? "Exportando…" : "Google Docs"}
                       </button>
+                      {gestao && (
+                        <>
                       <button
-                        style={tinyBtn}
-                        onClick={() => { setMovingDocId(d.id); setMoveDocSprint(""); }}
-                      >
-                        Mover sprint
-                      </button>
-                      <button
-                        style={tinyBtnDanger}
-                        onClick={() => {
-                          if (confirm("Excluir este documento?")) onDeleteDoc(d.id);
-                        }}
-                      >
-                        Excluir
-                      </button>
+                            style={tinyBtn}
+                            onClick={() => { setMovingDocId(d.id); setMoveDocSprint(""); }}
+                          >
+                            Mover sprint
+                          </button>
+                          <button
+                            style={tinyBtnDanger}
+                            onClick={() => {
+                              if (confirm("Excluir este documento?")) onDeleteDoc(d.id);
+                            }}
+                          >
+                            Excluir
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                   {movingDocId === d.id && (

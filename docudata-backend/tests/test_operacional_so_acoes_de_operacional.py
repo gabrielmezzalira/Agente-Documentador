@@ -33,10 +33,14 @@ def _acoes_de_gestao(projeto: str, sufixo: str) -> list[tuple[str, str, dict | N
         ("POST", "/avaliacoes", {"operacional_id": o, "sprint_id": s, **AVALIACAO}),
         ("POST", f"/avaliacoes/{s}/confirmar", None),
         ("GET", f"/avaliacoes/{s}/pendencias", None),
+        ("GET", "/avaliacoes/historico", None),
         ("GET", f"/projects/{projeto}/spi", None),
         ("GET", f"/operacionais/{o}/extrato", None),
         ("GET", "/performance", None),
         ("GET", "/acompanhamento", None),
+        ("POST", "/boletins/resumo_semanal", {"project_id": projeto}),
+        ("DELETE", f"/docs/d-{sufixo}", None),
+        ("PATCH", f"/docs/d-{sufixo}", {"content": "x"}),
     ]
 
 
@@ -55,6 +59,10 @@ def api(monkeypatch, autenticar, vinculos_gerente):
     fake.t["propostas_melhoria"] = [
         {"id": "p-in", "project_id": PID, "status": "pendente"},
         {"id": "p-out", "project_id": OUTRO, "status": "pendente"},
+    ]
+    fake.t["generated_docs"] = [
+        {"id": "d-in", "project_id": PID, "doc_type": "daily", "content": "a"},
+        {"id": "d-out", "project_id": OUTRO, "doc_type": "daily", "content": "b"},
     ]
     for nome, mod in list(sys.modules.items()):
         if nome.startswith(("routers.", "services.")) and hasattr(mod, "get_client"):
@@ -90,3 +98,13 @@ def test_controle_gerente_do_projeto_passa_das_travas(api, autenticar):
     autenticar(api, "gerente")
     assert api.patch(f"/projects/{PID}/contrato", json={"arquetipo": "consultoria_discovery"}).status_code != 403
     assert api.patch("/funcionalidades/f-in", json={"titulo": "x"}).status_code != 403
+
+
+def test_lista_de_sprints_nao_mostra_andamento_da_avaliacao_para_operacional(api, autenticar, monkeypatch):
+    chamado = []
+    monkeypatch.setattr("routers.sprints.contar_avaliacao_por_sprint", lambda *a: chamado.append(1) or {})
+    autenticar(api, "operacional")
+    api.get(f"/projects/{PID}/sprints")
+    autenticar(api, "gerente")
+    api.get(f"/projects/{OUTRO}/sprints")
+    assert chamado == []

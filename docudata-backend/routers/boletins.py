@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models.schemas import ResumoSemanalRequest
 from routers.painel import calcular_bloco_a, calcular_bloco_b
 from services.acesso import exigir_acesso
-from services.auth import get_current_pessoa
+from services.auth import get_current_pessoa, require_not_operacional
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/boletins", tags=["boletins"])
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/boletins", tags=["boletins"])
 
 
 @router.post("/resumo_semanal")
-def gerar_resumo_semanal(body: ResumoSemanalRequest, pessoa: dict = Depends(get_current_pessoa)):
+def gerar_resumo_semanal(body: ResumoSemanalRequest, pessoa: dict = Depends(require_not_operacional)):
     """Gera resumo semanal de anomalias do projeto de forma determinística, sem Gemini.
 
     M8 (§5): listagem estruturada — sem custo de token, zero risco de hallucination.

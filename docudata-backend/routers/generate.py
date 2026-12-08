@@ -8,7 +8,7 @@ from core.rate_limit import GEMINI_RATE_LIMIT, limiter
 from graphs.generation_graph import generation_graph, GenerationState
 from models.schemas import GenerateRequest, GenerateResponse, ManualDocCreate
 from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por
-from services.auth import get_current_pessoa
+from services.auth import get_current_pessoa, require_not_operacional
 from services.file_parser import mime_efetivo
 from services.supabase_client import get_client
 from services.gemini_key import get_gemini_api_key
@@ -195,7 +195,7 @@ async def create_manual_doc_from_pdf(
 
 
 @router.delete("/docs/{doc_id}", status_code=204)
-def delete_doc(doc_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def delete_doc(doc_id: str, pessoa: dict = Depends(require_not_operacional)):
     """Delete a single generated document by UUID."""
     client = get_client()
     exigir_acesso_por(client, pessoa, "doc", doc_id)
@@ -208,7 +208,7 @@ class UpdateDocSprint(BaseModel):
 
 
 @router.patch("/docs/{doc_id}", response_model=GenerateResponse)
-def update_doc_sprint(doc_id: str, body: UpdateDocSprint, pessoa: dict = Depends(get_current_pessoa)):
+def update_doc_sprint(doc_id: str, body: UpdateDocSprint, pessoa: dict = Depends(require_not_operacional)):
     """Move um documento gerado para outra sprint e/ou edita seu conteúdo markdown.
 
     Só atualiza os campos que vieram no corpo da requisição — `sprint_number`
