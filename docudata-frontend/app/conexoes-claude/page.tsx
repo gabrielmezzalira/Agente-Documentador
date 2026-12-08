@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../components/AuthGuard";
 import { Button, Card, EmptyState, ErrorNotice, PageHeader, SectionLabel, SegmentedControl } from "../components/ds";
 import { ds } from "../lib/ds";
@@ -20,6 +20,18 @@ const EXEMPLOS: Record<string, string[]> = {
   gerente: ["registra a daily de hoje do projeto Y com isto: …", "quem ainda não foi avaliado nesta sprint?",
     "quais tasks estão aguardando aprovação no projeto Y?"],
 };
+
+/** O mesmo passo a passo do vídeo, por escrito, para quem prefere ler ou copiar. */
+function PassoAPasso({ passos }: { passos: { titulo: string; detalhe: ReactNode }[] }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <span style={{ color: ds.white, fontWeight: 600, fontSize: 15 }}>Passo a passo por escrito</span>
+      <ol style={{ color: ds.text2, lineHeight: 1.7, paddingLeft: 20, margin: 0, fontSize: 14.5 }}>
+        {passos.map((p) => <li key={p.titulo}><b style={{ color: ds.text }}>{p.titulo}.</b> {p.detalhe}</li>)}
+      </ol>
+    </div>
+  );
+}
 
 function quando(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "ainda não usou";
@@ -71,6 +83,36 @@ export default function ConexoesClaudePage() {
   const exemplos = pessoa?.cargo === "operacional" ? EXEMPLOS.operacional : [...EXEMPLOS.gerente, ...EXEMPLOS.operacional.slice(0, 1)];
   const passo = { color: ds.text2, lineHeight: 1.7 } as const;
 
+  const cenasComputador = [
+    { ...quadrosComputador.node, titulo: "Instale o Node.js",
+      detalhe: <>Baixe a versão LTS em <a href="https://nodejs.org" target="_blank" rel="noreferrer" style={{ color: ds.green }}>nodejs.org</a> e
+        instale. Se já tiver, pule este passo.</> },
+    { ...quadrosComputador.arquivo, titulo: "Baixe o arquivo de configuração",
+      detalhe: <>Use o botão <b>Baixar arquivo de configuração</b> nesta página, logo abaixo do passo a passo.</> },
+    { ...quadrosComputador.desenvolvedor, titulo: "Abra Configurações → Desenvolvedor",
+      detalhe: <>No app do Claude, clique em <b>Editar configuração</b>. Abre a pasta com o arquivo <code>claude_desktop_config.json</code>.</> },
+    { ...quadrosComputador.colar, titulo: "Troque ou complete o arquivo",
+      detalhe: <>Vazio ou inexistente: troque pelo arquivo baixado. Já tem outros servidores em <code>&quot;mcpServers&quot;</code>:
+        acrescente só o bloco <code>&quot;docudata&quot;</code> ao lado deles.</> },
+    { ...quadrosComputador.reiniciar, titulo: "Feche o Claude por completo e abra de novo",
+      detalhe: <><b>⌘Q</b> no Mac, ou <b>Sair</b> pelo ícone da bandeja no Windows. Só fechar a janela não basta.</> },
+    { ...quadrosComputador.permitir, titulo: "Entre e clique em Permitir",
+      detalhe: <>O navegador abre no DocuData. Entre com a sua conta e clique em <b>Permitir</b>.</> },
+    { ...quadrosComputador.usar, titulo: "Use na conversa",
+      detalhe: <>Em <b>+ → Conectores</b>, deixe o <b>docudata</b> ligado e peça o que precisar.</> },
+  ];
+  const cenasConector = [
+    { ...quadrosConector.abrir, titulo: "Abra Configurações → Conectores",
+      detalhe: <>No Claude (site, app ou celular), procure o <b>DocuData</b> na lista.</> },
+    { ...quadrosConector.admin, titulo: "Não aparece? Um proprietário adiciona",
+      detalhe: <>Na conta do CITi só um proprietário da organização no Claude adiciona um <b>conector personalizado</b>,
+        uma vez para todo mundo, com o nome &ldquo;DocuData&rdquo; e a URL abaixo. Numa conta pessoal, você mesmo adiciona.</> },
+    { ...quadrosConector.conectar, titulo: "Clique em Conectar e Permita",
+      detalhe: <>Abre esta tela do DocuData: entre com a sua conta e clique em <b>Permitir</b>.</> },
+    { ...quadrosConector.usar, titulo: "Use na conversa",
+      detalhe: <>Ative o DocuData no menu de ferramentas e peça o que precisar.</> },
+  ];
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
       <PageHeader title="Conexões com o Claude"
@@ -94,24 +136,8 @@ export default function ConexoesClaudePage() {
 
             {modo === "computador" ? (
               <>
-                <TutorialVideo key="computador" rotulo="Vídeo: conectar o DocuData no app do Claude para computador" cenas={[
-                  { ...quadrosComputador.node, titulo: "Instale o Node.js",
-                    detalhe: <>Baixe a versão LTS em <a href="https://nodejs.org" target="_blank" rel="noreferrer" style={{ color: ds.green }}>nodejs.org</a> e
-                      instale. Se já tiver, pule este passo.</> },
-                  { ...quadrosComputador.arquivo, titulo: "Baixe o arquivo de configuração",
-                    detalhe: <>Use o botão <b>Baixar arquivo de configuração</b> logo abaixo do vídeo.</> },
-                  { ...quadrosComputador.desenvolvedor, titulo: "Abra Configurações → Desenvolvedor",
-                    detalhe: <>No app do Claude, clique em <b>Editar configuração</b>. Abre a pasta com o arquivo <code>claude_desktop_config.json</code>.</> },
-                  { ...quadrosComputador.colar, titulo: "Troque ou complete o arquivo",
-                    detalhe: <>Vazio ou inexistente: troque pelo arquivo baixado. Já tem outros servidores em <code>&quot;mcpServers&quot;</code>:
-                      acrescente só o bloco <code>&quot;docudata&quot;</code> ao lado deles.</> },
-                  { ...quadrosComputador.reiniciar, titulo: "Feche o Claude por completo e abra de novo",
-                    detalhe: <><b>⌘Q</b> no Mac, ou <b>Sair</b> pelo ícone da bandeja no Windows. Só fechar a janela não basta.</> },
-                  { ...quadrosComputador.permitir, titulo: "Entre e clique em Permitir",
-                    detalhe: <>O navegador abre no DocuData. Entre com a sua conta e clique em <b>Permitir</b>.</> },
-                  { ...quadrosComputador.usar, titulo: "Use na conversa",
-                    detalhe: <>Em <b>+ → Conectores</b>, deixe o <b>docudata</b> ligado e peça o que precisar.</> },
-                ]} />
+                <TutorialVideo key="computador" rotulo="Vídeo: conectar o DocuData no app do Claude para computador" cenas={cenasComputador} />
+                <PassoAPasso passos={cenasComputador} />
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: 16, borderRadius: 12, background: ds.inner,
                   border: `1px solid ${ds.innerBorder}` }}>
@@ -137,17 +163,8 @@ export default function ConexoesClaudePage() {
               </>
             ) : (
               <>
-                <TutorialVideo key="conector" rotulo="Vídeo: conectar o DocuData pelo conector do Claude" cenas={[
-                  { ...quadrosConector.abrir, titulo: "Abra Configurações → Conectores",
-                    detalhe: <>No Claude (site, app ou celular), procure o <b>DocuData</b> na lista.</> },
-                  { ...quadrosConector.admin, titulo: "Não aparece? Um proprietário adiciona",
-                    detalhe: <>Na conta do CITi só um proprietário da organização no Claude adiciona um <b>conector personalizado</b>,
-                      uma vez para todo mundo, com o nome &ldquo;DocuData&rdquo; e a URL abaixo. Numa conta pessoal, você mesmo adiciona.</> },
-                  { ...quadrosConector.conectar, titulo: "Clique em Conectar e Permita",
-                    detalhe: <>Abre esta tela do DocuData: entre com a sua conta e clique em <b>Permitir</b>.</> },
-                  { ...quadrosConector.usar, titulo: "Use na conversa",
-                    detalhe: <>Ative o DocuData no menu de ferramentas e peça o que precisar.</> },
-                ]} />
+                <TutorialVideo key="conector" rotulo="Vídeo: conectar o DocuData pelo conector do Claude" cenas={cenasConector} />
+                <PassoAPasso passos={cenasConector} />
                 <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: 16, borderRadius: 12,
                   background: ds.inner, border: `1px solid ${ds.innerBorder}` }}>
                   <code style={{ color: ds.text, wordBreak: "break-all", flex: "1 1 260px", fontFamily: ds.fontMono, fontSize: 13 }}>{URL_MCP}</code>
