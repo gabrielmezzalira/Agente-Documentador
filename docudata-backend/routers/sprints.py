@@ -21,6 +21,7 @@ from services.sprints import (
     congelar_modo_da_sprint,
     iniciar_sprint_e_ancorar_tasks,
     normalizar_sprint_unica,
+    planejar_sprints_do_escopo,
     renumerar_sprint,
 )
 from services.status_funcionalidade import sincronizar_status
@@ -97,6 +98,8 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
     check = client.table("projects").select("id").eq("id", project_id).execute()
     if not check.data:
         raise HTTPException(status_code=404, detail="Project not found")
+    # Sprint alvo do escopo vira sprint planejada (cobre projetos com escopo anterior a esta regra).
+    planejar_sprints_do_escopo(client, project_id)
 
     sprints_resp = (
         client.table("sprints")

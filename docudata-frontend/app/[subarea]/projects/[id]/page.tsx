@@ -926,7 +926,8 @@ export default function ProjectDashboard() {
   const [ingestions, setIngestions] = useState<Ingestion[]>([]);
   const [docs, setDocs] = useState<GeneratedDoc[]>([]);
   const [sprints, setSprints] = useState<SprintWithStatus[]>([]);
-  const [planejadasAbertas, setPlanejadasAbertas] = useState(false);
+  // null = automático: aberta quando nenhuma sprint foi iniciada ainda.
+  const [planejadasAbertasEscolha, setPlanejadasAbertas] = useState<boolean | null>(null);
   const [funcionalidades, setFuncionalidades] = useState<FuncionalidadeResponse[]>([]);
   const [escopoFiltro, setEscopoFiltro] = useState<string | undefined>(undefined);
   const [operacionais, setOperacionais] = useState<OperacionalResponse[]>([]);
@@ -1490,6 +1491,7 @@ export default function ProjectDashboard() {
     () => sprints.filter((s) => !s.iniciada).sort((a, b) => a.numero - b.numero),
     [sprints],
   );
+  const planejadasAbertas = planejadasAbertasEscolha ?? sprintsIniciadas.length === 0;
   const sprintAtual = sprintsIniciadas[0] ?? null;
 
   function renderDocRow(doc: GeneratedDoc) {
@@ -1677,7 +1679,7 @@ export default function ProjectDashboard() {
                 type="button"
                 className="ds-row-link"
                 aria-expanded={planejadasAbertas}
-                onClick={() => setPlanejadasAbertas((v) => !v)}
+                onClick={() => setPlanejadasAbertas(!planejadasAbertas)}
                 style={{
                   display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "18px 28px",
                   background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", borderRadius: 16, textAlign: "left",
@@ -2103,9 +2105,10 @@ export default function ProjectDashboard() {
         <EscopoTab
           projectId={id}
           funcionalidades={funcionalidades}
-          onImported={(novas) => setFuncionalidades((prev) => [...prev, ...novas])}
+          // Sprint alvo nova vira sprint planejada no backend: recarrega a lista de sprints.
+          onImported={(novas) => { setFuncionalidades((prev) => [...prev, ...novas]); refreshSprints(); }}
           onDeleted={(deletedId) => setFuncionalidades((prev) => prev.filter((f) => f.id !== deletedId))}
-          onUpdated={(f) => setFuncionalidades((prev) => prev.map((x) => (x.id === f.id ? f : x)))}
+          onUpdated={(f) => { setFuncionalidades((prev) => prev.map((x) => (x.id === f.id ? f : x))); refreshSprints(); }}
           filtroInicial={escopoFiltro}
           key={escopoFiltro ?? "todas"}
         />

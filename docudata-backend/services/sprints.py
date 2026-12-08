@@ -38,6 +38,26 @@ def ensure_sprint_row(client, project_id: str, numero: int) -> None:
         logger.warning("Falha ao congelar o modo da sprint do projeto %s #%s", project_id, numero, exc_info=True)
 
 
+def planejar_sprints_do_escopo(client, project_id: str) -> None:
+    """Toda sprint alvo do escopo vira uma sprint planejada (iniciada=false), para aparecer
+    na aba Sprints e no Kanban mesmo sem tasks. Idempotente. Não recria número abaixo da
+    maior sprint já iniciada (sobra de sprint apagada ou renumerada)."""
+    sprints = client.table("sprints").select("numero, iniciada").eq("project_id", project_id).execute().data or []
+    existentes = {s["numero"] for s in sprints}
+    maior_iniciada = max((s["numero"] for s in sprints if s.get("iniciada")), default=0)
+    funcs = client.table("funcionalidades").select("sprint_alvo").eq("project_id", project_id).execute().data or []
+    alvos = {int(a) for f in funcs if (a := str(f.get("sprint_alvo") or "").strip()).isdigit() and int(a) >= 1}
+    for numero in sorted(alvos - existentes):
+        if numero <= maior_iniciada:
+            continue
+        try:
+            # Sem congelar o modo: isso acontece quando a sprint for iniciada.
+            client.table("sprints").insert({"project_id": project_id, "numero": numero, "iniciada": False}).execute()
+        except Exception:
+            # UNIQUE (project_id, numero): outra requisição criou primeiro.
+            logger.info("Sprint %s do projeto %s já existia ao planejar pelo escopo", numero, project_id)
+
+
 def renumerar_sprint(client, project_id: str, sprint_id: str, antigo: int, novo: int) -> None:
     """Troca o número da sprint e de tudo que a referencia por (project_id, número):
     ingestões, documentos gerados, rascunhos de planning e o sprint_alvo (texto) das

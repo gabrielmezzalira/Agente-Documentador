@@ -45,10 +45,11 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   const [funcionalidades, setFuncionalidades] = useState<FuncionalidadeResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A sprint em curso (maior iniciada); sem nenhuma iniciada, a primeira planejada.
   const [sprintSelecionada, setSprintSelecionada] = useState<number>(
-    sprints.length > 0
-      ? Math.max(...(sprints.some((s) => s.iniciada) ? sprints.filter((s) => s.iniciada) : sprints).map((s) => s.numero))
-      : 1
+    sprints.some((s) => s.iniciada)
+      ? Math.max(...sprints.filter((s) => s.iniciada).map((s) => s.numero))
+      : sprints.length > 0 ? Math.min(...sprints.map((s) => s.numero)) : 1
   );
   const [sprintFuncs, setSprintFuncs] = useState<SprintFuncionalidade[]>([]);
   const [dragFuncId, setDragFuncId] = useState<string | null>(null);

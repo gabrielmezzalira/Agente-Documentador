@@ -21,6 +21,7 @@ from services.aprovacao_funcionalidade import aprovar, com_tem_tasks, desfazer_a
 from services.acesso import exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa, require_not_operacional
 from services.status_funcionalidade import concluir_pelo_gerente, reabrir_pelo_gerente, registrar_transicao_status, status_derivado, tasks_da_funcionalidade
+from services.sprints import planejar_sprints_do_escopo
 from services.supabase_client import get_client
 from services.gemini_key import get_gemini_api_key
 
@@ -228,6 +229,7 @@ def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(re
         if resp.data:
             criadas.append(resp.data[0])
 
+    planejar_sprints_do_escopo(client, data.project_id)
     return criadas
 
 
@@ -250,6 +252,7 @@ def create_funcionalidade(data: FuncionalidadeCreate, pessoa: dict = Depends(req
     response = client.table("funcionalidades").insert(payload).execute()
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to create funcionalidade")
+    planejar_sprints_do_escopo(client, data.project_id)
     return response.data[0]
 
 
@@ -357,6 +360,8 @@ def patch_funcionalidade(
         return com_tem_tasks(client, nomes_dos_aprovadores(client, [func]))[0]
 
     result = client.table("funcionalidades").update(updates).eq("id", funcionalidade_id).execute()
+    if "sprint_alvo" in updates:
+        planejar_sprints_do_escopo(client, func["project_id"])
     if data.status is not None and data.status != "concluida":
         revogar_se_aprovada(client, funcionalidade_id, "revogada: status alterado")
         return com_tem_tasks(client, nomes_dos_aprovadores(client, client.table("funcionalidades").select("*").eq("id", funcionalidade_id).execute().data))[0]
