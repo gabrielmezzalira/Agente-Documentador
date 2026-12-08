@@ -78,4 +78,4 @@ def test_bloco_a_nao_expoe_mais_metrica_de_aprovacao_do_cliente():
 
 
 def test_sem_datas_de_contrato_retorna_sem_dados():
-    assert calcular_bloco_a({}, []) == {"sem_dados": True}
+    assert calcular_bloco_a({}, []) == {"sem_dados": True, "ritmo": None}

@@ -8,7 +8,7 @@ import { BigNumber, CardTextAction, Metric, Muted, PanelCard, fmtNum } from "./P
 
 /** Explicação de cada métrica do Painel, mostrada no "i" ao lado dela. */
 const INFO = {
-  tempoEscopo: "Compara quanto do prazo do contrato já passou com quanto do escopo já foi concluído. Se o prazo avança mais que o escopo além da tolerância do projeto, o painel acusa desvio.",
+  tempoEscopo: "Quanto do escopo total já foi entregue, ao lado de quanto do prazo do contrato já passou. Com o escopo distribuído nas sprints, o desvio é a parte do escopo que já venceu e não foi entregue; sem isso, é o prazo consumido menos o escopo concluído. Acima da tolerância do projeto, o painel acusa desvio.",
   prazo: "Dias desde o início do projeto ÷ dias totais até o fim contratado.",
   escopo: "Funcionalidades aprovadas pelo gerente ÷ total de funcionalidades do projeto. Cada funcionalidade pesa igual.",
   atencao: "Funcionalidades em andamento há mais de 7 dias sem mudar de status. Precisam de atenção ou desbloqueio.",
@@ -35,7 +35,7 @@ function rotuloFase(fase: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** Bloco A — Tempo × Escopo, com o formulário de datas do contrato. */
+/** Bloco A — Escopo concluído (e prazo consumido), com o formulário de datas do contrato. */
 export function TempoEscopoCard({
   bloco, project, onSaved,
 }: {
@@ -77,7 +77,7 @@ export function TempoEscopoCard({
     : undefined;
 
   return (
-    <PanelCard label="Tempo × Escopo" info={INFO.tempoEscopo} action={action}>
+    <PanelCard label="Escopo concluído" info={INFO.tempoEscopo} action={action}>
       {editing ? (
         <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -128,10 +128,12 @@ export function TempoEscopoCard({
           {bloco.desvio_detectado ? (
             <p role="status" style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: ds.amber }}>
               <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: ds.amber }} />
-              Desvio de {bloco.desvio_pontos} pts acima da tolerância
+              {bloco.ritmo?.previstas
+                ? `${fmtNum(bloco.desvio_pontos ?? 0)}% do escopo vencido e não entregue, acima da tolerância`
+                : `Desvio de ${bloco.desvio_pontos} pts acima da tolerância`}
             </p>
           ) : (
-            <Muted small>Prazo e escopo dentro da tolerância.</Muted>
+            <Muted small>{bloco.ritmo?.previstas ? "Entregas vencidas dentro da tolerância." : "Prazo e escopo dentro da tolerância."}</Muted>
           )}
         </>
       )}
@@ -238,9 +240,44 @@ export function TempoPorFaseCard({ bloco }: { bloco: BlocoD }) {
   );
 }
 
-const INFO_SPI = "Pontos realizados ÷ pontos previstos na sprint (a foto do início da sprint mais o que surgiu depois). Abaixo de 0,7 o ritmo é crítico; de 0,7 a 0,9, atenção.";
+const INFO_SPI = "Para a gestão interna: pontos realizados ÷ pontos previstos na sprint (a foto do início da sprint mais o que surgiu depois). Reinicia a cada sprint. Abaixo de 0,7 é crítico; de 0,7 a 0,9, atenção.";
 
-/** Ritmo · SPI da sprint mais recente com pontos previstos. */
+const INFO_COMBINADO = "Para o cliente: das funcionalidades cuja sprint alvo já passou, quantas foram entregues (concluídas e aprovadas pelo gerente). Vai de 0 a 1 e não reinicia a cada sprint: a sprint em andamento só é cobrada quando a próxima começar. Entregar adiantado não compensa um atraso. Abaixo de 0,7 é crítico; de 0,7 a 0,9, atenção.";
+
+const corDoIndice = (v: number | null) => (v == null ? ds.muted : v < 0.7 ? ds.red : v < 0.9 ? ds.amber : ds.green);
+const tomDoIndice = (v: number | null): "green" | "amber" | "red" => (v == null || v >= 0.9 ? "green" : v >= 0.7 ? "amber" : "red");
+const fmtIndice = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** No ritmo do combinado · o número para o cliente, contra o planejamento do escopo por sprint. */
+export function RitmoCombinadoCard({ ritmo }: { ritmo: PainelData["bloco_a"]["ritmo"] }) {
+  const indice = ritmo?.indice ?? null;
+  return (
+    <PanelCard label="No ritmo do combinado" info={INFO_COMBINADO}>
+      {ritmo == null ? (
+        <Muted>Distribua o escopo nas sprints (sprint alvo) e inicie a primeira para medir o ritmo.</Muted>
+      ) : indice == null ? (
+        <Muted>
+          Sprint {ritmo.sprint_atual} em andamento: nenhuma entrega venceu ainda. O ritmo começa a contar quando a próxima sprint iniciar.
+          {ritmo.adiantadas > 0 && ` ${ritmo.adiantadas} já entregue${ritmo.adiantadas > 1 ? "s" : ""} adiantado.`}
+        </Muted>
+      ) : (
+        <>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <span style={{ fontSize: 44, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, color: corDoIndice(indice) }}>{fmtIndice(indice)}</span>
+            <span style={{ fontSize: 13, color: ds.muted }}>{indice >= 0.9 ? "no combinado" : indice >= 0.7 ? "atenção" : "atrasado"}</span>
+          </div>
+          <ProgressBar pct={indice * 100} tone={tomDoIndice(indice)} label="No ritmo do combinado" />
+          <Muted small>
+            {ritmo.entregues} de {ritmo.previstas} entregáveis previstos até a sprint {ritmo.sprint_atual - 1}
+            {ritmo.adiantadas > 0 ? ` · +${ritmo.adiantadas} adiantado${ritmo.adiantadas > 1 ? "s" : ""}` : ""}
+          </Muted>
+        </>
+      )}
+    </PanelCard>
+  );
+}
+
+/** SPI da sprint mais recente com pontos previstos (gestão interna). */
 export function RitmoSpiCard({ projectId }: { projectId: string }) {
   const [pontos, setPontos] = useState<SpiPoint[] | null>(null);
   useEffect(() => {
@@ -249,11 +286,11 @@ export function RitmoSpiCard({ projectId }: { projectId: string }) {
 
   const atual = pontos ? [...pontos].reverse().find((p) => p.spi != null && (p.pontos_previstos ?? 0) > 0) : undefined;
   const spi = atual?.spi ?? null;
-  const cor = spi == null ? ds.muted : spi < 0.7 ? ds.red : spi < 0.9 ? ds.amber : ds.green;
-  const tom: "green" | "amber" | "red" = spi == null || spi >= 0.9 ? "green" : spi >= 0.7 ? "amber" : "red";
+  const cor = corDoIndice(spi);
+  const tom = tomDoIndice(spi);
 
   return (
-    <PanelCard label="Ritmo · SPI" info={INFO_SPI}>
+    <PanelCard label="SPI da sprint · gestão" info={INFO_SPI}>
       {pontos == null ? (
         <Muted>Carregando…</Muted>
       ) : atual == null ? (
@@ -261,7 +298,7 @@ export function RitmoSpiCard({ projectId }: { projectId: string }) {
       ) : (
         <>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-            <span style={{ fontSize: 44, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, color: cor }}>{(spi as number).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span style={{ fontSize: 44, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, color: cor }}>{fmtIndice(spi as number)}</span>
             <span style={{ fontSize: 13, color: ds.muted }}>sprint {atual.sprint_numero}</span>
           </div>
           <ProgressBar pct={Math.min(100, (spi as number) * 100)} tone={tom} label="SPI da sprint" />

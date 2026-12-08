@@ -147,7 +147,7 @@ def calcular_projeto(
             "spi": spi_de(tasks_por_sprint.get(atual["id"], [])),
         }
 
-    prazo_escopo = calcular_bloco_a(projeto, funcs)
+    prazo_escopo = calcular_bloco_a(projeto, funcs, sprints)
     saude = {
         "tasks_travadas": sum(1 for t in tasks if t.get("travado_automatico") and t.get("coluna_kanban") != "concluida"),
         "wip": sum(1 for f in funcs if f.get("status") == "em_andamento"),

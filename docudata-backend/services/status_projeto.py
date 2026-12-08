@@ -22,7 +22,12 @@ def sinais_do_projeto(d: dict) -> list[dict]:
         add("spi_critico", f"SPI {_num(spi)}")
     pe = d.get("prazo_escopo") or {}
     if not pe.get("sem_dados", True) and not d.get("sem_funcionalidades"):
-        if pe["pct_prazo_consumido"] - pe["pct_escopo_concluido"] > (d.get("tolerancia") or 0):
+        ritmo = pe.get("ritmo") or {}
+        if ritmo.get("previstas"):
+            # Com plano por sprint: atraso é entregável vencido e não entregue (mesma conta do Painel).
+            if pe.get("desvio_pontos", 0) > (d.get("tolerancia") or 0):
+                add("prazo", f"ritmo {_num(ritmo['indice'])} · {ritmo['entregues']} de {ritmo['previstas']} entregáveis no prazo")
+        elif pe["pct_prazo_consumido"] - pe["pct_escopo_concluido"] > (d.get("tolerancia") or 0):
             add("prazo", f"{_num(pe['pct_prazo_consumido'], 0)}% do prazo · {_num(pe['pct_escopo_concluido'], 0)}% entregue")
     uf = d.get("ultima_fechada") or {}
     if uf.get("meta_total"):

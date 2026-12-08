@@ -20,7 +20,7 @@ import {
 } from "../lib/api";
 import { ds } from "../lib/ds";
 import { Card, ErrorNotice } from "./ds";
-import { ItensAtencaoCard, MetricasFluxoCard, RitmoSpiCard, TempoEscopoCard, TempoPorFaseCard } from "./painel/IndicadoresCards";
+import { ItensAtencaoCard, MetricasFluxoCard, RitmoCombinadoCard, RitmoSpiCard, TempoEscopoCard, TempoPorFaseCard } from "./painel/IndicadoresCards";
 import SprintKanbanBoard from "./painel/SprintKanbanBoard";
 import { ElegibilidadeCard, ExtratoPontosCard } from "./painel/PontosCards";
 
@@ -234,8 +234,10 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   }
 
   const painelSteps = [
-    { title: "Tempo × Escopo", body: "Compara o % do prazo já consumido com o % do escopo concluído (funcionalidades entregues). Se o prazo avança mais rápido que o escopo, há atraso. Configure data de início, data de término e tolerância clicando em 'Editar' no card." },
-    { title: "Desvio e tolerância", body: "Desvio = prazo consumido % − escopo concluído %. Se positivo, você está atrás do planejado. Tolerância define quantos pontos percentuais de desvio são aceitáveis — acima disso, aparece um alerta laranja." },
+    { title: "No ritmo do combinado (cliente)", body: "Das funcionalidades cuja sprint alvo já passou, quantas foram entregues. Vai de 0 a 1 e não reinicia a cada sprint: a sprint em andamento só é cobrada quando a próxima começar. É o número para mostrar ao cliente." },
+    { title: "Escopo concluído", body: "Quanto do escopo total já foi entregue (funcionalidades aprovadas), ao lado do % do prazo do contrato que já passou. Configure início, término e tolerância clicando em 'Editar' no card." },
+    { title: "SPI da sprint (gestão)", body: "Pontos realizados ÷ previstos na sprint atual. Reinicia a cada sprint: serve para a gestão acompanhar o andamento da sprint, não para o cliente." },
+    { title: "Desvio e tolerância", body: "Com o escopo distribuído nas sprints, desvio = % do escopo que já venceu e não foi entregue. Sem isso, desvio = prazo consumido % − escopo concluído %. A tolerância define quantos pontos percentuais são aceitáveis; acima disso, aparece um alerta laranja." },
     { title: "Itens em atenção", body: "Funcionalidades marcadas como 'Travadas' na aba Planejamento aparecem aqui. São bloqueios que precisam de ação — aguardando cliente, dependência externa ou decisão pendente." },
     { title: "WIP e Throughput de funcionalidades", body: "WIP (Work in Progress) = funcionalidades em andamento agora. Throughput = quantas foram concluídas por semana. Cycle-time = tempo médio de uma funcionalidade do início ao fim. Métricas calculadas a partir do histórico de status das funcionalidades." },
     { title: "Eficiência de fluxo", body: "% do tempo total que as funcionalidades passaram em fase ativa (Em andamento) vs. em espera. Baixa eficiência indica que as funcionalidades ficam muito tempo paradas entre etapas." },
@@ -247,7 +249,9 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
       <TutorialBanner heading="Painel do Projeto" steps={painelSteps} />
 
-      <div className="ds-painel-grid ds-painel-grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 16 }}>
+      {/* Cliente (ritmo do combinado), escopo total, gestão (SPI da sprint) e itens em atenção. */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
+        <RitmoCombinadoCard ritmo={data.bloco_a.ritmo ?? null} />
         <TempoEscopoCard
           bloco={data.bloco_a}
           project={project}

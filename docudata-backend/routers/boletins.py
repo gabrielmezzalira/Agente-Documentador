@@ -85,7 +85,8 @@ def gerar_resumo_semanal(body: ResumoSemanalRequest, pessoa: dict = Depends(requ
     revisao_recente = revisao_resp.data[0] if revisao_resp.data else None
 
     # Calcular blocos reutilizando funções de painel.py (Don't Hand-Roll)
-    bloco_a = calcular_bloco_a(projeto, funcs)
+    sprints = client.table("sprints").select("numero, iniciada").eq("project_id", project_id).execute().data or []
+    bloco_a = calcular_bloco_a(projeto, funcs, sprints)
     bloco_b = calcular_bloco_b(funcs, transicoes, revisao_recente)
 
     # Montar markdown estruturado — determinístico, sem Gemini (D-08)
@@ -134,6 +135,9 @@ def gerar_resumo_semanal(body: ResumoSemanalRequest, pessoa: dict = Depends(requ
     else:
         linhas.append(f"% prazo consumido: {bloco_a.get('pct_prazo_consumido', 'N/A')}%")
         linhas.append(f"% escopo concluído: {bloco_a.get('pct_escopo_concluido', 'N/A')}%")
+        ritmo = bloco_a.get("ritmo") or {}
+        if ritmo.get("indice") is not None:
+            linhas.append(f"No ritmo do combinado: {ritmo['indice']:.2f} ({ritmo['entregues']} de {ritmo['previstas']} entregáveis previstos)")
 
     markdown_content = "\n".join(linhas)
 

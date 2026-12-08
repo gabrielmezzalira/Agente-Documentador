@@ -36,12 +36,43 @@ def _parse_dt(val) -> datetime | None:
         return None
 
 
-def calcular_bloco_a(proj: dict, funcs: list[dict]) -> dict:
+def _sprint_alvo(f: dict) -> int | None:
+    a = str(f.get("sprint_alvo") or "").strip()
+    return int(a) if a.isdigit() and int(a) >= 1 else None
+
+
+def _entregue(f: dict) -> bool:
+    return f.get("status") == "concluida" and bool(f.get("aprovada_em"))
+
+
+def calcular_ritmo(funcs: list[dict], sprints: list[dict]) -> dict | None:
+    """No ritmo do combinado (para o cliente): das funcionalidades cuja sprint alvo já passou
+    (anterior à sprint atual = maior iniciada), a fração entregue. De 0 a 1; não reinicia a
+    cada sprint, porque a sprint em andamento só é cobrada quando a próxima começar.
+    None quando não há plano (nenhuma sprint iniciada ou escopo sem sprint alvo)."""
+    iniciadas = [s["numero"] for s in sprints if s.get("iniciada") is not False]
+    com_alvo = [f for f in funcs if _sprint_alvo(f) is not None]
+    if not iniciadas or not com_alvo:
+        return None
+    atual = max(iniciadas)
+    previstas = [f for f in com_alvo if _sprint_alvo(f) < atual]
+    entregues = sum(1 for f in previstas if _entregue(f))
+    return {
+        "indice": round(entregues / len(previstas), 3) if previstas else None,
+        "previstas": len(previstas),
+        "entregues": entregues,
+        "adiantadas": sum(1 for f in com_alvo if _sprint_alvo(f) >= atual and _entregue(f)),
+        "sprint_atual": atual,
+    }
+
+
+def calcular_bloco_a(proj: dict, funcs: list[dict], sprints: list[dict] | None = None) -> dict:
     data_inicio = _parse_date(proj.get("data_inicio"))
     data_fim = _parse_date(proj.get("data_fim_contratada"))
+    ritmo = calcular_ritmo(funcs, sprints) if sprints is not None else None
 
     if data_inicio is None or data_fim is None:
-        return {"sem_dados": True}
+        return {"sem_dados": True, "ritmo": ritmo}
 
     hoje = date.today()
     total_dias = (data_fim - data_inicio).days
@@ -51,12 +82,16 @@ def calcular_bloco_a(proj: dict, funcs: list[dict]) -> dict:
         pct_prazo = round(min(dias_consumidos / total_dias * 100, 100.0), 1)
 
     total_funcs = len(funcs)
-    concluidas = sum(1 for f in funcs if f.get("status") == "concluida" and f.get("aprovada_em"))
+    concluidas = sum(1 for f in funcs if _entregue(f))
 
     pct_escopo = round(concluidas / total_funcs * 100, 1) if total_funcs > 0 else 0.0
 
     tolerancia = proj.get("tolerancia_desvio_pontos") or 0
-    desvio = pct_prazo - pct_escopo
+    if ritmo is not None and total_funcs > 0:
+        # Com plano por sprint, o atraso é a fatia do escopo vencida e não entregue (não a linha reta do prazo).
+        desvio = round((ritmo["previstas"] - ritmo["entregues"]) / total_funcs * 100, 1)
+    else:
+        desvio = pct_prazo - pct_escopo
     desvio_detectado = desvio > tolerancia
 
     return {
@@ -65,6 +100,7 @@ def calcular_bloco_a(proj: dict, funcs: list[dict]) -> dict:
         "pct_escopo_concluido": pct_escopo,
         "desvio_detectado": desvio_detectado,
         "desvio_pontos": round(desvio, 1),
+        "ritmo": ritmo,
     }
 
 
@@ -326,7 +362,7 @@ def get_painel(project_id: str):
 
         step = "consultas"
         # Projeto, funcionalidades e última revisão não dependem entre si.
-        proj_result, func_result, revisao_resp = em_paralelo(
+        proj_result, func_result, revisao_resp, sprints_resp = em_paralelo(
             lambda: client.table("projects").select("*").eq("id", project_id).single().execute(),
             lambda: client.table("funcionalidades").select("*").eq("project_id", project_id).execute(),
             lambda: (
@@ -337,6 +373,7 @@ def get_painel(project_id: str):
                 .limit(1)
                 .execute()
             ),
+            lambda: client.table("sprints").select("numero, iniciada").eq("project_id", project_id).execute(),
         )
         if not proj_result.data:
             raise HTTPException(status_code=404, detail="Projeto não encontrado")
@@ -365,7 +402,7 @@ def get_painel(project_id: str):
             trans_list = trans_result.data or []
 
         step = "calc"
-        bloco_a = calcular_bloco_a(proj, func_list)
+        bloco_a = calcular_bloco_a(proj, func_list, sprints_resp.data or [])
         bloco_b = calcular_bloco_b(func_list, trans_list, revisao_recente, ultimo_movimento, entrada_sprint)
         bloco_c = calcular_bloco_c(func_list, trans_list)
         bloco_d = calcular_bloco_d(func_list, trans_list)

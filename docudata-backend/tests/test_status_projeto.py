@@ -81,3 +81,13 @@ def test_entradas_defensivas():
 def test_travadas_valor_numerico():
     s = sinais_do_projeto(caso(travadas=5))
     assert next(x for x in s if x["codigo"] == "travadas")["valor"] == 5
+
+
+def test_com_plano_por_sprint_o_alerta_de_prazo_segue_o_ritmo():
+    # Linha reta diria atraso (95% do prazo, 0% entregue), mas pelo plano nada venceu ainda.
+    em_dia = {"sem_dados": False, "pct_prazo_consumido": 95.0, "pct_escopo_concluido": 0.0, "desvio_pontos": 0.0,
+              "ritmo": {"indice": 1.0, "previstas": 2, "entregues": 2}}
+    assert "prazo" not in codigos(caso(prazo_escopo=em_dia))
+    atrasado = {**em_dia, "desvio_pontos": 50.0, "ritmo": {"indice": 0.333, "previstas": 3, "entregues": 1}}
+    sinais = sinais_do_projeto(caso(prazo_escopo=atrasado))
+    assert any(s["codigo"] == "prazo" and "1 de 3" in s["texto"] for s in sinais)

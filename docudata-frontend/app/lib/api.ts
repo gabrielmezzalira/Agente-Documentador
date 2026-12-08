@@ -1362,12 +1362,22 @@ export interface FuncionalidadeResponse {
   created_at: string;
 }
 
+/** No ritmo do combinado: das funcionalidades com sprint alvo anterior à sprint atual, quantas foram entregues. */
+export interface RitmoCombinado {
+  indice: number | null;
+  previstas: number;
+  entregues: number;
+  adiantadas: number;
+  sprint_atual: number;
+}
+
 export interface BlocoA {
   sem_dados: boolean;
   pct_prazo_consumido?: number;
   pct_escopo_concluido?: number;
   desvio_detectado?: boolean;
   desvio_pontos?: number;
+  ritmo?: RitmoCombinado | null;
 }
 
 export interface BlocoB {
