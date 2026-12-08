@@ -101,7 +101,7 @@ uma métrica de volume só entra quando outra dimensão a pune ao ser gameada.
 
 **O Google** amarra peso alto no gerente à calibração, que Laszlo Bock chama de
 "a alma da avaliação", porque força cada gerente a justificar a nota para os
-outros e alinha padrões diferentes. Por isso os 50% no gerente aqui são
+outros e alinha padrões diferentes. Por isso os 40% no gerente aqui são
 inseparáveis da rotina de calibração da seção 14.
 
 **A Microsoft**, ao sair do stack ranking, passou a avaliar a pessoa também pela
@@ -327,15 +327,17 @@ Cada projeto é classificado como:
 
 | Dimensão | Projeto padrão | Consultoria ou discovery |
 |---|---|---|
-| Avaliação do Gerente | **50%** | **50%** |
-| Entrega e Confiabilidade | **18%** | **24%** |
+| Avaliação do Gerente | **40%** | **40%** |
+| Entrega e Confiabilidade | **28%** | **34%** |
 | Qualidade Técnica | **18%** | **12%** |
 | Autonomia | **14%** | **14%** |
 
 Cada coluna soma 100%. (Atualizado em 2026-09-23: a dimensão Evolução foi
 removida e o peso do gerente subiu para 50% nos dois tipos de projeto — o
 que sobrou de Entrega/Qualidade/Autonomia foi redistribuído mantendo a
-proporção relativa que já existia entre as três.)
+proporção relativa que já existia entre as três. Em 2026-12-08 o gerente
+desceu para 40% e os 10 pontos foram para Entrega, para que o que a pessoa
+entregou, e o que perdeu por atraso, pesasse mais na nota.)
 
 **Por que consultoria pesa mais no gerente.** Em projeto sem código, metade dos
 sinais objetivos simplesmente não existe: não há commit para avaliar, e Qualidade
@@ -395,7 +397,7 @@ real, mas não é uma dimensão própria. Se o acompanhamento mostrar queda de
 colaboração, o caminho de correção é aumentar o peso da avaliação do gerente
 ou promover a colaboração a dimensão separada.
 
-Em consultoria e em projeto padrão a avaliação do gerente pesa igual, 50% —
+Em consultoria e em projeto padrão a avaliação do gerente pesa igual, 40% —
 a diferença entre os dois tipos de projeto está só na divisão do resto entre
 Entrega, Qualidade e Autonomia (seção 6.2).
 
@@ -792,29 +794,16 @@ importa dentro de um projeto, nunca mais entre projetos.
 
 Operacional desativado sai do ranking na hora.
 
-### 10.2 As três janelas
+### 10.2 Uma sprint de cada vez
 
-Como a sprint dura uma semana, as janelas são:
+A nota é sempre de **uma sprint**. Na tela de Performance, cada projeto tem um
+seletor de sprint, que abre na sprint fechada mais recente; escolher outra mostra
+a nota de cada pessoa só naquela sprint, sem misturar com as outras. (Até
+2026-12-08 a tela juntava as últimas 1, 2 ou 4 sprints em janelas; isso saiu
+porque misturava sprints boas e ruins numa nota só e escondia em qual delas a
+coisa aconteceu.)
 
-| Janela | Cobre | Equivale a |
-|---|---|---|
-| Última sprint | 1 sprint | 1 semana |
-| Últimas 2 sprints | 2 sprints | 2 semanas |
-| Últimas 4 sprints | 4 sprints | 4 semanas |
-
-A janela de 2 sprints é a que casa com o ritmo de reconhecimento, que é quinzenal.
-
-**As janelas contam sprints, não dias de calendário.** Quem ficou duas semanas
-fora tem a mesma janela de 4 sprints que todo mundo, só que composta por sprints
-mais antigas. É intencional: compara volume de trabalho equivalente, e não período
-de tempo equivalente.
-
-Sprints em que a pessoa não pegou nenhum ponto não existem para o ranking, elas
-são puladas.
-
-Se a pessoa tem menos sprints do que a janela pede, a nota é calculada com o que
-existe e a tela mostra **"janela parcial"**. Nota parcial não é comparável com
-nota cheia, trate como indicativa.
+Sprints em que a pessoa não aparece no fechamento não entram no seletor para ela.
 
 ---
 
@@ -825,70 +814,68 @@ nota cheia, trate como indicativa.
 1. **Escolhe o projeto.** O ranking é calculado um projeto de cada vez — não
    existe mais o passo de juntar as aparições de uma pessoa entre projetos
    (seção 10.1).
-2. **Monta a janela.** Pega as sprints fechadas mais recentes daquele projeto
-   em que a pessoa pegou pontos: 1, 2 ou 4, conforme a janela escolhida na
-   tela.
-3. **Calcula cada dimensão.** As quatro fórmulas da seção 5, aplicadas só às
-   sprints daquela janela, dentro daquele projeto.
+2. **Escolhe a sprint.** A sprint selecionada no projeto; só o fechamento dela
+   entra na conta.
+3. **Calcula cada dimensão.** As quatro fórmulas da seção 5, aplicadas só
+   àquela sprint, dentro daquele projeto.
 4. **Aplica os pesos.** Multiplica cada dimensão pelo peso dela e soma. Os
    pesos dependem do tipo de projeto (seção 6).
 5. **Soma o bônus de task extra**, se houver, respeitando o teto de 5 pontos. O
    resultado é o score final, de 0 a 100.
 6. **Ordena.** Dentro de cada projeto, as pessoas são listadas da maior nota
-   para a menor, dentro de cada janela.
+   para a menor, dentro de cada sprint.
 
 ### 11.2 Um exemplo do começo ao fim
 
-A Maria, na janela de duas sprints, nos dois casos no mesmo projeto padrão.
+A Maria, na sprint 13, num projeto padrão.
 
-| O que aconteceu | Sprint 12 | Sprint 13 |
-|---|---|---|
-| Pontos que ela pegou | 14 | 10 |
-| Pontos que ela entregou | 12 | 10 |
-| Pontos descontados por atraso | 0 | 2 |
-| Média das seis perguntas do gerente | 4,17 | 4,50 |
-| Nota de autonomia percebida, pergunta 3 | 4 | 5 |
-| Tasks concluídas | 6 | 4 |
-| Tasks reabertas | 1 | 0 |
-| Bloqueios que teve | 3 | 1 |
-| Bloqueios que resolveu sozinha | 2 | 1 |
-| Nota média dos commits | 7,5 | 8,5 |
+| O que aconteceu | Sprint 13 |
+|---|---|
+| Pontos que ela pegou | 10 |
+| Pontos que ela entregou | 10 |
+| Pontos descontados por atraso | 2 |
+| Média das seis perguntas do gerente | 4,50 |
+| Nota de autonomia percebida, pergunta 3 | 5 |
+| Tasks concluídas | 4 |
+| Tasks reabertas | 0 |
+| Bloqueios que teve | 1 |
+| Bloqueios que resolveu sozinha | 1 |
+| Nota média dos commits | 8,5 |
 
 **As quatro dimensões:**
 
 | Dimensão | Conta | Resultado |
 |---|---|---|
-| Entrega | (12 mais 10 menos 2) sobre (14 mais 10) | **83,33** |
-| Avaliação do Gerente | média de 4,17 e 4,50, vezes 20 | **86,70** |
-| Qualidade | retrabalho 90,00 e commits 80,00, meio a meio | **85,00** |
-| Autonomia | bloqueios 75,00 e pergunta 3 em 90,00, meio a meio | **82,50** |
+| Entrega | (10 menos 2) sobre 10 | **80,00** |
+| Avaliação do Gerente | 4,50 vezes 20 | **90,00** |
+| Qualidade | retrabalho 100,00 e commits 85,00, meio a meio | **92,50** |
+| Autonomia | bloqueios 100,00 e pergunta 3 em 100,00, meio a meio | **100,00** |
 
-O retrabalho saiu de 1 task reaberta em 10 concluídas, que dá 90. A nota de
-commits foi a média de 7,5 e 8,5, que dá 8,0, convertida para 80. O sinal de
-bloqueio foi 3 resolvidos sozinha em 4 bloqueios, que dá 75.
+O retrabalho saiu de nenhuma task reaberta em 4 concluídas, que dá 100. A nota de
+commits 8,5 vira 85. O sinal de bloqueio foi 1 resolvido sozinha em 1 bloqueio,
+que dá 100.
 
 **O score final:**
 
 | Dimensão | Nota | Peso | Contribuição |
 |---|---|---|---|
-| Avaliação do Gerente | 86,70 | 50% | 43,35 |
-| Entrega | 83,33 | 18% | 15,00 |
-| Qualidade | 85,00 | 18% | 15,30 |
-| Autonomia | 82,50 | 14% | 11,55 |
-| | | | **85,20** |
+| Avaliação do Gerente | 90,00 | 40% | 36,00 |
+| Entrega | 80,00 | 28% | 22,40 |
+| Qualidade | 92,50 | 18% | 16,65 |
+| Autonomia | 100,00 | 14% | 14,00 |
+| | | | **89,05** |
 
 Três coisas para reparar neste exemplo:
 
-**O atraso custou caro.** Sem os 2 pontos descontados na sprint 13, a Entrega
-teria sido 91,67 e o score subiria para 86,70. Uma task entregue fora do prazo
-custou 1,50 ponto de score.
+**O atraso custou caro.** Sem os 2 pontos descontados, a Entrega teria sido 100
+e o score subiria para 94,65. Uma task entregue fora do prazo custou 5,60 pontos
+de score.
 
 **A task extra teria compensado.** Se a Maria tivesse pedido e concluído uma task
-extra de 3 pontos, o bônus levaria o score de 85,20 para **88,20**.
+extra de 3 pontos, o bônus levaria o score de 89,05 para **92,05**.
 
-**Em consultoria a mesma pessoa daria 85,10.** Com os pesos de consultoria a
-diferença ficou pequena: a avaliação do gerente pesa igual nos dois tipos de
-projeto agora (50%), e Autonomia também (14%) — a única diferença real está em
+**Em consultoria a mesma pessoa daria 88,30.** A avaliação do gerente (40%) e a
+Autonomia (14%) pesam igual nos dois tipos de projeto; a única diferença está em
 como Entrega e Qualidade dividem o resto (seção 6.2).
 
 ### 11.3 O que acontece quando falta uma dimensão
@@ -896,11 +883,10 @@ como Entrega e Qualidade dividem o resto (seção 6.2).
 Se uma dimensão não pode ser calculada, ela **não vira zero**. Ela sai da conta, e
 o resultado é dividido pela soma dos pesos que sobraram.
 
-Voltando à Maria: se ela não tivesse sido avaliada pelo gerente em nenhuma das duas
-sprints, sumiria a Avaliação do Gerente, e a Autonomia cairia para 75,00, porque
-perderia a fonte da pergunta 3 e sobraria só o sinal de bloqueio. Restariam
-Entrega, Qualidade e Autonomia, que somam 50% de peso. A conta seria 15,00 mais
-15,30 mais 10,50, dividido por 0,50, dando **81,60**.
+Voltando à Maria: se ela não tivesse sido avaliada pelo gerente na sprint, sumiria
+a Avaliação do Gerente, e a Autonomia ficaria só com o sinal de bloqueio, que
+também dá 100. Restariam Entrega, Qualidade e Autonomia, que somam 60% de peso. A
+conta seria 22,40 mais 16,65 mais 14,00, dividido por 0,60, dando **88,42**.
 
 Isso é matematicamente correto e comportamentalmente perigoso, porque coloca na
 mesma tabela alguém medido por quatro dimensões e alguém medido por três. A defesa

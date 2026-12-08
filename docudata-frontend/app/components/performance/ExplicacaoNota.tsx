@@ -11,7 +11,6 @@ import {
   type PerformanceHistorico,
 } from "../../lib/api";
 
-type Janela = "sprint" | "quinzenal" | "mensal";
 type Dimensao = PerformanceExplicacao["dimensoes"][number];
 type Metrica = Dimensao["key"] | "bonus";
 
@@ -56,7 +55,7 @@ function lista(d: Record<string, unknown>, k: string): number[] {
 /** A conta da métrica escolhida, em frases. */
 function conta(dim: Dimensao): string[] {
   const d = dim.detalhe;
-  if (dim.valor == null) return ["Sem dado nesta janela. O peso desta métrica foi dividido entre as outras."];
+  if (dim.valor == null) return ["Sem dado nesta sprint. O peso desta métrica foi dividido entre as outras."];
   if (dim.key === "entrega") {
     const linhas: string[] = [];
     if (d.modo !== "PONTOS_RELATIVO") {
@@ -95,19 +94,19 @@ function conta(dim: Dimensao): string[] {
   linhas.push(
     bloqueio != null
       ? `Bloqueios: resolveu sozinha ${fmt(num(d, "bloqueios_resolvidos"))} de ${fmt(num(d, "bloqueios_totais"))} = ${fmt(bloqueio)}.`
-      : "Bloqueios: nenhum bloqueio na janela, então essa parte ficou de fora.",
+      : "Bloqueios: nenhum bloqueio na sprint, então essa parte ficou de fora.",
   );
   linhas.push(
     p3 != null
       ? `Pergunta 3 do gerente: ${lista(d, "pergunta3_notas").map(fmt).join("; ")} de 5, vezes 20 = ${fmt(p3)}.`
-      : "Pergunta 3 do gerente: sem resposta na janela.",
+      : "Pergunta 3 do gerente: sem resposta na sprint.",
   );
   if (bloqueio != null && p3 != null) linhas.push(`A pergunta 3 pesa ${pct(num(d, "peso_pergunta3") ?? 0.5)} e os bloqueios o resto: ${fmt(dim.valor)}.`);
   return linhas;
 }
 
 function contaBonus(b: PerformanceExplicacao["bonus"]): string[] {
-  if (b.bruto === 0) return ["Sem task extra nem proposta de melhoria aprovada na janela."];
+  if (b.bruto === 0) return ["Sem task extra nem proposta de melhoria aprovada na sprint."];
   return [
     `${fmt(b.pontos_extra)} pts de task extra + ${fmt(b.pontos_inovacao)} pts de proposta de melhoria × ${fmt(b.fator_inovacao)} = ${fmt(b.bruto)}.`,
     b.bruto > b.teto ? `O bônus tem teto de ${fmt(b.teto)}, então entra ${sinal(b.aplicado)} na nota.` : `Entra ${sinal(b.aplicado)} na nota (teto ${fmt(b.teto)}).`,
@@ -180,7 +179,7 @@ function LinhaEvento({ ev, modo }: { ev: EventoHistorico; modo: "ATRIBUICAO" | "
 
 function LinhaDoTempo({ historico, metrica }: { historico: PerformanceHistorico; metrica: Metrica }) {
   const eventos = historico[metrica];
-  if (historico.sprints.length === 0) return <p style={{ margin: 0, color: ds.muted, fontSize: 14 }}>Nenhuma sprint fechada nesta janela.</p>;
+  if (historico.sprints.length === 0) return <p style={{ margin: 0, color: ds.muted, fontSize: 14 }}>Sprint sem registro fechado.</p>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {historico.sprints.map((s) => {
@@ -208,13 +207,13 @@ function LinhaDoTempo({ historico, metrica }: { historico: PerformanceHistorico;
 }
 
 export function ExplicacaoNota({
-  id, explicacao, projetoId, operacionalIds, janela,
+  id, explicacao, projetoId, operacionalIds, sprintId,
 }: {
   id: string;
   explicacao: PerformanceExplicacao | null | undefined;
   projetoId: string;
   operacionalIds: string[];
-  janela: Janela;
+  sprintId: string;
 }) {
   const [historico, setHistorico] = useState<PerformanceHistorico | null>(null);
   const [erro, setErro] = useState("");
@@ -227,11 +226,11 @@ export function ExplicacaoNota({
     let ignore = false;
     setHistorico(null);
     setErro("");
-    getPerformanceHistorico(projetoId, chaveIds.split(","), janela)
+    getPerformanceHistorico(projetoId, chaveIds.split(","), sprintId)
       .then((d) => { if (!ignore) setHistorico(d); })
       .catch((e: Error) => { if (!ignore) setErro(e.message); });
     return () => { ignore = true; };
-  }, [projetoId, chaveIds, janela]);
+  }, [projetoId, chaveIds, sprintId]);
 
   if (!explicacao) {
     return <div id={id} style={{ padding: "0 28px 24px", color: ds.muted, fontSize: 14 }}>Detalhe indisponível para esta nota.</div>;

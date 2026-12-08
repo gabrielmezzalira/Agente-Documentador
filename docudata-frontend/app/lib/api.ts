@@ -2562,9 +2562,9 @@ export interface PerformanceHistorico {
 }
 
 export async function getPerformanceHistorico(
-  projetoId: string, operacionalIds: string[], janela: "sprint" | "quinzenal" | "mensal",
+  projetoId: string, operacionalIds: string[], sprintId: string,
 ): Promise<PerformanceHistorico> {
-  const qs = new URLSearchParams({ operacional_ids: operacionalIds.join(","), janela });
+  const qs = new URLSearchParams({ operacional_ids: operacionalIds.join(","), sprint_id: sprintId });
   const res = await apiFetch(`${API}/performance/${projetoId}/historico?${qs}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -2573,12 +2573,17 @@ export async function getPerformanceHistorico(
   return res.json();
 }
 
+export interface PerformanceSprint {
+  sprint_id: string;
+  numero: number | null;
+  pessoas: PerformanceOperacional[];
+}
+
 export interface PerformanceProjeto {
   projeto_id: string;
   projeto_nome: string;
-  sprint: PerformanceOperacional[];
-  quinzenal: PerformanceOperacional[];
-  mensal: PerformanceOperacional[];
+  /** Sprints fechadas, da mais recente para a mais antiga; nota isolada de cada uma. */
+  sprints: PerformanceSprint[];
 }
 
 export interface PerformanceResponse {

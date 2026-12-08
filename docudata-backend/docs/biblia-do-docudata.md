@@ -248,7 +248,7 @@ Mostra como o classificador de nível de task se comporta em comparação com o 
 
 #### Performance
 
-Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, em janelas de sprint, quinzena ou mês. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Uma dimensão sem dado aparece como indisponível e nunca como zero. Restrita a Líder e Owner.
+Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Uma dimensão sem dado aparece como indisponível e nunca como zero. Restrita a Líder e Owner.
 
 #### Pessoas
 
@@ -2477,12 +2477,12 @@ Cada projeto tem um tipo, **padrão** ou **consultoria/discovery**, e cada tipo 
 
 | Dimensão | Projeto padrão | Consultoria / discovery |
 |---|---|---|
-| Avaliação do Gerente | **0,50** | **0,50** |
-| Entrega e Confiabilidade | **0,18** | **0,24** |
+| Avaliação do Gerente | **0,40** | **0,40** |
+| Entrega e Confiabilidade | **0,28** | **0,34** |
 | Qualidade Técnica | **0,18** | **0,12** |
 | Autonomia | **0,14** | **0,14** |
 
-O **peso do gerente é 50% nos dois tipos**, por decisão confirmada. A dimensão **Evolução foi removida** em 2026-09-23, junto com a pergunta de evolução do questionário. Hoje ela tem peso zero e nenhuma conta a usa.
+O **peso do gerente é 40% nos dois tipos**: em 2026-12-08 desceu de 50% e os 10 pontos foram para Entrega. A dimensão **Evolução foi removida** em 2026-09-23, junto com a pergunta de evolução do questionário. Hoje ela tem peso zero e nenhuma conta a usa.
 
 Existem ainda dois pesos internos às dimensões:
 

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from services.auth import criar_jwt
 
 
-def _mock_client(pesos=None, operacionais=None, pontuacao=None, projetos=None):
+def _mock_client(pesos=None, operacionais=None, pontuacao=None, projetos=None, sprints=None):
     pesos = pesos if pesos is not None else [
         {"arquetipo": "padrao", "peso_gerente": 0.35, "peso_entrega": 0.20, "peso_qualidade": 0.20,
          "peso_autonomia": 0.15, "peso_evolucao": 0.10, "peso_commit_qualidade": 0.50},
@@ -80,6 +80,13 @@ def _mock_client(pesos=None, operacionais=None, pontuacao=None, projetos=None):
                 q.execute = MagicMock(side_effect=execute_side_effect)
                 return q
             tbl.select = MagicMock(side_effect=select_side_effect)
+        elif name == "sprints":
+            q = MagicMock()
+            q.in_ = MagicMock(return_value=q)
+            resp = MagicMock()
+            resp.data = sprints or []
+            q.execute = MagicMock(return_value=resp)
+            tbl.select = MagicMock(return_value=q)
         elif name == "projects":
             def select_side_effect(cols):
                 q = MagicMock()
@@ -142,7 +149,7 @@ def test_ranking_ordenado_por_score_desc(monkeypatch):
     assert len(body["projetos"]) == 1
     assert body["projetos"][0]["projeto_id"] == "proj-1"
     assert body["projetos"][0]["projeto_nome"] == "Projeto 1"
-    assert [p["nome"] for p in body["projetos"][0]["sprint"]] == ["Ana", "Bia"]
+    assert [p["nome"] for p in body["projetos"][0]["sprints"][0]["pessoas"]] == ["Ana", "Bia"]
 
     # registrar_auditoria precisa gravar exatamente 1 linha de audit_log pro
     # acesso do líder — regressão coberta aqui após a remoção do teste
@@ -169,3 +176,24 @@ def test_operacional_recebe_403(monkeypatch):
     resp = tc.get("/performance")
 
     assert resp.status_code == 403
+
+
+def test_cada_sprint_tem_a_nota_isolada(monkeypatch):
+    """A tela escolhe a sprint: a nota de uma sprint não mistura com a de outra."""
+    client = _mock_client(
+        operacionais=[{"id": "op-1", "nome": "Ana", "email": "ana@citi.com", "ativo": True, "project_id": "proj-1"}],
+        pontuacao=[
+            dict(_LINHA, sprint_id="sprint-2", sprint_fim="2026-09-12T00:00:00+00:00",
+                 entrega_pontos_concluidos=5, entrega_pontos_alocados=10),
+            dict(_LINHA, sprint_id="sprint-1", entrega_pontos_concluidos=10, entrega_pontos_alocados=10),
+        ],
+        projetos=[{"id": "proj-1", "arquetipo": "padrao", "name": "Projeto 1"}],
+        sprints=[{"id": "sprint-1", "numero": 1}, {"id": "sprint-2", "numero": 2}],
+    )
+    tc = _client_as(monkeypatch, client, "lider")
+
+    sprints = tc.get("/performance").json()["projetos"][0]["sprints"]
+
+    assert [s["numero"] for s in sprints] == [2, 1]
+    assert sprints[0]["pessoas"][0]["entrega"] == 50.0
+    assert sprints[1]["pessoas"][0]["entrega"] == 100.0

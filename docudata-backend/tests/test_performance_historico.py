@@ -202,3 +202,9 @@ def test_rota_recusa_operacional_de_outro_projeto(monkeypatch):
 def test_rota_restrita_a_lider(monkeypatch):
     tc = _rota(monkeypatch, "gerente", [{"id": "op-1", "project_id": "p1"}])
     assert tc.get("/performance/p1/historico", params={"operacional_ids": "op-1"}).status_code == 403
+
+
+def test_historico_de_uma_sprint_escolhida():
+    h = listar_historico(_client(), ["op-1"], sprint_id="s1")
+    assert [s["sprint_id"] for s in h["sprints"]] == ["s1"]
+    assert all(e["sprint_id"] == "s1" for e in h["entrega"])

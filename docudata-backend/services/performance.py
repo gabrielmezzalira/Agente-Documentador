@@ -101,9 +101,26 @@ def calcular_ranking_pessoa(client, pessoa: dict, pesos_por_arquetipo: dict[str,
     return resultado
 
 
-def _calcular_janela(client, linhas: list[dict], tamanho_esperado: int, pesos_por_arquetipo: dict) -> dict:
-    projeto_ids = list({l["projeto_id"] for l in linhas})
-    arquetipos = _arquetipos_dos_projetos(client, projeto_ids)
+def calcular_por_sprint(client, pessoa: dict, pesos_por_arquetipo: dict[str, dict]) -> dict[str, dict]:
+    """Nota da pessoa em cada sprint fechada, isolada: só as linhas daquela
+    sprint entram na conta (a tela de Performance escolhe a sprint, em vez de
+    juntar as últimas N). Retorna {sprint_id: dados}."""
+    sequencia = _sequencia_pessoal(client, pessoa["operacional_ids"])
+    if not sequencia:
+        return {}
+    arquetipos = _arquetipos_dos_projetos(client, list({l["projeto_id"] for l in sequencia}))
+    por_sprint: dict[str, list[dict]] = {}
+    for linha in sequencia:
+        por_sprint.setdefault(linha["sprint_id"], []).append(linha)
+    return {
+        sid: _calcular_janela(client, linhas, len(linhas), pesos_por_arquetipo, arquetipos)
+        for sid, linhas in por_sprint.items()
+    }
+
+
+def _calcular_janela(client, linhas: list[dict], tamanho_esperado: int, pesos_por_arquetipo: dict, arquetipos: dict | None = None) -> dict:
+    if arquetipos is None:
+        arquetipos = _arquetipos_dos_projetos(client, list({l["projeto_id"] for l in linhas}))
     arquetipo_usado = _arquetipo_dominante(linhas, arquetipos)
     pesos = pesos_por_arquetipo.get(arquetipo_usado) or pesos_por_arquetipo["padrao"]
 

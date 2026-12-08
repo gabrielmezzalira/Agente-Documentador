@@ -47,20 +47,20 @@ def _depois_do_fechamento(ts, fim) -> bool:
     return bool(ts and fim and _iso(ts).replace("Z", "+00:00") > fim)
 
 
-def listar_historico(client, operacional_ids: list[str], tamanho: int) -> dict:
+def listar_historico(client, operacional_ids: list[str], tamanho: int = 1, sprint_id: str | None = None) -> dict:
+    """Com `sprint_id`, só aquela sprint; sem ele, as últimas `tamanho` sprints fechadas."""
     vazio = {"sprints": [], "entrega": [], "gerente": [], "qualidade": [], "autonomia": [], "bonus": []}
     if not operacional_ids:
         return vazio
     ids = set(operacional_ids)
-    linhas = (
+    q = (
         client.table("pontuacao_operacional_sprint")
         .select("*")
         .in_("operacional_id", operacional_ids)
-        .order("sprint_fim", desc=True)
-        .limit(tamanho)
-        .execute()
-        .data or []
     )
+    if sprint_id:
+        q = q.eq("sprint_id", sprint_id)
+    linhas = q.order("sprint_fim", desc=True).limit(tamanho if not sprint_id else 50).execute().data or []
     if not linhas:
         return vazio
 

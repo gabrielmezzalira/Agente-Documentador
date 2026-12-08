@@ -977,12 +977,17 @@ class PerformanceOperacionalResponse(BaseModel):
     operacional_ids: list[str] = []
 
 
+class PerformanceSprintResponse(BaseModel):
+    sprint_id: str
+    numero: Optional[int] = None
+    pessoas: list[PerformanceOperacionalResponse] = []
+
+
 class PerformanceProjetoResponse(BaseModel):
     projeto_id: str
     projeto_nome: str
-    sprint: list[PerformanceOperacionalResponse] = []
-    quinzenal: list[PerformanceOperacionalResponse] = []
-    mensal: list[PerformanceOperacionalResponse] = []
+    # Sprints fechadas, da mais recente para a mais antiga; cada uma com a nota isolada da sprint.
+    sprints: list[PerformanceSprintResponse] = []
 
 
 class PerformanceResponse(BaseModel):

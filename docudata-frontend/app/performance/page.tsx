@@ -4,21 +4,13 @@ import { PessoaComFoto } from "../components/Avatar";
 import { useEffect, useId, useState } from "react";
 import { ExplicacaoNota } from "../components/performance/ExplicacaoNota";
 import { useAuth } from "../components/AuthGuard";
-import { Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl } from "../components/ds";
+import { Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl, Select } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
-import { getPerformance, type EscopoPerformance, type PerformanceResponse, type PerformanceOperacional } from "../lib/api";
-
-type Janela = "sprint" | "quinzenal" | "mensal";
+import { getPerformance, type EscopoPerformance, type PerformanceResponse, type PerformanceOperacional, type PerformanceProjeto } from "../lib/api";
 
 const ESCOPOS: { value: EscopoPerformance; label: string }[] = [
   { value: "citi", label: "CITi" },
   { value: "pta", label: "PTA" },
-];
-
-const JANELAS: { value: Janela; label: string }[] = [
-  { value: "sprint", label: "Última sprint" },
-  { value: "quinzenal", label: "Últimas 2 sprints" },
-  { value: "mensal", label: "Últimas 4 sprints" },
 ];
 
 const DIMENSOES = [
@@ -48,7 +40,7 @@ function Dimensao({ label, valor }: { label: string; valor: number | null | unde
   );
 }
 
-function PessoaCard({ op, posicao, projetoId, janela }: { op: PerformanceOperacional; posicao: number; projetoId: string; janela: Janela }) {
+function PessoaCard({ op, posicao, projetoId, sprintId }: { op: PerformanceOperacional; posicao: number; projetoId: string; sprintId: string }) {
   const primeiro = posicao === 1;
   const [aberto, setAberto] = useState(false);
   const detalheId = useId();
@@ -70,7 +62,6 @@ function PessoaCard({ op, posicao, projetoId, janela }: { op: PerformanceOperaci
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
           <PessoaComFoto nome={op.nome} size={36}><span style={{ fontSize: 17, fontWeight: 600, color: ds.white }}>{op.nome}</span></PessoaComFoto>
           {primeiro && <Chip tone="green" dot>Maior contribuição</Chip>}
-          {op.janela_parcial && <Chip tone="amber">Janela parcial</Chip>}
         </div>
         <div className="ds-perf-dims" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 20 }}>
           {DIMENSOES.map((d) => <Dimensao key={d.key} label={d.label} valor={op[d.key]} />)}
@@ -96,16 +87,42 @@ function PessoaCard({ op, posicao, projetoId, janela }: { op: PerformanceOperaci
           explicacao={op.explicacao}
           projetoId={projetoId}
           operacionalIds={op.operacional_ids ?? []}
-          janela={janela}
+          sprintId={sprintId}
         />
       )}
     </Card>
   );
 }
 
+/** Um projeto: escolhe a sprint e mostra a nota de cada pessoa só naquela sprint. */
+function ProjetoSecao({ projeto }: { projeto: PerformanceProjeto }) {
+  const [sprintId, setSprintId] = useState(projeto.sprints[0]?.sprint_id ?? "");
+  const seletorId = useId();
+  const sprint = projeto.sprints.find((s) => s.sprint_id === sprintId) ?? projeto.sprints[0];
+  const lista: PerformanceOperacional[] = sprint?.pessoas ?? [];
+  return (
+    <section aria-label={projeto.projeto_nome} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", color: ds.white }}>{projeto.projeto_nome}</h2>
+        <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.muted }}>{lista.length} {lista.length === 1 ? "pessoa" : "pessoas"}</span>
+        <label htmlFor={seletorId} style={{ ...labelStyle, marginLeft: "auto" }}>Sprint</label>
+        <Select id={seletorId} value={sprint?.sprint_id ?? ""} onChange={(e) => setSprintId(e.target.value)} style={{ width: "auto", minWidth: 150 }}>
+          {projeto.sprints.map((s, i) => (
+            <option key={s.sprint_id} value={s.sprint_id}>
+              {s.numero != null ? `Sprint ${s.numero}` : "Sprint sem número"}{i === 0 ? " (mais recente)" : ""}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {lista.length === 0
+        ? <EmptyState>Nenhum operacional com dado suficiente nesta sprint.</EmptyState>
+        : lista.map((op, i) => <PessoaCard key={op.email} op={op} posicao={i + 1} projetoId={projeto.projeto_id} sprintId={sprint.sprint_id} />)}
+    </section>
+  );
+}
+
 export default function PerformancePage() {
   const auth = useAuth();
-  const [janela, setJanela] = useState<Janela>("sprint");
   const [dados, setDados] = useState<PerformanceResponse | null>(null);
   const [erro, setErro] = useState("");
   const [escopo, setEscopo] = useState<EscopoPerformance>("citi");
@@ -138,33 +155,17 @@ export default function PerformancePage() {
       <PageHeader
         eyebrow="Leitura restrita a líderes"
         title="Performance"
-        subtitle="Contribuição no conjunto das dimensões, por projeto. Dimensão sem dado fica indisponível e não vira zero."
+        subtitle="Nota de cada pessoa em uma sprint, por projeto. Escolha a sprint em cada projeto. Dimensão sem dado fica indisponível e não vira zero."
         actions={
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <SegmentedControl label="Escopo do ranking" options={ESCOPOS} value={escopo} onChange={setEscopo} />
-            <SegmentedControl label="Janela de tempo" options={JANELAS} value={janela} onChange={setJanela} />
-          </div>
+          <SegmentedControl label="Escopo do ranking" options={ESCOPOS} value={escopo} onChange={setEscopo} />
         }
       />
 
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
       {!dados && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
-      {dados && projetos.length === 0 && <EmptyState>Nenhum projeto com dado suficiente nesta janela.</EmptyState>}
+      {dados && projetos.length === 0 && <EmptyState>Nenhum projeto com sprint fechada ainda.</EmptyState>}
 
-      {projetos.map((projeto) => {
-        const lista: PerformanceOperacional[] = projeto[janela];
-        return (
-          <section key={projeto.projeto_id} aria-label={projeto.projeto_nome} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", color: ds.white }}>{projeto.projeto_nome}</h2>
-              <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.muted }}>{lista.length} {lista.length === 1 ? "pessoa" : "pessoas"}</span>
-            </div>
-            {lista.length === 0
-              ? <EmptyState>Nenhum operacional com dado suficiente nesta janela.</EmptyState>
-              : lista.map((op, i) => <PessoaCard key={op.email} op={op} posicao={i + 1} projetoId={projeto.projeto_id} janela={janela} />)}
-          </section>
-        );
-      })}
+      {projetos.map((projeto) => <ProjetoSecao key={projeto.projeto_id} projeto={projeto} />)}
     </>
   );
 }

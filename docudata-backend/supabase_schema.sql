@@ -1632,3 +1632,13 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ) c
 -- WHERE c.sprint_id = s.id AND s.avaliacao_completa_em IS NOT NULL AND s.pontos_previstos_fechamento IS NULL;
 -- Rollback: ALTER TABLE sprints DROP COLUMN spi_fechamento, DROP COLUMN pontos_previstos_fechamento, DROP COLUMN pontos_realizados_fechamento;
+
+-- ===== v25 — Entrega pesa mais que o gerente (2026-12-08) =====
+-- Gerente desce 10 pontos e Entrega sobe 10, nos dois tipos de projeto. A nota nunca é
+-- guardada (é calculada na hora a partir desta tabela), então todas as avaliações
+-- passadas já aparecem com os pesos novos assim que isto rodar.
+-- UPDATE pesos_arquetipo SET peso_gerente = 0.40, peso_entrega = 0.28 WHERE arquetipo = 'padrao';
+-- UPDATE pesos_arquetipo SET peso_gerente = 0.40, peso_entrega = 0.34 WHERE arquetipo = 'consultoria_discovery';
+-- Rollback:
+-- UPDATE pesos_arquetipo SET peso_gerente = 0.50, peso_entrega = 0.18 WHERE arquetipo = 'padrao';
+-- UPDATE pesos_arquetipo SET peso_gerente = 0.50, peso_entrega = 0.24 WHERE arquetipo = 'consultoria_discovery';
