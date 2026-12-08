@@ -4,6 +4,7 @@ e retorna campos estruturados prontos para o gerente revisar antes de gerar o do
 Não salva nada no banco — é uma etapa de pré-visualização/validação.
 """
 import logging
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, File, UploadFile, HTTPException, Request, Response
@@ -23,6 +24,32 @@ _LOG = logging.getLogger("docudata.enrich")
 router = APIRouter(prefix="/enrich", tags=["enrich"])
 
 _ERRO_ANALISE = "Não foi possível analisar o conteúdo com a IA. Tente novamente em instantes."
+
+
+_FUSO_CITI = timezone(timedelta(hours=-3))  # Recife, sem horário de verão
+_JANELA_DAILY = timedelta(days=60)
+
+
+def _data_daily_plausivel(bruta: Optional[str], hoje: date) -> Optional[str]:
+    """A IA lê "05/12" de uma transcrição e chuta o ano (2023, 2025) ou troca dia e
+    mês (03/12 → 12/03). Aceita só datas dos últimos 60 dias; fora disso tenta o
+    mesmo dia/mês no ano atual (ou no anterior, na virada) e com dia/mês trocados.
+    Sem candidato plausível → None, e o modal mantém hoje."""
+    if not bruta:
+        return None
+    try:
+        lida = date.fromisoformat(bruta.strip())
+    except ValueError:
+        return None
+    candidatos = [lida]
+    for ano in (hoje.year, hoje.year - 1):
+        for mes, dia in ((lida.month, lida.day), (lida.day, lida.month)):
+            try:
+                candidatos.append(date(ano, mes, dia))
+            except ValueError:
+                pass
+    plausiveis = [c for c in candidatos if hoje - _JANELA_DAILY <= c <= hoje]
+    return max(plausiveis).isoformat() if plausiveis else None
 
 
 # ── Schemas de retorno por tipo de doc ────────────────────────────────────────
@@ -185,7 +212,9 @@ _PROMPTS = {
         "e extraia os campos da Daily.\n\n"
         "Deixe campos vazios ou null quando a informação não estiver presente.\n\n"
         "Campos a extrair:\n"
-        "- data: data da daily em formato YYYY-MM-DD, null se não identificada\n"
+        "- data: data da daily em formato YYYY-MM-DD, null se não identificada. Datas no texto "
+        "estão no padrão brasileiro DD/MM (03/12 é 3 de dezembro). Sem ano explícito, use o ano "
+        "de hoje ({hoje}); nunca invente um ano anterior.\n"
         "- feito: o que foi feito desde a última daily\n"
         "- proximo: o que será feito até a próxima daily\n"
         "- impedimentos: impedimentos ou riscos mencionados, null se nenhum"
@@ -325,9 +354,11 @@ async def enrich(
         google_api_key=api_key,
     ).with_structured_output(schema_model, method="json_schema", include_raw=True)
 
+    hoje = datetime.now(_FUSO_CITI).date()
+    prompt = _PROMPTS[doc_type].replace("{hoje}", hoje.strftime("%d/%m/%Y"))
     if is_vision:
         messages = [
-            SystemMessage(content=_PROMPTS[doc_type]),
+            SystemMessage(content=prompt),
             HumanMessage(content=[
                 {"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{image_b64}"}},
                 {"type": "text", "text": "Analise esta imagem e extraia as informações estruturadas conforme solicitado."},
@@ -335,7 +366,7 @@ async def enrich(
         ]
     else:
         messages = [
-            SystemMessage(content=_PROMPTS[doc_type]),
+            SystemMessage(content=prompt),
             HumanMessage(content=content_text),
         ]
 
@@ -349,7 +380,10 @@ async def enrich(
                 status_code=502,
                 detail="Falha ao estruturar resposta da IA. Tente reformular o texto ou use um arquivo diferente.",
             )
-        return parsed.model_dump()
+        resultado = parsed.model_dump()
+        if doc_type == "daily":
+            resultado["data"] = _data_daily_plausivel(resultado.get("data"), hoje)
+        return resultado
     except HTTPException:
         raise
     except Exception as exc:

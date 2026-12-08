@@ -333,8 +333,9 @@ export default function SprintCard({
         }]
       : []),
     {
-      key: "dailys", label: "Dailys", state: sprint.dailys_count > 0 ? "done" : dailyObrigatoria ? "pending" : "optional",
-      count: sprint.dailys_count > 0 ? String(sprint.dailys_count) : dailyObrigatoria ? "0/1" : "opcional",
+      // Meta de uma daily por dia útil da semana.
+      key: "dailys", label: "Dailys", state: sprint.dailys_count >= 5 ? "done" : dailyObrigatoria ? "pending" : "optional",
+      count: `${sprint.dailys_count}/5`,
       onClick: () => onOpenSprintDoc("daily", sprint.numero), title: "Registrar Daily",
     },
   ];

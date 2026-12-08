@@ -15,6 +15,7 @@ from core.observability import falha_externa
 from services.acesso import exigir_acesso
 from services.auth import get_current_pessoa, require_not_operacional, require_project_access
 from services.supabase_client import get_client
+from services.supabase_paginacao import ler_tudo
 from services.previsto_sprint import previsto_da_sprint
 from services.sprints import (
     congelar_modo_da_sprint,
@@ -81,8 +82,8 @@ def create_sprint(project_id: str, data: SprintCreate):
     return response.data[0]
 
 
-@router.get("/projects/{project_id}/sprints", response_model=list[SprintStatusResponse], dependencies=[Depends(require_project_access)])
-def list_sprints(project_id: str):
+@router.get("/projects/{project_id}/sprints", response_model=list[SprintStatusResponse])
+def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)):
     """Lista sprints do projeto + agregados de mínimo obrigatório.
 
     Para cada sprint, calcula em uma única passada:
@@ -108,26 +109,32 @@ def list_sprints(project_id: str):
     if not sprints:
         return []
 
-    ing_resp = (
+    # Paginado: projeto com GitHub passa de 1000 ingestões (commits) e o PostgREST
+    # cortava o resto — Review recém-registrada sumia e a sprint ficava 0/1.
+    ingestoes = ler_tudo(lambda: (
         client.table("ingestions")
         .select("sprint_number, tipo_documentacao")
         .eq("project_id", project_id)
-        .execute()
-    )
-    docs_resp = (
+        .order("id")
+    ))
+    docs_gerados = ler_tudo(lambda: (
         client.table("generated_docs")
         .select("sprint_number")
         .eq("project_id", project_id)
-        .execute()
-    )
+        .order("id")
+    ))
 
-    contagem_avaliacao = contar_avaliacao_por_sprint(client, project_id, [s["id"] for s in sprints])
+    # Andamento da avaliação semanal é de gestão: operacional (ou gerente só da equipe aqui) não vê.
+    contagem_avaliacao = (
+        {} if pessoa["cargo"] == "operacional"
+        else contar_avaliacao_por_sprint(client, project_id, [s["id"] for s in sprints])
+    )
 
     # Agrega ingestões por (sprint_number, tipo)
     ing_by_sprint: defaultdict = defaultdict(
         lambda: {"planning": 0, "daily": 0, "review": 0, "total": 0}
     )
-    for ing in (ing_resp.data or []):
+    for ing in ingestoes:
         sn = ing.get("sprint_number")
         if sn is None:
             continue
@@ -138,7 +145,7 @@ def list_sprints(project_id: str):
 
     # Conta docs gerados por sprint
     docs_by_sprint: defaultdict = defaultdict(int)
-    for d in (docs_resp.data or []):
+    for d in docs_gerados:
         sn = d.get("sprint_number")
         if sn is not None:
             docs_by_sprint[sn] += 1
