@@ -44,7 +44,8 @@ test("tela de consentimento", () => {
 
 test("página de conexões: tutorial, exemplos por papel, lista e desconectar", () => {
   const c = ler("app/conexoes-claude/page.tsx");
-  for (const t of ["Conexões com o Claude", "Copiar URL", "NEXT_PUBLIC_MCP_URL", "Conectores", "Adicionar conector personalizado",
+  for (const t of ["Conexões com o Claude", "Copiar URL", "NEXT_PUBLIC_MCP_URL", "Conectores", "conector personalizado", "proprietário da organização",
+    "mcp-remote@0.18.0", "claude_desktop_config.json", "Baixar arquivo de configuração", "Editar configuração",
     "quais tasks estão comigo?", "registra a daily de hoje", "quem ainda não foi avaliado nesta sprint?",
     "Desconectar", "listarConexoesClaude(", "desconectarClaude(", "Último uso", "Não foi possível copiar", "aria-live"]) {
     assert.ok(c.includes(t), t);
