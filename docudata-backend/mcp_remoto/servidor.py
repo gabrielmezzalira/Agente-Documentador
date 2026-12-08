@@ -42,6 +42,8 @@ def criar_servidor() -> ServidorDocuData:
     if not url:
         raise RuntimeError("MCP_HABILITADO está ligado, mas falta a variável MCP_URL_PUBLICA "
                            "(a URL pública do backend, ex.: https://docudata-backend.up.railway.app).")
+    if "://" not in url:  # o painel do Railway mostra o domínio sem esquema e é fácil colar assim
+        url = f"https://{url}"
     frontend = os.environ.get("FRONTEND_URL", "http://localhost:3000")
     srv = ServidorDocuData(
         name="DocuData",

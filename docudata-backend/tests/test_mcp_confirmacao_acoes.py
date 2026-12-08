@@ -141,3 +141,11 @@ def test_registrar_aplica_destructive_hint_so_as_sensiveis(monkeypatch):
         assert por_nome[fn.__name__].annotations.destructive_hint is True, fn.__name__
     for fn in a.ACOES:
         assert por_nome[fn.__name__].annotations.destructive_hint is False, fn.__name__
+
+
+def test_criar_servidor_aceita_url_publica_sem_esquema(monkeypatch):
+    from mcp_remoto import servidor
+    monkeypatch.setenv("MCP_URL_PUBLICA", "backend.test/")
+    srv = servidor.criar_servidor()
+    assert str(srv.settings.auth.issuer_url).rstrip("/") == "https://backend.test"
+    assert str(srv.settings.auth.resource_server_url) == "https://backend.test/mcp"
