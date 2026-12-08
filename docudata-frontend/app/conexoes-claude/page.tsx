@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
-import { Button, Card, EmptyState, ErrorNotice, PageHeader, SectionLabel } from "../components/ds";
+import { Button, Card, EmptyState, ErrorNotice, PageHeader, SectionLabel, SegmentedControl } from "../components/ds";
 import { ds } from "../lib/ds";
 import { desconectarClaude, listarConexoesClaude, type ConexaoClaude } from "../lib/api";
+import { quadrosComputador, quadrosConector } from "./cenas";
+import TutorialVideo from "./TutorialVideo";
 
 const URL_MCP = process.env.NEXT_PUBLIC_MCP_URL ?? "";
 
@@ -27,6 +29,7 @@ export default function ConexoesClaudePage() {
   const pessoa = useAuth();
   const [conexoes, setConexoes] = useState<ConexaoClaude[] | null>(null);
   const [erro, setErro] = useState("");
+  const [modo, setModo] = useState<"computador" | "conector">("computador");
   const [copiado, setCopiado] = useState<"" | "url-ok" | "config-ok" | "falhou">("");
 
   function carregar() {
@@ -67,74 +70,119 @@ export default function ConexoesClaudePage() {
 
   const exemplos = pessoa?.cargo === "operacional" ? EXEMPLOS.operacional : [...EXEMPLOS.gerente, ...EXEMPLOS.operacional.slice(0, 1)];
   const passo = { color: ds.text2, lineHeight: 1.7 } as const;
-  const subtitulo = { color: ds.white, fontSize: 15, fontWeight: 600, margin: "6px 0 0" } as const;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
       <PageHeader title="Conexões com o Claude"
         subtitle="Use o DocuData de dentro do Claude, com a sua conta: ele vê e faz só o que você vê e faz no site." />
 
-      <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
-        <SectionLabel>Como conectar</SectionLabel>
-        {URL_MCP ? (
-          <>
-            <h3 style={subtitulo}>Opção 1 · Conector (site, app e celular)</h3>
-            <ol style={{ ...passo, paddingLeft: 20, margin: 0 }}>
-              <li>No Claude, abra <b>Configurações → Conectores</b> e procure o <b>DocuData</b> na lista.</li>
-              <li>Se ele não estiver na lista: na conta do CITi só um proprietário da organização no Claude adiciona
-                conectores. Peça a ele para adicionar um <b>conector personalizado</b> chamado &ldquo;DocuData&rdquo; com a URL abaixo
-                (é uma vez só, para todo mundo). Numa conta pessoal você mesmo adiciona, pelo mesmo caminho.</li>
-              <li>Clique em <b>Conectar</b>. Vai abrir esta tela do DocuData: entre com a sua conta e clique em <b>Permitir</b>.</li>
-              <li>Pronto. Em uma conversa, ative o DocuData no menu de ferramentas e peça o que precisar.</li>
-            </ol>
-            <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-              <code style={{ background: ds.inner, padding: "8px 12px", borderRadius: 8, color: ds.text, wordBreak: "break-all" }}>{URL_MCP}</code>
-              <Button onClick={() => copiar(URL_MCP, "url-ok")}>Copiar URL</Button>
+      {URL_MCP ? (
+        <>
+          <Card style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <SectionLabel>Como conectar</SectionLabel>
+                <span style={{ ...passo, fontSize: 14 }}>
+                  {modo === "computador"
+                    ? "Funciona com a conta do CITi sem pedir nada a ninguém. Leva uns 3 minutos."
+                    : "Vale no site, no app e no celular. Na conta do CITi, um proprietário da organização precisa adicionar antes."}
+                </span>
+              </div>
+              <SegmentedControl label="Onde você usa o Claude" value={modo} onChange={setModo}
+                options={[{ value: "computador", label: "App do computador" }, { value: "conector", label: "Site, app e celular" }]} />
             </div>
 
-            <h3 style={subtitulo}>Opção 2 · App do Claude para computador (sem precisar de administrador)</h3>
-            <ol style={{ ...passo, paddingLeft: 20, margin: 0 }}>
-              <li>Instale o <b>Node.js</b> (versão LTS) em <a href="https://nodejs.org" target="_blank" rel="noreferrer"
-                style={{ color: ds.green }}>nodejs.org</a>, se ainda não tiver.</li>
-              <li>No app do Claude, abra <b>Configurações → Desenvolvedor → Editar configuração</b>. Isso abre a pasta com o
-                arquivo <code>claude_desktop_config.json</code>.</li>
-              <li>Se o arquivo estiver vazio ou não existir, troque pelo arquivo baixado abaixo. Se já tiver outros servidores
-                dentro de <code>&quot;mcpServers&quot;</code>, acrescente só o bloco <code>&quot;docudata&quot;</code> ao lado deles.</li>
-              <li>Feche o Claude por completo (<b>⌘Q</b> no Mac, ou Sair na bandeja do Windows) e abra de novo.</li>
-              <li>Vai abrir o navegador nesta tela do DocuData: entre com a sua conta e clique em <b>Permitir</b>.</li>
-              <li>Pronto. Na conversa, o DocuData aparece em <b>+ → Conectores</b>.</li>
-            </ol>
-            <pre style={{ background: ds.inner, padding: "12px 14px", borderRadius: 8, color: ds.text, margin: 0,
-              fontSize: 13, overflowX: "auto" }}>{CONFIG_LOCAL}</pre>
-            <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-              <Button onClick={baixarConfig}>Baixar arquivo de configuração</Button>
-              <Button onClick={() => copiar(CONFIG_LOCAL, "config-ok")}>Copiar configuração</Button>
-            </div>
-            <p style={{ ...passo, fontSize: 13.5, margin: 0 }}>
-              Não abriu o navegador ou o DocuData não aparece? Confira se o Node.js está instalado (abra o Terminal e rode
-              <code> npx -v</code>) e se o arquivo continua um JSON válido, sem vírgula sobrando. O arquivo não guarda
-              senha nem chave: o acesso é sempre o da sua conta.
-            </p>
-            <span aria-live="polite" style={{ fontSize: 13, color: copiado === "falhou" ? ds.red : ds.text2 }}>
+            {modo === "computador" ? (
+              <>
+                <TutorialVideo key="computador" rotulo="Vídeo: conectar o DocuData no app do Claude para computador" cenas={[
+                  { ...quadrosComputador.node, titulo: "Instale o Node.js",
+                    detalhe: <>Baixe a versão LTS em <a href="https://nodejs.org" target="_blank" rel="noreferrer" style={{ color: ds.green }}>nodejs.org</a> e
+                      instale. Se já tiver, pule este passo.</> },
+                  { ...quadrosComputador.arquivo, titulo: "Baixe o arquivo de configuração",
+                    detalhe: <>Use o botão <b>Baixar arquivo de configuração</b> logo abaixo do vídeo.</> },
+                  { ...quadrosComputador.desenvolvedor, titulo: "Abra Configurações → Desenvolvedor",
+                    detalhe: <>No app do Claude, clique em <b>Editar configuração</b>. Abre a pasta com o arquivo <code>claude_desktop_config.json</code>.</> },
+                  { ...quadrosComputador.colar, titulo: "Troque ou complete o arquivo",
+                    detalhe: <>Vazio ou inexistente: troque pelo arquivo baixado. Já tem outros servidores em <code>&quot;mcpServers&quot;</code>:
+                      acrescente só o bloco <code>&quot;docudata&quot;</code> ao lado deles.</> },
+                  { ...quadrosComputador.reiniciar, titulo: "Feche o Claude por completo e abra de novo",
+                    detalhe: <><b>⌘Q</b> no Mac, ou <b>Sair</b> pelo ícone da bandeja no Windows. Só fechar a janela não basta.</> },
+                  { ...quadrosComputador.permitir, titulo: "Entre e clique em Permitir",
+                    detalhe: <>O navegador abre no DocuData. Entre com a sua conta e clique em <b>Permitir</b>.</> },
+                  { ...quadrosComputador.usar, titulo: "Use na conversa",
+                    detalhe: <>Em <b>+ → Conectores</b>, deixe o <b>docudata</b> ligado e peça o que precisar.</> },
+                ]} />
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: 16, borderRadius: 12, background: ds.inner,
+                  border: `1px solid ${ds.innerBorder}` }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                    <span style={{ color: ds.white, fontWeight: 600, fontSize: 14 }}>claude_desktop_config.json</span>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Button onClick={() => copiar(CONFIG_LOCAL, "config-ok")}>Copiar configuração</Button>
+                      <Button variant="primary" onClick={baixarConfig}>Baixar arquivo de configuração</Button>
+                    </div>
+                  </div>
+                  <pre style={{ margin: 0, fontSize: 13, lineHeight: 1.6, overflowX: "auto", color: ds.text, fontFamily: ds.fontMono }}>{CONFIG_LOCAL}</pre>
+                </div>
+
+                <details style={{ ...passo, fontSize: 14 }}>
+                  <summary style={{ cursor: "pointer", color: ds.white, fontWeight: 600 }}>Não funcionou?</summary>
+                  <ul style={{ paddingLeft: 20, margin: "8px 0 0" }}>
+                    <li>O navegador não abriu: confira se o Node.js está instalado. No Terminal, <code>npx -v</code> tem que mostrar um número.</li>
+                    <li>O DocuData não aparece em Conectores: o arquivo pode ter ficado com uma vírgula sobrando ou faltando. Copie de novo daqui.</li>
+                    <li>Mudou alguma coisa no arquivo: feche o Claude por completo de novo, ele só lê o arquivo ao abrir.</li>
+                  </ul>
+                  <p style={{ margin: "8px 0 0" }}>O arquivo não guarda senha nem chave: o acesso é sempre o da sua conta, e você pode desconectar aqui embaixo.</p>
+                </details>
+              </>
+            ) : (
+              <>
+                <TutorialVideo key="conector" rotulo="Vídeo: conectar o DocuData pelo conector do Claude" cenas={[
+                  { ...quadrosConector.abrir, titulo: "Abra Configurações → Conectores",
+                    detalhe: <>No Claude (site, app ou celular), procure o <b>DocuData</b> na lista.</> },
+                  { ...quadrosConector.admin, titulo: "Não aparece? Um proprietário adiciona",
+                    detalhe: <>Na conta do CITi só um proprietário da organização no Claude adiciona um <b>conector personalizado</b>,
+                      uma vez para todo mundo, com o nome &ldquo;DocuData&rdquo; e a URL abaixo. Numa conta pessoal, você mesmo adiciona.</> },
+                  { ...quadrosConector.conectar, titulo: "Clique em Conectar e Permita",
+                    detalhe: <>Abre esta tela do DocuData: entre com a sua conta e clique em <b>Permitir</b>.</> },
+                  { ...quadrosConector.usar, titulo: "Use na conversa",
+                    detalhe: <>Ative o DocuData no menu de ferramentas e peça o que precisar.</> },
+                ]} />
+                <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: 16, borderRadius: 12,
+                  background: ds.inner, border: `1px solid ${ds.innerBorder}` }}>
+                  <code style={{ color: ds.text, wordBreak: "break-all", flex: "1 1 260px", fontFamily: ds.fontMono, fontSize: 13 }}>{URL_MCP}</code>
+                  <Button onClick={() => copiar(URL_MCP, "url-ok")}>Copiar URL</Button>
+                </div>
+              </>
+            )}
+            <span aria-live="polite" style={{ fontSize: 13, color: copiado === "falhou" ? ds.red : ds.green, minHeight: 18 }}>
               {copiado === "url-ok" ? "URL copiada" : copiado === "config-ok" ? "Configuração copiada"
                 : copiado === "falhou" ? "Não foi possível copiar; selecione o texto e copie." : ""}
             </span>
+          </Card>
 
-            <SectionLabel>Exemplos de pedido</SectionLabel>
-            <ul style={{ ...passo, paddingLeft: 20, margin: 0 }}>
-              {exemplos.map((e) => <li key={e}>&ldquo;{e}&rdquo;</li>)}
-            </ul>
-            <p style={{ ...passo, fontSize: 13.5 }}>
-              Ações que mexem em nota ou apagam algo (rejeitar task, avaliação semanal, apagar task) sempre mostram uma
-              prévia e só acontecem depois que você confirmar na conversa.
+          <Card style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+            <SectionLabel>O que pedir</SectionLabel>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {exemplos.map((e) => (
+                <span key={e} style={{ fontSize: 13.5, padding: "7px 12px", borderRadius: 999, background: ds.surface3,
+                  border: `1px solid ${ds.border}`, color: ds.text }}>&ldquo;{e}&rdquo;</span>
+              ))}
+            </div>
+            <p style={{ ...passo, fontSize: 13.5, margin: 0 }}>
+              Ações que mexem em nota, escopo ou apagam algo (rejeitar task, avaliação semanal, editar projeto ou funcionalidade,
+              apagar task) sempre mostram uma prévia e só acontecem depois que você confirmar na conversa.
             </p>
-          </>
-        ) : (
-          <p style={{ ...passo, margin: 0 }}>O conector ainda não está disponível. Assim que for liberado, o passo a passo aparece aqui.</p>
-        )}
-      </Card>
+          </Card>
+        </>
+      ) : (
+        <Card style={{ padding: 24 }}>
+          <SectionLabel>Como conectar</SectionLabel>
+          <p style={{ ...passo, margin: "8px 0 0" }}>O conector ainda não está disponível. Assim que for liberado, o passo a passo aparece aqui.</p>
+        </Card>
+      )}
 
-      {URL_MCP && <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+      {URL_MCP && <Card style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
         <SectionLabel>Conexões ativas</SectionLabel>
         {erro && <ErrorNotice>{erro}</ErrorNotice>}
         {conexoes && conexoes.length === 0 && !erro && <EmptyState>Nenhum Claude conectado à sua conta.</EmptyState>}
