@@ -35,7 +35,7 @@ class ImportarRequest(BaseModel):
 
 @router.post("/importar", response_model=ImportPropostaResponse)
 @limiter.limit(GEMINI_RATE_LIMIT)
-async def importar_funcionalidades(request: Request, response: Response, data: ImportarRequest, pessoa: dict = Depends(get_current_pessoa)):
+async def importar_funcionalidades(request: Request, response: Response, data: ImportarRequest, pessoa: dict = Depends(require_not_operacional)):
     """Propõe funcionalidades a partir do texto do contrato via IA. Não salva nada."""
     from graphs.import_graph import import_graph
 
@@ -86,7 +86,7 @@ async def importar_funcionalidades_arquivo(
     response: Response,
     project_id: str = Form(...),
     arquivo: UploadFile = File(...),
-    pessoa: dict = Depends(get_current_pessoa),
+    pessoa: dict = Depends(require_not_operacional),
 ):
     """Propõe funcionalidades extraindo texto de PDF, DOCX ou TXT. Não salva nada."""
     from graphs.import_graph import import_graph
@@ -193,7 +193,7 @@ async def importar_funcionalidades_arquivo(
 
 
 @router.post("/importar/confirmar", response_model=list[FuncionalidadeResponse], status_code=201)
-def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(get_current_pessoa)):
+def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(require_not_operacional)):
     """Cria as funcionalidades confirmadas e descarta as rejeitadas."""
     client = get_client()
     exigir_acesso(client, pessoa, data.project_id)
@@ -232,7 +232,7 @@ def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(ge
 
 
 @router.post("", response_model=FuncionalidadeResponse, status_code=201)
-def create_funcionalidade(data: FuncionalidadeCreate, pessoa: dict = Depends(get_current_pessoa)):
+def create_funcionalidade(data: FuncionalidadeCreate, pessoa: dict = Depends(require_not_operacional)):
     client = get_client()
     exigir_acesso(client, pessoa, data.project_id)
     payload = {
@@ -309,7 +309,7 @@ def get_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(get_curren
 def patch_funcionalidade(
     funcionalidade_id: str,
     data: FuncionalidadeUpdate,
-    pessoa: dict = Depends(get_current_pessoa),
+    pessoa: dict = Depends(require_not_operacional),
 ):
     client = get_client()
 
@@ -364,7 +364,7 @@ def patch_funcionalidade(
 
 
 @router.delete("/{funcionalidade_id}", status_code=204)
-def delete_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(get_current_pessoa)):
+def delete_funcionalidade(funcionalidade_id: str, pessoa: dict = Depends(require_not_operacional)):
     client = get_client()
     check = client.table("funcionalidades").select("id, project_id").eq("id", funcionalidade_id).execute()
     if not check.data:

@@ -964,6 +964,15 @@ async def patch_task(
     pessoa: dict = Depends(get_current_pessoa),
     background: BackgroundTasks = None,
 ):
+    client = get_client()
+
+    resp = client.table("tasks").select("*").eq("id", task_id).execute()
+    if not resp.data:
+        raise HTTPException(status_code=404, detail="Task not found")
+    task = resp.data[0]
+    project_id = task["project_id"]
+    # Antes das regras de operacional: gerente que é só da equipe neste projeto vira operacional aqui.
+    _exigir_acesso_nao_operacional(client, pessoa, project_id)
     if pessoa["cargo"] == "operacional":
         pedidos = set(data.model_dump(exclude_unset=True))
         negados = pedidos & _CAMPOS_BLOQUEADOS_PARA_OPERACIONAL
@@ -972,16 +981,7 @@ async def patch_task(
                 status_code=403,
                 detail=f"Operacional não pode alterar: {', '.join(sorted(negados))}",
             )
-
-    client = get_client()
-
-    resp = client.table("tasks").select("*").eq("id", task_id).execute()
-    if not resp.data:
-        raise HTTPException(status_code=404, detail="Task not found")
-    task = resp.data[0]
-    project_id = task["project_id"]
     _checar_operacional_pode_mexer(client, pessoa, task, data)
-    _exigir_acesso_nao_operacional(client, pessoa, project_id)
 
     # Null explícito (campo presente no JSON) = "Sem operacional" em Atribuição.
     # Campo ausente continua significando "não mexer".

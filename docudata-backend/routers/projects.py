@@ -355,7 +355,7 @@ async def encaminhar_projeto(
     return _sanitize(resposta.data[0])
 
 
-@router.patch("/{project_id}/contrato", response_model=ProjectResponse, dependencies=[Depends(require_project_access)])
+@router.patch("/{project_id}/contrato", response_model=ProjectResponse, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])
 def update_contrato(project_id: str, data: ContratoUpdate):
     """Atualiza campos de contrato do projeto: datas, tolerância, garantia e arquétipo."""
     client = get_client()
