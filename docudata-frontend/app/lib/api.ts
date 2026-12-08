@@ -2424,6 +2424,10 @@ export interface SpiPoint {
   pontos_previstos: number | null;
   pontos_realizados: number;
   spi: number | null;
+  /** Avaliação da sprint confirmada. */
+  fechada?: boolean;
+  /** Valores guardados no fechamento (como a sprint terminou), não recalculados. */
+  retrato?: boolean;
 }
 
 export interface ThroughputPoint {

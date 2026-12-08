@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -17,9 +18,11 @@ from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por, projec
 from services.auth import get_current_pessoa, require_not_operacional, require_role
 from services.elegibilidade import listar_vinculados_no_projeto
 from services.pontuacao import calcular_e_travar_pontuacao, sincronizar_snapshot_gerente
+from services.previsto_sprint import apagar_retrato_spi, congelar_spi_da_sprint
 from services.sprints import iniciar_sprint_e_ancorar_tasks
 from services.supabase_client import get_client
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/avaliacoes", tags=["avaliacoes"])
 
 _EDITAVEL_HORAS = 48
@@ -396,6 +399,11 @@ async def confirmar_avaliacao_semanal(sprint_id: str, pessoa: dict = Depends(get
     resp = client.table("sprints").update({"avaliacao_completa_em": agora_iso}).eq("id", sprint_id).execute()
     if not resp.data:
         raise HTTPException(status_code=404, detail="Sprint not found")
+    try:
+        congelar_spi_da_sprint(client, sprint_id)
+    except Exception:
+        # Sem a migração v24 (ou falha pontual), o histórico cai no SPI ao vivo; a avaliação já foi gravada.
+        logger.warning("Falha ao guardar o retrato do SPI da sprint %s", sprint_id, exc_info=True)
 
     # ALERT-04: confirmar a avaliação da última sprint ativa também conta como
     # "início" da próxima, pra destravar o relógio de travamento automático das
@@ -458,6 +466,10 @@ def reabrir_avaliacao_semanal(sprint_id: str, pessoa: dict = Depends(get_current
     ).execute()
 
     resp = client.table("sprints").update({"avaliacao_completa_em": None}).eq("id", sprint_id).execute()
+    try:
+        apagar_retrato_spi(client, sprint_id)
+    except Exception:
+        logger.warning("Falha ao apagar o retrato do SPI da sprint %s", sprint_id, exc_info=True)
     return {
         "sprint_id": sprint_id,
         "avaliacao_completa_em": resp.data[0]["avaliacao_completa_em"],

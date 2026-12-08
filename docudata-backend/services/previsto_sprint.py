@@ -37,6 +37,37 @@ def previsto_da_sprint(client, sprint_id: str) -> dict:
     return {"previsto": planejado + surgiu, "planejado_no_inicio": planejado, "surgiu_na_sprint": surgiu}
 
 
+def spi_da_sprint(client, sprint_id: str) -> dict:
+    """SPI ao vivo: pontos concluídos (sem extras) ÷ previsto (foto do início + o que surgiu)."""
+    tasks = (
+        client.table("tasks").select("pontos, coluna_kanban, extra").eq("sprint_id", sprint_id).execute().data or []
+    )
+    realizado = sum(t["pontos"] for t in tasks if t["coluna_kanban"] == "concluida" and not t.get("extra"))
+    previsto = previsto_da_sprint(client, sprint_id)["previsto"]
+    return {
+        "pontos_previstos": previsto,
+        "pontos_realizados": realizado,
+        "spi": round(realizado / previsto, 3) if previsto > 0 else None,
+    }
+
+
+def congelar_spi_da_sprint(client, sprint_id: str) -> None:
+    """Retrato do fechamento: guarda o SPI da sprint quando a avaliação é confirmada, para o
+    histórico mostrar como ela terminou mesmo que as tasks mudem depois."""
+    v = spi_da_sprint(client, sprint_id)
+    client.table("sprints").update({
+        "spi_fechamento": v["spi"],
+        "pontos_previstos_fechamento": v["pontos_previstos"],
+        "pontos_realizados_fechamento": v["pontos_realizados"],
+    }).eq("id", sprint_id).execute()
+
+
+def apagar_retrato_spi(client, sprint_id: str) -> None:
+    client.table("sprints").update({
+        "spi_fechamento": None, "pontos_previstos_fechamento": None, "pontos_realizados_fechamento": None,
+    }).eq("id", sprint_id).execute()
+
+
 def tasks_da_planning(tasks: list[dict], sprint_iniciada: bool) -> list[dict]:
     """Tasks que entram no backlog da Planning.
 

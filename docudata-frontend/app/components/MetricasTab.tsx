@@ -7,6 +7,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { ds, labelStyle } from "../lib/ds";
 import { Chip, InfoTip } from "./ds";
 import { BigNumber, PanelCard, fmtNum } from "./painel/PanelCard";
+import { SpiAnteriores } from "./painel/IndicadoresCards";
 import { BarGroups, ChartEmpty, ChartLegend } from "./metricas/Charts";
 import {
   getMetricasSpi,
@@ -145,13 +146,16 @@ export default function MetricasTab({ projectId, modoTrabalho = "ATRIBUICAO" }: 
                 <>
                   <BigNumber value={fmtNum(ultimoSpi)} unit={`SPI da última sprint (S${ultimaSprintSpi.sprint_numero})`} color={spiColor(ultimoSpi)} />
                   <BarGroups
-                    label={`Pontos previstos e realizados na sprint ${ultimaSprintSpi.sprint_numero}`}
-                    categories={[`S${ultimaSprintSpi.sprint_numero}`]}
+                    label="Pontos previstos e realizados por sprint"
+                    categories={spiComBaseline.map((p) => `S${p.sprint_numero}`)}
                     series={[
-                      { key: "prev", label: "Previstos", color: chartGrey, values: [ultimaSprintSpi.pontos_previstos ?? 0] },
-                      { key: "real", label: "Realizados", color: ds.green, values: [ultimaSprintSpi.pontos_realizados ?? 0] },
+                      { key: "prev", label: "Previstos", color: chartGrey, values: spiComBaseline.map((p) => p.pontos_previstos ?? 0) },
+                      { key: "real", label: "Realizados", color: ds.green, values: spiComBaseline.map((p) => p.pontos_realizados ?? 0) },
                     ]}
                   />
+                  {spiComBaseline.filter((p) => p.spi != null).length > 1 && (
+                    <SpiAnteriores pontos={spiComBaseline.filter((p) => p.spi != null && p !== ultimaSprintSpi).reverse()} />
+                  )}
                 </>
               )}
             </>

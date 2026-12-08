@@ -113,10 +113,18 @@ export function TempoEscopoCard({
         </>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
-            <Metric caption="Prazo consumido" info={INFO.prazo} value={`${fmtNum(bloco.pct_prazo_consumido ?? 0)}%`} />
-            <Metric caption="Escopo concluído" info={INFO.escopo} value={`${fmtNum(bloco.pct_escopo_concluido ?? 0)}%`} color={ds.green} />
+          {/* Cartão estreito (4 por linha): o escopo é o destaque e o prazo vira contexto, sem dois números grandes lado a lado. */}
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 44, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, color: ds.green }}>
+              {fmtNum(bloco.pct_escopo_concluido ?? 0)}%
+            </span>
+            <span style={{ fontSize: 13, color: ds.muted, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              do escopo total <InfoTip text={INFO.escopo} />
+            </span>
           </div>
+          <span style={{ fontSize: 13, color: ds.text2, display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {fmtNum(bloco.pct_prazo_consumido ?? 0)}% do prazo consumido <InfoTip text={INFO.prazo} />
+          </span>
           <div
             role="img"
             aria-label={`Escopo concluído ${fmtNum(bloco.pct_escopo_concluido ?? 0)}% e prazo consumido ${fmtNum(bloco.pct_prazo_consumido ?? 0)}%`}
@@ -277,6 +285,26 @@ export function RitmoCombinadoCard({ ritmo }: { ritmo: PainelData["bloco_a"]["ri
   );
 }
 
+/** Como as sprints anteriores terminaram (retrato do fechamento quando existe). */
+export function SpiAnteriores({ pontos }: { pontos: SpiPoint[] }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: `1px solid ${ds.border}`, paddingTop: 12 }}>
+      <span style={{ fontSize: 12, color: ds.muted }}>Sprints anteriores · como terminaram</span>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+        {pontos.map((p) => (
+          <li key={p.sprint_numero} style={{ display: "flex", alignItems: "baseline", gap: 10, fontSize: 13 }}>
+            <span style={{ color: ds.text2, minWidth: 64 }}>Sprint {p.sprint_numero}</span>
+            <span style={{ fontWeight: 700, color: corDoIndice(p.spi), minWidth: 40 }}>{fmtIndice(p.spi as number)}</span>
+            <span style={{ color: ds.muted }}>
+              {fmtNum(p.pontos_realizados)}/{fmtNum(p.pontos_previstos)} pts{p.fechada && !p.retrato ? " · recalculado" : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** SPI da sprint mais recente com pontos previstos (gestão interna). */
 export function RitmoSpiCard({ projectId }: { projectId: string }) {
   const [pontos, setPontos] = useState<SpiPoint[] | null>(null);
@@ -284,7 +312,10 @@ export function RitmoSpiCard({ projectId }: { projectId: string }) {
     getMetricasSpi(projectId).then(setPontos).catch(() => setPontos([]));
   }, [projectId]);
 
-  const atual = pontos ? [...pontos].reverse().find((p) => p.spi != null && (p.pontos_previstos ?? 0) > 0) : undefined;
+  const comPrevisto = (pontos ?? []).filter((p) => p.spi != null && (p.pontos_previstos ?? 0) > 0);
+  // A sprint em curso é a mais recente ainda não fechada; sem ela, a última com SPI.
+  const atual = [...comPrevisto].reverse().find((p) => !p.fechada) ?? comPrevisto[comPrevisto.length - 1];
+  const anteriores = comPrevisto.filter((p) => p !== atual && p.sprint_numero < (atual?.sprint_numero ?? 0)).reverse();
   const spi = atual?.spi ?? null;
   const cor = corDoIndice(spi);
   const tom = tomDoIndice(spi);
@@ -303,6 +334,7 @@ export function RitmoSpiCard({ projectId }: { projectId: string }) {
           </div>
           <ProgressBar pct={Math.min(100, (spi as number) * 100)} tone={tom} label="SPI da sprint" />
           <Muted small>{fmtNum(atual.pontos_realizados)} de {fmtNum(atual.pontos_previstos)} pontos · crítico abaixo de 0,7</Muted>
+          {anteriores.length > 0 && <SpiAnteriores pontos={anteriores} />}
         </>
       )}
     </PanelCard>

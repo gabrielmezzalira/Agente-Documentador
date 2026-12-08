@@ -1612,3 +1612,23 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE mcp_clientes ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE mcp_tokens ENABLE ROW LEVEL SECURITY;
 -- Rollback: DROP TABLE mcp_tokens; DROP TABLE mcp_clientes;
+
+-- ===== v24 — Retrato do SPI no fechamento da sprint =====
+-- Rodar à mão no SQL Editor do Supabase. Sem ela tudo funciona, mas sprint fechada mostra o SPI recalculado.
+-- Ao confirmar a avaliação, o backend guarda aqui como a sprint terminou; reabrir a avaliação limpa.
+-- ALTER TABLE sprints ADD COLUMN IF NOT EXISTS spi_fechamento numeric(6,3);
+-- ALTER TABLE sprints ADD COLUMN IF NOT EXISTS pontos_previstos_fechamento int;
+-- ALTER TABLE sprints ADD COLUMN IF NOT EXISTS pontos_realizados_fechamento int;
+-- Sprints já fechadas: o retrato possível é o valor de hoje (mesma conta de routers/metricas.get_spi).
+-- UPDATE sprints s SET
+--     pontos_previstos_fechamento = c.previsto,
+--     pontos_realizados_fechamento = c.realizado,
+--     spi_fechamento = CASE WHEN c.previsto > 0 THEN round(c.realizado::numeric / c.previsto, 3) END
+-- FROM (
+--     SELECT sprint_id,
+--            COALESCE(sum(pontos) FILTER (WHERE NOT COALESCE(extra, false) AND (COALESCE(prevista_no_inicio, false) OR COALESCE(surgiu_na_sprint, false))), 0) AS previsto,
+--            COALESCE(sum(pontos) FILTER (WHERE NOT COALESCE(extra, false) AND coluna_kanban = 'concluida'), 0) AS realizado
+--     FROM tasks GROUP BY sprint_id
+-- ) c
+-- WHERE c.sprint_id = s.id AND s.avaliacao_completa_em IS NOT NULL AND s.pontos_previstos_fechamento IS NULL;
+-- Rollback: ALTER TABLE sprints DROP COLUMN spi_fechamento, DROP COLUMN pontos_previstos_fechamento, DROP COLUMN pontos_realizados_fechamento;

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 
-from services.previsto_sprint import previsto_da_sprint
+from services.previsto_sprint import spi_da_sprint
 from services.auth import require_project_access
 from services.supabase_client import get_client
 
@@ -82,41 +82,32 @@ def _percentiles(cycle_times_horas: list[float]) -> dict:
 
 @router.get("/{project_id}/spi", dependencies=[Depends(require_project_access)])
 def get_spi(project_id: str):
-    """SPI por sprint: realizado (tasks concluídas, sem extras) ÷ previsto (foto do início + o que surgiu)."""
+    """SPI por sprint: realizado (tasks concluídas, sem extras) ÷ previsto (foto do início + o que surgiu).
+    Sprint com avaliação confirmada mostra o retrato do fechamento; as demais, o valor ao vivo."""
     client = get_client()
     proj = client.table("projects").select("id").eq("id", project_id).execute()
     if not proj.data:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    sprints = (
-        client.table("sprints")
-        .select("id, numero")
-        .eq("project_id", project_id)
-        .order("numero")
-        .execute()
-        .data or []
-    )
+    # "*": as colunas do retrato só existem depois da migração v24.
+    sprints = client.table("sprints").select("*").eq("project_id", project_id).order("numero").execute().data or []
 
     result = []
     for s in sprints:
-        tasks = (
-            client.table("tasks")
-            .select("pontos, coluna_kanban, extra")
-            .eq("sprint_id", s["id"])
-            .execute()
-            .data or []
-        )
-        pontos_realizados = sum(
-            t["pontos"] for t in tasks if t["coluna_kanban"] == "concluida" and not t.get("extra")
-        )
-        previsto = previsto_da_sprint(client, s["id"])["previsto"]
-        pontos_previstos = previsto or None
-        spi = round(pontos_realizados / previsto, 3) if previsto > 0 else None
+        fechada = bool(s.get("avaliacao_completa_em"))
+        retrato = fechada and s.get("pontos_previstos_fechamento") is not None
+        if retrato:
+            v = {"pontos_previstos": s["pontos_previstos_fechamento"], "pontos_realizados": s["pontos_realizados_fechamento"],
+                 "spi": float(s["spi_fechamento"]) if s.get("spi_fechamento") is not None else None}
+        else:
+            v = spi_da_sprint(client, s["id"])
         result.append({
             "sprint_numero": s["numero"],
-            "pontos_previstos": pontos_previstos,
-            "pontos_realizados": pontos_realizados,
-            "spi": spi,
+            "pontos_previstos": v["pontos_previstos"] or None,
+            "pontos_realizados": v["pontos_realizados"],
+            "spi": v["spi"],
+            "fechada": fechada,
+            "retrato": retrato,
         })
     return result
 

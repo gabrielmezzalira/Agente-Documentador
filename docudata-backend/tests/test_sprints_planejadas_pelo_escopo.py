@@ -53,8 +53,10 @@ def test_abrir_a_lista_de_sprints_planeja_o_escopo_de_projeto_antigo(monkeypatch
                        "ingestions": [], "generated_docs": [], "tasks": [], "operacionais": [], "avaliacoes_gerente": []},
                       defaults={"sprints": {"id": "nova", "created_at": "2026-12-08T00:00:00+00:00",
                                             "updated_at": "2026-12-08T00:00:00+00:00"}})
-    for mod in ("routers.sprints", "services.auth", "services.acesso"):
-        monkeypatch.setattr(f"{mod}.get_client", lambda: fake, raising=False)
+    import sys
+    for nome, mod in list(sys.modules.items()):
+        if nome.startswith(("routers.", "services.")) and hasattr(mod, "get_client"):
+            monkeypatch.setattr(mod, "get_client", lambda: fake)
     api = autenticar(TestClient(app), "owner")
     r = api.get("/projects/p1/sprints")
     assert r.status_code == 200, r.text
