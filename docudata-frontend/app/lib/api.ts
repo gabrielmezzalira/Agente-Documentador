@@ -324,6 +324,8 @@ export interface Sprint {
 /** Retorno do GET /projects/{id}/sprints — Sprint + agregados de mínimo obrigatório. */
 export interface SprintWithStatus extends Sprint {
   tem_planning: boolean;
+  /** Sprint de mais de uma semana tem uma planning por semana. */
+  plannings_count?: number;
   tem_review: boolean;
   dailys_count: number;
   ingestions_count: number;

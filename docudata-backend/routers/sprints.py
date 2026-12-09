@@ -122,7 +122,7 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
     ))
     docs_gerados = ler_tudo(lambda: (
         client.table("generated_docs")
-        .select("sprint_number")
+        .select("sprint_number, doc_type")
         .eq("project_id", project_id)
         .order("id")
     ))
@@ -148,23 +148,30 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
 
     # Conta docs gerados por sprint
     docs_by_sprint: defaultdict = defaultdict(int)
+    # Sprint longa tem uma planning por semana. Conta pelo documento: a planning
+    # escrita à mão (composer) não cria ingestão.
+    plannings_by_sprint: defaultdict = defaultdict(int)
     for d in docs_gerados:
         sn = d.get("sprint_number")
         if sn is not None:
             docs_by_sprint[sn] += 1
+            if d.get("doc_type") == "planning":
+                plannings_by_sprint[sn] += 1
 
     enriched = []
     for sprint in sprints:
         n = sprint["numero"]
         agg = ing_by_sprint[n]
         pendencias = []
-        if agg["planning"] == 0:
+        plannings = max(agg["planning"], plannings_by_sprint[n])
+        if plannings == 0:
             pendencias.append("planning")
         if agg["review"] == 0:
             pendencias.append("review")
         enriched.append({
             **sprint,
-            "tem_planning": agg["planning"] > 0,
+            "tem_planning": plannings > 0,
+            "plannings_count": plannings,
             "tem_review": agg["review"] > 0,
             "dailys_count": agg["daily"],
             "ingestions_count": agg["total"],

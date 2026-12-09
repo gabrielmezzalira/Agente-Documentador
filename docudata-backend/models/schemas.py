@@ -293,6 +293,7 @@ class SprintResponse(BaseModel):
 class SprintStatusResponse(SprintResponse):
     """Sprint + agregados de mínimo obrigatório (usado pelo GET de listagem)."""
     tem_planning: bool = False
+    plannings_count: int = 0           # sprint de mais de uma semana tem uma planning por semana
     tem_review: bool = False
     dailys_count: int = 0
     ingestions_count: int = 0          # total de ingestões da sprint (qualquer tipo)

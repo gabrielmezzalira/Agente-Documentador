@@ -313,10 +313,15 @@ export default function SprintCard({
   // Sprint fechada começa recolhida em uma linha; a atual começa aberta (DESIGN.md · Densidade).
   const [open, setOpen] = useState(isCurrent);
 
+  const plannings = sprint.plannings_count ?? (sprint.tem_planning ? 1 : 0);
   const checklist: ChecklistItem[] = [
     {
+      // Sprint longa tem uma planning por semana: com uma feita, o clique abre a da semana seguinte.
       key: "planning", label: "Planning", state: sprint.tem_planning ? "done" : "pending",
-      count: sprint.tem_planning ? "1/1" : "0/1", onClick: () => onOpenPlanning(sprint), title: "Abrir Planning",
+      count: plannings ? String(plannings) : "0/1",
+      hint: plannings ? "+ semana" : undefined,
+      onClick: () => onOpenPlanning(sprint),
+      title: plannings ? `Registrar a planning da semana ${plannings + 1}` : "Abrir Planning",
     },
     {
       key: "review", label: "Review", state: sprint.tem_review ? "done" : "pending",

@@ -23,6 +23,8 @@ interface Props {
   projetoId: string;
   sprintNumero: number;
   sprintId: string;
+  /** Semana desta planning dentro da sprint (sprint longa tem uma por semana). 1 = a primeira. */
+  semana?: number;
   funcionalidades: FuncionalidadeResponse[];
   operacionais?: OperacionalResponse[];
   onSubmitted?: (response: SprintDocResponse) => void;
@@ -271,6 +273,7 @@ export default function PlanningModal({
   projetoId,
   sprintNumero,
   sprintId,
+  semana = 1,
   funcionalidades,
   operacionais = [],
   onSubmitted,
@@ -509,7 +512,7 @@ export default function PlanningModal({
         submitPlanning({
           projetoId,
           sprintNumero,
-          descricao: descricao || `Planning da Sprint ${sprintNumero}`,
+          descricao: descricao || (semana > 1 ? `Planning da Sprint ${sprintNumero} · semana ${semana}` : `Planning da Sprint ${sprintNumero}`),
           contextoLivre,
           squad,
           itensBacklog,
@@ -611,7 +614,7 @@ export default function PlanningModal({
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
           <div>
-            <h2 style={heading}>Planning — Sprint {sprintNumero}</h2>
+            <h2 style={heading}>Planning — Sprint {sprintNumero}{semana > 1 ? ` · semana ${semana}` : ""}</h2>
             <p style={sub}>
               {step === "input" && "Confira as tasks da sprint e conte o contexto que só você sabe."}
               {step === "importar" && "Suba o print do kanban ou cole as tasks para a IA extrair e correlacionar."}

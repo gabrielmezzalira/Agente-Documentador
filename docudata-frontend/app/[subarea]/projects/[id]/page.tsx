@@ -2140,6 +2140,7 @@ export default function ProjectDashboard() {
           projetoId={id}
           sprintNumero={planningModal.sprint.numero}
           sprintId={planningModal.sprint.id}
+          semana={(planningModal.sprint.plannings_count ?? (planningModal.sprint.tem_planning ? 1 : 0)) + 1}
           funcionalidades={funcionalidades}
           operacionais={operacionais}
           onSubmitted={async () => {

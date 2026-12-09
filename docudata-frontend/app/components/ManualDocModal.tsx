@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { uploadManualDocPdf, type GeneratedDoc } from "../lib/api";
+import { createManualDoc, uploadManualDocPdf, type GeneratedDoc } from "../lib/api";
+import { SegmentedControl } from "./ds";
 import { DOC_TYPES, type DocTypeKey } from "../lib/doc_types";
 
 interface Props {
@@ -92,6 +93,30 @@ const TIPOS_SELECIONAVEIS: DocTypeKey[] = [
 
 const CUSTOM_SENTINEL = "_custom";
 
+// Protótipo e artefato não são arquivo: vão como link. O tipo do doc é o próprio rótulo.
+const TIPOS_LINK = ["Protótipo", "Artefato"];
+type Formato = "arquivo" | "link";
+const FORMATOS: { value: Formato; label: string }[] = [
+  { value: "arquivo", label: "Arquivo" },
+  { value: "link", label: "Link" },
+];
+
+export function linkValido(url: string): boolean {
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function markdownDoLink(titulo: string, url: string, observacao: string): string {
+  const link = url.trim();
+  const partes = [`# ${titulo.trim()}`, `[${link}](${link})`];
+  if (observacao.trim()) partes.push(observacao.trim());
+  return partes.join("\n\n");
+}
+
 export default function ManualDocModal({
   open,
   onClose,
@@ -100,7 +125,12 @@ export default function ManualDocModal({
   defaultDocType = "documentacao_final",
   onCreated,
 }: Props) {
+  const [formato, setFormato] = useState<Formato>("arquivo");
   const [docType, setDocType] = useState<string>(defaultDocType);
+  const [tipoLink, setTipoLink] = useState<string>(TIPOS_LINK[0]);
+  const [url, setUrl] = useState("");
+  const [tituloLink, setTituloLink] = useState("");
+  const [observacao, setObservacao] = useState("");
   const [customLabel, setCustomLabel] = useState("");
   const [sprintNumero, setSprintNumero] = useState<number | null>(defaultSprintNumero);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -113,6 +143,11 @@ export default function ManualDocModal({
 
   useEffect(() => {
     if (open) {
+      setFormato("arquivo");
+      setTipoLink(TIPOS_LINK[0]);
+      setUrl("");
+      setTituloLink("");
+      setObservacao("");
       setDocType(defaultDocType);
       setCustomLabel("");
       setSprintNumero(defaultSprintNumero);
@@ -124,7 +159,36 @@ export default function ManualDocModal({
 
   if (!open) return null;
 
+  async function submitLink() {
+    const tipo = tipoLink === CUSTOM_SENTINEL ? customLabel.trim() : tipoLink;
+    if (!tipo) {
+      setError("Informe o nome do tipo de link.");
+      return;
+    }
+    if (!linkValido(url)) {
+      setError("Cole um link completo, começando com http:// ou https://.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const doc = await createManualDoc({
+        projetoId,
+        docType: tipo,
+        sprintNumero: sprintNumero ?? null,
+        content: markdownDoLink(tituloLink || tipo, url, observacao),
+      });
+      onCreated?.(doc);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao salvar link");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function submit() {
+    if (formato === "link") return submitLink();
     const file = fileRef.current?.files?.[0];
     if (!file) {
       setError("Selecione um PDF ou Markdown.");
@@ -159,10 +223,63 @@ export default function ManualDocModal({
           Adicionar documento manual
         </h2>
         <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: "8px 0 0", lineHeight: 1.5 }}>
-          Subir um PDF ou Markdown de doc final escrito fora do sistema. O texto é extraído e armazenado
-          junto com os outros documentos do projeto. Não chama o LLM (sem custo).
+          Suba um PDF ou Markdown escrito fora do sistema, ou guarde o link de um protótipo ou artefato.
+          Fica junto com os outros documentos do projeto. Não chama o LLM (sem custo).
         </p>
 
+        <div style={{ marginTop: 16 }}>
+          <SegmentedControl label="Formato" options={FORMATOS} value={formato} onChange={(v) => { setFormato(v); setError(null); }} />
+        </div>
+
+        {formato === "link" ? (
+          <>
+            <label style={labelStyle}>Tipo</label>
+            <select value={tipoLink} onChange={(e) => setTipoLink(e.target.value)} style={inputStyle}>
+              {TIPOS_LINK.map((t) => <option key={t} value={t}>{t}</option>)}
+              <option value={CUSTOM_SENTINEL}>Outro (personalizado)</option>
+            </select>
+            {tipoLink === CUSTOM_SENTINEL && (
+              <input
+                type="text"
+                value={customLabel}
+                onChange={(e) => setCustomLabel(e.target.value)}
+                placeholder="Ex: Board do Miro, Apresentação…"
+                style={{ ...inputStyle, marginTop: 8 }}
+              />
+            )}
+            <label style={labelStyle}>Link</label>
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://www.figma.com/…"
+              style={inputStyle}
+            />
+            <label style={labelStyle}>
+              Nome
+              <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 6 }}>— opcional</span>
+            </label>
+            <input
+              type="text"
+              value={tituloLink}
+              onChange={(e) => setTituloLink(e.target.value)}
+              placeholder="Ex: Protótipo do checkout v2"
+              style={inputStyle}
+            />
+            <label style={labelStyle}>
+              Observação
+              <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 6 }}>— opcional</span>
+            </label>
+            <textarea
+              value={observacao}
+              onChange={(e) => setObservacao(e.target.value)}
+              rows={3}
+              placeholder="O que esse link mostra, o que mudou desde a versão anterior…"
+              style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }}
+            />
+          </>
+        ) : (
+        <>
         <label style={labelStyle}>Tipo de documento</label>
         <select
           value={docType}
@@ -186,6 +303,9 @@ export default function ManualDocModal({
           />
         )}
 
+        </>
+        )}
+
         <label style={labelStyle}>
           Sprint (opcional)
           <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 6 }}>
@@ -203,6 +323,8 @@ export default function ManualDocModal({
           placeholder="—"
         />
 
+        {formato === "arquivo" && (
+        <>
         <label style={labelStyle}>PDF ou Markdown do documento</label>
         <input
           ref={fileRef}
@@ -219,6 +341,8 @@ export default function ManualDocModal({
         <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "8px 0 0", lineHeight: 1.5 }}>
           PDFs escaneados sem camada de texto não são suportados aqui — use o upload livre da sprint nesse caso.
         </p>
+        </>
+        )}
 
         {error && (
           <div

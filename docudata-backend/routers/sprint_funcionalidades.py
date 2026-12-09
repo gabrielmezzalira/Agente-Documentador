@@ -62,12 +62,23 @@ def create_sprint_funcionalidades(data: BatchCreate, pessoa: dict = Depends(get_
     results = []
     func_ids_to_update: list[str] = []
 
+    # Sprint longa tem uma planning por semana: a da semana 2 soma tasks às da semana 1,
+    # não as apaga, e não reabre funcionalidade que já fechou na sprint.
+    existentes = {
+        r["funcionalidade_id"]: r
+        for r in (client.table("sprint_funcionalidades").select("funcionalidade_id, tasks, status")
+                  .eq("sprint_id", data.sprint_id).execute().data or [])
+    }
+
     for corr in data.correlacoes:
         func_id = corr.funcionalidade_id
         if not func_id:
             continue
 
-        tasks_payload = [t.model_dump() for t in corr.tasks]
+        anterior = existentes.get(func_id) or {}
+        tasks_payload = list(anterior.get("tasks") or [])
+        ja_tem = {(t or {}).get("texto") for t in tasks_payload}
+        tasks_payload += [t.model_dump() for t in corr.tasks if t.texto not in ja_tem]
 
         try:
             resp = client.table("sprint_funcionalidades").upsert(
@@ -75,7 +86,7 @@ def create_sprint_funcionalidades(data: BatchCreate, pessoa: dict = Depends(get_
                     "sprint_id": data.sprint_id,
                     "funcionalidade_id": func_id,
                     "tasks": tasks_payload,
-                    "status": "em_andamento",
+                    "status": anterior.get("status") or "em_andamento",
                 },
                 on_conflict="sprint_id,funcionalidade_id",
             ).execute()
