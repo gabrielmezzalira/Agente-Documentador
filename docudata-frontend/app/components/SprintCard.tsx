@@ -318,8 +318,7 @@ export default function SprintCard({
     {
       // Sprint longa tem uma planning por semana: com uma feita, o clique abre a da semana seguinte.
       key: "planning", label: "Planning", state: sprint.tem_planning ? "done" : "pending",
-      count: plannings ? String(plannings) : "0/1",
-      hint: plannings ? "+ semana" : undefined,
+      count: plannings ? `${plannings} ${plannings === 1 ? "semana" : "semanas"}` : "0/1",
       onClick: () => onOpenPlanning(sprint),
       title: plannings ? `Registrar a planning da semana ${plannings + 1}` : "Abrir Planning",
     },
@@ -428,6 +427,15 @@ export default function SprintCard({
             {sprint.surgiu_na_sprint > 0 && ` · ${sprint.planejado_no_inicio} planejados + ${sprint.surgiu_na_sprint} surgiram na sprint`}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {plannings > 0 && isCurrent && (
+              <Button
+                variant="secondary"
+                onClick={() => onOpenPlanning(sprint)}
+                title="Sprint de mais de uma semana tem uma planning por semana"
+              >
+                + Planning da semana {plannings + 1}
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => onAddManualDoc(sprint.numero)}>+ Documento</Button>
             <Button
               variant={pendingGen === "repasse_semanal" ? "active" : "primary"}

@@ -624,6 +624,13 @@ export default function PlanningModal({
               {step === "manual_text" && "Escreva o planning do seu jeito, sem IA e sem formatação obrigatória."}
               {step === "doc" && "Planning gerado com sucesso."}
             </p>
+            {step === "input" && (
+              <p style={{ ...sub, marginTop: 6, color: "var(--ds-text-2)" }}>
+                {semana > 1
+                  ? `Esta é a planning da semana ${semana}. As anteriores continuam na sprint; aqui entram só o que muda nesta semana.`
+                  : "Sprint com mais de uma semana? Faça uma planning por semana. Depois desta, o card da sprint mostra o botão “+ Planning da semana 2”."}
+              </p>
+            )}
           </div>
           <button onClick={onClose} style={{ ...tinyBtn, fontSize: 20, color: "var(--ds-muted)" }}>×</button>
         </div>
