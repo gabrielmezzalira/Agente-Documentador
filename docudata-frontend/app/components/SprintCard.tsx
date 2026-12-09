@@ -318,7 +318,9 @@ export default function SprintCard({
     {
       // Sprint longa tem uma planning por semana: com uma feita, o clique abre a da semana seguinte.
       key: "planning", label: "Planning", state: sprint.tem_planning ? "done" : "pending",
-      count: plannings ? `${plannings} ${plannings === 1 ? "semana" : "semanas"}` : "0/1",
+      // Sem "/1": a sprint pode ter uma planning por semana, e o chip avisa isso desde o começo.
+      count: plannings ? `${plannings} ${plannings === 1 ? "semana" : "semanas"}` : "0",
+      hint: plannings ? undefined : "uma por semana",
       onClick: () => onOpenPlanning(sprint),
       title: plannings ? `Registrar a planning da semana ${plannings + 1}` : "Abrir Planning",
     },

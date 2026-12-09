@@ -12,7 +12,7 @@ test("documento manual aceita link de protótipo e artefato, salvo como markdown
 
 test("sprint conta as plannings e abre a da semana seguinte", () => {
   const c = ler("app/components/SprintCard.tsx");
-  assert.ok(c.includes("plannings_count") && c.includes("+ Planning da semana"));
+  assert.ok(c.includes("plannings_count") && c.includes("+ Planning da semana") && c.includes("uma por semana"));
   assert.ok(p0().includes("Faça uma planning por semana"));
   const p = ler("app/components/PlanningModal.tsx");
   assert.ok(p.includes("semana ${semana}"));
