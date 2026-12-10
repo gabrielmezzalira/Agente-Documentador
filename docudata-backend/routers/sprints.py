@@ -89,7 +89,7 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
 
     Para cada sprint, calcula em uma única passada:
     - tem_planning / tem_review (≥1 ingestão do tipo correspondente)
-    - dailys_count (ingestões com tipo_documentacao='daily')
+    - dailys_count (dias distintos com documento de daily)
     - ingestions_count (total de ingestões da sprint, qualquer tipo)
     - docs_gerados_count (generated_docs com sprint_number daquela sprint)
     - pendencias (subset de ['planning','review'] que está faltando)
@@ -122,7 +122,7 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
     ))
     docs_gerados = ler_tudo(lambda: (
         client.table("generated_docs")
-        .select("sprint_number, doc_type")
+        .select("sprint_number, doc_type, created_at")
         .eq("project_id", project_id)
         .order("id")
     ))
@@ -151,12 +151,17 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
     # Sprint longa tem uma planning por semana. Conta pelo documento: a planning
     # escrita à mão (composer) não cria ingestão.
     plannings_by_sprint: defaultdict = defaultdict(int)
+    # Daily conta pelo documento, um por dia: apagar o doc não apaga a ingestão, e
+    # geração que falha depois de gravar a ingestão deixava órfãs que inflavam o N/5.
+    dias_daily_by_sprint: defaultdict = defaultdict(set)
     for d in docs_gerados:
         sn = d.get("sprint_number")
         if sn is not None:
             docs_by_sprint[sn] += 1
             if d.get("doc_type") == "planning":
                 plannings_by_sprint[sn] += 1
+            elif d.get("doc_type") == "daily":
+                dias_daily_by_sprint[sn].add((d.get("created_at") or "")[:10])
 
     enriched = []
     for sprint in sprints:
@@ -173,7 +178,7 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
             "tem_planning": plannings > 0,
             "plannings_count": plannings,
             "tem_review": agg["review"] > 0,
-            "dailys_count": agg["daily"],
+            "dailys_count": len(dias_daily_by_sprint[n]),
             "ingestions_count": agg["total"],
             "docs_gerados_count": docs_by_sprint[n],
             "pendencias": pendencias,
