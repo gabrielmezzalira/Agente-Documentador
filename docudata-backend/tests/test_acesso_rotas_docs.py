@@ -229,3 +229,22 @@ def test_boletins_resumo_semanal(api):
     assert api.post("/boletins/resumo_semanal", json={"project_id": OUTRO}).status_code == 403
     assert api.fake.writes == []
     assert api.post("/boletins/resumo_semanal", json={"project_id": PID}).status_code != 403
+
+
+def test_pdf_do_documento(api):
+    assert api.get("/docs/d-out/pdf").status_code == 403
+    assert api.get("/docs/nao-existe/pdf").status_code == 404
+    api.fake.t["generated_docs"][0].update(title="Planning da Sprint 1", sprint_number=1,
+                                           content="# Planning\n\n- **feito**\n\n| a | b |\n|---|---|\n| 1 | 2 |")
+    r = api.get("/docs/d-in/pdf")
+    assert r.status_code == 200
+    assert r.content.startswith(b"%PDF")
+    assert "Planning%20da%20Sprint%201%20-%20Sprint%201.pdf" in r.headers["content-disposition"]
+
+
+def test_renomear_documento(api):
+    assert api.patch("/docs/d-out", json={"title": "Novo"}).status_code == 403
+    r = api.patch("/docs/d-in", json={"title": "  Kickoff com o cliente  "})
+    assert r.status_code == 200 and r.json()["title"] == "Kickoff com o cliente"
+    # Vazio volta ao nome do tipo.
+    assert api.patch("/docs/d-in", json={"title": "  "}).json()["title"] is None

@@ -240,6 +240,7 @@ class GenerateRequest(BaseModel):
 class GenerateResponse(BaseModel):
     id: str
     doc_type: str
+    title: Optional[str] = None
     sprint_number: Optional[int] = None
     content: str
     created_at: datetime

@@ -205,6 +205,7 @@ def delete_doc(doc_id: str, pessoa: dict = Depends(require_not_operacional)):
 class UpdateDocSprint(BaseModel):
     sprint_number: Optional[int] = None
     content: Optional[str] = None
+    title: Optional[str] = None
 
 
 @router.patch("/docs/{doc_id}", response_model=GenerateResponse)
@@ -213,9 +214,11 @@ def update_doc_sprint(doc_id: str, body: UpdateDocSprint, pessoa: dict = Depends
 
     Só atualiza os campos que vieram no corpo da requisição — `sprint_number`
     explicitamente `null` limpa a sprint (comportamento de mover já existente);
-    `content` omitido não mexe no conteúdo.
+    `content` omitido não mexe no conteúdo. `title` vazio volta ao nome do tipo.
     """
     updates = body.model_dump(exclude_unset=True)
+    if "title" in updates:
+        updates["title"] = (updates["title"] or "").strip() or None
     if "content" in updates and not (updates["content"] or "").strip():
         raise HTTPException(status_code=422, detail="content não pode estar vazio")
     if not updates:

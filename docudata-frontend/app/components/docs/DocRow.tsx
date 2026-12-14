@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import ReactMarkdown from "react-markdown";
-import type { GeneratedDoc } from "../../lib/api";
+import { useRef, useState } from "react";
+import { getDocPdf, type GeneratedDoc } from "../../lib/api";
 import { docTypeLabel } from "../../lib/doc_types";
 import { ds, innerStyle } from "../../lib/ds";
 import { Button, Chip, Input, Textarea } from "../ds";
+import DocSheet from "./DocSheet";
 
 interface Props {
   doc: GeneratedDoc;
@@ -17,6 +17,8 @@ interface Props {
   onDelete: () => void;
   onMove: (sprint: number) => void;
   onSaveContent: (content: string) => Promise<void>;
+  /** Título vazio volta ao nome do tipo. */
+  onRename: (title: string) => Promise<void>;
   /** Editar, mover e excluir são de gestão; operacional só vê, copia e exporta. */
   podeGerir?: boolean;
 }
@@ -27,14 +29,53 @@ const actionBtn = (danger = false): React.CSSProperties => ({
 });
 
 /** Linha de documento gerado (protótipo 08): título, sprint, data e ações. */
-export default function DocRow({ doc, expanded, exporting, exportError, onToggleExpand, onExport, onDelete, onMove, onSaveContent, podeGerir = true }: Props) {
+export default function DocRow({ doc, expanded, exporting, exportError, onToggleExpand, onExport, onDelete, onMove, onSaveContent, onRename, podeGerir = true }: Props) {
   const [moving, setMoving] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [editErr, setEditErr] = useState("");
-  const titulo = docTypeLabel(doc.doc_type);
+  const [renaming, setRenaming] = useState(false);
+  const [nome, setNome] = useState("");
+  const [renameErr, setRenameErr] = useState("");
+  const renomeando = useRef(false); // Enter e blur chegam juntos; só um salva
+  const [baixando, setBaixando] = useState(false);
+  const [pdfErr, setPdfErr] = useState("");
+  const tipo = docTypeLabel(doc.doc_type);
+  const titulo = doc.title || tipo;
+
+  async function renomear() {
+    if (renomeando.current) return;
+    if (nome.trim() === titulo) { setRenaming(false); return; }
+    renomeando.current = true;
+    setRenameErr("");
+    try {
+      await onRename(nome);
+      setRenaming(false);
+    } catch (e) {
+      setRenameErr(e instanceof Error ? e.message : "Erro ao renomear.");
+    } finally {
+      renomeando.current = false;
+    }
+  }
+
+  async function baixarPdf() {
+    setBaixando(true);
+    setPdfErr("");
+    try {
+      const url = URL.createObjectURL(await getDocPdf(doc.id));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${titulo}${doc.sprint_number != null ? ` - Sprint ${doc.sprint_number}` : ""}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setPdfErr(e instanceof Error ? e.message : "Erro ao gerar o PDF.");
+    } finally {
+      setBaixando(false);
+    }
+  }
 
   async function salvar() {
     if (!draft.trim()) { setEditErr("O documento não pode ficar vazio."); return; }
@@ -54,7 +95,31 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
     <div style={{ ...innerStyle, padding: "14px 18px", display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="ds-doc-row" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 12, alignItems: "center" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 15, fontWeight: 600, color: ds.white }}>{titulo}</span>
+          {renaming ? (
+            <Input
+              aria-label="Nome do documento"
+              value={nome}
+              placeholder={tipo}
+              onChange={(e) => setNome(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") renomear(); if (e.key === "Escape") { setRenaming(false); setRenameErr(""); } }}
+              onBlur={renomear}
+              maxLength={120}
+              autoFocus
+              style={{ height: 32, minWidth: 220, maxWidth: 360, fontSize: 14, fontWeight: 600 }}
+            />
+          ) : podeGerir ? (
+            <button
+              type="button"
+              title="Renomear"
+              onClick={() => { setNome(titulo); setRenaming(true); setRenameErr(""); }}
+              style={{ fontSize: 15, fontWeight: 600, color: ds.white, background: "none", border: "none", padding: 0, cursor: "text", fontFamily: "inherit", textAlign: "left" }}
+            >
+              {titulo}
+            </button>
+          ) : (
+            <span style={{ fontSize: 15, fontWeight: 600, color: ds.white }}>{titulo}</span>
+          )}
+          {doc.title && !renaming && <span style={{ fontSize: 12, color: ds.muted }}>{tipo}</span>}
           {doc.sprint_number != null && <Chip tone="green">Sprint {doc.sprint_number}</Chip>}
           <span style={{ fontFamily: ds.fontMono, fontSize: 11.5, color: ds.muted }}>{new Date(doc.created_at).toLocaleDateString("pt-BR")}</span>
         </div>
@@ -79,11 +144,15 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
               Editar
             </button>
           )}
+          <button type="button" className="ds-row-link" style={{ ...actionBtn(), opacity: baixando ? 0.6 : 1 }} disabled={baixando} onClick={baixarPdf}>
+            {baixando ? "Gerando PDF…" : "Baixar PDF"}
+          </button>
           <button type="button" className="ds-row-link" style={{ ...actionBtn(), opacity: exporting ? 0.6 : 1 }} disabled={exporting} onClick={onExport}>
             {exporting ? "Exportando…" : "Google Docs"}
           </button>
           {podeGerir && (
             <>
+              <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setNome(titulo); setRenaming(true); setRenameErr(""); }}>Renomear</button>
               <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setMoving(true); setMoveTo(""); }}>Mover sprint</button>
               <button type="button" style={actionBtn(true)} onClick={() => { if (confirm(`Excluir o documento "${titulo}"?`)) onDelete(); }}>Excluir</button>
             </>
@@ -91,6 +160,8 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
         </div>
       </div>
       {exportError && <span role="alert" style={{ fontSize: 12, color: ds.red }}>{exportError}</span>}
+      {pdfErr && <span role="alert" style={{ fontSize: 12, color: ds.red }}>{pdfErr}</span>}
+      {renameErr && <span role="alert" style={{ fontSize: 12, color: ds.red }}>{renameErr}</span>}
 
       {moving && (
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -126,9 +197,7 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
       )}
 
       {expanded && !editing && (
-        <div className="ds-markdown" style={{ padding: "18px 20px", borderRadius: 10, background: "rgb(var(--ds-fg-rgb) / 0.05)", border: `1px solid ${ds.border}`, lineHeight: 1.75, color: ds.text2, fontSize: 14 }}>
-          <ReactMarkdown>{doc.content}</ReactMarkdown>
-        </div>
+        <DocSheet content={doc.content} />
       )}
     </div>
   );

@@ -1652,3 +1652,9 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE pontuacao_operacional_sprint ADD COLUMN IF NOT EXISTS entrega_tasks_alocadas int;
 -- ALTER TABLE pontuacao_operacional_sprint ADD COLUMN IF NOT EXISTS entrega_denominador_tasks numeric(7,2);
 -- Rollback: ALTER TABLE pontuacao_operacional_sprint DROP COLUMN entrega_tasks_concluidas, DROP COLUMN entrega_tasks_alocadas, DROP COLUMN entrega_denominador_tasks;
+
+-- ===== v27 — Nome editável do documento (2026-12-14) =====
+-- Rodar à mão no SQL Editor do Supabase. Sem ela os documentos aparecem com o nome do
+-- tipo, como antes; só renomear falha. Nulo = usa o nome do tipo (Planning, Ata...).
+-- ALTER TABLE generated_docs ADD COLUMN IF NOT EXISTS title text;
+-- Rollback: ALTER TABLE generated_docs DROP COLUMN title;

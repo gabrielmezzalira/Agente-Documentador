@@ -60,6 +60,8 @@ def _inline(texto: str) -> str:
     """Markdown inline -> marcação de Paragraph do reportlab."""
     for simbolo, troca in _SUBSTITUICOES.items():
         texto = texto.replace(simbolo, troca)
+    # O que a Helvetica não desenha (emoji, setas raras) sairia como quadrado preto.
+    texto = texto.encode("cp1252", errors="ignore").decode("cp1252")
     texto = escape(texto)
     texto = re.sub(r"`([^`]+)`", r'<font face="Courier">\1</font>', texto)
     texto = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", texto)

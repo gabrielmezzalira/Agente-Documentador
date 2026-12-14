@@ -307,6 +307,8 @@ export interface Ingestion {
 export interface GeneratedDoc {
   id: string;
   doc_type: string;
+  /** Nome dado pelo gerente; nulo = nome do tipo. */
+  title?: string | null;
   sprint_number?: number;
   content: string;
   created_at: string;
@@ -1318,6 +1320,26 @@ export async function updateDocContent(docId: string, content: string): Promise<
     throw new Error(err.detail ?? "Erro ao salvar edição do documento");
   }
   return res.json();
+}
+
+/** Título vazio volta ao nome do tipo do documento. */
+export async function updateDocTitle(docId: string, title: string): Promise<GeneratedDoc> {
+  const res = await apiFetch(`${API}/docs/${docId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail ?? "Erro ao renomear documento");
+  }
+  return res.json();
+}
+
+export async function getDocPdf(docId: string): Promise<Blob> {
+  const res = await apiFetch(`${API}/docs/${docId}/pdf`);
+  if (!res.ok) throw new Error("Erro ao gerar o PDF");
+  return res.blob();
 }
 
 export async function generateDoc(

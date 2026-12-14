@@ -31,6 +31,7 @@ import {
   moveIngestion,
   moveDoc,
   updateDocContent,
+  updateDocTitle,
   toggleDelivered,
   getGitHubCapabilities,
   startGitHubConnection,
@@ -1402,6 +1403,12 @@ export default function ProjectDashboard() {
     if (generatedDoc?.id === docId) setGeneratedDoc(updated);
   }
 
+  async function handleRenameDoc(docId: string, title: string) {
+    const updated = await updateDocTitle(docId, title);
+    setDocs((prev) => prev.map((d) => d.id === docId ? updated : d));
+    if (generatedDoc?.id === docId) setGeneratedDoc(updated);
+  }
+
   async function handleDeleteIngestion(ingestionId: string) {
     try {
       await deleteIngestion(ingestionId);
@@ -1507,6 +1514,7 @@ export default function ProjectDashboard() {
         onDelete={() => handleDeleteDoc(doc.id)}
         onMove={(n) => handleMoveDoc(doc.id, n)}
         onSaveContent={(content) => handleUpdateDocContent(doc.id, content)}
+        onRename={(title) => handleRenameDoc(doc.id, title)}
         podeGerir={cargo !== "operacional"}
       />
     );
