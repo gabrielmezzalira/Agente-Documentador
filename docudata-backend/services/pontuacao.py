@@ -17,6 +17,44 @@ from services.sprints import get_current_sprint_id
 
 log = logging.getLogger("pontuacao")
 
+# Entrega é meio pontos (o peso 1-2-3-5 da task) e meio volume (quantidade de
+# tasks, cada uma valendo 1) — decisão do Líder, 2026-12-14. Linha sem as
+# contagens de tasks (sprint fechada antes da migração v26) fica só em pontos.
+PESO_VOLUME_ENTREGA = 0.5
+COLUNAS_VOLUME = ("entrega_tasks_concluidas", "entrega_tasks_alocadas", "entrega_denominador_tasks")
+
+
+def nota_relativa(pontos: float, den_pontos: float, tasks: float | None, den_tasks: float | None, teto: float) -> float:
+    """Modo Pull: pontos e tasks da pessoa, cada um sobre a média do time (com
+    piso), limitados pelo teto e misturados meio a meio."""
+    nota_pontos = min(pontos / den_pontos if den_pontos else 0, teto) * 100 / teto
+    if tasks is None or den_tasks is None:
+        return round(nota_pontos, 2)
+    nota_tasks = min(tasks / den_tasks if den_tasks else 0, teto) * 100 / teto
+    return round(nota_pontos * (1 - PESO_VOLUME_ENTREGA) + nota_tasks * PESO_VOLUME_ENTREGA, 2)
+
+
+def piso_tasks(piso_pontos: float, pontos_concluidos: dict, tasks_concluidas: dict) -> float:
+    """O piso de pontos do projeto convertido em tasks pelo tamanho médio das
+    tasks concluídas na sprint, para as duas metades terem o mesmo piso. Sem
+    nada concluído (ou só task de 0 ponto), 1 ponto vale 1 task."""
+    total_pontos = sum(pontos_concluidos.values())
+    total_tasks = sum(tasks_concluidas.values())
+    if total_pontos <= 0 or total_tasks <= 0:
+        return piso_pontos
+    return piso_pontos * total_tasks / total_pontos
+
+
+def _coluna_volume_ausente(erro: Exception) -> bool:
+    texto = str(erro)
+    return any(c in texto for c in COLUNAS_VOLUME) and any(
+        m in texto for m in ("PGRST204", "42703", "does not exist", "schema cache")
+    )
+
+
+def _sem_volume(payload: dict) -> dict:
+    return {k: v for k, v in payload.items() if k not in COLUNAS_VOLUME}
+
 
 def campos_gerente(aval: dict) -> dict:
     """Campos de gerente do snapshot a partir de uma linha de avaliacoes_gerente.
@@ -131,6 +169,10 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
     pontos_concluidos: dict[str, int] = {}
     pontos_alocados: dict[str, int] = {}
     tasks_concluidas: dict[str, int] = {}
+    # Volume da Entrega: como pontos_concluidos/pontos_alocados, mas cada task
+    # vale 1. tasks_concluidas (Qualidade) inclui as extras; estas não.
+    volume_concluidas: dict[str, int] = {}
+    volume_alocadas: dict[str, int] = {}
     bloqueios_totais: dict[str, int] = {}
     bloqueios_proprio: dict[str, int] = {}
     bonus_extra: dict[str, int] = {}
@@ -176,6 +218,8 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
                 pontos_concluidos[operacional_id] = pontos_concluidos.get(operacional_id, 0) + pontos
                 pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos
                 tasks_concluidas[operacional_id] = tasks_concluidas.get(operacional_id, 0) + 1
+                volume_concluidas[operacional_id] = volume_concluidas.get(operacional_id, 0) + 1
+                volume_alocadas[operacional_id] = volume_alocadas.get(operacional_id, 0) + 1
                 eventos.append({
                     "operacional_id": operacional_id, "task_id": task["id"],
                     "tipo": "entrega_concluida", "pontos": pontos,
@@ -188,6 +232,7 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
                     aguardando_cliente_por_op.add(operacional_id)
                 else:
                     pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos
+                    volume_alocadas[operacional_id] = volume_alocadas.get(operacional_id, 0) + 1
 
         if task.get("bloqueado_resolvido_em") and task.get("operacional_id"):
             resolvido_em = task["bloqueado_resolvido_em"]
@@ -254,6 +299,7 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         return []
 
     denominador_relativo = None
+    denominador_tasks = None
     isentos_relativo: set[str] = set()
     entrega_relativa_medivel = False
     if modo_avaliacao == "PONTOS_RELATIVO":
@@ -269,6 +315,8 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
             denominador_bruto = sum(valores_concluidos) / len(valores_concluidos)
             piso = float(projeto_row.get("pull_piso_pontos") or 1)
             denominador_relativo = max(denominador_bruto, piso)
+            tasks_base = [volume_concluidas.get(op, 0) for op in base_media] or [0]
+            denominador_tasks = max(sum(tasks_base) / len(tasks_base), piso_tasks(piso, pontos_concluidos, volume_concluidas))
             entrega_relativa_medivel = True
 
     agora = momento_fechamento
@@ -287,13 +335,17 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         entrega_pontos_pessoa = None
         entrega_denominador = None
         entrega_nota_relativa = None
+        entrega_denominador_tasks = None
         if modo_avaliacao == "PONTOS_RELATIVO":
             entrega_pontos_pessoa = pontos_concluidos.get(operacional_id, 0)
             if entrega_relativa_medivel and operacional_id not in isentos_relativo:
                 teto = float(projeto_row.get("pull_teto") or 1.5)
                 entrega_denominador = round(denominador_relativo, 2)
-                entrega_bruta = entrega_pontos_pessoa / denominador_relativo if denominador_relativo else 0
-                entrega_nota_relativa = round(min(entrega_bruta, teto) * 100 / teto, 2)
+                entrega_denominador_tasks = round(denominador_tasks, 2)
+                entrega_nota_relativa = nota_relativa(
+                    entrega_pontos_pessoa, denominador_relativo,
+                    volume_concluidas.get(operacional_id, 0), denominador_tasks, teto,
+                )
 
         linhas.append({
             "operacional_id": operacional_id,
@@ -318,6 +370,9 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
             "entrega_pontos_pessoa": entrega_pontos_pessoa,
             "entrega_denominador": entrega_denominador,
             "entrega_nota_relativa": entrega_nota_relativa,
+            "entrega_tasks_concluidas": volume_concluidas.get(operacional_id, 0),
+            "entrega_tasks_alocadas": volume_alocadas.get(operacional_id, 0),
+            "entrega_denominador_tasks": entrega_denominador_tasks,
         })
         # Só entra no payload quando há bônus no lote: antes da migração v14 a
         # coluna não existe, e um projeto sem propostas deve gravar exatamente
@@ -326,7 +381,23 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         if any(v > 0 for v in inovacao_por_op.values()):
             linhas[-1]["bonus_pontos_inovacao"] = inovacao_por_op.get(operacional_id, 0)
 
-    resp = client.table("pontuacao_operacional_sprint").insert(linhas).execute()
+    try:
+        resp = client.table("pontuacao_operacional_sprint").insert(linhas).execute()
+    except Exception as e:
+        # Antes da migração v26 as colunas de volume não existem: fecha só em
+        # pontos (a nota relativa é refeita sem tasks pra não gravar a mistura
+        # sem as contagens que a explicam).
+        if not _coluna_volume_ausente(e):
+            raise
+        log.warning("Colunas de volume da Entrega ausentes (migração v26 pendente); fechando só em pontos")
+        for linha in linhas:
+            if linha.get("entrega_nota_relativa") is not None:
+                linha["entrega_nota_relativa"] = nota_relativa(
+                    linha["entrega_pontos_pessoa"], denominador_relativo, None, None,
+                    float(projeto_row.get("pull_teto") or 1.5),
+                )
+        linhas = [_sem_volume(l) for l in linhas]
+        resp = client.table("pontuacao_operacional_sprint").insert(linhas).execute()
 
     # Extrato (pontuacao_eventos) é best-effort: a pontuação acima já foi
     # travada e não pode ser desfeita por uma falha aqui. Como o fechamento é
@@ -804,6 +875,8 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
 
     concluidos: dict[str, int] = {}
     alocados: dict[str, int] = {}
+    tasks_concluidas: dict[str, int] = {}
+    tasks_alocadas: dict[str, int] = {}
     aguardando_cliente_por_op: set[str] = set()
     for task in tasks:
         if task.get("extra"):
@@ -814,6 +887,8 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
             if op:
                 concluidos[op] = concluidos.get(op, 0) + pontos
                 alocados[op] = alocados.get(op, 0) + pontos
+                tasks_concluidas[op] = tasks_concluidas.get(op, 0) + 1
+                tasks_alocadas[op] = tasks_alocadas.get(op, 0) + 1
         else:
             op = task.get("operacional_id")
             if op:
@@ -821,9 +896,11 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
                     aguardando_cliente_por_op.add(op)
                 else:
                     alocados[op] = alocados.get(op, 0) + pontos
+                    tasks_alocadas[op] = tasks_alocadas.get(op, 0) + 1
     penalizados, _ = _penalidade_por_atraso(client, task_ids_concluidas, cutoff)
 
     denominador = None
+    denominador_tasks = None
     isentos: set[str] = set()
     medivel = False
     teto = 1.5
@@ -842,8 +919,12 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
             valores = [concluidos.get(op, 0) for op in base_media] or [0]
             piso = float(projeto_row.get("pull_piso_pontos") or 1)
             denominador = max(sum(valores) / len(valores), piso)
+            tasks_base = [tasks_concluidas.get(op, 0) for op in base_media] or [0]
+            denominador_tasks = max(sum(tasks_base) / len(tasks_base), piso_tasks(piso, concluidos, tasks_concluidas))
             medivel = True
 
+    # Linha sem a coluna de volume = migração v26 ainda não rodou: segue só em pontos.
+    tem_volume = "entrega_tasks_alocadas" in linhas[0]
     mudaram = 0
     for linha in linhas:
         op = linha["operacional_id"]
@@ -856,15 +937,25 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
             "entrega_pontos_alocados": max(alocados.get(op, 0), linha.get("entrega_pontos_alocados") or 0),
             "entrega_pontos_penalizados": penalizados.get(op, 0),
         }
+        if tem_volume:
+            novo["entrega_tasks_concluidas"] = tasks_concluidas.get(op, 0)
+            novo["entrega_tasks_alocadas"] = max(tasks_alocadas.get(op, 0), linha.get("entrega_tasks_alocadas") or 0)
         if modo_avaliacao == "PONTOS_RELATIVO":
             novo["entrega_pontos_pessoa"] = concluidos.get(op, 0)
             if medivel and op not in isentos:
-                bruta = concluidos.get(op, 0) / denominador if denominador else 0
                 novo["entrega_denominador"] = round(denominador, 2)
-                novo["entrega_nota_relativa"] = round(min(bruta, teto) * 100 / teto, 2)
+                novo["entrega_nota_relativa"] = nota_relativa(
+                    concluidos.get(op, 0), denominador,
+                    tasks_concluidas.get(op, 0) if tem_volume else None,
+                    denominador_tasks if tem_volume else None, teto,
+                )
+                if tem_volume:
+                    novo["entrega_denominador_tasks"] = round(denominador_tasks, 2)
             else:
                 novo["entrega_denominador"] = None
                 novo["entrega_nota_relativa"] = None
+                if tem_volume:
+                    novo["entrega_denominador_tasks"] = None
         if any(linha.get(k) != v for k, v in novo.items()):
             client.table("pontuacao_operacional_sprint").update(novo).eq("id", linha["id"]).execute()
             mudaram += 1

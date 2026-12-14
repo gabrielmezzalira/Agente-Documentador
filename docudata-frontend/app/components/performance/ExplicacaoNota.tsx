@@ -60,12 +60,25 @@ function conta(dim: Dimensao): string[] {
     const linhas: string[] = [];
     if (d.modo !== "PONTOS_RELATIVO") {
       const penal = num(d, "penalizados") ?? 0;
+      const volume = num(d, "nota_volume");
+      const pontos = volume != null ? num(d, "nota_pontos") : dim.valor;
       linhas.push(
-        `${fmt(num(d, "concluidos"))} pts concluídos${penal > 0 ? ` − ${fmt(penal)} de desconto por atraso = ${fmt(num(d, "efetivos"))}` : ""} de ${fmt(num(d, "alocados"))} pts que eram da pessoa = ${fmt(dim.valor)}.`,
+        `Pontos: ${fmt(num(d, "concluidos"))} pts concluídos${penal > 0 ? ` − ${fmt(penal)} de desconto por atraso = ${fmt(num(d, "efetivos"))}` : ""} de ${fmt(num(d, "alocados"))} pts que eram da pessoa = ${fmt(pontos)}.`,
       );
+      if (volume != null) {
+        linhas.push(`Volume: ${fmt(num(d, "tasks_concluidas"))} de ${fmt(num(d, "tasks_alocadas"))} tasks concluídas, cada uma valendo 1 = ${fmt(volume)}.`);
+        linhas.push(`Pontos e volume valem metade cada: ${fmt(dim.valor)}.`);
+      }
     }
     const notas = lista(d, "notas_relativas");
-    if (notas.length) linhas.push(`Modo Pull: nota relativa à média do time em cada sprint (${notas.map(fmt).join("; ")}), em média.`);
+    if (notas.length) {
+      const comVolume = lista(d, "denominadores_tasks").length > 0;
+      linhas.push(
+        comVolume
+          ? `Modo Pull: em cada sprint, metade pelos pontos e metade pelo número de tasks, os dois comparados à média do time (${notas.map(fmt).join("; ")}), em média.`
+          : `Modo Pull: nota relativa à média do time em cada sprint (${notas.map(fmt).join("; ")}), em média.`,
+      );
+    }
     return linhas;
   }
   if (dim.key === "gerente") {

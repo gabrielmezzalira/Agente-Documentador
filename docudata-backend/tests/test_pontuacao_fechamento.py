@@ -883,6 +883,9 @@ def test_formula_pontos_relativo_usa_piso_e_teto_do_projeto():
     A: bruta = 6/2.667=2.25 -> min(2.25,1.5)=1.5 -> nota=100
     B: bruta = 2/2.667=0.75 -> min(0.75,1.5)=0.75 -> nota=50.0
     C: bruta = 0/2.667=0 -> nota=0
+    Metade volume: A e B concluíram 1 task cada; média (1+1+0)/3 = 0.667 tasks
+    (piso de tasks = 1 pt × 2 tasks/8 pts = 0.25 não altera); A e B: 1/0.667=1.5
+    -> 100; C: 0. Mistura: A=100, B=(50+100)/2=75, C=0.
     """
     operacionais = [
         {"id": "op-a", "nome": "A", "email": "a@x.com", "data_entrada": "2026-01-01T00:00:00+00:00", "data_saida": None},
@@ -906,8 +909,10 @@ def test_formula_pontos_relativo_usa_piso_e_teto_do_projeto():
 
     por_op = {r["operacional_id"]: r for r in resultado}
     assert por_op["op-a"]["entrega_nota_relativa"] == 100.0
-    assert por_op["op-b"]["entrega_nota_relativa"] == 50.0
+    assert por_op["op-b"]["entrega_nota_relativa"] == 75.0
     assert por_op["op-c"]["entrega_nota_relativa"] == 0.0
+    assert por_op["op-a"]["entrega_tasks_concluidas"] == 1
+    assert por_op["op-a"]["entrega_denominador_tasks"] == round(2 / 3, 2)
     assert por_op["op-a"]["entrega_pontos_pessoa"] == 6
     assert por_op["op-a"]["entrega_denominador"] == round(8 / 3, 2)
 

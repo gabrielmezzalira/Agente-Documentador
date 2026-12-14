@@ -1642,3 +1642,13 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- Rollback:
 -- UPDATE pesos_arquetipo SET peso_gerente = 0.50, peso_entrega = 0.18 WHERE arquetipo = 'padrao';
 -- UPDATE pesos_arquetipo SET peso_gerente = 0.50, peso_entrega = 0.24 WHERE arquetipo = 'consultoria_discovery';
+
+-- ===== v26 — Entrega meio pontos, meio volume (2026-12-14) =====
+-- Rodar à mão no SQL Editor do Supabase. Sem ela tudo funciona só em pontos, como antes.
+-- Metade da Entrega passa a ser a quantidade de tasks (cada uma vale 1, sem o peso).
+-- Sprints fechadas antes ficam sem as contagens e continuam só em pontos; a última
+-- sprint fechada de cada projeto ganha as contagens na próxima leitura de Performance.
+-- ALTER TABLE pontuacao_operacional_sprint ADD COLUMN IF NOT EXISTS entrega_tasks_concluidas int;
+-- ALTER TABLE pontuacao_operacional_sprint ADD COLUMN IF NOT EXISTS entrega_tasks_alocadas int;
+-- ALTER TABLE pontuacao_operacional_sprint ADD COLUMN IF NOT EXISTS entrega_denominador_tasks numeric(7,2);
+-- Rollback: ALTER TABLE pontuacao_operacional_sprint DROP COLUMN entrega_tasks_concluidas, DROP COLUMN entrega_tasks_alocadas, DROP COLUMN entrega_denominador_tasks;

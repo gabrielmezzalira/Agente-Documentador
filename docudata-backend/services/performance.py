@@ -7,7 +7,7 @@ services/pontuacao.py::calcular_spi_operacional. Uma pessoa pode ter mais de
 uma linha `operacionais` (uma por projeto) — agrupadas aqui por e-mail.
 """
 
-from services.pontuacao import atualizar_entrega_das_sprints, ultima_sprint_por_projeto
+from services.pontuacao import PESO_VOLUME_ENTREGA, atualizar_entrega_das_sprints, ultima_sprint_por_projeto
 
 JANELAS = {"sprint": 1, "quinzenal": 2, "mensal": 4}
 
@@ -212,6 +212,9 @@ def _detalhe_entrega(linhas: list[dict]) -> dict:
             "notas_relativas": [l.get("entrega_nota_relativa") for l in relativas],
             "pontos_pessoa": [l.get("entrega_pontos_pessoa") for l in relativas],
             "denominadores": [l.get("entrega_denominador") for l in relativas],
+            "tasks_pessoa": [l.get("entrega_tasks_concluidas") for l in relativas],
+            "denominadores_tasks": [l.get("entrega_denominador_tasks") for l in relativas],
+            "peso_volume": PESO_VOLUME_ENTREGA,
         }
     atribuidas = [l for l in linhas if l.get("entrega_modo") != "PONTOS_RELATIVO"]
     concluidos = sum(l["entrega_pontos_concluidos"] for l in atribuidas)
@@ -223,6 +226,13 @@ def _detalhe_entrega(linhas: list[dict]) -> dict:
         "alocados": sum(l["entrega_pontos_alocados"] for l in atribuidas),
         "efetivos": max(concluidos - penalizados, 0),
     }
+    volume = _volume_atribuicao(atribuidas)
+    if volume is not None:
+        detalhe["nota_pontos"] = _nota_pontos_atribuicao(atribuidas)
+        detalhe["tasks_concluidas"] = sum(l["entrega_tasks_concluidas"] for l in atribuidas)
+        detalhe["tasks_alocadas"] = sum(l["entrega_tasks_alocadas"] for l in atribuidas)
+        detalhe["nota_volume"] = volume
+        detalhe["peso_volume"] = PESO_VOLUME_ENTREGA
     if relativas:
         detalhe["modo"] = "MISTO"
         detalhe["notas_relativas"] = [l.get("entrega_nota_relativa") for l in relativas]
@@ -310,7 +320,32 @@ def _entrega_atribuicao(linhas: list[dict]) -> float | None:
     """Entrega desconta os pontos penalizados por travamento automático: uma task
     que ficou parada muito além do tempo esperado não conta como entrega cheia
     (decisão do Líder, 2026-09-07). O gerente pode dispensar o travamento no
-    alerta da task, e aí ele não penaliza."""
+    alerta da task, e aí ele não penaliza.
+
+    Metade da nota é pontos e metade é volume (tasks concluídas ÷ tasks que
+    eram da pessoa). Sem as contagens de tasks (sprint fechada antes da
+    migração v26) fica só em pontos."""
+    pontos = _nota_pontos_atribuicao(linhas)
+    if pontos is None:
+        return None
+    volume = _volume_atribuicao(linhas)
+    if volume is None:
+        return pontos
+    return round(pontos * (1 - PESO_VOLUME_ENTREGA) + volume * PESO_VOLUME_ENTREGA, 2)
+
+
+def _volume_atribuicao(linhas: list[dict]) -> float | None:
+    """O desconto por atraso fica só na parte de pontos: ele é medido em pontos."""
+    if not linhas or any(l.get("entrega_tasks_alocadas") is None for l in linhas):
+        return None
+    alocadas = sum(l["entrega_tasks_alocadas"] for l in linhas)
+    if alocadas <= 0:
+        return None
+    concluidas = sum(l.get("entrega_tasks_concluidas") or 0 for l in linhas)
+    return round(min(concluidas / alocadas * 100, 100), 2)
+
+
+def _nota_pontos_atribuicao(linhas: list[dict]) -> float | None:
     if not linhas:
         return None
     concluidos = sum(l["entrega_pontos_concluidos"] for l in linhas)
