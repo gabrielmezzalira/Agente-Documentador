@@ -413,10 +413,13 @@ def avaliacoes_gerente(projeto: str | None = None, sprint: int | None = None, pe
 
 
 @mcp.tool(annotations=LEITURA)
-def performance(escopo: str = "citi", projeto: str | None = None) -> list[dict]:
+def performance(escopo: str = "citi", projeto: str | None = None, regua: str = "A") -> list[dict]:
     """Ranking de performance, igual à tela Performance: por projeto e por janela (sprint, quinzenal, mensal),
-    a nota final de cada pessoa, as notas de Entrega, Gerente, Qualidade e Autonomia, e a explicação da conta.
-    escopo: 'citi' ou 'pta'. projeto (opcional) filtra um projeto."""
+    a nota final de cada pessoa, as notas de cada métrica e a explicação da conta.
+    escopo: 'citi' ou 'pta'. projeto (opcional) filtra um projeto.
+    regua: 'A' (gerente, entrega e qualidade; padrão) ou 'B' (só entrega e retrabalho), a mesma escolha da tela."""
+    if regua not in ("A", "B"):
+        raise ValueError("regua deve ser 'A' ou 'B'.")
     c = cliente()
     pesos = {r["arquetipo"]: r for r in c.table("pesos_arquetipo").select("*").execute().data or []}
     alvo = _projeto(projeto)["id"] if projeto else None
@@ -426,7 +429,7 @@ def performance(escopo: str = "citi", projeto: str | None = None) -> list[dict]:
             continue
         janelas: dict[str, list] = {"sprint": [], "quinzenal": [], "mensal": []}
         for p in info["pessoas"]:
-            for janela, dados in s_perf.calcular_ranking_pessoa(c, p, pesos).items():
+            for janela, dados in s_perf.calcular_ranking_pessoa(c, p, pesos, regua).items():
                 if dados and dados.get("score_final") is not None:
                     janelas[janela].append({"nome": p["nome"], "email": p["email"],
                                             "operacional_ids": p["operacional_ids"], **dados})
@@ -437,17 +440,19 @@ def performance(escopo: str = "citi", projeto: str | None = None) -> list[dict]:
 
 
 @mcp.tool(annotations=LEITURA)
-def historico_pessoa(projeto: str, pessoa: str, janela: str = "sprint") -> Any:
+def historico_pessoa(projeto: str, pessoa: str, janela: str = "sprint", regua: str = "A") -> Any:
     """Linha do tempo da nota de uma pessoa num projeto: cada evento (task concluída, travamento, reabertura,
     commit, bloqueio, avaliação, edição) com data e quanto pesou em cada métrica.
-    janela: sprint | quinzenal | mensal."""
+    janela: sprint | quinzenal | mensal. regua: 'A' ou 'B' (o que conta em cada visão)."""
+    if regua not in ("A", "B"):
+        raise ValueError("regua deve ser 'A' ou 'B'.")
     c = cliente()
     pid = _projeto(projeto)["id"]
     ops = c.table("operacionais").select("id, nome").eq("project_id", pid).ilike("nome", f"%{pessoa}%").execute().data or []
     if not ops:
         raise ValueError(f"Nenhuma pessoa '{pessoa}' nesse projeto.")
     return {"pessoas": [o["nome"] for o in ops],
-            "historico": s_hist.listar_historico(c, [o["id"] for o in ops], s_perf.JANELAS[janela])}
+            "historico": s_hist.listar_historico(c, [o["id"] for o in ops], s_perf.JANELAS[janela], regua=regua)}
 
 
 @mcp.tool(annotations=LEITURA)

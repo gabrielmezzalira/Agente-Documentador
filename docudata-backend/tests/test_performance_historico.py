@@ -208,3 +208,15 @@ def test_historico_de_uma_sprint_escolhida():
     h = listar_historico(_client(), ["op-1"], sprint_id="s1")
     assert [s["sprint_id"] for s in h["sprints"]] == ["s1"]
     assert all(e["sprint_id"] == "s1" for e in h["entrega"])
+
+
+def test_visao_b_nao_conta_gerente_commit_bloqueio_nem_bonus():
+    h = listar_historico(_client(), ["op-1"], 2, regua="B")
+    aval = next(e for e in _s2(h, "gerente") if e["titulo"] == "Avaliação do gerente")
+    assert aval["conta"] is False
+    commit = next(e for e in _s2(h, "qualidade") if e["o_que"] == "Commit avaliado")
+    assert commit["conta"] is False
+    assert all(e["conta"] is False for e in _s2(h, "autonomia"))
+    assert _s2(h, "bonus") == []
+    # A reabertura continua contando: é o retrabalho da visão B.
+    assert next(e for e in _s2(h, "qualidade") if e["o_que"] == "Reaberta")["conta"] is True

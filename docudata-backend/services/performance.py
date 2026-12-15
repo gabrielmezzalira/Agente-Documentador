@@ -9,11 +9,12 @@ uma linha `operacionais` (uma por projeto) — agrupadas aqui por e-mail.
 
 from services.pontuacao import PESO_VOLUME_ENTREGA, atualizar_entrega_das_sprints, ultima_sprint_por_projeto
 from services.regua_performance import (
+    REGUA_PADRAO,
     bonus_v2,
     media_gerente_v2,
     mesma_regua_da_mais_recente,
     pesos_v2,
-    tipo_da_linha,
+    tipo_normalizado,
     versao_da_linha,
 )
 
@@ -94,7 +95,7 @@ def _sequencia_pessoal(client, operacional_ids: list[str]) -> list[dict]:
     )
 
 
-def calcular_ranking_pessoa(client, pessoa: dict, pesos_por_arquetipo: dict[str, dict]) -> dict:
+def calcular_ranking_pessoa(client, pessoa: dict, pesos_por_arquetipo: dict[str, dict], regua: str = REGUA_PADRAO) -> dict:
     """Calcula o score das 3 janelas pra uma pessoa. `pesos_por_arquetipo` é
     pré-carregado ({arquetipo: row de pesos_arquetipo}) — evita reconsultar
     a tabela pra cada pessoa do ranking."""
@@ -108,14 +109,15 @@ def calcular_ranking_pessoa(client, pessoa: dict, pesos_por_arquetipo: dict[str,
         if not linhas:
             resultado[nome_janela] = None
             continue
-        resultado[nome_janela] = _calcular_janela(client, linhas, tamanho, pesos_por_arquetipo)
+        resultado[nome_janela] = _calcular_janela(client, linhas, tamanho, pesos_por_arquetipo, regua=regua)
     return resultado
 
 
-def calcular_por_sprint(client, pessoa: dict, pesos_por_arquetipo: dict[str, dict]) -> dict[str, dict]:
+def calcular_por_sprint(client, pessoa: dict, pesos_por_arquetipo: dict[str, dict], regua: str = REGUA_PADRAO) -> dict[str, dict]:
     """Nota da pessoa em cada sprint fechada, isolada: só as linhas daquela
     sprint entram na conta (a tela de Performance escolhe a sprint, em vez de
-    juntar as últimas N). Retorna {sprint_id: dados}."""
+    juntar as últimas N). `regua` é a visão escolhida na tela (A ou B).
+    Retorna {sprint_id: dados}."""
     sequencia = _sequencia_pessoal(client, pessoa["operacional_ids"])
     if not sequencia:
         return {}
@@ -124,18 +126,23 @@ def calcular_por_sprint(client, pessoa: dict, pesos_por_arquetipo: dict[str, dic
     for linha in sequencia:
         por_sprint.setdefault(linha["sprint_id"], []).append(linha)
     return {
-        sid: _calcular_janela(client, linhas, len(linhas), pesos_por_arquetipo, arquetipos)
+        sid: _calcular_janela(client, linhas, len(linhas), pesos_por_arquetipo, arquetipos, regua=regua)
         for sid, linhas in por_sprint.items()
     }
 
 
-def _calcular_janela(client, linhas: list[dict], tamanho_esperado: int, pesos_por_arquetipo: dict, arquetipos: dict | None = None) -> dict:
+def _calcular_janela(
+    client, linhas: list[dict], tamanho_esperado: int, pesos_por_arquetipo: dict,
+    arquetipos: dict | None = None, regua: str = REGUA_PADRAO,
+) -> dict:
     if arquetipos is None:
         arquetipos = _arquetipos_dos_projetos(client, list({l["projeto_id"] for l in linhas}))
     arquetipo_usado = _arquetipo_dominante(linhas, arquetipos)
     pesos = pesos_por_arquetipo.get(arquetipo_usado) or pesos_por_arquetipo["padrao"]
-    if versao_da_linha(linhas[0]) >= 2:
-        return _calcular_janela_v2(linhas, tamanho_esperado, pesos, arquetipo_usado)
+    regua = tipo_normalizado(regua)
+    # A visão B tem a mesma conta em qualquer versão; a A só muda na versão 2.
+    if regua == "B" or versao_da_linha(linhas[0]) >= 2:
+        return _calcular_janela_v2(linhas, tamanho_esperado, pesos, arquetipo_usado, regua)
 
     por_projeto: dict[str, list[dict]] = {}
     for linha in linhas:
@@ -217,12 +224,13 @@ def _explicar(linhas: list[dict], sub_scores: dict, pesos: dict, base, bonus: fl
     }
 
 
-def _calcular_janela_v2(linhas: list[dict], tamanho_esperado: int, pesos_arquetipo: dict, arquetipo_usado: str) -> dict:
+def _calcular_janela_v2(
+    linhas: list[dict], tamanho_esperado: int, pesos_arquetipo: dict, arquetipo_usado: str, tipo: str = REGUA_PADRAO,
+) -> dict:
     """Régua 2 (services/regua_performance.py). A: Entrega, Gerente (com a
     pergunta 3) e Qualidade só de retrabalho, mais bônus de inovação. B: só
     Entrega e retrabalho."""
     versao = versao_da_linha(linhas[0])
-    tipo = tipo_da_linha(linhas[0])
     pesos = pesos_v2(tipo, pesos_arquetipo)
 
     por_projeto: dict[str, list[dict]] = {}

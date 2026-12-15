@@ -18,13 +18,13 @@ test("subárea PTA: tipo, card, menu, layout, cadastro e acompanhamento", () => 
 test("performance: escopo CITi/PTA vai da tela até a API", () => {
   const api = ler("app/lib/api.ts");
   assert.ok(api.includes('export type EscopoPerformance = "citi" | "pta";'));
-  assert.ok(api.includes("getPerformance(escopo: EscopoPerformance = \"citi\")"));
-  assert.ok(api.includes("`${API}/performance?escopo=${escopo}`"));
+  assert.ok(api.includes('escopo: EscopoPerformance = "citi", regua: ReguaPerformance = "A",'));
+  assert.ok(api.includes("`${API}/performance?escopo=${escopo}&regua=${regua}`"));
   const pagina = ler("app/performance/page.tsx");
   assert.ok(pagina.includes('label="Escopo do ranking"'));
   assert.ok(pagina.includes('{ value: "citi", label: "CITi" }'));
   assert.ok(pagina.includes('{ value: "pta", label: "PTA" }'));
-  assert.ok(pagina.includes("getPerformance(escopo)"));
+  assert.ok(pagina.includes("getPerformance(escopo, visao)"));
 });
 
 test("api: nível escolhido pelo gerente", () => {

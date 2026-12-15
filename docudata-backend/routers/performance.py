@@ -11,7 +11,13 @@ router = APIRouter(tags=["performance"])
 
 
 @router.get("/performance", response_model=PerformanceResponse, dependencies=[Depends(require_role("lider"))])
-def performance(escopo: str = Query("citi", pattern="^(citi|pta)$"), pessoa: dict = Depends(get_current_pessoa)):
+def performance(
+    escopo: str = Query("citi", pattern="^(citi|pta)$"),
+    regua: str = Query("A", pattern="^(A|B)$"),
+    pessoa: dict = Depends(get_current_pessoa),
+):
+    """Ranking por projeto e sprint. `regua` é só a visão: A (gerente, entrega e
+    qualidade) ou B (só entrega e retrabalho), calculadas da mesma sprint."""
     registrar_auditoria(pessoa, "/performance", "acesso")
     client = get_client()
 
@@ -25,7 +31,7 @@ def performance(escopo: str = Query("citi", pattern="^(citi|pta)$"), pessoa: dic
         # A nota de cada pessoa em cada sprint fechada, isolada: a tela escolhe a sprint.
         por_sprint: dict[str, list[dict]] = {}
         for pessoa_ranking in info["pessoas"]:
-            for sprint_id, dados in calcular_por_sprint(client, pessoa_ranking, pesos_por_arquetipo).items():
+            for sprint_id, dados in calcular_por_sprint(client, pessoa_ranking, pesos_por_arquetipo, regua).items():
                 if dados.get("score_final") is None:
                     continue
                 por_sprint.setdefault(sprint_id, []).append({
@@ -61,6 +67,7 @@ def performance_historico(
     operacional_ids: str = Query(..., min_length=1),
     janela: str = Query("sprint", pattern="^(sprint|quinzenal|mensal)$"),
     sprint_id: str | None = Query(None),
+    regua: str = Query("A", pattern="^(A|B)$"),
 ):
     """Linha do tempo de cada métrica da pessoa na janela: o que aconteceu,
     quando e quanto pesou. Os operacional_ids vêm do item do ranking e
@@ -74,4 +81,4 @@ def performance_historico(
     }
     if not ids or set(ids) - do_projeto:
         raise HTTPException(status_code=403, detail="Operacional não pertence a este projeto.")
-    return listar_historico(client, ids, JANELAS[janela], sprint_id=sprint_id)
+    return listar_historico(client, ids, JANELAS[janela], sprint_id=sprint_id, regua=regua)

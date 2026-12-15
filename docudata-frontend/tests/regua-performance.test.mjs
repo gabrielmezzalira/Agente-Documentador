@@ -6,6 +6,7 @@ const ler = (caminho) => readFileSync(new URL(caminho, import.meta.url), "utf-8"
 const PERGUNTAS = ler("../app/lib/perguntasAvaliacao.ts");
 const MODAL = ler("../app/components/AvaliacaoSemanalModal.tsx");
 const PROJETO = ler("../app/[subarea]/projects/[id]/page.tsx");
+const PERFORMANCE = ler("../app/performance/page.tsx");
 const EXPLICACAO = ler("../app/components/performance/ExplicacaoNota.tsx");
 const API = ler("../app/lib/api.ts");
 
@@ -15,15 +16,21 @@ test("só as perguntas 5 e 7 aceitam 'não se aplicou', e ele fica fora da médi
   assert.match(MODAL, /aceitaNaoSeAplicou\(CAMPOS_RESPOSTA\[i\]\)/);
 });
 
-test("configuração do projeto: régua A/B só o líder troca, e o teto não é mais editável", () => {
-  assert.match(PROJETO, /<ReguaNotaSection projectId=\{projectId\} podeTrocar=\{podeTrocarRegua\} \/>/);
-  assert.match(PROJETO, /podeTrocarRegua=\{auth\?\.cargo === "lider" \|\| auth\?\.cargo === "owner"\}/);
-  assert.doesNotMatch(PROJETO, /project-pull-teto/);
-  assert.match(API, /export async function updateReguaPerformance/);
+test("A e B são visões da tela de Performance, não configuração do projeto", () => {
+  assert.doesNotMatch(PROJETO, /ReguaNotaSection|ReguaPerformance|regua-performance/);
+  assert.doesNotMatch(API, /regua-performance/);
+  assert.match(API, /\/performance\?escopo=\$\{escopo\}&regua=\$\{regua\}/);
+  assert.match(PERFORMANCE, /<VisaoNota value=\{visao\} onChange=\{trocarVisao\} \/>/);
+  assert.match(PERFORMANCE, /getPerformance\(escopo, visao\)/);
 });
 
-test("a conta da nota explica a régua da sprint", () => {
+test("o teto da nota relativa não é mais editável no projeto", () => {
+  assert.doesNotMatch(PROJETO, /project-pull-teto/);
+});
+
+test("a conta e o histórico seguem a visão escolhida", () => {
   assert.match(EXPLICACAO, /function rotuloRegua/);
-  assert.match(EXPLICACAO, /A régua B não tem bônus\./);
+  assert.match(EXPLICACAO, /A visão B não tem bônus\./);
+  assert.match(EXPLICACAO, /getPerformanceHistorico\(projetoId, chaveIds\.split\(","\), sprintId, visao\)/);
   assert.match(EXPLICACAO, /repeat\(\$\{dimensoes\.length \+ 1\}/);
 });

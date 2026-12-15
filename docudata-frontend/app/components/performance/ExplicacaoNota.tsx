@@ -53,18 +53,27 @@ function lista(d: Record<string, unknown>, k: string): number[] {
   return Array.isArray(v) ? v.filter((x): x is number => typeof x === "number") : [];
 }
 
-function rotuloRegua(regua: ReguaNota | undefined): string {
-  if (!regua) return "Régua anterior";
-  return regua.tipo === "B" ? "Régua B · só o que foi entregue" : "Régua A · gerente, entrega e qualidade";
+/** Sprint fechada na régua 2 (extras na Entrega, teto fixo). */
+function regua2(regua: ReguaNota | undefined): boolean {
+  return (regua?.versao ?? 1) >= 2;
 }
 
-/** A conta da métrica escolhida, em frases. Sem `regua`, a sprint foi fechada na régua anterior. */
+function rotuloRegua(regua: ReguaNota | undefined): string {
+  if (!regua) return "Visão A, na conta antiga (sprint fechada antes da régua nova)";
+  if (regua.tipo === "B") {
+    return regua2(regua) ? "Visão B · só o que foi entregue" : "Visão B · só o que foi entregue (sprint fechada antes da régua nova)";
+  }
+  return "Visão A · gerente, entrega e qualidade";
+}
+
+/** A conta da métrica escolhida, em frases. Sem `regua`, é a conta antiga (visão A de sprint da régua 1). */
 function conta(dim: Dimensao, regua: ReguaNota | undefined): string[] {
   const d = dim.detalhe;
   if (dim.valor == null) return ["Sem dado nesta sprint. O peso desta métrica foi dividido entre as outras."];
   if (dim.key === "entrega") {
     const linhas: string[] = [];
-    if (regua) linhas.push("Tasks extras concluídas contam como qualquer task, e a nota relativa tem teto de 1,5 × a média do time.");
+    if (regua2(regua)) linhas.push("Tasks extras concluídas contam como qualquer task, e a nota relativa tem teto de 1,5 × a média do time.");
+    else if (regua) linhas.push("Sprint fechada antes da régua nova: a Entrega guardada não inclui as tasks extras.");
     if (d.modo !== "PONTOS_RELATIVO") {
       const penal = num(d, "penalizados") ?? 0;
       const volume = num(d, "nota_volume");
@@ -133,7 +142,7 @@ function conta(dim: Dimensao, regua: ReguaNota | undefined): string[] {
 }
 
 function contaBonus(b: PerformanceExplicacao["bonus"], regua: ReguaNota | undefined): string[] {
-  if (regua?.tipo === "B") return ["A régua B não tem bônus."];
+  if (regua?.tipo === "B") return ["A visão B não tem bônus."];
   if (regua) {
     if (b.bruto === 0) return ["Sem proposta de melhoria aprovada na sprint. Task extra conta na Entrega, não no bônus."];
     return [
@@ -257,17 +266,18 @@ export function ExplicacaoNota({
   const [metrica, setMetrica] = useState<Metrica | null>(null);
   const chaveIds = operacionalIds.join(",");
   const painelId = `${id}-metrica`;
+  const visao = explicacao?.regua?.tipo ?? "A";
 
   useEffect(() => {
     if (!chaveIds) return;
     let ignore = false;
     setHistorico(null);
     setErro("");
-    getPerformanceHistorico(projetoId, chaveIds.split(","), sprintId)
+    getPerformanceHistorico(projetoId, chaveIds.split(","), sprintId, visao)
       .then((d) => { if (!ignore) setHistorico(d); })
       .catch((e: Error) => { if (!ignore) setErro(e.message); });
     return () => { ignore = true; };
-  }, [projetoId, chaveIds, sprintId]);
+  }, [projetoId, chaveIds, sprintId, visao]);
 
   if (!explicacao) {
     return <div id={id} style={{ padding: "0 28px 24px", color: ds.muted, fontSize: 14 }}>Detalhe indisponível para esta nota.</div>;

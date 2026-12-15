@@ -1,6 +1,6 @@
 """Régua 2 da Performance (services/regua_performance.py): extras na Entrega, teto
-fixo, Qualidade só retrabalho, Autonomia dentro do gerente, régua A/B por projeto,
-"não se aplicou" nas perguntas 5 e 7 e a versão da régua guardada por sprint."""
+fixo, Qualidade só retrabalho, Autonomia dentro do gerente, visões A e B escolhidas
+na tela, "não se aplicou" nas perguntas 5 e 7 e a versão da régua guardada por sprint."""
 from services.performance import _calcular_janela, calcular_ranking_pessoa
 from services.pontuacao import atualizar_entrega_snapshot, calcular_e_travar_pontuacao, campos_gerente
 from services.regua_performance import bonus_v2, mesma_regua_da_mais_recente, pesos_v2
@@ -43,14 +43,13 @@ def test_bonus_da_regua_2_e_so_inovacao_e_a_b_nao_tem():
     assert bonus_v2("B", linhas)["aplicado"] == 0.0
 
 
-def test_janela_nao_junta_reguas_diferentes():
+def test_janela_nao_junta_versoes_diferentes():
     linhas = [
-        _linha(sprint_id="s3", regua_versao=2, regua_tipo="A"),
-        _linha(sprint_id="s2", regua_versao=2, regua_tipo="A"),
+        _linha(sprint_id="s3", regua_versao=2),
+        _linha(sprint_id="s2", regua_versao=2),
         _linha(sprint_id="s1"),  # régua 1
     ]
     assert [l["sprint_id"] for l in mesma_regua_da_mais_recente(linhas)] == ["s3", "s2"]
-    assert mesma_regua_da_mais_recente([_linha(regua_versao=2, regua_tipo="B"), _linha(regua_versao=2, regua_tipo="A")])[0]["regua_tipo"] == "B"
 
 
 # ── nota ───────────────────────────────────────────────────────────────────
@@ -63,7 +62,7 @@ def test_linha_sem_versao_continua_na_conta_antiga():
 
 
 def test_regua_2_a_gerente_inclui_pergunta_3_e_qualidade_so_retrabalho():
-    r = _calcular_janela(None, [_linha(regua_versao=2, regua_tipo="A")], 1, PESOS, {"p1": "padrao"})
+    r = _calcular_janela(None, [_linha(regua_versao=2)], 1, PESOS, {"p1": "padrao"})
     assert r["autonomia"] is None
     assert r["gerente"] == 80.0       # média guardada (com a pergunta 3) × 20
     assert r["qualidade"] == 90.0     # 1 reabertura em 10 tasks; commit 5/10 não entra
@@ -76,16 +75,37 @@ def test_regua_2_a_gerente_inclui_pergunta_3_e_qualidade_so_retrabalho():
     assert r["explicacao"]["regua"] == {"versao": 2, "tipo": "A"}
 
 
-def test_regua_2_b_ignora_gerente_e_bonus():
-    r = _calcular_janela(None, [_linha(regua_versao=2, regua_tipo="B")], 1, PESOS, {"p1": "padrao"})
+def test_visao_b_ignora_gerente_e_bonus():
+    r = _calcular_janela(None, [_linha(regua_versao=2)], 1, PESOS, {"p1": "padrao"}, regua="B")
     assert r["gerente"] is None
     assert r["score_final"] == round(0.8 * 60 + 0.2 * 90, 2)
     assert r["bonus_extra"] == 0.0
+    assert r["explicacao"]["regua"] == {"versao": 2, "tipo": "B"}
+
+
+def test_a_e_b_saem_da_mesma_sprint():
+    linha = _linha(regua_versao=2)
+    a = _calcular_janela(None, [linha], 1, PESOS, {"p1": "padrao"}, regua="A")
+    b = _calcular_janela(None, [linha], 1, PESOS, {"p1": "padrao"}, regua="B")
+    assert a["entrega"] == b["entrega"] == 60.0
+    assert a["score_final"] != b["score_final"]
+
+
+def test_visao_b_tambem_vale_para_sprint_da_regua_1():
+    r = _calcular_janela(None, [_linha()], 1, PESOS, {"p1": "padrao"}, regua="B")
+    assert r["autonomia"] is None and r["gerente"] is None
+    assert r["score_final"] == round(0.8 * 60 + 0.2 * 90, 2)
+    assert r["explicacao"]["regua"] == {"versao": 1, "tipo": "B"}
+
+
+def test_visao_invalida_cai_na_a():
+    r = _calcular_janela(None, [_linha(regua_versao=2)], 1, PESOS, {"p1": "padrao"}, regua="Z")
+    assert r["explicacao"]["regua"]["tipo"] == "A"
 
 
 def test_janela_quinzenal_fica_parcial_quando_a_sprint_anterior_e_de_outra_regua(monkeypatch):
     seq = [
-        _linha(sprint_id="s2", sprint_fim="2026-12-12", regua_versao=2, regua_tipo="A"),
+        _linha(sprint_id="s2", sprint_fim="2026-12-12", regua_versao=2),
         _linha(sprint_id="s1", sprint_fim="2026-12-05"),
     ]
     monkeypatch.setattr("services.performance._sequencia_pessoal", lambda c, ids: seq)
@@ -116,14 +136,14 @@ def _linha_viva(op, concluidos, **extra):
         "entrega_pontos_alocados": concluidos, "entrega_pontos_concluidos": concluidos,
         "entrega_pontos_penalizados": 0, "entrega_pontos_pessoa": concluidos,
         "entrega_tasks_concluidas": 0, "entrega_tasks_alocadas": 0,
-        "regua_versao": None, "regua_tipo": None, **extra,
+        "regua_versao": None, **extra,
     }
 
 
 def test_ultima_sprint_passa_a_contar_extra_teto_fixo_e_ganha_a_regua():
     fake = Fake(
         pontuacao_operacional_sprint=[_linha_viva("ana", 3), _linha_viva("bia", 3)],
-        projects=[{"id": "p1", "pull_piso_pontos": 1, "pull_teto": 2.0, "regua_performance": "B"}],
+        projects=[{"id": "p1", "pull_piso_pontos": 1, "pull_teto": 2.0}],
         operacionais=[
             {"id": "ana", "project_id": "p1", "ativo": True, "vinculado_desde": None},
             {"id": "bia", "project_id": "p1", "ativo": True, "vinculado_desde": None},
@@ -143,7 +163,7 @@ def test_ultima_sprint_passa_a_contar_extra_teto_fixo_e_ganha_a_regua():
     # do teto 1,5 (o 2,0 do projeto não vale mais): 1,33 / 1,5 = 88,89
     assert ana["entrega_nota_relativa"] == 88.89
     assert ana["regua_versao"] == 2
-    assert ana["regua_tipo"] == "B"
+    assert "regua_tipo" not in ana
 
 
 def test_fechamento_ignora_o_teto_do_projeto():
@@ -164,40 +184,43 @@ def test_fechamento_ignora_o_teto_do_projeto():
     # média 4 pts e 1 task: ana 1,5× nos pontos e 1× nas tasks → (100 + 66,67) / 2
     assert linhas["ana"]["entrega_nota_relativa"] == 83.33
     assert linhas["ana"]["regua_versao"] == 2
-    assert linhas["ana"]["regua_tipo"] == "A"
+    assert "regua_tipo" not in linhas["ana"]
 
 
-# ── troca de régua no projeto ──────────────────────────────────────────────
+# ── visão escolhida na tela ────────────────────────────────────────────────
 
-from tests.test_project_modos import _PROJETO_BASE, make_client  # noqa: E402,F401
-
-
-def test_regua_padrao_do_projeto_e_a(make_client):
-    tc, _ = make_client(cargo="gerente")
-    resp = tc.get("/projects/proj-1/regua-performance")
-    assert resp.status_code == 200
-    assert resp.json() == {"regua": "A", "versao": 2}
+from tests.test_pta_performance_escopo import _cenario  # noqa: E402
+from tests.test_performance_endpoint import _client_as  # noqa: E402
 
 
-def test_so_o_lider_troca_a_regua(make_client):
-    tc, estado = make_client(cargo="gerente")
-    assert tc.put("/projects/proj-1/regua-performance", json={"regua": "B"}).status_code == 403
-    assert estado.get("regua_performance") is None
+def test_tela_pede_a_visao_b(monkeypatch):
+    pedidas = []
+    import routers.performance as rp
+    original = rp.calcular_por_sprint
+    monkeypatch.setattr(rp, "calcular_por_sprint", lambda c, p, pesos, regua: pedidas.append(regua) or original(c, p, pesos, regua))
+    tc = _client_as(monkeypatch, _cenario(), "lider")
+    assert tc.get("/performance?regua=B").status_code == 200
+    assert pedidas and set(pedidas) == {"B"}
 
 
-def test_lider_troca_a_regua_e_fica_no_historico(make_client):
-    historico = []
-    tc, estado = make_client(cargo="lider", historico_insert_capture=historico)
-    resp = tc.put("/projects/proj-1/regua-performance", json={"regua": "B"})
-    assert resp.status_code == 200
-    assert estado["regua_performance"] == "B"
-    assert historico[-1]["campo"] == "regua_performance"
-    assert (historico[-1]["valor_anterior"], historico[-1]["valor_novo"]) == ("A", "B")
+def test_visao_padrao_da_tela_e_a(monkeypatch):
+    pedidas = []
+    import routers.performance as rp
+    original = rp.calcular_por_sprint
+    monkeypatch.setattr(rp, "calcular_por_sprint", lambda c, p, pesos, regua: pedidas.append(regua) or original(c, p, pesos, regua))
+    tc = _client_as(monkeypatch, _cenario(), "lider")
+    assert tc.get("/performance").status_code == 200
+    assert set(pedidas) == {"A"}
 
 
-def test_regua_invalida_e_recusada(make_client):
-    tc, _ = make_client(cargo="lider")
-    assert tc.put("/projects/proj-1/regua-performance", json={"regua": "C"}).status_code == 422
+def test_visao_invalida_e_recusada(monkeypatch):
+    tc = _client_as(monkeypatch, _cenario(), "lider")
+    assert tc.get("/performance?regua=C").status_code == 422
+
+
+def test_projeto_nao_tem_mais_rota_de_regua():
+    from routers.projects import router
+    assert not any("regua-performance" in r.path for r in router.routes)
 
 
 def test_formulario_aceita_nao_se_aplicou_so_nas_perguntas_5_e_7():

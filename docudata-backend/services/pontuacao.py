@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timezone
 
 from services.elegibilidade import listar_vinculados_no_projeto
-from services.regua_performance import REGUA_VERSAO_ATUAL, TETO_ENTREGA, tipo_normalizado
+from services.regua_performance import REGUA_VERSAO_ATUAL, TETO_ENTREGA
 from services.sprints import get_current_sprint_id
 
 log = logging.getLogger("pontuacao")
@@ -23,9 +23,10 @@ log = logging.getLogger("pontuacao")
 # contagens de tasks (sprint fechada antes da migração v26) fica só em pontos.
 PESO_VOLUME_ENTREGA = 0.5
 COLUNAS_VOLUME = ("entrega_tasks_concluidas", "entrega_tasks_alocadas", "entrega_denominador_tasks")
-# Régua com que a linha foi fechada (services/regua_performance.py). Antes da
-# migração v28 as colunas não existem e a linha fecha sem elas.
-COLUNAS_REGUA = ("regua_versao", "regua_tipo")
+# Versão da régua com que a linha foi fechada (services/regua_performance.py).
+# Antes da migração v28 a coluna não existe e a linha fecha sem ela. A e B são
+# visões da tela, não ficam gravadas na linha.
+COLUNAS_REGUA = ("regua_versao",)
 
 
 def nota_relativa(pontos: float, den_pontos: float, tasks: float | None, den_tasks: float | None, teto: float) -> float:
@@ -70,16 +71,6 @@ def _sem_volume(payload: dict) -> dict:
 
 def _sem_regua(payload: dict) -> dict:
     return {k: v for k, v in payload.items() if k not in COLUNAS_REGUA}
-
-
-def regua_do_projeto(client, project_id: str) -> str:
-    """Régua A ou B escolhida para o projeto. Antes da migração v28 a coluna não
-    existe e todo projeto usa a régua A."""
-    try:
-        linhas = client.table("projects").select("regua_performance").eq("id", project_id).execute().data or []
-    except Exception:
-        return tipo_normalizado(None)
-    return tipo_normalizado(linhas[0].get("regua_performance") if linhas else None)
 
 
 def _conta_na_entrega(task: dict) -> bool:
@@ -145,7 +136,6 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         "modo_trabalho, modo_avaliacao, pull_piso_pontos, pull_teto"
     ).eq("id", project_id).execute()
     projeto_row = projeto_resp.data[0] if projeto_resp.data else {}
-    regua_tipo = regua_do_projeto(client, project_id)
     sprint_row = sprint_resp.data[0]
     # O snapshot nasce no início da sprint (services/sprints.py); o modo do
     # projeto só entra como fallback para sprints antigas sem snapshot.
@@ -419,7 +409,6 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
             "entrega_tasks_alocadas": volume_alocadas.get(operacional_id, 0),
             "entrega_denominador_tasks": entrega_denominador_tasks,
             "regua_versao": REGUA_VERSAO_ATUAL,
-            "regua_tipo": regua_tipo,
         })
         # Só entra no payload quando há bônus no lote: antes da migração v14 a
         # coluna não existe, e um projeto sem propostas deve gravar exatamente
@@ -994,7 +983,6 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
     # A Entrega refeita aqui já segue a régua atual (extras, teto fixo); por isso a
     # linha passa a dizer que é da régua atual. Sem a migração v28, não há onde gravar.
     tem_regua = "regua_versao" in linhas[0]
-    regua_tipo = regua_do_projeto(client, project_id) if tem_regua else None
     mudaram = 0
     for linha in linhas:
         op = linha["operacional_id"]
@@ -1012,7 +1000,6 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
             novo["entrega_tasks_alocadas"] = max(tasks_alocadas.get(op, 0), linha.get("entrega_tasks_alocadas") or 0)
         if tem_regua:
             novo["regua_versao"] = REGUA_VERSAO_ATUAL
-            novo["regua_tipo"] = regua_tipo
         if modo_avaliacao == "PONTOS_RELATIVO":
             novo["entrega_pontos_pessoa"] = concluidos.get(op, 0)
             if medivel and op not in isentos:

@@ -1,10 +1,14 @@
 """Régua da nota de Performance: como as dimensões viram a nota de cada sprint.
 
-Cada linha de pontuacao_operacional_sprint guarda a régua com que foi fechada
-(`regua_versao` e `regua_tipo`). A nota é calculada na hora da leitura, então
-guardar a régua é o que impede uma sprint antiga de mudar de conta quando a
-régua muda, e o que deixa as janelas (quinzenal, mensal) juntarem só sprints da
-mesma régua (decisão do Líder, 2026-12-14).
+Cada linha de pontuacao_operacional_sprint guarda a versão da régua com que foi
+fechada (`regua_versao`). A nota é calculada na hora da leitura, então guardar a
+versão é o que impede uma sprint antiga de mudar de conta quando a régua muda, e
+o que deixa as janelas (quinzenal, mensal) juntarem só sprints da mesma versão
+(decisão do Líder, 2026-12-14).
+
+A e B não são configuração: as duas contas saem da mesma sprint e a tela de
+Performance escolhe qual mostrar (decisão do Líder, 2026-12-15). A coluna
+`regua_tipo` e `projects.regua_performance` (migração v28) ficaram sem uso.
 
 Versão 1 (linhas sem `regua_versao`): a conta de antes. Entrega, Gerente sem a
 pergunta 3, Qualidade com commits, Autonomia (bloqueios + pergunta 3) e bônus de
@@ -17,11 +21,14 @@ Versão 2:
   mundo e não separava ninguém.
 - Autonomia deixa de ser dimensão: a pergunta 3 entra na média do gerente, e o
   bloqueio deixa de pesar (registrar bloqueio derrubava a nota de quem avisava).
-- Régua A (padrão): Gerente + Entrega + Qualidade, com os pesos do arquétipo
+- Visão A (padrão): Gerente + Entrega + Qualidade, com os pesos do arquétipo
   (o peso de Autonomia passa para o Gerente) e bônus só de inovação.
-- Régua B: só o que foi entregue, 80% Entrega e 20% retrabalho, sem gerente e
-  sem bônus. Serve para quando a opinião do gerente já entra por fora (ex.: o
-  relato da reunião no ranking do PTA).
+
+Visão B, em qualquer versão: só o que foi entregue, 80% Entrega e 20%
+retrabalho, sem gerente e sem bônus. Serve para comparar com a A quando a
+opinião do gerente pesa demais ou falta (ex.: o relato da reunião no ranking do
+PTA). Numa sprint da versão 1, a Entrega é a que foi guardada naquela versão
+(sem as tasks extras).
 """
 
 REGUA_VERSAO_ATUAL = 2
@@ -43,27 +50,15 @@ def versao_da_linha(linha: dict) -> int:
     return int(linha.get("regua_versao") or 1)
 
 
-def tipo_da_linha(linha: dict) -> str:
-    tipo = linha.get("regua_tipo")
-    return tipo if tipo in REGUAS else REGUA_PADRAO
-
-
-def chave_regua(linha: dict) -> tuple[int, str]:
-    """Versão e tipo juntos: duas sprints só entram na mesma janela se as duas
-    batem. Linha de versão 1 não tem tipo (só existia uma régua)."""
-    versao = versao_da_linha(linha)
-    return (versao, tipo_da_linha(linha) if versao >= 2 else "-")
-
-
 def mesma_regua_da_mais_recente(linhas: list[dict]) -> list[dict]:
     """Das linhas (da mais recente para a mais antiga), fica a sequência inicial
-    que usa a mesma régua da mais recente: uma janela nunca mistura réguas."""
+    fechada na mesma versão da mais recente: uma janela nunca mistura versões."""
     if not linhas:
         return []
-    chave = chave_regua(linhas[0])
+    versao = versao_da_linha(linhas[0])
     resultado = []
     for linha in linhas:
-        if chave_regua(linha) != chave:
+        if versao_da_linha(linha) != versao:
             break
         resultado.append(linha)
     return resultado

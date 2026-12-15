@@ -61,9 +61,6 @@ import {
   type GitHubRepositoryCandidate,
   type ProjectRepository,
   updateProjectModos,
-  getReguaPerformance,
-  updateReguaPerformance,
-  type ReguaPerformance,
   previewMigrarModo,
   aplicarMigrarModo,
   agendarModo,
@@ -599,103 +596,16 @@ const CAMPO_HISTORICO: Record<string, string> = {
   modo_trabalho: "modo de trabalho",
   modo_avaliacao: "modo de avaliação",
   wip_por_pessoa: "limite de WIP por pessoa",
-  regua_performance: "régua da nota",
 };
-
-const REGUAS: { valor: ReguaPerformance; rotulo: string; texto: string }[] = [
-  {
-    valor: "A",
-    rotulo: "A · Gerente + Entrega + Qualidade",
-    texto: "Padrão. Gerente (com a pergunta 3) 54%, Entrega 28%, Qualidade só retrabalho 18%, mais bônus de inovação.",
-  },
-  {
-    valor: "B",
-    rotulo: "B · Só o que foi entregue",
-    texto: "Entrega 80% e retrabalho 20%, sem a avaliação do gerente e sem bônus. Use quando a opinião do gerente já entra por fora (ex.: relato da reunião no PTA).",
-  },
-];
-
-function ReguaNotaSection({ projectId, podeTrocar }: { projectId: string; podeTrocar: boolean }) {
-  const [regua, setRegua] = useState<ReguaPerformance | null>(null);
-  const [destino, setDestino] = useState<ReguaPerformance | null>(null);
-  const [salvando, setSalvando] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  useEffect(() => {
-    getReguaPerformance(projectId)
-      .then((r) => setRegua(r.regua))
-      .catch(() => setRegua("A"));
-  }, [projectId]);
-
-  const escolhida = destino ?? regua;
-  const descricao = REGUAS.find((r) => r.valor === escolhida)?.texto;
-
-  async function salvar() {
-    if (!destino || destino === regua) return;
-    setSalvando(true);
-    setMsg(null);
-    try {
-      const r = await updateReguaPerformance(projectId, destino);
-      setRegua(r.regua);
-      setDestino(null);
-      setMsg({ ok: true, text: "Régua salva. Vale a partir da última sprint fechada." });
-    } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : "Erro ao salvar." });
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  return (
-    <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
-      <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 6px" }}>Régua da nota de Performance</h3>
-      <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "0 0 10px", maxWidth: 560, lineHeight: 1.5 }}>
-        Cada sprint fechada guarda a régua com que foi calculada; trocar não muda sprints anteriores.
-        {!podeTrocar && " Só o Líder troca a régua."}
-      </p>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
-        <div>
-          <label htmlFor="project-regua-nota" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
-            Régua
-          </label>
-          <select
-            id="project-regua-nota"
-            value={escolhida ?? "A"}
-            onChange={(e) => { setDestino(e.target.value as ReguaPerformance); setMsg(null); }}
-            disabled={!podeTrocar || salvando || regua == null}
-            style={{ ...inputStyle, width: 300, minHeight: 38, background: "var(--ds-modal-bg)", cursor: podeTrocar ? "pointer" : "not-allowed" }}
-          >
-            {REGUAS.map((r) => <option key={r.valor} value={r.valor}>{r.rotulo}</option>)}
-          </select>
-        </div>
-        {podeTrocar && (
-          <button
-            type="button"
-            onClick={salvar}
-            disabled={salvando || !destino || destino === regua}
-            className={buttonClass("secondary")}
-            style={{ ...btnSecondary, opacity: salvando || !destino || destino === regua ? 0.5 : 1 }}
-          >
-            {salvando ? "Salvando..." : "Salvar"}
-          </button>
-        )}
-        {msg && <span style={{ fontSize: 12, color: msg.ok ? "var(--ds-green)" : "var(--ds-red)" }}>{msg.text}</span>}
-      </div>
-      {descricao && <p style={{ fontSize: 12, color: "var(--ds-text-2)", margin: "8px 0 0", maxWidth: 560, lineHeight: 1.5 }}>{descricao}</p>}
-    </div>
-  );
-}
 
 function ModosTrabalhoSection({
   projectId,
   project,
   onProjectUpdated,
-  podeTrocarRegua,
 }: {
   projectId: string;
   project: Project;
   onProjectUpdated: (updated: Project) => void;
-  podeTrocarRegua: boolean;
 }) {
   const [pisoDestino, setPisoDestino] = useState<string | null>(null);
   const [savingModos, setSavingModos] = useState(false);
@@ -936,7 +846,6 @@ function ModosTrabalhoSection({
         )}
       </div>
 
-      <ReguaNotaSection projectId={projectId} podeTrocar={podeTrocarRegua} />
 
       <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
         <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 6px" }}>Limite de WIP por pessoa</h3>
@@ -2073,7 +1982,6 @@ export default function ProjectDashboard() {
             projectId={id}
             project={project}
             onProjectUpdated={(updated) => setProject(updated)}
-            podeTrocarRegua={auth?.cargo === "lider" || auth?.cargo === "owner"}
           />
 
           <GerentesSection projectId={id} />

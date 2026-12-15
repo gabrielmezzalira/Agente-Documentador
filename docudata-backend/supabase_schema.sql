@@ -1702,3 +1702,10 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE avaliacoes_gerente ALTER COLUMN resposta_7 SET NOT NULL;
 -- ALTER TABLE projects DROP COLUMN IF EXISTS regua_performance;
 -- ALTER TABLE pontuacao_operacional_sprint DROP COLUMN IF EXISTS regua_tipo, DROP COLUMN IF EXISTS regua_versao;
+
+-- ===== v28 — nota de 2026-12-15 (nada a rodar) =====
+-- A e B viraram uma escolha de visualização na tela de Performance (as duas contas
+-- saem da mesma sprint), não mais uma configuração do projeto. Ficaram sem uso:
+-- pontuacao_operacional_sprint.regua_tipo, projects.regua_performance e o valor
+-- 'regua_performance' em configuracao_historico_campo_check. Ficam no banco sem
+-- DROP (inofensivos); `regua_versao` continua em uso.

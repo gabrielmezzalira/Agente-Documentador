@@ -94,17 +94,6 @@ class ModosProjetoUpdate(BaseModel):
     pull_teto: Optional[float] = Field(default=None, gt=0)
 
 
-class ReguaPerformanceRequest(BaseModel):
-    """PUT /projects/{id}/regua-performance. A: Gerente + Entrega + Qualidade
-    (padrão). B: só Entrega e retrabalho (services/regua_performance.py)."""
-    regua: Literal["A", "B"]
-
-
-class ReguaPerformanceResponse(BaseModel):
-    regua: Literal["A", "B"]
-    versao: int
-
-
 class MigrarModoRequest(BaseModel):
     """POST /projects/{id}/migrar-modo — RF-M1..M8 (Entrega 3)."""
     para: ModoTrabalho

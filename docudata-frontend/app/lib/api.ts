@@ -513,7 +513,7 @@ export async function updateProjectSubarea(
 export interface ConfiguracaoHistoricoEntry {
   id: string;
   project_id: string;
-  campo: "modo_trabalho" | "modo_avaliacao" | "wip_por_pessoa" | "regua_performance";
+  campo: "modo_trabalho" | "modo_avaliacao" | "wip_por_pessoa";
   valor_anterior: string | null;
   valor_novo: string;
   usuario_email: string;
@@ -534,33 +534,6 @@ export async function updateProjectModos(projectId: string, data: ModosProjetoIn
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error((err as { detail?: string }).detail ?? "Erro ao atualizar modos do projeto");
-  }
-  return res.json();
-}
-
-export type ReguaPerformance = "A" | "B";
-
-export async function getReguaPerformance(projectId: string): Promise<{ regua: ReguaPerformance; versao: number }> {
-  const res = await apiFetch(`${API}/projects/${projectId}/regua-performance`);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as { detail?: string }).detail ?? "Erro ao carregar a régua da nota");
-  }
-  return res.json();
-}
-
-export async function updateReguaPerformance(
-  projectId: string,
-  regua: ReguaPerformance
-): Promise<{ regua: ReguaPerformance; versao: number }> {
-  const res = await apiFetch(`${API}/projects/${projectId}/regua-performance`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ regua }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as { detail?: string }).detail ?? "Erro ao trocar a régua da nota");
   }
   return res.json();
 }
@@ -2575,13 +2548,17 @@ export interface PerformanceOperacional {
 
 export type DimensaoPerformance = "entrega" | "gerente" | "qualidade" | "autonomia";
 
-/** A conta que gerou a nota (services/performance.py::_explicar). */
-/** Régua com que a sprint foi fechada (services/regua_performance.py). Ausente = régua 1. */
+/** Visão da nota na tela de Performance: A (gerente, entrega e qualidade) ou B (só entrega e retrabalho). */
+export type ReguaPerformance = "A" | "B";
+
+/** Régua da conta (services/regua_performance.py): versão com que a sprint foi
+ *  fechada e visão escolhida na tela. Ausente = régua 1 vista pela A. */
 export interface ReguaNota {
   versao: number;
-  tipo: "A" | "B";
+  tipo: ReguaPerformance;
 }
 
+/** A conta que gerou a nota (services/performance.py::_explicar). */
 export interface PerformanceExplicacao {
   regua?: ReguaNota;
   dimensoes: {
@@ -2623,9 +2600,9 @@ export interface PerformanceHistorico {
 }
 
 export async function getPerformanceHistorico(
-  projetoId: string, operacionalIds: string[], sprintId: string,
+  projetoId: string, operacionalIds: string[], sprintId: string, regua: ReguaPerformance = "A",
 ): Promise<PerformanceHistorico> {
-  const qs = new URLSearchParams({ operacional_ids: operacionalIds.join(","), sprint_id: sprintId });
+  const qs = new URLSearchParams({ operacional_ids: operacionalIds.join(","), sprint_id: sprintId, regua });
   const res = await apiFetch(`${API}/performance/${projetoId}/historico?${qs}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -2653,8 +2630,10 @@ export interface PerformanceResponse {
 
 export type EscopoPerformance = "citi" | "pta";
 
-export async function getPerformance(escopo: EscopoPerformance = "citi"): Promise<PerformanceResponse> {
-  const res = await apiFetch(`${API}/performance?escopo=${escopo}`);
+export async function getPerformance(
+  escopo: EscopoPerformance = "citi", regua: ReguaPerformance = "A",
+): Promise<PerformanceResponse> {
+  const res = await apiFetch(`${API}/performance?escopo=${escopo}&regua=${regua}`);
   if (!res.ok) throw new Error("Erro ao buscar ranking de performance");
   return res.json();
 }

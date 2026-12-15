@@ -331,7 +331,7 @@ def test_golden_fixture_multidimensional_trava_de_regressao(monkeypatch):
     assert linha["entrega_pontos_penalizados"] == 1.33
     assert linha["bonus_pontos_extra"] == 0
     assert linha["regua_versao"] == 2
-    assert linha["regua_tipo"] == "A"
+    assert "regua_tipo" not in linha  # A e B são visões da tela, não ficam na linha
     assert linha["qualidade_reaberturas"] == 1
     assert linha["qualidade_tasks_concluidas"] == 2
     assert linha["autonomia_bloqueios_resolvidos_proprio"] == 1
