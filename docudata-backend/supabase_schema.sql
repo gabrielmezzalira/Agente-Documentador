@@ -1658,3 +1658,47 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- tipo, como antes; só renomear falha. Nulo = usa o nome do tipo (Planning, Ata...).
 -- ALTER TABLE generated_docs ADD COLUMN IF NOT EXISTS title text;
 -- Rollback: ALTER TABLE generated_docs DROP COLUMN title;
+
+-- ===== v28 — Régua da Performance por sprint e por projeto (2026-12-14) =====
+-- Rodar à mão no SQL Editor do Supabase ANTES do deploy do backend e do frontend.
+-- O que muda:
+--   * cada linha de pontuacao_operacional_sprint guarda a régua com que foi fechada
+--     (regua_versao 2 = extras na Entrega, teto 1,5, Qualidade só retrabalho, sem
+--     Autonomia; regua_tipo A = Gerente + Entrega + Qualidade, B = só Entrega e
+--     retrabalho). Linha sem versão continua sendo lida como a régua de antes.
+--   * projeto escolhe a régua (A por padrão; só o Líder troca).
+--   * perguntas 5 e 7 da avaliação semanal aceitam "não se aplicou" (null). Sem esta
+--     migração, salvar "não se aplicou" falha no NOT NULL.
+--   * o histórico de configuração aceita a troca de régua.
+-- Sem a migração o backend fecha sprints sem a versão da régua (lidas como régua 1),
+-- a troca de régua responde 503 e o histórico da troca não é gravado.
+-- Preflight (somente leitura):
+-- SELECT column_name FROM information_schema.columns
+--  WHERE table_name IN ('pontuacao_operacional_sprint', 'projects')
+--    AND column_name IN ('regua_versao', 'regua_tipo', 'regua_performance');
+-- SELECT column_name, is_nullable FROM information_schema.columns
+--  WHERE table_name = 'avaliacoes_gerente' AND column_name IN ('resposta_5', 'resposta_7');
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'configuracao_historico_campo_check';
+--
+-- ALTER TABLE pontuacao_operacional_sprint ADD COLUMN IF NOT EXISTS regua_versao smallint;
+-- ALTER TABLE pontuacao_operacional_sprint ADD COLUMN IF NOT EXISTS regua_tipo text
+--     CHECK (regua_tipo IN ('A', 'B'));
+-- ALTER TABLE projects ADD COLUMN IF NOT EXISTS regua_performance text NOT NULL DEFAULT 'A'
+--     CHECK (regua_performance IN ('A', 'B'));
+-- ALTER TABLE avaliacoes_gerente ALTER COLUMN resposta_5 DROP NOT NULL;
+-- ALTER TABLE avaliacoes_gerente ALTER COLUMN resposta_7 DROP NOT NULL;
+-- ALTER TABLE configuracao_historico DROP CONSTRAINT IF EXISTS configuracao_historico_campo_check;
+-- ALTER TABLE configuracao_historico ADD CONSTRAINT configuracao_historico_campo_check
+--   CHECK (campo IN ('modo_trabalho', 'modo_avaliacao', 'wip_por_pessoa', 'regua_performance'));
+--
+-- Rollback (as respostas null precisam virar número antes de voltar o NOT NULL):
+-- DELETE FROM configuracao_historico WHERE campo = 'regua_performance';
+-- ALTER TABLE configuracao_historico DROP CONSTRAINT IF EXISTS configuracao_historico_campo_check;
+-- ALTER TABLE configuracao_historico ADD CONSTRAINT configuracao_historico_campo_check
+--   CHECK (campo IN ('modo_trabalho', 'modo_avaliacao', 'wip_por_pessoa'));
+-- UPDATE avaliacoes_gerente SET resposta_5 = 0 WHERE resposta_5 IS NULL;
+-- UPDATE avaliacoes_gerente SET resposta_7 = 0 WHERE resposta_7 IS NULL;
+-- ALTER TABLE avaliacoes_gerente ALTER COLUMN resposta_5 SET NOT NULL;
+-- ALTER TABLE avaliacoes_gerente ALTER COLUMN resposta_7 SET NOT NULL;
+-- ALTER TABLE projects DROP COLUMN IF EXISTS regua_performance;
+-- ALTER TABLE pontuacao_operacional_sprint DROP COLUMN IF EXISTS regua_tipo, DROP COLUMN IF EXISTS regua_versao;

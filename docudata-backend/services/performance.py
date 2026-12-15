@@ -8,6 +8,14 @@ uma linha `operacionais` (uma por projeto) — agrupadas aqui por e-mail.
 """
 
 from services.pontuacao import PESO_VOLUME_ENTREGA, atualizar_entrega_das_sprints, ultima_sprint_por_projeto
+from services.regua_performance import (
+    bonus_v2,
+    media_gerente_v2,
+    mesma_regua_da_mais_recente,
+    pesos_v2,
+    tipo_da_linha,
+    versao_da_linha,
+)
 
 JANELAS = {"sprint": 1, "quinzenal": 2, "mensal": 4}
 
@@ -91,9 +99,12 @@ def calcular_ranking_pessoa(client, pessoa: dict, pesos_por_arquetipo: dict[str,
     pré-carregado ({arquetipo: row de pesos_arquetipo}) — evita reconsultar
     a tabela pra cada pessoa do ranking."""
     sequencia = _sequencia_pessoal(client, pessoa["operacional_ids"])
+    # Uma janela nunca junta sprints de réguas diferentes: fica só a sequência
+    # mais recente fechada com a mesma régua (a janela sai parcial se faltar sprint).
+    mesma_regua = mesma_regua_da_mais_recente(sequencia)
     resultado: dict[str, dict | None] = {}
     for nome_janela, tamanho in JANELAS.items():
-        linhas = sequencia[:tamanho]
+        linhas = mesma_regua[:tamanho]
         if not linhas:
             resultado[nome_janela] = None
             continue
@@ -123,6 +134,8 @@ def _calcular_janela(client, linhas: list[dict], tamanho_esperado: int, pesos_po
         arquetipos = _arquetipos_dos_projetos(client, list({l["projeto_id"] for l in linhas}))
     arquetipo_usado = _arquetipo_dominante(linhas, arquetipos)
     pesos = pesos_por_arquetipo.get(arquetipo_usado) or pesos_por_arquetipo["padrao"]
+    if versao_da_linha(linhas[0]) >= 2:
+        return _calcular_janela_v2(linhas, tamanho_esperado, pesos, arquetipo_usado)
 
     por_projeto: dict[str, list[dict]] = {}
     for linha in linhas:
@@ -202,6 +215,97 @@ def _explicar(linhas: list[dict], sub_scores: dict, pesos: dict, base, bonus: fl
         "limitado_a_100": base is not None and base + bonus > 100.0,
         "sprints": len(linhas),
     }
+
+
+def _calcular_janela_v2(linhas: list[dict], tamanho_esperado: int, pesos_arquetipo: dict, arquetipo_usado: str) -> dict:
+    """Régua 2 (services/regua_performance.py). A: Entrega, Gerente (com a
+    pergunta 3) e Qualidade só de retrabalho, mais bônus de inovação. B: só
+    Entrega e retrabalho."""
+    versao = versao_da_linha(linhas[0])
+    tipo = tipo_da_linha(linhas[0])
+    pesos = pesos_v2(tipo, pesos_arquetipo)
+
+    por_projeto: dict[str, list[dict]] = {}
+    for linha in linhas:
+        por_projeto.setdefault(linha["projeto_id"], []).append(linha)
+
+    sub_scores: dict[str, float | None] = {
+        "entrega": _media_cross_projeto(por_projeto, _entrega_por_projeto),
+        "gerente": _media_cross_projeto(por_projeto, _gerente_v2_por_projeto) if "gerente" in pesos else None,
+        "qualidade": _media_cross_projeto(por_projeto, _retrabalho_por_projeto),
+        "autonomia": None,
+    }
+    base = _media_ponderada(sub_scores, pesos)
+    bonus = bonus_v2(tipo, linhas)
+    score_final = None if base is None else round(min(base + bonus["aplicado"], 100.0), 2)
+
+    peso_disponivel = sum(p for k, p in pesos.items() if sub_scores.get(k) is not None)
+    detalhes = {
+        "entrega": _detalhe_entrega(linhas),
+        "gerente": _detalhe_gerente_v2(linhas),
+        "qualidade": _detalhe_qualidade(linhas, 0.0),
+    }
+    dimensoes = []
+    for key, peso in pesos.items():
+        valor = sub_scores.get(key)
+        efetivo = peso / peso_disponivel if valor is not None and peso_disponivel > 0 else 0
+        dimensoes.append({
+            "key": key,
+            "valor": valor,
+            "peso": peso,
+            "peso_efetivo": round(efetivo, 4),
+            "contribuicao": None if valor is None else round(valor * efetivo, 2),
+            "detalhe": detalhes[key],
+        })
+
+    return {
+        **sub_scores,
+        "score_final": score_final,
+        "bonus_extra": bonus["aplicado"],
+        "janela_parcial": len(linhas) < tamanho_esperado,
+        "arquetipo_usado": arquetipo_usado,
+        "explicacao": {
+            "regua": {"versao": versao, "tipo": tipo},
+            "dimensoes": dimensoes,
+            "base": base,
+            "bonus": bonus,
+            "score_final": score_final,
+            "limitado_a_100": base is not None and base + bonus["aplicado"] > 100.0,
+            "sprints": len(linhas),
+        },
+    }
+
+
+def _gerente_v2_por_projeto(linhas: list[dict]) -> float | None:
+    valores = [m for m in (media_gerente_v2(l) for l in linhas) if m is not None]
+    if not valores:
+        return None
+    return round(min(sum(valores) / len(valores) * 20, 100), 2)
+
+
+def _detalhe_gerente_v2(linhas: list[dict]) -> dict:
+    notas = [m for m in (media_gerente_v2(l) for l in linhas) if m is not None]
+    return {"notas": notas, "media": round(sum(notas) / len(notas), 2) if notas else None, "inclui_pergunta3": True}
+
+
+def _retrabalho_por_projeto(linhas: list[dict]) -> float | None:
+    """Qualidade da régua 2: só retrabalho (reaberturas sobre tasks concluídas).
+    Sem task concluída fica sem dado, como antes."""
+    reaberturas = sum(l["qualidade_reaberturas"] for l in linhas)
+    tasks_concluidas = sum(l["qualidade_tasks_concluidas"] for l in linhas)
+    if tasks_concluidas <= 0:
+        return None
+    return round(max(1 - reaberturas / tasks_concluidas, 0) * 100, 2)
+
+
+def _media_ponderada(sub_scores: dict[str, float | None], pesos: dict[str, float]) -> float | None:
+    """Média ponderada das dimensões com dado; o peso de quem ficou sem dado é
+    dividido entre as outras."""
+    disponiveis = {k: sub_scores[k] for k in pesos if sub_scores.get(k) is not None}
+    peso_disponivel = sum(pesos[k] for k in disponiveis)
+    if not disponiveis or peso_disponivel <= 0:
+        return None
+    return round(sum(pesos[k] * v for k, v in disponiveis.items()) / peso_disponivel, 2)
 
 
 def _detalhe_entrega(linhas: list[dict]) -> dict:

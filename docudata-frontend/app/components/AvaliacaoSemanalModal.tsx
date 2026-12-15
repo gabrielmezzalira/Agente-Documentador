@@ -10,7 +10,7 @@ import {
 } from "../lib/api";
 import { ds } from "../lib/ds";
 import { Modal, Button, ErrorNotice } from "./ds";
-import { perguntas } from "../lib/perguntasAvaliacao";
+import { CAMPOS_RESPOSTA, ROTULO_NAO_SE_APLICOU, aceitaNaoSeAplicou, perguntas } from "../lib/perguntasAvaliacao";
 
 interface Props {
   sprintId: string;
@@ -20,7 +20,9 @@ interface Props {
   onCompleted: () => void;
 }
 
-type Respostas = [number, number, number, number, number, number];
+// -1 = ainda sem resposta; null = "não se aplicou" (só nas perguntas 5 e 7).
+type Resposta = number | null;
+type Respostas = [Resposta, Resposta, Resposta, Resposta, Resposta, Resposta];
 const RESPOSTAS_VAZIAS: Respostas = [-1, -1, -1, -1, -1, -1];
 
 export default function AvaliacaoSemanalModal({ sprintId, sprintNumero, modoTrabalho, onClose, onCompleted }: Props) {
@@ -71,10 +73,10 @@ export default function AvaliacaoSemanalModal({ sprintId, sprintNumero, modoTrab
       await submitAvaliacao({
         operacional_id: avaliando.operacional_id,
         sprint_id: sprintId,
-        resposta_1: respostas[0],
-        resposta_2: respostas[1],
-        resposta_3: respostas[2],
-        resposta_4: respostas[3],
+        resposta_1: respostas[0] as number,
+        resposta_2: respostas[1] as number,
+        resposta_3: respostas[2] as number,
+        resposta_4: respostas[3] as number,
         resposta_5: respostas[4],
         resposta_7: respostas[5],
         reaproveitada_de: reaproveitadaDe,
@@ -160,6 +162,14 @@ export default function AvaliacaoSemanalModal({ sprintId, sprintNumero, modoTrab
                       {n}
                     </button>
                   ))}
+                  {aceitaNaoSeAplicou(CAMPOS_RESPOSTA[i]) && (
+                    <button type="button" aria-pressed={respostas[i] === null}
+                      title="Fica fora da média em vez de contar como 0"
+                      style={{ ...chipBtn(respostas[i] === null), width: "auto", padding: "0 12px", fontSize: 12.5, fontWeight: 600 }}
+                      onClick={() => setRespostas((prev) => { const next = [...prev] as Respostas; next[i] = null; return next; })}>
+                      {ROTULO_NAO_SE_APLICOU}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

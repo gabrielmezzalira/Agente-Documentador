@@ -13,6 +13,7 @@ import logging
 from datetime import datetime, timezone
 
 from services.elegibilidade import listar_vinculados_no_projeto
+from services.regua_performance import REGUA_VERSAO_ATUAL, TETO_ENTREGA, tipo_normalizado
 from services.sprints import get_current_sprint_id
 
 log = logging.getLogger("pontuacao")
@@ -22,6 +23,9 @@ log = logging.getLogger("pontuacao")
 # contagens de tasks (sprint fechada antes da migração v26) fica só em pontos.
 PESO_VOLUME_ENTREGA = 0.5
 COLUNAS_VOLUME = ("entrega_tasks_concluidas", "entrega_tasks_alocadas", "entrega_denominador_tasks")
+# Régua com que a linha foi fechada (services/regua_performance.py). Antes da
+# migração v28 as colunas não existem e a linha fecha sem elas.
+COLUNAS_REGUA = ("regua_versao", "regua_tipo")
 
 
 def nota_relativa(pontos: float, den_pontos: float, tasks: float | None, den_tasks: float | None, teto: float) -> float:
@@ -45,15 +49,44 @@ def piso_tasks(piso_pontos: float, pontos_concluidos: dict, tasks_concluidas: di
     return piso_pontos * total_tasks / total_pontos
 
 
-def _coluna_volume_ausente(erro: Exception) -> bool:
+def _coluna_ausente(erro: Exception, colunas: tuple[str, ...]) -> bool:
     texto = str(erro)
-    return any(c in texto for c in COLUNAS_VOLUME) and any(
+    return any(c in texto for c in colunas) and any(
         m in texto for m in ("PGRST204", "42703", "does not exist", "schema cache")
     )
 
 
+def _coluna_volume_ausente(erro: Exception) -> bool:
+    return _coluna_ausente(erro, COLUNAS_VOLUME)
+
+
+def _coluna_regua_ausente(erro: Exception) -> bool:
+    return _coluna_ausente(erro, COLUNAS_REGUA)
+
+
 def _sem_volume(payload: dict) -> dict:
     return {k: v for k, v in payload.items() if k not in COLUNAS_VOLUME}
+
+
+def _sem_regua(payload: dict) -> dict:
+    return {k: v for k, v in payload.items() if k not in COLUNAS_REGUA}
+
+
+def regua_do_projeto(client, project_id: str) -> str:
+    """Régua A ou B escolhida para o projeto. Antes da migração v28 a coluna não
+    existe e todo projeto usa a régua A."""
+    try:
+        linhas = client.table("projects").select("regua_performance").eq("id", project_id).execute().data or []
+    except Exception:
+        return tipo_normalizado(None)
+    return tipo_normalizado(linhas[0].get("regua_performance") if linhas else None)
+
+
+def _conta_na_entrega(task: dict) -> bool:
+    """Task extra conta na Entrega como qualquer outra (régua 2). A de inovação
+    (proposta de melhoria aprovada) continua fora: ela é paga pelo bônus de
+    inovação, e contar nos dois lugares pagaria duas vezes."""
+    return not (task.get("extra") and task.get("inovacao"))
 
 
 def campos_gerente(aval: dict) -> dict:
@@ -62,10 +95,14 @@ def campos_gerente(aval: dict) -> dict:
     A resposta 6 fica FORA da média de propósito. Historicamente era a fonte
     exclusiva da dimensão Evolução (removida em 2026-09-23) — o campo continua
     existindo por compat com dado antigo, mas não alimenta mais nenhuma
-    dimensão de score."""
-    notas = [aval["resposta_1"], aval["resposta_2"], aval["resposta_3"], aval["resposta_4"], aval["resposta_5"], aval["resposta_7"]]
+    dimensão de score.
+
+    As perguntas 5 e 7 podem vir vazias ("não se aplicou"): ficam fora da
+    média em vez de contar como 0."""
+    respostas = [aval.get(c) for c in ("resposta_1", "resposta_2", "resposta_3", "resposta_4", "resposta_5", "resposta_7")]
+    notas = [n for n in respostas if n is not None]
     return {
-        "gerente_media": round(sum(notas) / len(notas), 2),
+        "gerente_media": round(sum(notas) / len(notas), 2) if notas else None,
         "gerente_pergunta6": aval.get("resposta_6"),
         "gerente_pergunta3": aval["resposta_3"],
     }
@@ -108,6 +145,7 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         "modo_trabalho, modo_avaliacao, pull_piso_pontos, pull_teto"
     ).eq("id", project_id).execute()
     projeto_row = projeto_resp.data[0] if projeto_resp.data else {}
+    regua_tipo = regua_do_projeto(client, project_id)
     sprint_row = sprint_resp.data[0]
     # O snapshot nasce no início da sprint (services/sprints.py); o modo do
     # projeto só entra como fallback para sprints antigas sem snapshot.
@@ -170,11 +208,13 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
     pontos_alocados: dict[str, int] = {}
     tasks_concluidas: dict[str, int] = {}
     # Volume da Entrega: como pontos_concluidos/pontos_alocados, mas cada task
-    # vale 1. tasks_concluidas (Qualidade) inclui as extras; estas não.
+    # vale 1. tasks_concluidas (Qualidade) inclui todas as concluídas.
     volume_concluidas: dict[str, int] = {}
     volume_alocadas: dict[str, int] = {}
     bloqueios_totais: dict[str, int] = {}
     bloqueios_proprio: dict[str, int] = {}
+    # Desde a régua 2 a task extra conta na Entrega; o bônus de extra fica zerado
+    # (a coluna continua existindo para as linhas antigas).
     bonus_extra: dict[str, int] = {}
     aguardando_cliente_por_op: set[str] = set()
 
@@ -195,21 +235,23 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         concluida = task.get("coluna_kanban") == "concluida"
 
         # Task extra (pedida pelo operacional depois de fechar tudo que tinha)
-        # não entra em Entrega: ela não entra no previsto da sprint e entrar no
-        # denominador puniria quem pediu mais trabalho. Vira bônus, só se
-        # concluída dentro da sprint.
+        # conta na Entrega quando concluída, como qualquer task (régua 2): antes
+        # ela virava um bônus com teto e quem puxava mais trabalho ficava com a
+        # menor Entrega do squad. Não concluída, não entra no alocado: não pune
+        # quem pediu mais trabalho. A de inovação é paga pelo bônus de inovação.
         if task.get("extra"):
             if concluida:
                 operacional_id = quem_completou.get(task["id"]) or task.get("operacional_id")
                 if operacional_id:
                     tasks_concluidas[operacional_id] = tasks_concluidas.get(operacional_id, 0) + 1
-                    # Task de inovação (proposta aprovada) é paga pelo bônus de
-                    # inovação; concluí-la não paga de novo como extra.
-                    if not task.get("inovacao"):
-                        bonus_extra[operacional_id] = bonus_extra.get(operacional_id, 0) + pontos
+                    if _conta_na_entrega(task):
+                        pontos_concluidos[operacional_id] = pontos_concluidos.get(operacional_id, 0) + pontos
+                        pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos
+                        volume_concluidas[operacional_id] = volume_concluidas.get(operacional_id, 0) + 1
+                        volume_alocadas[operacional_id] = volume_alocadas.get(operacional_id, 0) + 1
                         eventos.append({
                             "operacional_id": operacional_id, "task_id": task["id"],
-                            "tipo": "bonus_extra", "pontos": pontos,
+                            "tipo": "entrega_concluida", "pontos": pontos,
                             "descricao": "Task extra concluída",
                         })
         elif concluida:
@@ -307,7 +349,10 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         # cliente, ou sprint vazia) não havia o que entregar: Entrega fica sem
         # dado pra todos, não 0. Quem só tinha task esperando o cliente e não
         # concluiu nada também fica sem dado e sai da média do time.
-        tem_o_que_puxar = any(not t.get("extra") and not _aguardando_cliente(t) for t in tasks)
+        tem_o_que_puxar = any(
+            _conta_na_entrega(t) and not _aguardando_cliente(t) and (not t.get("extra") or t.get("coluna_kanban") == "concluida")
+            for t in tasks
+        )
         isentos_relativo = {op for op in aguardando_cliente_por_op if pontos_concluidos.get(op, 0) == 0}
         base_media = vinculados_ids - isentos_relativo
         if tem_o_que_puxar:
@@ -339,7 +384,7 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         if modo_avaliacao == "PONTOS_RELATIVO":
             entrega_pontos_pessoa = pontos_concluidos.get(operacional_id, 0)
             if entrega_relativa_medivel and operacional_id not in isentos_relativo:
-                teto = float(projeto_row.get("pull_teto") or 1.5)
+                teto = TETO_ENTREGA
                 entrega_denominador = round(denominador_relativo, 2)
                 entrega_denominador_tasks = round(denominador_tasks, 2)
                 entrega_nota_relativa = nota_relativa(
@@ -373,6 +418,8 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
             "entrega_tasks_concluidas": volume_concluidas.get(operacional_id, 0),
             "entrega_tasks_alocadas": volume_alocadas.get(operacional_id, 0),
             "entrega_denominador_tasks": entrega_denominador_tasks,
+            "regua_versao": REGUA_VERSAO_ATUAL,
+            "regua_tipo": regua_tipo,
         })
         # Só entra no payload quando há bônus no lote: antes da migração v14 a
         # coluna não existe, e um projeto sem propostas deve gravar exatamente
@@ -381,23 +428,7 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         if any(v > 0 for v in inovacao_por_op.values()):
             linhas[-1]["bonus_pontos_inovacao"] = inovacao_por_op.get(operacional_id, 0)
 
-    try:
-        resp = client.table("pontuacao_operacional_sprint").insert(linhas).execute()
-    except Exception as e:
-        # Antes da migração v26 as colunas de volume não existem: fecha só em
-        # pontos (a nota relativa é refeita sem tasks pra não gravar a mistura
-        # sem as contagens que a explicam).
-        if not _coluna_volume_ausente(e):
-            raise
-        log.warning("Colunas de volume da Entrega ausentes (migração v26 pendente); fechando só em pontos")
-        for linha in linhas:
-            if linha.get("entrega_nota_relativa") is not None:
-                linha["entrega_nota_relativa"] = nota_relativa(
-                    linha["entrega_pontos_pessoa"], denominador_relativo, None, None,
-                    float(projeto_row.get("pull_teto") or 1.5),
-                )
-        linhas = [_sem_volume(l) for l in linhas]
-        resp = client.table("pontuacao_operacional_sprint").insert(linhas).execute()
+    resp = _inserir_linhas(client, linhas, denominador_relativo)
 
     # Extrato (pontuacao_eventos) é best-effort: a pontuação acima já foi
     # travada e não pode ser desfeita por uma falha aqui. Como o fechamento é
@@ -422,6 +453,35 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
             log.warning("Falha ao registrar extrato de pontos (pontuacao_eventos) da sprint %s", sprint_id)
 
     return resp.data or []
+
+
+def _inserir_linhas(client, linhas: list[dict], denominador_relativo):
+    """Grava as linhas do fechamento tolerando migrações pendentes: sem a v28
+    (régua) fecha sem a versão da régua, e a leitura trata a linha como régua 1;
+    sem a v26 (volume) fecha só em pontos, com a nota relativa refeita sem tasks
+    para não gravar a mistura sem as contagens que a explicam."""
+    tabela = client.table("pontuacao_operacional_sprint")
+    sem_regua = sem_volume = False
+    while True:
+        try:
+            return tabela.insert(linhas).execute()
+        except Exception as e:
+            if not sem_regua and _coluna_regua_ausente(e):
+                log.warning("Colunas da régua ausentes (migração v28 pendente); fechando sem a versão da régua")
+                linhas = [_sem_regua(l) for l in linhas]
+                sem_regua = True
+                continue
+            if not sem_volume and _coluna_volume_ausente(e):
+                log.warning("Colunas de volume da Entrega ausentes (migração v26 pendente); fechando só em pontos")
+                for linha in linhas:
+                    if linha.get("entrega_nota_relativa") is not None:
+                        linha["entrega_nota_relativa"] = nota_relativa(
+                            linha["entrega_pontos_pessoa"], denominador_relativo, None, None, TETO_ENTREGA,
+                        )
+                linhas = [_sem_volume(l) for l in linhas]
+                sem_volume = True
+                continue
+            raise
 
 
 def _bonus_inovacao_da_sprint(client, sprint_id: str) -> list[dict]:
@@ -879,7 +939,11 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
     tasks_alocadas: dict[str, int] = {}
     aguardando_cliente_por_op: set[str] = set()
     for task in tasks:
-        if task.get("extra"):
+        # Mesma regra do fechamento: extra conta quando concluída (menos a de
+        # inovação) e, aberta, não entra no alocado de ninguém.
+        if not _conta_na_entrega(task):
+            continue
+        if task.get("extra") and task.get("coluna_kanban") != "concluida":
             continue
         pontos = task.get("pontos") or 0
         if task.get("coluna_kanban") == "concluida":
@@ -903,13 +967,15 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
     denominador_tasks = None
     isentos: set[str] = set()
     medivel = False
-    teto = 1.5
+    teto = TETO_ENTREGA
     if modo_avaliacao == "PONTOS_RELATIVO":
         projeto_row = (
-            client.table("projects").select("pull_piso_pontos, pull_teto").eq("id", project_id).execute().data or [{}]
+            client.table("projects").select("pull_piso_pontos").eq("id", project_id).execute().data or [{}]
         )[0]
-        teto = float(projeto_row.get("pull_teto") or 1.5)
-        tem_o_que_puxar = any(not t.get("extra") and not _aguardando_cliente(t) for t in tasks)
+        tem_o_que_puxar = any(
+            _conta_na_entrega(t) and not _aguardando_cliente(t) and (not t.get("extra") or t.get("coluna_kanban") == "concluida")
+            for t in tasks
+        )
         isentos = {op for op in aguardando_cliente_por_op if concluidos.get(op, 0) == 0}
         # Mesma base do fechamento: quem estava vinculado naquele momento (não todas
         # as linhas, que incluem quem saiu do projeto com task concluída).
@@ -925,6 +991,10 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
 
     # Linha sem a coluna de volume = migração v26 ainda não rodou: segue só em pontos.
     tem_volume = "entrega_tasks_alocadas" in linhas[0]
+    # A Entrega refeita aqui já segue a régua atual (extras, teto fixo); por isso a
+    # linha passa a dizer que é da régua atual. Sem a migração v28, não há onde gravar.
+    tem_regua = "regua_versao" in linhas[0]
+    regua_tipo = regua_do_projeto(client, project_id) if tem_regua else None
     mudaram = 0
     for linha in linhas:
         op = linha["operacional_id"]
@@ -940,6 +1010,9 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
         if tem_volume:
             novo["entrega_tasks_concluidas"] = tasks_concluidas.get(op, 0)
             novo["entrega_tasks_alocadas"] = max(tasks_alocadas.get(op, 0), linha.get("entrega_tasks_alocadas") or 0)
+        if tem_regua:
+            novo["regua_versao"] = REGUA_VERSAO_ATUAL
+            novo["regua_tipo"] = regua_tipo
         if modo_avaliacao == "PONTOS_RELATIVO":
             novo["entrega_pontos_pessoa"] = concluidos.get(op, 0)
             if medivel and op not in isentos:

@@ -26,9 +26,22 @@ export function perguntas(modoTrabalho: ModoTrabalho): string[] {
   ];
 }
 
-// Mesma escala da dimensão Gerente no ranking: média 0-5 (2 casas) × 20.
-export function mediaGerente100(r: Record<CampoResposta, number>): number {
-  const soma = CAMPOS_RESPOSTA.reduce((acc, c) => acc + r[c], 0);
-  const media = Math.round((soma / CAMPOS_RESPOSTA.length) * 100) / 100;
+// Perguntas que aceitam "não se aplicou" (null): ajudou outros (5) e trouxe algo
+// além do pedido (7). Vazia fica fora da média em vez de contar como 0.
+export const CAMPOS_OPCIONAIS: readonly CampoResposta[] = ["resposta_5", "resposta_7"];
+export const ROTULO_NAO_SE_APLICOU = "Não se aplicou";
+
+export function aceitaNaoSeAplicou(campo: CampoResposta): boolean {
+  return CAMPOS_OPCIONAIS.includes(campo);
+}
+
+export type Notas = Record<CampoResposta, number | null>;
+
+// Mesma escala da dimensão Gerente no ranking (régua 2): média 0-5 (2 casas) das
+// perguntas respondidas, × 20. Sem nenhuma resposta, null.
+export function mediaGerente100(r: Notas): number | null {
+  const notas = CAMPOS_RESPOSTA.map((c) => r[c]).filter((n): n is number => n != null);
+  if (notas.length === 0) return null;
+  const media = Math.round((notas.reduce((acc, n) => acc + n, 0) / notas.length) * 100) / 100;
   return Math.round(media * 20 * 100) / 100;
 }

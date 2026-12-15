@@ -12,9 +12,7 @@ import {
   type AvaliacaoEdicaoItem,
   type AvaliacaoHistoricoItem,
 } from "../lib/api";
-import { CAMPOS_RESPOSTA, mediaGerente100, perguntas, type CampoResposta } from "../lib/perguntasAvaliacao";
-
-type Notas = Record<CampoResposta, number>;
+import { CAMPOS_RESPOSTA, ROTULO_NAO_SE_APLICOU, aceitaNaoSeAplicou, mediaGerente100, perguntas, type Notas } from "../lib/perguntasAvaliacao";
 
 function notasDe(a: AvaliacaoHistoricoItem): Notas {
   return {
@@ -134,7 +132,7 @@ export default function AvaliacoesPage() {
                     </span>
                     <span role="cell">{a.avaliador_nome}</span>
                     {CAMPOS_RESPOSTA.map((c, idx) => <span key={c} role="cell"><NotaCelula valor={a[c]} pergunta={textos[idx]} /></span>)}
-                    <span role="cell" style={{ fontFamily: ds.fontMono, fontSize: 15, fontWeight: 700, color: ds.white }}>{mediaGerente100(notasDe(a))}</span>
+                    <span role="cell" style={{ fontFamily: ds.fontMono, fontSize: 15, fontWeight: 700, color: ds.white }}>{mediaGerente100(notasDe(a)) ?? "—"}</span>
                     <span role="cell" style={{ display: "flex", gap: 10, justifyContent: "flex-end", whiteSpace: "nowrap" }}>
                       <button type="button" onClick={() => setEditando(a)} style={btnLinkStyle}>Editar</button>
                       {a.total_edicoes > 0 && (
@@ -160,7 +158,7 @@ function NotaCelula({ valor, pergunta }: { valor: number | null | undefined; per
   const v = valor ?? 0;
   return (
     <span
-      title={pergunta ? `${pergunta}: ${valor ?? "—"}` : undefined}
+      title={pergunta ? `${pergunta}: ${valor ?? ROTULO_NAO_SE_APLICOU.toLowerCase()}` : undefined}
       style={{
         display: "inline-flex", alignItems: "center", justifyContent: "center", width: 30, height: 30, borderRadius: 8,
         fontFamily: ds.fontMono, fontSize: 13, fontWeight: 600,
@@ -168,7 +166,7 @@ function NotaCelula({ valor, pergunta }: { valor: number | null | undefined; per
         color: v > 0 ? ds.white : ds.dim,
       }}
     >
-      {valor ?? "—"}
+      {valor ?? "n/a"}
     </span>
   );
 }
@@ -193,7 +191,16 @@ function EditarModal({
     setSalvando(true);
     setErro("");
     try {
-      onSalvo(await editarAvaliacao(avaliacao.id, { ...notas, motivo: motivo.trim() }));
+      // 1 a 4 sempre têm nota (o formulário não oferece "não se aplicou" nelas).
+      onSalvo(await editarAvaliacao(avaliacao.id, {
+        resposta_1: notas.resposta_1 ?? 0,
+        resposta_2: notas.resposta_2 ?? 0,
+        resposta_3: notas.resposta_3 ?? 0,
+        resposta_4: notas.resposta_4 ?? 0,
+        resposta_5: notas.resposta_5,
+        resposta_7: notas.resposta_7,
+        motivo: motivo.trim(),
+      }));
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao salvar");
     } finally {
@@ -225,23 +232,24 @@ function EditarModal({
                 {idx + 1}. {texto}
               </legend>
               <div style={{ display: "flex", gap: 6 }}>
-                {[0, 1, 2, 3, 4, 5].map((n) => {
+                {[0, 1, 2, 3, 4, 5, ...(aceitaNaoSeAplicou(campo) ? [null] : [])].map((n) => {
                   const ativo = notas[campo] === n;
                   return (
                     <button
-                      key={n}
+                      key={n ?? "na"}
                       type="button"
                       aria-pressed={ativo}
-                      aria-label={`Nota ${n}`}
+                      aria-label={n == null ? ROTULO_NAO_SE_APLICOU : `Nota ${n}`}
                       onClick={() => setNotas((prev) => ({ ...prev, [campo]: n }))}
                       style={{
-                        width: 36, height: 36, borderRadius: 8, fontFamily: ds.fontMono, fontSize: 14, fontWeight: 600, cursor: "pointer",
+                        width: n == null ? "auto" : 36, padding: n == null ? "0 12px" : 0, height: 36, borderRadius: 8,
+                        fontFamily: n == null ? "inherit" : ds.fontMono, fontSize: n == null ? 12.5 : 14, fontWeight: 600, cursor: "pointer",
                         border: `1px solid ${ativo ? ds.green : ds.innerBorder}`,
                         background: ativo ? ds.greenSoft : ds.inner,
                         color: ativo ? ds.green : ds.text2,
                       }}
                     >
-                      {n}
+                      {n ?? ROTULO_NAO_SE_APLICOU}
                     </button>
                   );
                 })}
@@ -284,7 +292,7 @@ function HistoricoModal({ avaliacao, onClose }: { avaliacao: AvaliacaoHistoricoI
           <ul style={{ margin: "0 0 6px", paddingLeft: 18, fontSize: 13, color: ds.text }}>
             {CAMPOS_RESPOSTA.map((c, idx) =>
               e.antes[c] !== e.depois[c] ? (
-                <li key={c} title={textos[idx]}>P{idx + 1}: {e.antes[c] ?? "—"} → {e.depois[c] ?? "—"}</li>
+                <li key={c} title={textos[idx]}>P{idx + 1}: {e.antes[c] ?? "n/a"} → {e.depois[c] ?? "n/a"}</li>
               ) : null
             )}
           </ul>

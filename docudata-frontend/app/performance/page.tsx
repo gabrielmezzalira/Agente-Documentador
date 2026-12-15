@@ -43,6 +43,10 @@ function Dimensao({ label, valor }: { label: string; valor: number | null | unde
 function PessoaCard({ op, posicao, projetoId, sprintId }: { op: PerformanceOperacional; posicao: number; projetoId: string; sprintId: string }) {
   const primeiro = posicao === 1;
   const [aberto, setAberto] = useState(false);
+  // Na régua 2 a nota tem menos métricas (sem Autonomia; a régua B também sem Gerente):
+  // mostra só as que entraram na conta desta sprint.
+  const chaves = op.explicacao?.dimensoes.map((d) => d.key);
+  const dimensoes = chaves ? DIMENSOES.filter((d) => chaves.includes(d.key)) : DIMENSOES;
   const detalheId = useId();
   return (
     <Card style={primeiro ? { borderColor: ds.greenLine } : undefined}>
@@ -63,8 +67,8 @@ function PessoaCard({ op, posicao, projetoId, sprintId }: { op: PerformanceOpera
           <PessoaComFoto nome={op.nome} size={36}><span style={{ fontSize: 17, fontWeight: 600, color: ds.white }}>{op.nome}</span></PessoaComFoto>
           {primeiro && <Chip tone="green" dot>Maior contribuição</Chip>}
         </div>
-        <div className="ds-perf-dims" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 20 }}>
-          {DIMENSOES.map((d) => <Dimensao key={d.key} label={d.label} valor={op[d.key]} />)}
+        <div className="ds-perf-dims" style={{ display: "grid", gridTemplateColumns: `repeat(${dimensoes.length}, minmax(0, 1fr))`, gap: 20 }}>
+          {dimensoes.map((d) => <Dimensao key={d.key} label={d.label} valor={op[d.key]} />)}
         </div>
         <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
           <span

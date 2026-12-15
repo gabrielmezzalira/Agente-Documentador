@@ -301,9 +301,11 @@ async def editar_funcionalidade(funcionalidade_id: str, titulo: str | None = Non
 
 
 async def avaliar_operacional(projeto: str, sprint: int, operacional_id: str, resposta_1: int, resposta_2: int,
-                              resposta_3: int, resposta_4: int, resposta_5: int, resposta_7: int,
+                              resposta_3: int, resposta_4: int, resposta_5: int | None, resposta_7: int | None,
                               resposta_6: int | None = None, confirmacao: str | None = None) -> dict:
-    """(Gerente) Avaliação semanal de um operacional (respostas de 0 a 5, como no site). Sensível: prévia + confirmação."""
+    """(Gerente) Avaliação semanal de um operacional (respostas de 0 a 5, como no site). As respostas 5 (ajudou
+    outros) e 7 (foi além do pedido) aceitam null para "não se aplicou", que fica fora da média. Sensível:
+    prévia + confirmação."""
     pessoa = chamada.pessoa_atual()
     args = {"projeto": projeto, "sprint": sprint, "operacional_id": operacional_id, "r": [resposta_1, resposta_2,
             resposta_3, resposta_4, resposta_5, resposta_6, resposta_7]}

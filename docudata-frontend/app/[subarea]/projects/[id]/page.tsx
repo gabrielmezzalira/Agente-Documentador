@@ -61,6 +61,9 @@ import {
   type GitHubRepositoryCandidate,
   type ProjectRepository,
   updateProjectModos,
+  getReguaPerformance,
+  updateReguaPerformance,
+  type ReguaPerformance,
   previewMigrarModo,
   aplicarMigrarModo,
   agendarModo,
@@ -592,17 +595,109 @@ function MigrarModoModal({
   );
 }
 
+const CAMPO_HISTORICO: Record<string, string> = {
+  modo_trabalho: "modo de trabalho",
+  modo_avaliacao: "modo de avaliação",
+  wip_por_pessoa: "limite de WIP por pessoa",
+  regua_performance: "régua da nota",
+};
+
+const REGUAS: { valor: ReguaPerformance; rotulo: string; texto: string }[] = [
+  {
+    valor: "A",
+    rotulo: "A · Gerente + Entrega + Qualidade",
+    texto: "Padrão. Gerente (com a pergunta 3) 54%, Entrega 28%, Qualidade só retrabalho 18%, mais bônus de inovação.",
+  },
+  {
+    valor: "B",
+    rotulo: "B · Só o que foi entregue",
+    texto: "Entrega 80% e retrabalho 20%, sem a avaliação do gerente e sem bônus. Use quando a opinião do gerente já entra por fora (ex.: relato da reunião no PTA).",
+  },
+];
+
+function ReguaNotaSection({ projectId, podeTrocar }: { projectId: string; podeTrocar: boolean }) {
+  const [regua, setRegua] = useState<ReguaPerformance | null>(null);
+  const [destino, setDestino] = useState<ReguaPerformance | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    getReguaPerformance(projectId)
+      .then((r) => setRegua(r.regua))
+      .catch(() => setRegua("A"));
+  }, [projectId]);
+
+  const escolhida = destino ?? regua;
+  const descricao = REGUAS.find((r) => r.valor === escolhida)?.texto;
+
+  async function salvar() {
+    if (!destino || destino === regua) return;
+    setSalvando(true);
+    setMsg(null);
+    try {
+      const r = await updateReguaPerformance(projectId, destino);
+      setRegua(r.regua);
+      setDestino(null);
+      setMsg({ ok: true, text: "Régua salva. Vale a partir da última sprint fechada." });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "Erro ao salvar." });
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
+      <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 6px" }}>Régua da nota de Performance</h3>
+      <p style={{ fontSize: 12, color: "var(--ds-muted)", margin: "0 0 10px", maxWidth: 560, lineHeight: 1.5 }}>
+        Cada sprint fechada guarda a régua com que foi calculada; trocar não muda sprints anteriores.
+        {!podeTrocar && " Só o Líder troca a régua."}
+      </p>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
+        <div>
+          <label htmlFor="project-regua-nota" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
+            Régua
+          </label>
+          <select
+            id="project-regua-nota"
+            value={escolhida ?? "A"}
+            onChange={(e) => { setDestino(e.target.value as ReguaPerformance); setMsg(null); }}
+            disabled={!podeTrocar || salvando || regua == null}
+            style={{ ...inputStyle, width: 300, minHeight: 38, background: "var(--ds-modal-bg)", cursor: podeTrocar ? "pointer" : "not-allowed" }}
+          >
+            {REGUAS.map((r) => <option key={r.valor} value={r.valor}>{r.rotulo}</option>)}
+          </select>
+        </div>
+        {podeTrocar && (
+          <button
+            type="button"
+            onClick={salvar}
+            disabled={salvando || !destino || destino === regua}
+            className={buttonClass("secondary")}
+            style={{ ...btnSecondary, opacity: salvando || !destino || destino === regua ? 0.5 : 1 }}
+          >
+            {salvando ? "Salvando..." : "Salvar"}
+          </button>
+        )}
+        {msg && <span style={{ fontSize: 12, color: msg.ok ? "var(--ds-green)" : "var(--ds-red)" }}>{msg.text}</span>}
+      </div>
+      {descricao && <p style={{ fontSize: 12, color: "var(--ds-text-2)", margin: "8px 0 0", maxWidth: 560, lineHeight: 1.5 }}>{descricao}</p>}
+    </div>
+  );
+}
+
 function ModosTrabalhoSection({
   projectId,
   project,
   onProjectUpdated,
+  podeTrocarRegua,
 }: {
   projectId: string;
   project: Project;
   onProjectUpdated: (updated: Project) => void;
+  podeTrocarRegua: boolean;
 }) {
   const [pisoDestino, setPisoDestino] = useState<string | null>(null);
-  const [tetoDestino, setTetoDestino] = useState<string | null>(null);
   const [savingModos, setSavingModos] = useState(false);
   const [modosMsg, setModosMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [migrandoPara, setMigrandoPara] = useState<ModoTrabalho | null>(null);
@@ -633,11 +728,8 @@ function ModosTrabalhoSection({
   const modoTrabalho = project.modo_trabalho;
   const modoAvaliacao = project.modo_avaliacao;
   const piso = pisoDestino ?? String(project.pull_piso_pontos);
-  const teto = tetoDestino ?? String(project.pull_teto);
 
-  const configMudou =
-    piso !== String(project.pull_piso_pontos) ||
-    teto !== String(project.pull_teto);
+  const configMudou = piso !== String(project.pull_piso_pontos);
 
   async function handleSalvarModos() {
     setSavingModos(true);
@@ -645,7 +737,6 @@ function ModosTrabalhoSection({
     try {
       const updated = await updateProjectModos(projectId, {
         pull_piso_pontos: Number(piso),
-        pull_teto: Number(teto),
       });
       onProjectUpdated(updated);
       setModosMsg({ ok: true, text: "Configuração salva." });
@@ -825,23 +916,8 @@ function ModosTrabalhoSection({
               style={{ ...inputStyle, width: 110 }}
             />
           </div>
-          <div>
-            <label htmlFor="project-pull-teto" style={{ display: "block", fontSize: 11, fontWeight: 700, color: "var(--ds-muted)", marginBottom: 4 }}>
-              Teto do bônus (múltiplo da média)
-            </label>
-            <input
-              id="project-pull-teto"
-              type="number"
-              min={1}
-              step="0.1"
-              value={teto}
-              onChange={(e) => { setTetoDestino(e.target.value); setModosMsg(null); }}
-              disabled={savingModos}
-              style={{ ...inputStyle, width: 110 }}
-            />
-          </div>
-          <p style={{ fontSize: 11, color: "var(--ds-muted)", margin: 0, maxWidth: 320, alignSelf: "center" }}>
-            Padrão 1 e 1,5. Com denominador em pontos, o piso 1 tende a ficar baixo — recalibre depois da primeira sprint real.
+          <p style={{ fontSize: 11, color: "var(--ds-muted)", margin: 0, maxWidth: 360, alignSelf: "center" }}>
+            Piso padrão 1. O teto da nota relativa é fixo em 1,5 × a média do time, igual em todos os projetos.
           </p>
         </div>
       )}
@@ -859,6 +935,8 @@ function ModosTrabalhoSection({
           <span style={{ fontSize: 12, color: modosMsg.ok ? "var(--ds-green)" : "var(--ds-red)" }}>{modosMsg.text}</span>
         )}
       </div>
+
+      <ReguaNotaSection projectId={projectId} podeTrocar={podeTrocarRegua} />
 
       <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
         <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 6px" }}>Limite de WIP por pessoa</h3>
@@ -907,7 +985,7 @@ function ModosTrabalhoSection({
             {historico.map((h) => (
               <div key={h.id} style={{ fontSize: 12, color: "var(--ds-text-2)" }}>
                 <strong>{new Date(h.criado_em).toLocaleString("pt-BR")}</strong> — {h.usuario_email} mudou{" "}
-                {h.campo === "modo_trabalho" ? "modo de trabalho" : "modo de avaliação"} de{" "}
+                {CAMPO_HISTORICO[h.campo] ?? h.campo} de{" "}
                 <em>{h.valor_anterior ?? "—"}</em> para <em>{h.valor_novo}</em>
               </div>
             ))}
@@ -1995,6 +2073,7 @@ export default function ProjectDashboard() {
             projectId={id}
             project={project}
             onProjectUpdated={(updated) => setProject(updated)}
+            podeTrocarRegua={auth?.cargo === "lider" || auth?.cargo === "owner"}
           />
 
           <GerentesSection projectId={id} />

@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { Chip, ErrorNotice } from "../ds";
 import { ds, labelStyle } from "../../lib/ds";
-import { CAMPOS_RESPOSTA, perguntas } from "../../lib/perguntasAvaliacao";
+import { CAMPOS_RESPOSTA, ROTULO_NAO_SE_APLICOU, perguntas } from "../../lib/perguntasAvaliacao";
 import {
   getPerformanceHistorico,
   type EventoHistorico,
   type PerformanceExplicacao,
   type PerformanceHistorico,
+  type ReguaNota,
 } from "../../lib/api";
 
 type Dimensao = PerformanceExplicacao["dimensoes"][number];
@@ -52,12 +53,18 @@ function lista(d: Record<string, unknown>, k: string): number[] {
   return Array.isArray(v) ? v.filter((x): x is number => typeof x === "number") : [];
 }
 
-/** A conta da métrica escolhida, em frases. */
-function conta(dim: Dimensao): string[] {
+function rotuloRegua(regua: ReguaNota | undefined): string {
+  if (!regua) return "Régua anterior";
+  return regua.tipo === "B" ? "Régua B · só o que foi entregue" : "Régua A · gerente, entrega e qualidade";
+}
+
+/** A conta da métrica escolhida, em frases. Sem `regua`, a sprint foi fechada na régua anterior. */
+function conta(dim: Dimensao, regua: ReguaNota | undefined): string[] {
   const d = dim.detalhe;
   if (dim.valor == null) return ["Sem dado nesta sprint. O peso desta métrica foi dividido entre as outras."];
   if (dim.key === "entrega") {
     const linhas: string[] = [];
+    if (regua) linhas.push("Tasks extras concluídas contam como qualquer task, e a nota relativa tem teto de 1,5 × a média do time.");
     if (d.modo !== "PONTOS_RELATIVO") {
       const penal = num(d, "penalizados") ?? 0;
       const volume = num(d, "nota_volume");
@@ -82,6 +89,9 @@ function conta(dim: Dimensao): string[] {
     return linhas;
   }
   if (dim.key === "gerente") {
+    if (regua) {
+      return [`Média das perguntas que o gerente respondeu, incluindo a 3 (destravou sozinha); "${ROTULO_NAO_SE_APLICOU.toLowerCase()}" fica fora: ${fmt(num(d, "media"))} de 5, vezes 20 = ${fmt(dim.valor)}.`];
+    }
     return [`Média das perguntas do gerente, sem a 3 (que conta em Autonomia): ${fmt(num(d, "media"))} de 5, vezes 20 = ${fmt(dim.valor)}.`];
   }
   if (dim.key === "qualidade") {
@@ -93,6 +103,10 @@ function conta(dim: Dimensao): string[] {
         ? `Retrabalho: ${fmt(num(d, "reaberturas"))} reabertura(s) em ${fmt(num(d, "tasks_concluidas"))} task(s) concluída(s) no fechamento = ${fmt(retrabalho)}.`
         : "Retrabalho: nenhuma task estava concluída no fechamento, então essa parte ficou de fora.",
     );
+    if (regua) {
+      linhas.push("A nota dos commits não entra na Qualidade nesta régua: ela não separava ninguém.");
+      return linhas;
+    }
     linhas.push(
       commit != null
         ? `Commits: nota média ${fmt(num(d, "commit_media"))} de 10 = ${fmt(commit)}.`
@@ -118,7 +132,15 @@ function conta(dim: Dimensao): string[] {
   return linhas;
 }
 
-function contaBonus(b: PerformanceExplicacao["bonus"]): string[] {
+function contaBonus(b: PerformanceExplicacao["bonus"], regua: ReguaNota | undefined): string[] {
+  if (regua?.tipo === "B") return ["A régua B não tem bônus."];
+  if (regua) {
+    if (b.bruto === 0) return ["Sem proposta de melhoria aprovada na sprint. Task extra conta na Entrega, não no bônus."];
+    return [
+      `${fmt(b.pontos_inovacao)} pts de proposta de melhoria × ${fmt(b.fator_inovacao)} = ${fmt(b.bruto)}. Task extra conta na Entrega, não no bônus.`,
+      b.bruto > b.teto ? `O bônus tem teto de ${fmt(b.teto)}, então entra ${sinal(b.aplicado)} na nota.` : `Entra ${sinal(b.aplicado)} na nota (teto ${fmt(b.teto)}).`,
+    ];
+  }
   if (b.bruto === 0) return ["Sem task extra nem proposta de melhoria aprovada na sprint."];
   return [
     `${fmt(b.pontos_extra)} pts de task extra + ${fmt(b.pontos_inovacao)} pts de proposta de melhoria × ${fmt(b.fator_inovacao)} = ${fmt(b.bruto)}.`,
@@ -167,7 +189,9 @@ function Respostas({ respostas, modo }: { respostas: Record<string, number | nul
       {CAMPOS_RESPOSTA.map((campo, i) => (
         <li key={campo} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 12, fontSize: 13, color: ds.text2 }}>
           <span>{i + 1}. {textos[i]}</span>
-          <span style={{ fontFamily: ds.fontMono, color: ds.white }}>{respostas[campo] ?? "—"} de 5</span>
+          <span style={{ fontFamily: ds.fontMono, color: ds.white }}>
+            {respostas[campo] == null ? ROTULO_NAO_SE_APLICOU.toLowerCase() : `${respostas[campo]} de 5`}
+          </span>
         </li>
       ))}
     </ol>
@@ -249,9 +273,9 @@ export function ExplicacaoNota({
     return <div id={id} style={{ padding: "0 28px 24px", color: ds.muted, fontSize: 14 }}>Detalhe indisponível para esta nota.</div>;
   }
 
-  const { dimensoes, base, bonus, score_final } = explicacao;
+  const { dimensoes, base, bonus, score_final, regua } = explicacao;
   const dimSel = metrica && metrica !== "bonus" ? dimensoes.find((d) => d.key === metrica) : undefined;
-  const linhasConta = metrica === "bonus" ? contaBonus(bonus) : dimSel ? conta(dimSel) : [];
+  const linhasConta = metrica === "bonus" ? contaBonus(bonus, regua) : dimSel ? conta(dimSel, regua) : [];
 
   return (
     <div id={id} style={{ display: "flex", flexDirection: "column", gap: 24, padding: "24px 28px 28px", borderTop: `1px solid ${ds.border}` }}>
@@ -261,11 +285,11 @@ export function ExplicacaoNota({
         {" "}= nota <strong style={{ fontFamily: ds.fontMono, color: ds.green }}>{fmt(score_final)}</strong>
         {explicacao.limitado_a_100 && <span style={{ color: ds.muted }}> (limitada a 100)</span>}
         <span style={{ display: "block", fontSize: 13, color: ds.muted }}>
-          Escolha uma métrica para ver tudo que aconteceu e quando.
+          {rotuloRegua(regua)}. Escolha uma métrica para ver tudo que aconteceu e quando.
         </span>
       </p>
 
-      <div className="ds-perf-metricas" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 12 }}>
+      <div className="ds-perf-metricas" style={{ display: "grid", gridTemplateColumns: `repeat(${dimensoes.length + 1}, minmax(0, 1fr))`, gap: 12 }}>
         {dimensoes.map((d) => (
           <MetricaTile
             key={d.key}

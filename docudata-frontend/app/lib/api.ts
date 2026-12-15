@@ -349,9 +349,9 @@ export interface AvaliacaoAnterior {
   resposta_2: number;
   resposta_3: number;
   resposta_4: number;
-  resposta_5: number;
+  resposta_5: number | null;
   resposta_6: number | null;
-  resposta_7: number;
+  resposta_7: number | null;
 }
 
 export interface PendenciaAvaliacao {
@@ -369,9 +369,9 @@ export interface AvaliacaoGerente {
   resposta_2: number;
   resposta_3: number;
   resposta_4: number;
-  resposta_5: number;
+  resposta_5: number | null;
   resposta_6: number | null;
-  resposta_7: number;
+  resposta_7: number | null;
   reaproveitada_de: string | null;
   criado_em: string;
   editavel_ate: string;
@@ -513,7 +513,7 @@ export async function updateProjectSubarea(
 export interface ConfiguracaoHistoricoEntry {
   id: string;
   project_id: string;
-  campo: "modo_trabalho" | "modo_avaliacao";
+  campo: "modo_trabalho" | "modo_avaliacao" | "wip_por_pessoa" | "regua_performance";
   valor_anterior: string | null;
   valor_novo: string;
   usuario_email: string;
@@ -534,6 +534,33 @@ export async function updateProjectModos(projectId: string, data: ModosProjetoIn
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error((err as { detail?: string }).detail ?? "Erro ao atualizar modos do projeto");
+  }
+  return res.json();
+}
+
+export type ReguaPerformance = "A" | "B";
+
+export async function getReguaPerformance(projectId: string): Promise<{ regua: ReguaPerformance; versao: number }> {
+  const res = await apiFetch(`${API}/projects/${projectId}/regua-performance`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? "Erro ao carregar a régua da nota");
+  }
+  return res.json();
+}
+
+export async function updateReguaPerformance(
+  projectId: string,
+  regua: ReguaPerformance
+): Promise<{ regua: ReguaPerformance; versao: number }> {
+  const res = await apiFetch(`${API}/projects/${projectId}/regua-performance`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ regua }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? "Erro ao trocar a régua da nota");
   }
   return res.json();
 }
@@ -827,9 +854,9 @@ export async function submitAvaliacao(data: {
   resposta_2: number;
   resposta_3: number;
   resposta_4: number;
-  resposta_5: number;
+  resposta_5: number | null;
   resposta_6?: number;
-  resposta_7: number;
+  resposta_7: number | null;
   reaproveitada_de?: string;
 }): Promise<AvaliacaoGerente> {
   const res = await apiFetch(`${API}/avaliacoes`, {
@@ -867,9 +894,9 @@ export interface AvaliacaoHistoricoItem {
   resposta_2: number;
   resposta_3: number;
   resposta_4: number;
-  resposta_5: number;
+  resposta_5: number | null;
   resposta_6: number | null;
-  resposta_7: number;
+  resposta_7: number | null;
   criado_em: string;
   total_edicoes: number;
   ultima_edicao_em: string | null;
@@ -903,8 +930,8 @@ export async function editarAvaliacao(
     resposta_2: number;
     resposta_3: number;
     resposta_4: number;
-    resposta_5: number;
-    resposta_7: number;
+    resposta_5: number | null;
+    resposta_7: number | null;
     motivo: string;
   }
 ): Promise<AvaliacaoHistoricoItem> {
@@ -2549,7 +2576,14 @@ export interface PerformanceOperacional {
 export type DimensaoPerformance = "entrega" | "gerente" | "qualidade" | "autonomia";
 
 /** A conta que gerou a nota (services/performance.py::_explicar). */
+/** Régua com que a sprint foi fechada (services/regua_performance.py). Ausente = régua 1. */
+export interface ReguaNota {
+  versao: number;
+  tipo: "A" | "B";
+}
+
 export interface PerformanceExplicacao {
+  regua?: ReguaNota;
   dimensoes: {
     key: DimensaoPerformance;
     valor: number | null;

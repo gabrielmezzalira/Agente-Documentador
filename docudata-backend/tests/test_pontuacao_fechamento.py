@@ -324,10 +324,14 @@ def test_golden_fixture_multidimensional_trava_de_regressao(monkeypatch):
     assert linha["gerente_media"] == 3.83
     assert linha["gerente_pergunta6"] == 5
     assert linha["gerente_pergunta3"] == 3
-    assert linha["entrega_pontos_concluidos"] == 5
-    assert linha["entrega_pontos_alocados"] == 8
+    # Régua 2 (2026-12-14): a task extra concluída (task-3, 2 pts) conta na
+    # Entrega e deixa de virar bônus.
+    assert linha["entrega_pontos_concluidos"] == 7
+    assert linha["entrega_pontos_alocados"] == 10
     assert linha["entrega_pontos_penalizados"] == 1.33
-    assert linha["bonus_pontos_extra"] == 2
+    assert linha["bonus_pontos_extra"] == 0
+    assert linha["regua_versao"] == 2
+    assert linha["regua_tipo"] == "A"
     assert linha["qualidade_reaberturas"] == 1
     assert linha["qualidade_tasks_concluidas"] == 2
     assert linha["autonomia_bloqueios_resolvidos_proprio"] == 1
@@ -630,9 +634,9 @@ def test_travamento_anterior_ao_cutoff_nao_conta_de_novo():
     assert linha["entrega_pontos_penalizados"] == 1.25
 
 
-def test_task_extra_vira_bonus_e_fica_fora_de_entrega():
-    """Task extra não consumiu orçamento da sprint, então não pode entrar no
-    denominador de Entrega — entrar puniria quem pediu mais trabalho."""
+def test_task_extra_concluida_conta_na_entrega_e_nao_vira_bonus():
+    """Régua 2: a task extra concluída conta na Entrega como qualquer task. Como
+    bônus com teto, quem puxava mais trabalho ficava com a menor Entrega do squad."""
     client = _mock_client(
         sprint=_SPRINT,
         tasks=[
@@ -647,9 +651,31 @@ def test_task_extra_vira_bonus_e_fica_fora_de_entrega():
 
     linha = calcular_e_travar_pontuacao(client, "sprint-1")[0]
 
+    assert linha["entrega_pontos_concluidos"] == 8
+    assert linha["entrega_pontos_alocados"] == 8
+    assert linha["entrega_tasks_concluidas"] == 2
+    assert linha["bonus_pontos_extra"] == 0
+    assert linha["qualidade_tasks_concluidas"] == 2
+
+
+def test_task_extra_de_inovacao_fica_fora_da_entrega():
+    """A task de proposta de melhoria é paga pelo bônus de inovação; contar na
+    Entrega também pagaria duas vezes."""
+    client = _mock_client(
+        sprint=_SPRINT,
+        tasks=[
+            {"id": "task-1", "operacional_id": "op-1", "pontos": 5, "coluna_kanban": "concluida"},
+            {"id": "task-2", "operacional_id": "op-1", "pontos": 3, "coluna_kanban": "concluida", "extra": True, "inovacao": True},
+        ],
+        task_transicoes=[
+            {"task_id": "task-1", "operacional_id": "op-1", "timestamp": "2026-09-02T00:00:00Z"},
+            {"task_id": "task-2", "operacional_id": "op-1", "timestamp": "2026-09-03T00:00:00Z"},
+        ],
+    )
+
+    linha = calcular_e_travar_pontuacao(client, "sprint-1")[0]
+
     assert linha["entrega_pontos_concluidos"] == 5
-    assert linha["entrega_pontos_alocados"] == 5
-    assert linha["bonus_pontos_extra"] == 3
     assert linha["qualidade_tasks_concluidas"] == 2
 
 
@@ -701,7 +727,7 @@ def test_pergunta_3_fica_guardada_para_autonomia():
     assert linha["gerente_pergunta3"] == _AVALIACAO_OP1["resposta_3"]
 
 
-def test_extrato_registra_entrega_concluida_e_bonus_extra():
+def test_extrato_registra_task_extra_como_entrega_concluida():
     eventos_insert_capture = []
     client = _mock_client(
         sprint=_SPRINT,
@@ -720,7 +746,8 @@ def test_extrato_registra_entrega_concluida_e_bonus_extra():
 
     tipos = {(e["tipo"], e["task_id"], e["pontos"]) for e in eventos_insert_capture}
     assert ("entrega_concluida", "task-1", 5) in tipos
-    assert ("bonus_extra", "task-2", 2) in tipos
+    assert ("entrega_concluida", "task-2", 2) in tipos
+    assert not any(t == "bonus_extra" for t, _, _ in tipos)
     for evento in eventos_insert_capture:
         assert evento["sprint_id"] == "sprint-1"
         assert evento["projeto_id"] == "proj-1"

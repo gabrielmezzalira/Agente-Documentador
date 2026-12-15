@@ -9,7 +9,8 @@ const PERFORMANCE_PAGE = readFileSync(new URL("../app/performance/page.tsx", imp
 
 test("questionário semanal não pergunta mais sobre evolução", () => {
   assert.doesNotMatch(MODAL, /Evoluiu em relação a onde estava/);
-  assert.match(MODAL, /Respostas = \[number, number, number, number, number, number\]/);
+  // Seis perguntas; cada resposta é número ou null ("não se aplicou", só na 5 e na 7).
+  assert.match(MODAL, /Respostas = \[Resposta, Resposta, Resposta, Resposta, Resposta, Resposta\]/);
 });
 
 test("api.ts não expõe mais evolucao nem spi-evolucao", () => {

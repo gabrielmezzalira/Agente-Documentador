@@ -15,7 +15,9 @@ from services.pontuacao import (
     _eventos_travamento,
     _penalidade_por_atraso,
     _resolver_quem_completou,
+    _conta_na_entrega,
 )
+from services.regua_performance import mesma_regua_da_mais_recente, tipo_da_linha, versao_da_linha
 
 PERGUNTAS = ("resposta_1", "resposta_2", "resposta_3", "resposta_4", "resposta_5", "resposta_7")
 
@@ -61,6 +63,9 @@ def listar_historico(client, operacional_ids: list[str], tamanho: int = 1, sprin
     if sprint_id:
         q = q.eq("sprint_id", sprint_id)
     linhas = q.order("sprint_fim", desc=True).limit(tamanho if not sprint_id else 50).execute().data or []
+    if not sprint_id:
+        # Mesma regra do ranking: a janela não junta sprints de réguas diferentes.
+        linhas = mesma_regua_da_mais_recente(linhas)
     if not linhas:
         return vazio
 
@@ -96,6 +101,11 @@ def listar_historico(client, operacional_ids: list[str], tamanho: int = 1, sprin
 
 
 def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
+    # Régua 2: extra conta na Entrega, Qualidade é só retrabalho, Autonomia não é
+    # métrica (a pergunta 3 vai para a média do gerente) e, na régua B, não há
+    # gerente nem bônus (services/regua_performance.py).
+    v2 = versao_da_linha(linha) >= 2
+    regua_b = v2 and tipo_da_linha(linha) == "B"
     tasks = client.table("tasks").select("*").eq("sprint_id", sid).execute().data or []
     if fim and tasks:
         entraram_depois = {
@@ -124,14 +134,15 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
     # ── Entrega ──────────────────────────────────────────────────────────
     concluidos = alocados = 0
     for t in minhas:
-        if t.get("extra"):
+        if t.get("extra") and not (v2 and _conta_na_entrega(t) and t.get("coluna_kanban") == "concluida"):
             continue
         pontos = t.get("pontos") or 0
         if t.get("coluna_kanban") == "concluida":
             concluidos += pontos
             alocados += pontos
             out["entrega"].append(_evento(
-                _iso(quando_concluiu.get(t["id"])), sid, titulo[t["id"]], "Concluída",
+                _iso(quando_concluiu.get(t["id"])), sid, titulo[t["id"]],
+                "Task extra concluída" if t.get("extra") else "Concluída",
                 pontos=pontos, efeito=f"+{pontos} pts entregues", tom="pos",
             ))
         elif _aguardando_cliente(t):
@@ -166,6 +177,8 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
 
     # ── Bônus ────────────────────────────────────────────────────────────
     for t in minhas:
+        if v2:
+            break
         if t.get("extra") and t.get("coluna_kanban") == "concluida" and not t.get("inovacao"):
             pts = t.get("pontos") or 0
             out["bonus"].append(_evento(
@@ -177,6 +190,7 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
             out["bonus"].append(_evento(
                 fim, sid, titulo.get(prop.get("task_id"), "Proposta de melhoria"), "Proposta de melhoria aprovada",
                 pontos=prop["esforco"] * 0.5, efeito=f"esforço {prop['esforco']} × 0,5", tom="pos",
+                conta=not regua_b, nota="A régua B não tem bônus." if regua_b else None,
             ))
 
     # ── Qualidade ────────────────────────────────────────────────────────
@@ -213,7 +227,8 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
         out["qualidade"].append(_evento(
             _iso(c.get("criado_em")), sid, f"Commit {str(c.get('commit_hash') or '')[:7]}", "Commit avaliado",
             efeito=f"nota {nota} de 10", tom="pos" if nota >= 7 else "neg" if nota < 5 else "neutro",
-            nota=c.get("evidencia"),
+            conta=not v2,
+            nota="A nota dos commits não entra na Qualidade desde a régua 2." if v2 else c.get("evidencia"),
         ))
 
     # ── Autonomia ────────────────────────────────────────────────────────
@@ -227,7 +242,11 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
             _iso(resolvido_em), sid, titulo[t["id"]],
             "Bloqueio resolvido pela própria pessoa" if propria else "Bloqueio resolvido pelo gerente",
             efeito="resolveu sozinha" if propria else "precisou de ajuda", tom="pos" if propria else "neg",
-            conta=not depois, nota="Depois do fechamento: conta na sprint seguinte." if depois else None,
+            conta=not depois and not v2,
+            nota=(
+                "Bloqueio não pesa na nota desde a régua 2." if v2
+                else "Depois do fechamento: conta na sprint seguinte." if depois else None
+            ),
         ))
 
     # Eventos de task de sprint anterior que caíram nesta (reabertura/bloqueio tardio).
@@ -249,11 +268,12 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
         elif ev["dimensao"] == "autonomia_bloqueios_resolvidos_proprio":
             out["autonomia"].append(_evento(
                 _iso(ev.get("criado_em")), sid, task_nome, "Bloqueio resolvido pela própria pessoa (task de sprint anterior)",
-                efeito="resolveu sozinha", tom="pos",
+                efeito="resolveu sozinha", tom="pos", conta=not v2,
             ))
         elif ev["dimensao"] == "autonomia_bloqueios_totais":
             out["autonomia"].append(_evento(
                 _iso(ev.get("criado_em")), sid, task_nome, "Bloqueio (task de sprint anterior)", efeito="1 bloqueio",
+                conta=not v2,
             ))
 
     # ── Gerente (e pergunta 3 na Autonomia) ──────────────────────────────
@@ -262,19 +282,22 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim):
     )
     for aval in avals:
         respostas = {c: aval.get(c) for c in PERGUNTAS}
-        # A pergunta 3 conta só em Autonomia (services/performance.py::_media_gerente).
-        notas = [v for c, v in respostas.items() if v is not None and c != "resposta_3"]
+        # Régua 1: a pergunta 3 conta só em Autonomia (services/performance.py::_media_gerente).
+        # Régua 2: entra na média; pergunta marcada "não se aplicou" (vazia) fica fora.
+        notas = [v for c, v in respostas.items() if v is not None and (v2 or c != "resposta_3")]
         media = round(sum(notas) / len(notas), 2) if notas else None
         out["gerente"].append(_evento(
             _iso(aval.get("criado_em")), sid, "Avaliação do gerente", "Respondeu o questionário da sprint",
             efeito=f"média {media:g} de 5".replace(".", ",") if media is not None else None,
             tom="pos" if (media or 0) >= 4 else "neg" if (media or 0) < 3 else "neutro",
+            conta=not regua_b, nota="A régua B não usa a avaliação do gerente." if regua_b else None,
             extra={"respostas": respostas},
         ))
-        out["autonomia"].append(_evento(
-            _iso(aval.get("criado_em")), sid, "Avaliação do gerente", 'Pergunta 3: "destravou sozinha antes de te escalar?"',
-            efeito=f"{aval.get('resposta_3')} de 5", tom="pos" if (aval.get("resposta_3") or 0) >= 4 else "neg" if (aval.get("resposta_3") or 0) < 3 else "neutro",
-        ))
+        if not v2:
+            out["autonomia"].append(_evento(
+                _iso(aval.get("criado_em")), sid, "Avaliação do gerente", 'Pergunta 3: "destravou sozinha antes de te escalar?"',
+                efeito=f"{aval.get('resposta_3')} de 5", tom="pos" if (aval.get("resposta_3") or 0) >= 4 else "neg" if (aval.get("resposta_3") or 0) < 3 else "neutro",
+            ))
         for ed in (
             client.table("avaliacoes_gerente_edicoes").select("antes, depois, motivo, criado_em")
             .eq("avaliacao_id", aval["id"]).execute().data or []

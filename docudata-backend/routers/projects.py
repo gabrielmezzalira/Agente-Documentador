@@ -18,6 +18,8 @@ from models.schemas import (
     AgendamentoModoRequest,
     AgendamentoModoResponse,
     GerenteVinculoCreate,
+    ReguaPerformanceRequest,
+    ReguaPerformanceResponse,
 )
 from core.observability import falha_externa
 from services.acesso import _tabela_ausente, papel_no_projeto, emails_da_gerencia, projetos_visiveis, tem_acesso, vincular_gerente, gerentes_por_projeto
@@ -29,6 +31,7 @@ from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento,
 from services.email_service import email_modo_pull_ativado, send_email
 from services.paralelo import em_paralelo
 from services.supabase_client import get_client
+from services.regua_performance import REGUA_VERSAO_ATUAL, tipo_normalizado
 from services.tech_timeline import build_tech_timeline
 from services.sprints import get_current_sprint_id
 
@@ -836,6 +839,64 @@ async def cancelar_agendamento_modo(project_id: str, pessoa: dict = Depends(requ
     await require_project_access(project_id, pessoa)
     client.table("projects").update({"modo_agendado": None, "modo_agendado_sprint": None}).eq("id", project_id).execute()
     return {"para": None, "a_partir_da_sprint": None}
+
+
+def _coluna_regua_ausente(exc: Exception) -> bool:
+    return "regua_performance" in str(exc)
+
+
+@router.get("/{project_id}/regua-performance", response_model=ReguaPerformanceResponse)
+async def get_regua_performance(project_id: str, pessoa: dict = Depends(require_not_operacional)):
+    """Régua da nota de Performance do projeto (A ou B). Antes da migração v28
+    todo projeto usa a A."""
+    client = get_client()
+    await require_project_access(project_id, pessoa)
+    try:
+        linha = client.table("projects").select("id, regua_performance").eq("id", project_id).execute().data
+    except Exception as exc:
+        if _coluna_regua_ausente(exc):
+            return {"regua": tipo_normalizado(None), "versao": REGUA_VERSAO_ATUAL}
+        raise
+    if not linha:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return {"regua": tipo_normalizado(linha[0].get("regua_performance")), "versao": REGUA_VERSAO_ATUAL}
+
+
+@router.put("/{project_id}/regua-performance", response_model=ReguaPerformanceResponse)
+async def update_regua_performance(
+    project_id: str,
+    data: ReguaPerformanceRequest,
+    pessoa: dict = Depends(require_role("lider")),
+):
+    """Troca a régua do projeto. Só o Líder: muda como as pessoas são avaliadas.
+    Vale para as sprints fechadas daqui em diante (e para a última sprint
+    fechada, que acompanha o Kanban); as anteriores guardam a régua delas."""
+    client = get_client()
+    await require_project_access(project_id, pessoa)
+    try:
+        atual = client.table("projects").select("id, regua_performance").eq("id", project_id).execute().data
+    except Exception as exc:
+        if _coluna_regua_ausente(exc):
+            raise HTTPException(status_code=503, detail="Régua de performance indisponível: aplique a migração v28.")
+        raise
+    if not atual:
+        raise HTTPException(status_code=404, detail="Project not found")
+    anterior = tipo_normalizado(atual[0].get("regua_performance"))
+    if anterior != data.regua:
+        client.table("projects").update({"regua_performance": data.regua}).eq("id", project_id).execute()
+        # O histórico é best-effort: sem a v28 inteira a constraint de `campo` não
+        # aceita 'regua_performance', e isso não pode desfazer a troca já gravada.
+        try:
+            client.table("configuracao_historico").insert({
+                "project_id": project_id,
+                "campo": "regua_performance",
+                "valor_anterior": anterior,
+                "valor_novo": data.regua,
+                "usuario_email": pessoa["email"],
+            }).execute()
+        except Exception as exc:
+            _LOG.warning("régua de performance: histórico não gravado (%s)", type(exc).__name__)
+    return {"regua": data.regua, "versao": REGUA_VERSAO_ATUAL}
 
 
 @router.post("/{project_id}/desvincular-planejado")

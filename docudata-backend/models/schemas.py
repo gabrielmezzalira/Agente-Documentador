@@ -94,6 +94,17 @@ class ModosProjetoUpdate(BaseModel):
     pull_teto: Optional[float] = Field(default=None, gt=0)
 
 
+class ReguaPerformanceRequest(BaseModel):
+    """PUT /projects/{id}/regua-performance. A: Gerente + Entrega + Qualidade
+    (padrão). B: só Entrega e retrabalho (services/regua_performance.py)."""
+    regua: Literal["A", "B"]
+
+
+class ReguaPerformanceResponse(BaseModel):
+    regua: Literal["A", "B"]
+    versao: int
+
+
 class MigrarModoRequest(BaseModel):
     """POST /projects/{id}/migrar-modo — RF-M1..M8 (Entrega 3)."""
     para: ModoTrabalho
@@ -815,9 +826,12 @@ class AvaliacaoGerenteCreate(BaseModel):
     resposta_2: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
     resposta_3: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
     resposta_4: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
-    resposta_5: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
+    # 5 (ajudou outros) e 7 (foi além do pedido) aceitam "não se aplicou" (null):
+    # fica fora da média em vez de contar como 0. Obrigatórias mesmo assim — o
+    # formulário manda null de propósito, não por esquecimento.
+    resposta_5: Optional[int] = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
     resposta_6: Optional[int] = Field(default=None, ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
-    resposta_7: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
+    resposta_7: Optional[int] = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
     reaproveitada_de: Optional[str] = None
 
 
@@ -830,9 +844,9 @@ class AvaliacaoGerenteResponse(BaseModel):
     resposta_2: int
     resposta_3: int
     resposta_4: int
-    resposta_5: int
+    resposta_5: Optional[int] = None
     resposta_6: Optional[int] = None
-    resposta_7: int
+    resposta_7: Optional[int] = None
     reaproveitada_de: Optional[str] = None
     criado_em: datetime
     editavel_ate: datetime
@@ -843,8 +857,11 @@ class AvaliacaoGerenteEdicao(BaseModel):
     resposta_2: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
     resposta_3: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
     resposta_4: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
-    resposta_5: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
-    resposta_7: int = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
+    # 5 (ajudou outros) e 7 (foi além do pedido) aceitam "não se aplicou" (null):
+    # fica fora da média em vez de contar como 0. Obrigatórias mesmo assim — o
+    # formulário manda null de propósito, não por esquecimento.
+    resposta_5: Optional[int] = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
+    resposta_7: Optional[int] = Field(..., ge=_RESPOSTA_MIN, le=_RESPOSTA_MAX)
     motivo: str
 
     @field_validator("motivo")
@@ -870,9 +887,9 @@ class AvaliacaoHistoricoItem(BaseModel):
     resposta_2: int
     resposta_3: int
     resposta_4: int
-    resposta_5: int
+    resposta_5: Optional[int] = None
     resposta_6: Optional[int] = None
-    resposta_7: int
+    resposta_7: Optional[int] = None
     criado_em: datetime
     total_edicoes: int
     ultima_edicao_em: Optional[datetime] = None
@@ -896,9 +913,9 @@ class AvaliacaoAnteriorResponse(BaseModel):
     resposta_2: int
     resposta_3: int
     resposta_4: int
-    resposta_5: int
+    resposta_5: Optional[int] = None
     resposta_6: Optional[int] = None
-    resposta_7: int
+    resposta_7: Optional[int] = None
 
 
 class PendenciaAvaliacaoResponse(BaseModel):
