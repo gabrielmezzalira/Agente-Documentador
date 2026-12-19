@@ -12,7 +12,7 @@ import {
 } from "../../lib/api";
 import Modal from "../ds/Modal";
 import { botao, botaoPrimario, entrada, useEdicao } from "./edicao";
-import { APreencher, Etiqueta, caixa, dm } from "./ui";
+import { APreencher, Etiqueta, caixa, dividir, dm } from "./ui";
 
 const QuadroDocuData = dynamic(() => import("../TasksKanbanTab"), { ssr: false });
 
@@ -86,7 +86,7 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {aberta && <EditorTask t={aberta} x={ex(aberta)} codigo={codigo.get(aberta.funcionalidade_id ?? "")} hoje={visao.hoje}
-        onFechar={() => setAberta(null)} />}
+        equipe={equipe} cor={cor} onFechar={() => setAberta(null)} />}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <div role="group" aria-label="Filtrar tasks" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {chips.map(([id, n]) => (
@@ -241,11 +241,18 @@ const ORIGEM: Record<string, string> = {
 };
 
 /** Editor de Produto da task: coluna (pelas regras de sempre), prazo e "Depende do cliente". */
-function EditorTask({ t, x, codigo, hoje, onFechar }: {
-  t: TaskKanbanResponse; x: ProdutoTaskExtra; codigo?: string; hoje: string; onFechar: () => void;
+function EditorTask({ t, x, codigo, hoje, equipe, cor, onFechar }: {
+  t: TaskKanbanResponse; x: ProdutoTaskExtra; codigo?: string; hoje: string;
+  equipe: OperacionalResponse[]; cor: Map<string, string>; onFechar: () => void;
 }) {
   const { pode, ativo, executar } = useEdicao();
   const [coluna, setColuna] = useState(t.coluna_kanban);
+  const iniciais = x.responsaveis.map((r) => r.operacional_id);
+  const [quem, setQuem] = useState<string[]>(iniciais);
+  const mudouQuem = quem.join(",") !== iniciais.join(",");
+  const partes = dividir(t.pontos, quem.length);
+  const nome = (id: string) => (equipe.find((o) => o.id === id)?.nome ?? "").split(" ")[0];
+  const alternar = (id: string) => setQuem((q) => (q.includes(id) ? q.filter((x2) => x2 !== id) : [...q, id]));
   const [prazo, setPrazo] = useState(x.prazo ?? "");
   const [cliente, setCliente] = useState(x.depende_cliente);
   const [salvando, setSalvando] = useState(false);
@@ -256,6 +263,7 @@ function EditorTask({ t, x, codigo, hoje, onFechar }: {
   const salvar = async () => {
     setSalvando(true);
     const ok = await executar(async () => {
+      if (pode && mudouQuem && quem.length) await produtoApi.responsaveis(t.id, quem);
       if (coluna !== t.coluna_kanban) await moverTaskKanban(t.id, coluna);
       if (pode && (mudouPrazo || cliente !== x.depende_cliente)) {
         await produtoApi.task(t.id, { ...(mudouPrazo ? { prazo: prazo || null } : {}), depende_cliente: cliente });
@@ -277,6 +285,31 @@ function EditorTask({ t, x, codigo, hoje, onFechar }: {
           <div style={{ color: "var(--ds-muted)", marginTop: 4 }}>
             {codigo ? `${codigo} · ` : ""}{t.pontos} pts{x.responsaveis.length ? ` · ${x.responsaveis.map((r) => `${r.nome.split(" ")[0]} ${r.pontos} pt`).join(", ")}` : " · responsável [a preencher]"}
           </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          Responsáveis
+          <div role="group" aria-label="Responsáveis" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {equipe.map((o) => {
+              const i = quem.indexOf(o.id), on = i > -1;
+              return (
+                <button key={o.id} type="button" aria-pressed={on} disabled={!pode} onClick={() => alternar(o.id)}
+                  style={{ ...botao, display: "inline-flex", alignItems: "center", gap: 6, borderColor: on ? cor.get(o.id) ?? "var(--ds-green)" : "var(--ds-border)", color: on ? "var(--ds-text)" : "var(--ds-text-2)" }}>
+                  {on && <b style={{ fontSize: 11, color: cor.get(o.id) }}>{quem.length > 1 ? `${i + 1}ª` : "✓"}</b>}
+                  {o.nome.split(" ")[0]}
+                </button>
+              );
+            })}
+          </div>
+          <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>
+            {!quem.length ? "Sem responsável: a task fica em “Sem responsável”." : quem.length === 1
+              ? "Uma pessoa fica com todos os pontos."
+              : `${t.pontos} pts · ${quem.map((id, i) => `${nome(id)} ${partes[i]} pt`).join(" + ")} · `
+                + (t.pontos < quem.length ? "menos pontos que pessoas: quem vem depois fica com 0 pt"
+                  : t.pontos % quem.length ? "em partes iguais, o resto fica com a 1ª pessoa" : "em partes iguais")}
+          </span>
+          {pode && mudouQuem && !quem.length && (
+            <span style={{ fontSize: 12, color: "var(--ds-amber)" }}>Para tirar todos os responsáveis, use o quadro de sempre (“Criar e editar tasks”).</span>
+          )}
         </div>
         <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           Coluna

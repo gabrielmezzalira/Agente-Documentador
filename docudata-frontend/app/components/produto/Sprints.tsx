@@ -64,6 +64,7 @@ export default function Sprints({ visao }: { visao: ProdutoVisao }) {
 function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
   const { pode, ativo, projectId, executar } = useEdicao();
   const [novoItem, setNovoItem] = useState("");
+  const [confirmarFecho, setConfirmarFecho] = useState(false);
   const [st, tom] = STATUS_SPRINT[s.status];
   const nS = s.semanas.length;
   const mudarSemanas = (n: number) => void executar(() => produtoApi.sprint(s.id, { qtd_semanas: Math.max(0, n) }));
@@ -96,6 +97,21 @@ function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
         <div style={{ textAlign: "right" }}>
           <div style={{ fontSize: 24, fontWeight: 700, color: "var(--ds-text)" }}>{pr.p}%</div>
           <div style={{ fontSize: 12, color: "var(--ds-muted)" }}>{pr.d} de {pr.t} entregáveis prontos</div>
+          {pode && (s.status === "atual" || s.status === "aberta") && (
+            confirmarFecho ? (
+              <div style={{ marginTop: 8, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, maxWidth: 300 }}>
+                <span style={{ fontSize: 12, color: "var(--ds-text-2)", textAlign: "right" }}>
+                  Fechar trava a pontuação desta sprint (Entrega e retrabalho, sem questionário do gerente) e inicia a próxima.
+                </span>
+                <span style={{ display: "inline-flex", gap: 6 }}>
+                  <button type="button" style={botao} onClick={() => setConfirmarFecho(false)}>Cancelar</button>
+                  <button type="button" style={botaoPrimario} onClick={async () => {
+                    if (await executar(() => produtoApi.fecharSprint(s.id))) setConfirmarFecho(false);
+                  }}>Confirmar fechamento</button>
+                </span>
+              </div>
+            ) : <button type="button" style={{ ...botao, marginTop: 8 }} onClick={() => setConfirmarFecho(true)}>Fechar sprint</button>
+          )}
         </div>
       </header>
 

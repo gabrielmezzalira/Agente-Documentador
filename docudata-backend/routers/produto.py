@@ -435,3 +435,84 @@ def apagar_link(item_id: str, pessoa: dict = Depends(require_not_operacional)) -
     client = get_client()
     _pelo_item_produto(client, pessoa, "produto_links", item_id)
     escrita.apagar(client, "produto_links", item_id)
+
+
+# =========================================================================== vários responsáveis e fechamento (parte d)
+
+
+class Responsaveis(BaseModel):
+    """Operacionais do projeto, na ordem escolhida: a 1ª pessoa fica com o resto da divisão."""
+    operacionais: list[str] = Field(..., min_length=1, max_length=10)
+
+
+@router.put("/tasks/{task_id}/responsaveis")
+def definir_responsaveis(task_id: str, data: Responsaveis, pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Grava a lista em ordem e o responsável principal (tasks.operacional_id = 1ª pessoa)
+    numa transação só (função produto_definir_responsaveis da v30)."""
+    client = get_client()
+    projeto = _pelo_item(client, pessoa, "task", task_id)
+    ids: list[str] = []
+    for op in data.operacionais:
+        if op not in ids:
+            ids.append(op)
+    try:
+        equipe = {
+            o["id"] for o in client.table("operacionais").select("id").eq("project_id", projeto["id"]).execute().data or []
+        }
+    except Exception as exc:  # noqa: BLE001
+        raise escrita.erro(exc, "responsaveis")
+    if any(op not in equipe for op in ids):
+        raise HTTPException(status_code=422, detail="Escolha pessoas da equipe deste projeto")
+    try:
+        client.rpc("produto_definir_responsaveis", {"p_task_id": task_id, "p_operacionais": ids}).execute()
+    except Exception as exc:  # noqa: BLE001
+        texto = str(exc)
+        if "produto_definir_responsaveis" in texto and any(m in texto for m in ("PGRST202", "42883", "does not exist", "schema cache")):
+            raise HTTPException(status_code=503, detail=escrita.MSG_NAO_ATIVADO)
+        raise escrita.erro(exc, "responsaveis")
+    from services.produto.pontos import partes_da_task
+    pontos = (client.table("tasks").select("pontos").eq("id", task_id).execute().data or [{}])[0].get("pontos") or 0
+    return {"task_id": task_id, "responsaveis": [{"operacional_id": op, "pontos": p} for op, p in partes_da_task(pontos, ids)]}
+
+
+@router.post("/sprints/{sprint_id}/fechar")
+def fechar_sprint(sprint_id: str, pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Fecha a sprint de Produto sem Avaliação (decisão 2026-12-19): roda o mesmo cálculo
+    de pontuação do fechamento de Tech, sem o questionário do gerente. A Performance mostra
+    essa sprint pela régua B (Entrega + retrabalho). Idempotente."""
+    from services.pontuacao import calcular_e_travar_pontuacao
+    from services.previsto_sprint import congelar_spi_da_sprint
+    from services.sprints import iniciar_sprint_e_ancorar_tasks
+
+    client = get_client()
+    _pelo_item(client, pessoa, "sprint", sprint_id)
+    sprint = (client.table("sprints").select("id, project_id, numero, iniciada, avaliacao_completa_em")
+              .eq("id", sprint_id).execute().data or [None])[0]
+    if not sprint:
+        raise HTTPException(status_code=404, detail="Sprint não encontrada")
+    if sprint.get("avaliacao_completa_em"):
+        n = client.table("pontuacao_operacional_sprint").select("id").eq("sprint_id", sprint_id).execute().data or []
+        return {"sprint_id": sprint_id, "fechada_em": sprint["avaliacao_completa_em"], "pontuacao_travada_count": len(n)}
+    if not sprint.get("iniciada"):
+        raise HTTPException(status_code=409, detail="Esta sprint ainda não começou")
+
+    pontuacoes = calcular_e_travar_pontuacao(client, sprint_id)
+    agora = escrita.agora()
+    client.table("sprints").update({"avaliacao_completa_em": agora}).eq("id", sprint_id).execute()
+    try:
+        escrita.upsert_um(client, "produto_sprints", "sprint_id",
+                          {"sprint_id": sprint_id, "project_id": sprint["project_id"], "fechada_em": agora})
+    except HTTPException:
+        pass  # sem a v30 a marca de Produto fica de fora; a sprint já está fechada
+    try:
+        congelar_spi_da_sprint(client, sprint_id)
+    except Exception:  # noqa: BLE001 — sem a v24 o histórico usa o SPI ao vivo
+        pass
+    try:
+        prox = (client.table("sprints").select("id, iniciada").eq("project_id", sprint["project_id"])
+                .eq("numero", sprint["numero"] + 1).execute().data or [])
+        if prox and not prox[0]["iniciada"]:
+            iniciar_sprint_e_ancorar_tasks(client, prox[0]["id"])
+    except Exception:  # noqa: BLE001 — best-effort, como no fechamento de Tech
+        pass
+    return {"sprint_id": sprint_id, "fechada_em": agora, "pontuacao_travada_count": len(pontuacoes)}

@@ -16,6 +16,8 @@ from services.pontuacao import (
     _penalidade_por_atraso,
     _resolver_quem_completou,
     _conta_na_entrega,
+    divisao_de_pontos,
+    partes,
 )
 from services.regua_performance import REGUA_PADRAO, mesma_regua_da_mais_recente, versao_da_linha
 
@@ -133,14 +135,20 @@ def _sprint(client, out, linha, ids, projeto_id, sid, cutoff, fim, regua=REGUA_P
             return quem.get(t["id"]) or t.get("operacional_id")
         return t.get("operacional_id")
 
-    minhas = [t for t in tasks if dono(t) in ids]
+    # Em Produto a task pode ter vários responsáveis: cada um vê só a sua parte.
+    divisao = divisao_de_pontos(client, projeto_id, tasks)
+
+    def minha_parte(t):
+        return sum(p for op, p in partes(t, dono(t), divisao) if op in ids)
+
+    minhas = [t for t in tasks if any(op in ids for op, _ in partes(t, dono(t), divisao))]
 
     # ── Entrega ──────────────────────────────────────────────────────────
     concluidos = alocados = 0
     for t in minhas:
         if t.get("extra") and not (v2 and _conta_na_entrega(t) and t.get("coluna_kanban") == "concluida"):
             continue
-        pontos = t.get("pontos") or 0
+        pontos = minha_parte(t)
         if t.get("coluna_kanban") == "concluida":
             concluidos += pontos
             alocados += pontos

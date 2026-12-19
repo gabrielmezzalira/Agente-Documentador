@@ -54,3 +54,12 @@ test("campo vazio aparece como [a preencher] tracejado", () => {
 test("api.ts trata /produto ausente no servidor como null (preview com backend antigo)", () => {
   assert.match(API, /export async function getProdutoVisao[\s\S]*?if \(res\.status === 404\) return null;/);
 });
+
+test("divisão de pontos no editor segue a mesma regra do backend", () => {
+  const ui = COMPONENTES.find(([n]) => n === "ui.tsx")[1];
+  assert.match(ui, /base \+ \(i === 0 \? resto : 0\)/);
+  const tp = COMPONENTES.find(([n]) => n === "TasksProduto.tsx")[1];
+  assert.match(tp, /menos pontos que pessoas: quem vem depois fica com 0 pt/);
+  assert.match(tp, /produtoApi\.responsaveis\(t\.id, quem\)/);
+  assert.doesNotMatch(tp, /valor cheio/i);
+});

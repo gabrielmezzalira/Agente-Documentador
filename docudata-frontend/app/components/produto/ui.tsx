@@ -68,6 +68,13 @@ export const STATUS_SPRINT: Record<string, [string, TomEtiqueta]> = {
   atual: ["Atual", "and"], aberta: ["Iniciada", "ini"], futura: ["Futura", "ni"], fechada: ["Fechada", "ok"],
 };
 
+/** Mesma regra do backend (services/produto/pontos.py): partes iguais em inteiros, resto para a 1ª pessoa. */
+export function dividir(pontos: number, pessoas: number): number[] {
+  if (pessoas <= 0) return [];
+  const base = Math.floor(pontos / pessoas), resto = pontos - base * pessoas;
+  return Array.from({ length: pessoas }, (_, i) => base + (i === 0 ? resto : 0));
+}
+
 export const nSemanas = (n: number) => (n === 1 ? "1 semana" : `${n} semanas`);
 
 export const caixa: CSSProperties = {

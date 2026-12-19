@@ -3405,4 +3405,9 @@ export const produtoApi = {
     produtoEnviar(`/${lista}/${encodeURIComponent(itemId)}`, "PATCH", corpo),
   apagar: (lista: "eventos" | "combinados" | "sistemas" | "atencao", itemId: string) =>
     produtoEnviar(`/${lista}/${encodeURIComponent(itemId)}`, "DELETE"),
+  /** Vários responsáveis, na ordem escolhida (a 1ª pessoa vira o responsável principal). */
+  responsaveis: (taskId: string, operacionais: string[]) =>
+    produtoEnviar(`/tasks/${encodeURIComponent(taskId)}/responsaveis`, "PUT", { operacionais }),
+  /** Fecha a sprint de Produto (sem Avaliação) e trava a pontuação. */
+  fecharSprint: (sprintId: string) => produtoEnviar(`/sprints/${encodeURIComponent(sprintId)}/fechar`, "POST"),
 };

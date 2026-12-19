@@ -80,6 +80,47 @@ def _conta_na_entrega(task: dict) -> bool:
     return not (task.get("extra") and task.get("inovacao"))
 
 
+def divisao_de_pontos(client, project_id: str, tasks: list[dict]) -> dict[str, list[tuple[str, int]]]:
+    """Pontos divididos entre vários responsáveis (só em projeto cujo perfil aceita, hoje Produto).
+
+    task_id -> [(operacional_id, pontos)] para as tasks com 2 ou mais responsáveis em
+    task_responsaveis (migração v30). Partes iguais em inteiros, resto para a 1ª
+    pessoa. Task com um responsável só, projeto de Tech/PTA ou banco sem a v30:
+    fica de fora e segue exatamente a regra de sempre (tasks.operacional_id).
+    """
+    if not tasks:
+        return {}
+    from services.perfil_projeto import perfil_do_projeto
+    from services.produto.pontos import partes_da_task
+
+    proj = client.table("projects").select("subarea").eq("id", project_id).execute().data or []
+    if not proj or not perfil_do_projeto(proj[0]).varios_responsaveis:
+        return {}
+    por_id = {t["id"]: t for t in tasks}
+    try:
+        linhas = (
+            client.table("task_responsaveis").select("task_id, operacional_id, ordem")
+            .in_("task_id", list(por_id)).execute().data or []
+        )
+    except Exception:  # noqa: BLE001 — sem a v30, ninguém tem divisão
+        log.warning("task_responsaveis indisponível; pontos ficam com o responsável principal", exc_info=True)
+        return {}
+    ordem: dict[str, list[str]] = {}
+    for r in sorted(linhas, key=lambda r: r.get("ordem") or 0):
+        ordem.setdefault(r["task_id"], []).append(r["operacional_id"])
+    return {
+        tid: partes_da_task(por_id[tid].get("pontos") or 0, ops)
+        for tid, ops in ordem.items() if len(set(ops)) >= 2
+    }
+
+
+def partes(task: dict, dono: str | None, divisao: dict) -> list[tuple[str, int]]:
+    """Quem leva quanto desta task: a divisão de Produto ou o dono de sempre com todos os pontos."""
+    if task["id"] in divisao:
+        return divisao[task["id"]]
+    return [(dono, task.get("pontos") or 0)] if dono else []
+
+
 def campos_gerente(aval: dict) -> dict:
     """Campos de gerente do snapshot a partir de uma linha de avaliacoes_gerente.
 
@@ -193,6 +234,7 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
 
     task_ids_concluidas = [t["id"] for t in tasks if t.get("coluna_kanban") == "concluida"]
     quem_completou = _resolver_quem_completou(client, task_ids_concluidas)
+    divisao = divisao_de_pontos(client, project_id, tasks)
 
     pontos_concluidos: dict[str, int] = {}
     pontos_alocados: dict[str, int] = {}
@@ -229,41 +271,42 @@ def calcular_e_travar_pontuacao(client, sprint_id: str) -> list[dict]:
         # ela virava um bônus com teto e quem puxava mais trabalho ficava com a
         # menor Entrega do squad. Não concluída, não entra no alocado: não pune
         # quem pediu mais trabalho. A de inovação é paga pelo bônus de inovação.
+        # Em Produto, uma task com vários responsáveis vira uma parte para cada um
+        # (divisao_de_pontos); nos outros casos `partes` devolve o dono de sempre.
+        dividida = task["id"] in divisao
+        sufixo = f" (sua parte de {pontos} pts)" if dividida else ""
         if task.get("extra"):
             if concluida:
-                operacional_id = quem_completou.get(task["id"]) or task.get("operacional_id")
-                if operacional_id:
+                for operacional_id, pontos_op in partes(task, quem_completou.get(task["id"]) or task.get("operacional_id"), divisao):
                     tasks_concluidas[operacional_id] = tasks_concluidas.get(operacional_id, 0) + 1
                     if _conta_na_entrega(task):
-                        pontos_concluidos[operacional_id] = pontos_concluidos.get(operacional_id, 0) + pontos
-                        pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos
+                        pontos_concluidos[operacional_id] = pontos_concluidos.get(operacional_id, 0) + pontos_op
+                        pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos_op
                         volume_concluidas[operacional_id] = volume_concluidas.get(operacional_id, 0) + 1
                         volume_alocadas[operacional_id] = volume_alocadas.get(operacional_id, 0) + 1
                         eventos.append({
                             "operacional_id": operacional_id, "task_id": task["id"],
-                            "tipo": "entrega_concluida", "pontos": pontos,
-                            "descricao": "Task extra concluída",
+                            "tipo": "entrega_concluida", "pontos": pontos_op,
+                            "descricao": "Task extra concluída" + sufixo,
                         })
         elif concluida:
-            operacional_id = quem_completou.get(task["id"]) or task.get("operacional_id")
-            if operacional_id:
-                pontos_concluidos[operacional_id] = pontos_concluidos.get(operacional_id, 0) + pontos
-                pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos
+            for operacional_id, pontos_op in partes(task, quem_completou.get(task["id"]) or task.get("operacional_id"), divisao):
+                pontos_concluidos[operacional_id] = pontos_concluidos.get(operacional_id, 0) + pontos_op
+                pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos_op
                 tasks_concluidas[operacional_id] = tasks_concluidas.get(operacional_id, 0) + 1
                 volume_concluidas[operacional_id] = volume_concluidas.get(operacional_id, 0) + 1
                 volume_alocadas[operacional_id] = volume_alocadas.get(operacional_id, 0) + 1
                 eventos.append({
                     "operacional_id": operacional_id, "task_id": task["id"],
-                    "tipo": "entrega_concluida", "pontos": pontos,
-                    "descricao": "Task concluída",
+                    "tipo": "entrega_concluida", "pontos": pontos_op,
+                    "descricao": "Task concluída" + sufixo,
                 })
         else:
-            operacional_id = task.get("operacional_id")
-            if operacional_id:
+            for operacional_id, pontos_op in partes(task, task.get("operacional_id"), divisao):
                 if _aguardando_cliente(task):
                     aguardando_cliente_por_op.add(operacional_id)
                 else:
-                    pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos
+                    pontos_alocados[operacional_id] = pontos_alocados.get(operacional_id, 0) + pontos_op
                     volume_alocadas[operacional_id] = volume_alocadas.get(operacional_id, 0) + 1
 
         if task.get("bloqueado_resolvido_em") and task.get("operacional_id"):
@@ -921,6 +964,7 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
         tasks = [t for t in tasks if t["id"] not in entraram_depois]
     task_ids_concluidas = [t["id"] for t in tasks if t.get("coluna_kanban") == "concluida"]
     quem_completou = _resolver_quem_completou(client, task_ids_concluidas)
+    divisao = divisao_de_pontos(client, project_id, tasks)
 
     concluidos: dict[str, int] = {}
     alocados: dict[str, int] = {}
@@ -934,17 +978,14 @@ def atualizar_entrega_snapshot(client, sprint_id: str) -> int:
             continue
         if task.get("extra") and task.get("coluna_kanban") != "concluida":
             continue
-        pontos = task.get("pontos") or 0
         if task.get("coluna_kanban") == "concluida":
-            op = quem_completou.get(task["id"]) or task.get("operacional_id")
-            if op:
+            for op, pontos in partes(task, quem_completou.get(task["id"]) or task.get("operacional_id"), divisao):
                 concluidos[op] = concluidos.get(op, 0) + pontos
                 alocados[op] = alocados.get(op, 0) + pontos
                 tasks_concluidas[op] = tasks_concluidas.get(op, 0) + 1
                 tasks_alocadas[op] = tasks_alocadas.get(op, 0) + 1
         else:
-            op = task.get("operacional_id")
-            if op:
+            for op, pontos in partes(task, task.get("operacional_id"), divisao):
                 if _aguardando_cliente(task):
                     aguardando_cliente_por_op.add(op)
                 else:
