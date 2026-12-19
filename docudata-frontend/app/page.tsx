@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useAuth } from "./components/AuthGuard";
 import { Chip } from "./components/ds";
-import Icon from "./components/shell/Icon";
 import { podeAcessarCs } from "./components/shell/navItems";
 import { ds, cardStyle, labelStyle } from "./lib/ds";
 
@@ -53,17 +52,12 @@ export default function SubareaSelector() {
                 <span style={{ ...labelStyle, color: primary ? ds.green : ds.muted }}>{String(i + 1).padStart(2, "0")}</span>
                 <h2 style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.03em", color: ds.white }}>{subarea.title}</h2>
                 <p style={{ fontSize: 16, lineHeight: 1.55, color: ds.muted, maxWidth: 420, textWrap: "pretty" }}>{subarea.description}</p>
-                {bloqueado ? (
-                  <span style={{ marginTop: "auto", display: "inline-flex", alignItems: "center", gap: 6, color: ds.dim, fontSize: 15, fontWeight: 600 }}>
-                    <Icon name="lock" size={15} /> Restrito a líderes
-                  </span>
-                ) : (
-                  <span style={{ marginTop: "auto", color: ds.green, fontSize: 15, fontWeight: 600 }}>{subarea.cta}</span>
-                )}
+                {/* Abaixo de líder o card de CS só fica mais claro e não abre: sem cadeado, como a pílula do menu. */}
+                <span style={{ marginTop: "auto", color: bloqueado ? ds.dim : ds.green, fontSize: 15, fontWeight: 600 }}>{subarea.cta}</span>
               </section>
           );
           if (bloqueado) {
-            return <div key={subarea.slug} aria-disabled="true" style={{ display: "block", color: "inherit", opacity: 0.7, cursor: "not-allowed" }}>{card}</div>;
+            return <div key={subarea.slug} aria-disabled="true" title="Restrito a líderes" style={{ display: "block", color: "inherit", opacity: 0.55, cursor: "not-allowed" }}>{card}</div>;
           }
           return (
             <Link key={subarea.slug} href={`/${subarea.slug}`} style={{ display: "block", color: "inherit" }}>
