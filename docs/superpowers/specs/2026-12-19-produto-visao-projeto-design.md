@@ -181,6 +181,7 @@ produto_atencao      (id uuid PK, project_id CASCADE,
   - `APreencher.tsx`, para o campo vazio tracejado.
 - O estilo segue o inline/CSS-in-JS atual e os tokens `--ds-*`, como no protótipo.
 - **Operacional vê:** Sprints, Tasks, Agenda, Tecnologias e Documentos, no mesmo espírito do `OPERACIONAL_TABS` de hoje.
+- **Implementação (parte b):** o cálculo fica todo no backend (`services/produto/visao.py`, com pytest), porque o CI do frontend roda em Node 20 e não testa TypeScript. A reserva do frontend (`app/components/produto/semServidor.ts`) só reorganiza o que as rotas antigas já devolvem, sem calcular semanas, prazos ou agenda.
 - **Se `/produto/...` responde 404 ou 503:** a tela de Produto aparece com o que vem das rotas que já existem (sprints, funcionalidades, tasks), com "[a preencher]" nos campos novos e o aviso "Campos de Produto ainda não ativados no servidor". Esse é o caso do preview enquanto o backend novo não for publicado.
 
 ## Fora do escopo

@@ -3224,3 +3224,131 @@ export async function desconectarClaude(clientId: string): Promise<void> {
   const res = await apiFetch(`${API}/mcp-oauth/conexoes/${encodeURIComponent(clientId)}`, { method: "DELETE" });
   if (!res.ok) throw new Error("Não foi possível desconectar");
 }
+
+// ---------------------------------------------------------------------------
+// Visão de Projeto de Produto (spec 2026-12-19). Tudo calculado no backend;
+// a tela só desenha. `null` = o servidor publicado ainda não tem /produto.
+
+export type ProdutoStatusEntregavel = "ok" | "and" | "ni";
+export type ProdutoStatusSprint = "atual" | "aberta" | "futura" | "fechada";
+export type ProdutoTipoEvento = "cliente" | "interna" | "entrega" | "prazo" | "marco" | "task";
+
+export interface ProdutoEntregavel {
+  id: string;
+  codigo: string;
+  titulo: string;
+  criterios: string[];
+  prioridade?: string | null;
+  status: ProdutoStatusEntregavel;
+  responsavel: string | null;
+  pessoas_das_tasks: string[];
+  aprovada_em: string | null;
+  prazo: string | null;
+  link: string | null;
+  tasks_total: number;
+  tasks_concluidas: number;
+}
+
+export interface ProdutoSprint {
+  id: string;
+  numero: number;
+  nome: string | null;
+  status: ProdutoStatusSprint;
+  qtd_semanas: number | null;
+  inicio: string | null;
+  fim: string | null;
+  semanas: { segunda: string; sexta: string; tem_recesso: boolean }[];
+  aceite: { enviada_em: string | null; prazo: string | null; aceita_em: string | null };
+  checklist: { id: string; texto: string; feito: boolean }[];
+  entregaveis: ProdutoEntregavel[];
+}
+
+export interface ProdutoTaskExtra {
+  prazo: string | null;
+  prazo_origem: "manual" | "planning" | "entregavel" | null;
+  depende_cliente: boolean;
+  responsaveis: { operacional_id: string; nome: string; pontos: number }[];
+  travada: boolean;
+  atrasada: boolean;
+  concluida_em: string | null;
+}
+
+export interface ProdutoItemAgenda {
+  tipo: ProdutoTipoEvento;
+  hora: string | null;
+  titulo: string;
+  detalhe: string | null;
+  gerado?: string;
+  evento_id?: string;
+}
+
+export interface ProdutoSemanaAgenda {
+  segunda: string;
+  rotulo: string;
+  sprint: string;
+  dias: { data: string; dia: string; recesso: boolean; itens: ProdutoItemAgenda[] }[];
+}
+
+export interface ProdutoVisao {
+  ativo: boolean;
+  hoje: string;
+  projeto: {
+    pontos_focais: string | null;
+    contrato_inicio: string | null;
+    contrato_fim: string | null;
+    recesso_inicio: string | null;
+    recesso_fim: string | null;
+    aceite_quem: string | null;
+    aceite_dias_uteis: number | null;
+    checkpoint: { dia: number; hora: string | null; com_quem: string | null; desde: string | null } | null;
+    drive: { pasta_id: string; pasta_nome: string | null } | null;
+    tec_acessos: string | null;
+    tec_lacunas: string | null;
+  };
+  links: { id: string; tipo: "figjam" | "prototipo" | "business_case" | "drive"; url: string }[];
+  semanas: { total: number; usadas: number; livres: number };
+  sprints: ProdutoSprint[];
+  tasks: Record<string, ProdutoTaskExtra>;
+  proxima_entrega: { sprint_numero: number; fim: string | null; dias: number | null } | null;
+  atencao_auto: { tipo: "late" | "trav" | "sem"; quantidade: number; detalhe: string }[];
+  atencao: { id: string; tipo: "cli" | "ent" | "risco"; titulo: string; detalhe: string | null }[];
+  eventos: { id: string; data: string; hora: string | null; tipo: ProdutoTipoEvento; titulo: string; detalhe: string | null }[];
+  combinados: { id: string; titulo: string; texto: string | null; ordem: number }[];
+  sistemas: {
+    id: string; nome: string; o_que_se_sabe: string | null; situacao: string | null;
+    situacao_tom: "and" | "ok" | "cli" | "ni" | null; produto_stack: string | null; ordem: number;
+  }[];
+  agenda: ProdutoSemanaAgenda[];
+}
+
+export interface ProdutoDrive {
+  configurada: boolean;
+  ativo: boolean;
+  caminho?: { id: string; nome: string }[];
+  itens?: {
+    id: string; nome: string; pasta: boolean; tipo: string;
+    modificado_em: string | null; autor: string | null; link: string | null;
+  }[];
+}
+
+/** null quando o backend publicado ainda não tem a visão de Produto (404 da rota). */
+export async function getProdutoVisao(projectId: string): Promise<ProdutoVisao | null> {
+  const res = await apiFetch(`${API}/produto/projetos/${encodeURIComponent(projectId)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("Não foi possível carregar o projeto");
+  return res.json();
+}
+
+export async function getProdutoDrive(projectId: string, pasta?: string): Promise<ProdutoDrive | null> {
+  const q = pasta ? `?pasta=${encodeURIComponent(pasta)}` : "";
+  const res = await apiFetch(`${API}/produto/projetos/${encodeURIComponent(projectId)}/drive${q}`);
+  if (res.status === 404) {
+    const corpo = await res.json().catch(() => ({}));
+    // 404 com mensagem própria = pasta fora do projeto; sem mensagem nossa = rota ainda não publicada.
+    const detail = (corpo as { detail?: string }).detail;
+    if (detail && detail !== "Not Found") throw new Error(detail);
+    return null;
+  }
+  if (!res.ok) throw new Error("Não foi possível ler a pasta no Google Drive");
+  return res.json();
+}

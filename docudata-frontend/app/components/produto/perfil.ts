@@ -1,0 +1,32 @@
+// Única decisão do frontend sobre "este projeto é de Produto?".
+// Usa o perfil que o servidor devolve com o projeto (services/perfil_projeto.py).
+// Se o backend publicado ainda não manda `perfil`, cai na subárea que o servidor
+// devolveu do banco (nunca na URL): "dev" é Produto desde a migração v22.
+import type { PerfilProjeto, Project } from "../../lib/api";
+
+export function perfilDoProjeto(project: Pick<Project, "subarea" | "perfil">): PerfilProjeto["visao"] {
+  if (project.perfil?.visao) return project.perfil.visao;
+  return project.subarea === "dev" ? "produto" : project.subarea === "pta" ? "pta" : "tech";
+}
+
+/** Abas de Produto. Ids próprios (p_*) para nunca casar com os ramos da tela de Tech;
+ *  Métricas e Configurações são as que já existem. */
+export const ABAS_PRODUTO = [
+  { id: "p_visao", label: "Visão geral" },
+  { id: "p_sprints", label: "Sprints" },
+  { id: "p_tasks", label: "Tasks" },
+  { id: "p_agenda", label: "Agenda" },
+  { id: "metricas", label: "Métricas" },
+  { id: "p_tecnologias", label: "Tecnologias" },
+  { id: "p_documentos", label: "Documentos" },
+  { id: "config", label: "Configurações" },
+] as const;
+
+export type AbaProduto = "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos";
+
+/** O operacional vê o mesmo recorte que já vê em Tech: trabalho e documentos, sem gestão. */
+export const ABAS_PRODUTO_OPERACIONAL = new Set<string>(["p_sprints", "p_tasks", "p_agenda", "p_tecnologias", "p_documentos"]);
+
+export function ehAbaProduto(id: string): id is AbaProduto {
+  return id.startsWith("p_");
+}

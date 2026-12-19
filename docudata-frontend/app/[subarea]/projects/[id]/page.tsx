@@ -74,6 +74,7 @@ import {
 } from "../../../lib/api";
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
+import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto } from "../../../components/produto/perfil";
 import Icon from "../../../components/shell/Icon";
 import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
@@ -99,6 +100,9 @@ const abaCarregando = () => placeholderCarregando;
 // Modal não mostra placeholder: aparece direto quando o chunk chega, em vez
 // de piscar uma caixa vazia sobre a tela.
 const semPlaceholder = () => null;
+
+// Visão de Projeto de Produto (spec 2026-12-19): carregada só em projetos de Produto.
+const ProdutoProjeto = dynamic(() => import("../../../components/produto/ProdutoProjeto"), { ssr: false });
 
 const TechnologiesTab = dynamic(() => import("../../../components/TechnologiesTab"), {
   loading: abaCarregando,
@@ -143,7 +147,8 @@ const GitHubRepositoryPicker = dynamic(
   { loading: semPlaceholder },
 );
 
-type TabId = "sprints" | "escopo" | "painel" | "tasks" | "metricas" | "tecnologias" | "documentos" | "config";
+type TabId = "sprints" | "escopo" | "painel" | "tasks" | "metricas" | "tecnologias" | "documentos" | "config"
+  | "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos";
 const OPERACIONAL_TABS = new Set<string>(["sprints", "tasks", "tecnologias", "documentos"]);
 
 
@@ -1026,10 +1031,25 @@ export default function ProjectDashboard() {
   useEffect(() => {
     const solicitada = new URLSearchParams(window.location.search).get("tab") as TabId | null;
     const validas: TabId[] = ["sprints", "escopo", "painel", "tasks", "metricas", "tecnologias", "documentos", "config"];
-    if (solicitada && validas.includes(solicitada)) {
+    if (solicitada && validas.includes(solicitada) && !ehAbaProduto(solicitada)) {
       if (cargo !== "operacional" || OPERACIONAL_TABS.has(solicitada)) setActiveTab(solicitada);
     }
   }, [cargo]);
+
+  // Ponto único de troca da visão de Produto: decidido pelo projeto que o servidor
+  // devolveu (perfil derivado da subárea guardada), nunca pela URL.
+  const visaoProduto = project ? perfilDoProjeto(project) === "produto" : false;
+  useEffect(() => {
+    if (!visaoProduto) return;
+    const solicitada = new URLSearchParams(window.location.search).get("tab") ?? "";
+    const permitidas = ABAS_PRODUTO.map((a) => a.id as string)
+      .filter((a) => cargo !== "operacional" || ABAS_PRODUTO_OPERACIONAL.has(a));
+    setActiveTab((atual) => {
+      if (permitidas.includes(atual)) return atual;
+      if (permitidas.includes(solicitada)) return solicitada as TabId;
+      return permitidas[0] as TabId;
+    });
+  }, [visaoProduto, cargo]);
 
   useEffect(() => {
     const subareaProjeto = project?.subarea;
@@ -1566,7 +1586,9 @@ export default function ProjectDashboard() {
       </div>
 
       <Tabs
-        tabs={[
+        tabs={visaoProduto
+          ? ABAS_PRODUTO.filter((t) => cargo !== "operacional" || ABAS_PRODUTO_OPERACIONAL.has(t.id)).map((t) => ({ id: t.id, label: t.label }))
+          : [
           { id: "sprints", label: "Sprints" },
           { id: "escopo", label: "Escopo", badge: funcionalidades.length || undefined },
           { id: "painel", label: "Visão geral" },
@@ -1581,7 +1603,19 @@ export default function ProjectDashboard() {
         onChange={(t) => setActiveTab(t as TabId)}
       />
 
-      {project && cargo !== "operacional" && (
+      {project && visaoProduto && ehAbaProduto(activeTab) && (
+        <ProdutoProjeto
+          project={project}
+          aba={activeTab}
+          onAba={(a) => setActiveTab(a)}
+          sprints={sprints}
+          funcionalidades={funcionalidades}
+          operacionais={operacionais}
+          docs={docs}
+        />
+      )}
+
+      {project && !visaoProduto && cargo !== "operacional" && (
         <PendenciasPlanejamento
           project={project}
           funcionalidades={funcionalidades}
