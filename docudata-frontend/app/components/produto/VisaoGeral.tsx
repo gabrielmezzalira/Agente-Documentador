@@ -1,7 +1,9 @@
 "use client";
 // Visão geral de Produto: sem Kanban de Sprint. Próxima entrega, progresso dos
 // entregáveis, linha do tempo, "Precisa de atenção" e o que vem pela frente.
-import type { ProdutoVisao, TaskKanbanResponse } from "../../lib/api";
+import { useState } from "react";
+import { produtoApi, type ProdutoVisao, type TaskKanbanResponse } from "../../lib/api";
+import { Adicionar, botao, botaoLink, botaoPrimario, entrada, useEdicao } from "./edicao";
 import type { AbaProduto } from "./perfil";
 import { APreencher, Etiqueta, caixa, dm, dsem, nSemanas, rotuloSecao, type TomEtiqueta } from "./ui";
 
@@ -16,6 +18,7 @@ const COR_EVENTO: Record<string, string> = {
 };
 
 export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; tasks: TaskKanbanResponse[]; onAba: (a: AbaProduto) => void }) {
+  const { pode, executar } = useEdicao();
   const atual = visao.sprints.find((s) => s.status === "atual") ?? null;
   const pe = visao.proxima_entrega;
   const todos = visao.sprints.flatMap((s) => s.entregaveis);
@@ -31,7 +34,7 @@ export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; task
         : `${a.quantidade} ${a.quantidade > 1 ? "tasks sem responsável" : "task sem responsável"}`,
       s: a.detalhe,
     })),
-    ...visao.atencao.map((a) => ({ tag: a.tipo, t: a.titulo, s: a.detalhe ?? "" })),
+    ...visao.atencao.map((a) => ({ tag: a.tipo, t: a.titulo, s: a.detalhe ?? "", id: a.id })),
   ];
 
   const proximos = visao.agenda
@@ -137,13 +140,18 @@ export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; task
             {atencao.map((a, i) => (
               <li key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderTop: i ? "1px solid var(--ds-border)" : "none" }}>
                 <Etiqueta tom={TAG[a.tag][1]}>{TAG[a.tag][0]}</Etiqueta>
-                <div>
+                <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13.5, color: "var(--ds-text)" }}>{a.t}</div>
                   {a.s && <div style={{ fontSize: 12, color: "var(--ds-muted)", marginTop: 2 }}>{a.s}</div>}
                 </div>
+                {pode && "id" in a && a.id && (
+                  <button type="button" style={{ ...botaoLink, color: "var(--ds-muted)" }}
+                    onClick={() => void executar(() => produtoApi.editar("atencao", a.id as string, { resolvido: true }))}>resolvido</button>
+                )}
               </li>
             ))}
           </ul>
+          <NovoAtencao />
         </section>
 
         <section style={caixa} aria-label="Próximos">
@@ -173,5 +181,29 @@ export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; task
         </section>
       </div>
     </div>
+  );
+}
+
+function NovoAtencao() {
+  const { projectId, executar } = useEdicao();
+  const [tipo, setTipo] = useState<"cli" | "ent" | "risco">("cli");
+  const [titulo, setTitulo] = useState("");
+  const [detalhe, setDetalhe] = useState("");
+  return (
+    <Adicionar rotulo="Item de atenção">
+      {(fechar) => (
+        <>
+          <select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} style={entrada}>
+            <option value="cli">Cliente</option><option value="ent">Entrega</option><option value="risco">Risco</option>
+          </select>
+          <input aria-label="O que precisa de atenção" placeholder="O que precisa de atenção" value={titulo} onChange={(e) => setTitulo(e.target.value)} style={{ ...entrada, width: 240 }} />
+          <input aria-label="Detalhe" placeholder="Detalhe (opcional)" value={detalhe} onChange={(e) => setDetalhe(e.target.value)} style={{ ...entrada, width: 200 }} />
+          <button type="button" style={botaoPrimario} disabled={!titulo.trim()} onClick={async () => {
+            if (await executar(() => produtoApi.criar("atencao", projectId, { tipo, titulo: titulo.trim(), detalhe: detalhe.trim() || null }))) { setTitulo(""); setDetalhe(""); fechar(); }
+          }}>Salvar</button>
+          <button type="button" style={botao} onClick={fechar}>Cancelar</button>
+        </>
+      )}
+    </Adicionar>
   );
 }

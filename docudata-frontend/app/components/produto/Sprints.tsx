@@ -2,7 +2,8 @@
 // Sprints de Produto: lista à esquerda, detalhe à direita (regras 1, 2 e 18).
 // Semanas, entregáveis com critério de pronto, "Antes de enviar" e aceite do cliente.
 import { useState } from "react";
-import type { ProdutoSprint, ProdutoVisao } from "../../lib/api";
+import { produtoApi, type ProdutoSprint, type ProdutoVisao } from "../../lib/api";
+import { Adicionar, CampoEditavel, botao, botaoLink, botaoPrimario, entrada, useEdicao } from "./edicao";
 import { APreencher, Etiqueta, STATUS_ENTREGAVEL, STATUS_SPRINT, caixa, dm, dsem, nSemanas, rotuloSecao } from "./ui";
 
 function periodo(s: ProdutoSprint) {
@@ -61,7 +62,11 @@ export default function Sprints({ visao }: { visao: ProdutoVisao }) {
 }
 
 function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
+  const { pode, ativo, projectId, executar } = useEdicao();
+  const [novoItem, setNovoItem] = useState("");
   const [st, tom] = STATUS_SPRINT[s.status];
+  const nS = s.semanas.length;
+  const mudarSemanas = (n: number) => void executar(() => produtoApi.sprint(s.id, { qtd_semanas: Math.max(0, n) }));
   const pr = progresso(s);
   const feitos = s.checklist.filter((c) => c.feito).length;
   const recesso = visao.projeto.recesso_inicio && visao.projeto.recesso_fim
@@ -78,7 +83,10 @@ function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
             <h2 style={{ margin: 0, fontSize: 20, color: "var(--ds-white)" }}>Sprint {s.numero}</h2>
             <Etiqueta tom={tom}>{st}</Etiqueta>
           </div>
-          <div style={{ fontSize: 13.5, color: "var(--ds-text-2)", marginTop: 4 }}>{s.nome ?? <APreencher>nome [a preencher]</APreencher>}</div>
+          <div style={{ fontSize: 13.5, color: "var(--ds-text-2)", marginTop: 4 }}>
+            <CampoEditavel rotulo="nome da sprint" valor={s.nome} vazio={<APreencher>nome [a preencher]</APreencher>}
+              onSalvar={(v) => produtoApi.sprint(s.id, { nome: v })} />
+          </div>
           <div style={{ fontSize: 12.5, color: "var(--ds-muted)", marginTop: 6 }}>
             {s.inicio && s.fim
               ? `Início ${dsem(s.inicio)} · Fim ${dsem(s.fim)} · ${nSemanas(s.semanas.length)}`
@@ -92,7 +100,17 @@ function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
       </header>
 
       <div>
-        <p style={rotuloSecao}>Semanas da sprint</p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <p style={rotuloSecao}>Semanas da sprint</p>
+          {pode && (
+            <span style={{ display: "inline-flex", gap: 6 }}>
+              <button type="button" style={botao} disabled={nS === 0} onClick={() => mudarSemanas(nS - 1)}>− Semana</button>
+              <button type="button" style={botao} disabled={visao.semanas.livres === 0 || !visao.semanas.total}
+                title={!visao.semanas.total ? "Preencha início e fim do contrato em Configurações" : undefined}
+                onClick={() => mudarSemanas(nS + 1)}>+ Semana</button>
+            </span>
+          )}
+        </div>
         {s.semanas.length ? (
           <ol style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "var(--ds-text-2)" }}>
             {s.semanas.map((w, i) => (
@@ -133,12 +151,14 @@ function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
                 </div>
                 <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12, color: "var(--ds-muted)", marginTop: 8, alignItems: "center" }}>
                   <span>Responsável {quem ?? <APreencher />}</span>
-                  <span>Prazo {e.prazo ? dm(e.prazo) : <APreencher />}</span>
+                  <span>Prazo <CampoEditavel rotulo={`prazo do ${e.codigo}`} tipo="data" valor={e.prazo} mostrar={dm(e.prazo)}
+                    onSalvar={(v) => produtoApi.entregavel(e.id, { prazo: v })} /></span>
                   <span>{e.tasks_total ? `${e.tasks_concluidas}/${e.tasks_total} tasks` : "sem tasks"}</span>
                   <span>
-                    Arquivo {e.link
-                      ? <a href={e.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ds-green)" }}>abrir ↗</a>
-                      : <APreencher>link [a preencher]</APreencher>}
+                    Arquivo <CampoEditavel rotulo={`link do arquivo do ${e.codigo}`} tipo="link" valor={e.link} largura={280}
+                      mostrar={e.link ? <a href={e.link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ds-green)" }}>abrir ↗</a> : null}
+                      vazio={<APreencher>link [a preencher]</APreencher>}
+                      onSalvar={(v) => produtoApi.entregavel(e.id, { link_arquivo: v })} />
                   </span>
                   {e.aprovada_em && <span>Aprovada em {dm(e.aprovada_em)}</span>}
                 </div>
@@ -154,24 +174,50 @@ function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
           {s.checklist.length ? (
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
               {s.checklist.map((c) => (
-                <li key={c.id} style={{ display: "flex", gap: 8, fontSize: 13, color: c.feito ? "var(--ds-muted)" : "var(--ds-text)", textDecoration: c.feito ? "line-through" : "none" }}>
-                  <span aria-hidden style={{ width: 16, height: 16, borderRadius: 4, border: `1px solid ${c.feito ? "var(--ds-green)" : "var(--ds-border-strong)"}`, background: c.feito ? "var(--ds-green)" : "transparent", color: "var(--ds-on-green)", fontSize: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{c.feito ? "✓" : ""}</span>
-                  <span>{c.texto}</span>
+                <li key={c.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: c.feito ? "var(--ds-muted)" : "var(--ds-text)" }}>
+                  <button type="button" role="checkbox" aria-checked={c.feito} aria-label={c.texto} disabled={!ativo}
+                    onClick={() => void executar(() => produtoApi.checklist(c.id, { feito: !c.feito }))}
+                    style={{ width: 16, height: 16, padding: 0, borderRadius: 4, cursor: ativo ? "pointer" : "default", border: `1px solid ${c.feito ? "var(--ds-green)" : "var(--ds-border-strong)"}`, background: c.feito ? "var(--ds-green)" : "transparent", color: "var(--ds-on-green)", fontSize: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{c.feito ? "✓" : ""}</button>
+                  <span style={{ textDecoration: c.feito ? "line-through" : "none" }}>{c.texto}</span>
+                  {pode && <button type="button" aria-label={`Remover ${c.texto}`} style={{ ...botaoLink, color: "var(--ds-muted)" }}
+                    onClick={() => void executar(() => produtoApi.apagarChecklist(c.id))}>×</button>}
                 </li>
               ))}
             </ul>
           ) : <APreencher>checklist [a preencher]</APreencher>}
+          <Adicionar rotulo="Item">
+            {(fechar) => (
+              <>
+                <input aria-label="Novo item do checklist" value={novoItem} onChange={(ev) => setNovoItem(ev.target.value)} style={{ ...entrada, width: 260 }} />
+                <button type="button" style={botaoPrimario} disabled={!novoItem.trim()} onClick={async () => {
+                  if (await executar(() => produtoApi.novoChecklist(s.id, novoItem.trim()))) { setNovoItem(""); fechar(); }
+                }}>Salvar</button>
+                <button type="button" style={botao} onClick={fechar}>Cancelar</button>
+              </>
+            )}
+          </Adicionar>
         </div>
         <div>
           <p style={rotuloSecao}>Aceite do cliente</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 13, color: "var(--ds-text-2)" }}>
-            <span>Enviada em {s.aceite.enviada_em ? dsem(s.aceite.enviada_em) : <APreencher />}</span>
-            <span>Prazo de aceite {s.aceite.prazo ? dsem(s.aceite.prazo) : <APreencher />}</span>
-            <span>Aceita em {s.aceite.aceita_em ? dsem(s.aceite.aceita_em) : <APreencher />}</span>
+            <span>Enviada em <CampoEditavel rotulo="data de envio" tipo="data" valor={s.aceite.enviada_em} mostrar={dsem(s.aceite.enviada_em)}
+              onSalvar={(v) => produtoApi.sprint(s.id, { aceite_enviada_em: v })} /></span>
+            <span>Prazo de aceite <CampoEditavel rotulo="prazo de aceite" tipo="data" valor={s.aceite.prazo} mostrar={dsem(s.aceite.prazo)}
+              onSalvar={(v) => produtoApi.sprint(s.id, { aceite_prazo: v })} /></span>
+            <span>Aceita em <CampoEditavel rotulo="data do aceite" tipo="data" valor={s.aceite.aceita_em} mostrar={dsem(s.aceite.aceita_em)}
+              onSalvar={(v) => produtoApi.sprint(s.id, { aceite_aceita_em: v })} /></span>
           </div>
           <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--ds-muted)" }}>
             {prazoAceite ?? <>Combinado de aceite <APreencher /></>}
           </p>
+          {pode && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6, fontSize: 12, color: "var(--ds-muted)" }}>
+              <span>Quem aceita <CampoEditavel rotulo="quem aceita" valor={visao.projeto.aceite_quem}
+                onSalvar={(v) => produtoApi.projeto(projectId, { aceite_quem: v })} /></span>
+              <span>Dias úteis para o aceite <CampoEditavel rotulo="dias úteis para o aceite" tipo="numero" valor={visao.projeto.aceite_dias_uteis}
+                onSalvar={(v) => produtoApi.projeto(projectId, { aceite_dias_uteis: v === null ? null : Number(v) })} /></span>
+            </div>
+          )}
         </div>
       </div>
     </section>

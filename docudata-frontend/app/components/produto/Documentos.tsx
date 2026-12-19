@@ -3,7 +3,8 @@
 // verdade, pela conta da subárea no servidor) e, embaixo, os arquivos ligados
 // aos entregáveis e os documentos gerados no DocuData.
 import { useCallback, useEffect, useState } from "react";
-import { getProdutoDrive, type GeneratedDoc, type ProdutoDrive, type ProdutoVisao } from "../../lib/api";
+import { getProdutoDrive, produtoApi, type GeneratedDoc, type ProdutoDrive, type ProdutoVisao } from "../../lib/api";
+import { CampoEditavel, botaoLink, useEdicao } from "./edicao";
 import { APreencher, Etiqueta, STATUS_ENTREGAVEL, caixa, dm, rotuloSecao } from "./ui";
 
 const NOME_DOC: Record<string, string> = { planning: "Planning", review: "Review", retrospectiva: "Retrospectiva", daily: "Daily", ata: "Ata" };
@@ -11,6 +12,7 @@ const NOME_DOC: Record<string, string> = { planning: "Planning", review: "Review
 export default function Documentos({ visao, projectId, projectName, docs }: {
   visao: ProdutoVisao; projectId: string; projectName: string; docs: GeneratedDoc[];
 }) {
+  const { pode, executar } = useEdicao();
   const [pasta, setPasta] = useState<string | undefined>(undefined);
   const [drive, setDrive] = useState<ProdutoDrive | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export default function Documentos({ visao, projectId, projectName, docs }: {
     finally { setCarregando(false); }
   }, [projectId, visao.ativo]);
 
-  useEffect(() => { void abrir(undefined); }, [abrir]);
+  useEffect(() => { void abrir(undefined); }, [abrir, visao.projeto.drive?.pasta_id]);
 
   const atual = visao.sprints.findIndex((s) => s.status === "atual");
   const ate = atual < 0 ? visao.sprints.length - 1 : atual;
@@ -36,7 +38,10 @@ export default function Documentos({ visao, projectId, projectName, docs }: {
         <h2 style={{ margin: 0, fontSize: 17, color: "var(--ds-white)" }}>{projectName} no Google Drive</h2>
         {!visao.ativo || !drive || !drive.configurada ? (
           <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--ds-text-2)" }}>
-            Uma pasta por projeto, com uma subpasta por tipo de anexo. O DocuData ainda não tem o link desta pasta. <APreencher>pasta [a preencher]</APreencher>
+            Uma pasta por projeto, com uma subpasta por tipo de anexo. O DocuData ainda não tem o link desta pasta.{" "}
+            <CampoEditavel rotulo="link da pasta no Drive" tipo="link" valor={null} largura={380}
+              vazio={<APreencher>pasta [a preencher]</APreencher>}
+              onSalvar={(v) => v ? produtoApi.definirDrive(projectId, v) : Promise.resolve()} />
           </p>
         ) : (
           <>
@@ -67,6 +72,13 @@ export default function Documentos({ visao, projectId, projectName, docs }: {
               ))}
             </ul>
             {pasta && <button type="button" onClick={() => abrir(undefined)} style={{ marginTop: 8, background: "none", border: 0, padding: 0, color: "var(--ds-green)", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5 }}>← Voltar à pasta do projeto</button>}
+            {pode && (
+              <div style={{ marginTop: 10, fontSize: 12, color: "var(--ds-muted)", display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <span>Trocar a pasta: <CampoEditavel rotulo="novo link da pasta no Drive" tipo="link" valor={null} largura={380} vazio={null}
+                  onSalvar={(v) => v ? produtoApi.definirDrive(projectId, v) : Promise.resolve()} /></span>
+                <button type="button" style={{ ...botaoLink, color: "var(--ds-muted)" }} onClick={() => void executar(() => produtoApi.removerDrive(projectId))}>desligar a pasta</button>
+              </div>
+            )}
           </>
         )}
         {erro && <p role="alert" style={{ margin: "8px 0 0", fontSize: 12.5, color: "var(--ds-red)" }}>{erro}</p>}

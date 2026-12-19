@@ -193,6 +193,7 @@ produto_atencao      (id uuid PK, project_id CASCADE,
 - Regra 21 (itens da planning sem task).
 - WIP, travamento e régua considerando vários responsáveis.
 - Formulário de criação de projeto de Produto com a tabela "Padrão de preenchimento". Os campos ficam editáveis depois de criado.
+- Criar entregáveis pela aba Sprints. Nesta versão eles continuam sendo as funcionalidades do Escopo; criar e editar task (título, pontos, responsável) segue no quadro de sempre, aberto pelo botão "Criar e editar tasks" da aba Tasks.
 - Migrar as comparações de subárea que já existem em Tech e PTA para o perfil.
 - Upload de arquivos para o Drive a partir do DocuData (a aba só navega).
 - Qualquer mudança em Tech, PTA, CS ou no valor `produto` da Spec 11.
@@ -207,9 +208,9 @@ produto_atencao      (id uuid PK, project_id CASCADE,
 ## Ações manuais do usuário
 
 1. Rodar a v30 no SQL Editor do Supabase (preflight, bloco e conferência), depois de revisar.
-2. Publicar o backend da branch (main ou Railway separado), decisão com o Gabriel.
-3. Drive de Produto:
-   - gerar um refresh token novo com `get_google_token.py` na conta institucional (ex.: desenvolvimento@citi) e trocar `GOOGLE_REFRESH_TOKEN_DEV` no Railway;
+2. Publicar o backend da branch (main ou Railway separado), decisão com o Gabriel — **só depois de tudo pronto e validado pelo usuário no preview da Vercel**.
+3. Drive de Produto (decisão 2026-12-19: a conta é **produto@citi**; o teste real com o link da pasta fica para depois):
+   - gerar um refresh token novo com `get_google_token.py` na conta produto@citi e trocar `GOOGLE_REFRESH_TOKEN_DEV` no Railway;
    - pôr as pastas dos projetos num Drive compartilhado em que essa conta seja membro;
    - conferir que o app OAuth está como "Interno".
 4. Dar o ok para a carga de dados dos três projetos, depois de ver a lista do que será criado ou alterado.

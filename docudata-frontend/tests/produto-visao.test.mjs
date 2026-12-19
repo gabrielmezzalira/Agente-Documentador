@@ -14,11 +14,25 @@ test("page.tsx decide a visão de Produto pelo projeto do servidor, num ponto s�
   assert.match(PAGE, /visaoProduto && ehAbaProduto\(activeTab\) && \(\s*<ProdutoProjeto/);
 });
 
-test("só perfil.ts olha a subárea dentro de components/produto", () => {
+test("só perfil.ts compara a subárea dentro de components/produto", () => {
   for (const [nome, src] of COMPONENTES) {
     if (nome === "perfil.ts") continue;
-    assert.doesNotMatch(src, /subarea/, nome);
+    assert.doesNotMatch(src, /subarea\s*[!=]==|["']dev["']|["']dados["']|["']pta["']/, nome);
   }
+});
+
+test("edição só aparece para a gestão e com o servidor ativo; checklist para todos do projeto", () => {
+  const ed = COMPONENTES.find(([n]) => n === "edicao.tsx")[1];
+  const pp = COMPONENTES.find(([n]) => n === "ProdutoProjeto.tsx")[1];
+  assert.match(pp, /pode: podeGerir && !!visao\?\.ativo/);
+  assert.match(ed, /if \(!pode\) return null;/);
+  const sp = COMPONENTES.find(([n]) => n === "Sprints.tsx")[1];
+  assert.match(sp, /role="checkbox"[^>]*disabled=\{!ativo\}/);
+});
+
+test("criar e editar tasks reaproveita o quadro de sempre, sem mudança", () => {
+  const tp = COMPONENTES.find(([n]) => n === "TasksProduto.tsx")[1];
+  assert.match(tp, /dynamic\(\(\) => import\("\.\.\/TasksKanbanTab"\)/);
 });
 
 test("componentes de Produto não fazem fetch direto", () => {

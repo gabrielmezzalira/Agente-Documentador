@@ -3352,3 +3352,57 @@ export async function getProdutoDrive(projectId: string, pasta?: string): Promis
   if (!res.ok) throw new Error("Não foi possível ler a pasta no Google Drive");
   return res.json();
 }
+
+// ---- edição da visão de Produto (parte c). Só a gestão; o servidor confere de novo.
+
+async function produtoEnviar<T>(url: string, metodo: string, corpo?: unknown): Promise<T> {
+  const res = await apiFetch(`${API}/produto${url}`, {
+    method: metodo,
+    headers: corpo === undefined ? undefined : { "Content-Type": "application/json" },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const detail = (err as { detail?: unknown }).detail;
+    const msg = typeof detail === "string" ? detail
+      : Array.isArray(detail) ? String((detail[0] as { msg?: string })?.msg ?? "Dados inválidos").replace(/^Value error, /, "")
+      : "Não foi possível salvar";
+    throw new Error(msg);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+export type ProdutoProjetoCampos = Partial<{
+  pontos_focais: string | null; recesso_inicio: string | null; recesso_fim: string | null;
+  aceite_quem: string | null; aceite_dias_uteis: number | null; checkpoint_dia: number | null;
+  checkpoint_hora: string | null; checkpoint_com_quem: string | null; checkpoint_desde: string | null;
+  tec_acessos: string | null; tec_lacunas: string | null;
+}>;
+
+export const produtoApi = {
+  projeto: (projectId: string, campos: ProdutoProjetoCampos) =>
+    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}`, "PATCH", campos),
+  definirDrive: (projectId: string, link: string) =>
+    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/drive`, "PUT", { link }),
+  removerDrive: (projectId: string) => produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/drive`, "DELETE"),
+  sprint: (sprintId: string, campos: Partial<{ nome: string | null; qtd_semanas: number; aceite_enviada_em: string | null; aceite_prazo: string | null; aceite_aceita_em: string | null }>) =>
+    produtoEnviar(`/sprints/${encodeURIComponent(sprintId)}`, "PATCH", campos),
+  novoChecklist: (sprintId: string, texto: string) =>
+    produtoEnviar(`/sprints/${encodeURIComponent(sprintId)}/checklist`, "POST", { texto }),
+  checklist: (itemId: string, campos: Partial<{ texto: string; feito: boolean }>) =>
+    produtoEnviar(`/checklist/${encodeURIComponent(itemId)}`, "PATCH", campos),
+  apagarChecklist: (itemId: string) => produtoEnviar(`/checklist/${encodeURIComponent(itemId)}`, "DELETE"),
+  entregavel: (funcionalidadeId: string, campos: Partial<{ prazo: string | null; link_arquivo: string | null }>) =>
+    produtoEnviar(`/entregaveis/${encodeURIComponent(funcionalidadeId)}`, "PATCH", campos),
+  task: (taskId: string, campos: Partial<{ prazo: string | null; depende_cliente: boolean }>) =>
+    produtoEnviar(`/tasks/${encodeURIComponent(taskId)}`, "PATCH", campos),
+  definirLink: (projectId: string, tipo: ProdutoVisao["links"][number]["tipo"], url: string) =>
+    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/links`, "PUT", { tipo, url }),
+  apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE"),
+  criar: (lista: "eventos" | "combinados" | "sistemas" | "atencao", projectId: string, corpo: Record<string, unknown>) =>
+    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/${lista}`, "POST", corpo),
+  editar: (lista: "eventos" | "combinados" | "sistemas" | "atencao", itemId: string, corpo: Record<string, unknown>) =>
+    produtoEnviar(`/${lista}/${encodeURIComponent(itemId)}`, "PATCH", corpo),
+  apagar: (lista: "eventos" | "combinados" | "sistemas" | "atencao", itemId: string) =>
+    produtoEnviar(`/${lista}/${encodeURIComponent(itemId)}`, "DELETE"),
+};

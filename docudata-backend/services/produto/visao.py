@@ -261,7 +261,7 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
                       if pp.get("drive_pasta_id") else None),
             "tec_acessos": pp.get("tec_acessos"), "tec_lacunas": pp.get("tec_lacunas"),
         },
-        "links": [{"id": l["id"], "tipo": l["tipo"], "url": l["url"]} for l in links],
+        "links": [{"id": l.get("id") or l["tipo"], "tipo": l["tipo"], "url": l["url"]} for l in links],
         "semanas": contagem(semanas),
         "sprints": sprints_out,
         "tasks": tasks_out,

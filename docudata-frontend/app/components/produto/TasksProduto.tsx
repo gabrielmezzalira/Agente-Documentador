@@ -1,11 +1,20 @@
 "use client";
 // Tasks de Produto: as quatro colunas do DocuData e a visão "Por pessoa"
-// (regras 3, 4, 6, 7, 12, 13, 16 e 17). Nesta versão só de leitura.
+// (regras 3, 4, 6, 7, 12, 13, 16 e 17). Prazo e "Depende do cliente" editados aqui;
+// criar task, mudar título, pontos e responsável seguem no quadro de sempre do DocuData,
+// aberto pelo botão "Criar e editar tasks" (o mesmo componente de Tech, sem mudança).
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import type {
-  FuncionalidadeResponse, OperacionalResponse, ProdutoTaskExtra, ProdutoVisao, SprintWithStatus, TaskKanbanResponse,
+import {
+  moverTaskKanban, produtoApi,
+  type FuncionalidadeResponse, type OperacionalResponse, type ProdutoTaskExtra, type ProdutoVisao, type Project,
+  type SprintWithStatus, type TaskKanbanResponse,
 } from "../../lib/api";
+import Modal from "../ds/Modal";
+import { botao, botaoPrimario, entrada, useEdicao } from "./edicao";
 import { APreencher, Etiqueta, caixa, dm } from "./ui";
+
+const QuadroDocuData = dynamic(() => import("../TasksKanbanTab"), { ssr: false });
 
 const COLUNAS: { id: TaskKanbanResponse["coluna_kanban"]; n: string; cor: string }[] = [
   { id: "planejado", n: "Planejado", cor: "var(--ds-muted)" },
@@ -28,10 +37,12 @@ function nomesCurtos(r: ProdutoTaskExtra["responsaveis"]) {
   return n.length <= 2 ? n.join(" e ") : `${n[0]} +${n.length - 1}`;
 }
 
-export default function TasksProduto({ visao, tasks, operacionais, funcionalidades, sprints }: {
+export default function TasksProduto({ visao, tasks, operacionais, funcionalidades, sprints, project, onMudou }: {
   visao: ProdutoVisao; tasks: TaskKanbanResponse[]; operacionais: OperacionalResponse[];
-  funcionalidades: FuncionalidadeResponse[]; sprints: SprintWithStatus[];
+  funcionalidades: FuncionalidadeResponse[]; sprints: SprintWithStatus[]; project: Project; onMudou: () => Promise<void>;
 }) {
+  const [completo, setCompleto] = useState(false);
+  const [aberta, setAberta] = useState<TaskKanbanResponse | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [vista, setVista] = useState<"quadro" | "pessoa">("quadro");
   const [sprintSel, setSprintSel] = useState<string>("todas");
@@ -62,8 +73,20 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
     trav: "Nenhuma task travada.", sem: "Todas as tasks têm responsável.",
   };
 
+  if (completo) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div><button type="button" style={botao} onClick={() => { setCompleto(false); void onMudou(); }}>← Voltar ao quadro de Produto</button></div>
+        <QuadroDocuData projectId={project.id} sprints={sprints} operacionais={operacionais} funcionalidades={funcionalidades}
+          modoTrabalho={project.modo_trabalho ?? "ATRIBUICAO"} subarea={project.subarea} />
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {aberta && <EditorTask t={aberta} x={ex(aberta)} codigo={codigo.get(aberta.funcionalidade_id ?? "")} hoje={visao.hoje}
+        onFechar={() => setAberta(null)} />}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <div role="group" aria-label="Filtrar tasks" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {chips.map(([id, n]) => (
@@ -77,7 +100,8 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
             </button>
           ))}
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <button type="button" style={botao} onClick={() => setCompleto(true)}>Criar e editar tasks</button>
           <select aria-label="Sprint" value={sprintSel} onChange={(e) => setSprintSel(e.target.value)}
             style={{ height: 30, borderRadius: 8, background: "var(--ds-surface)", color: "var(--ds-text)", border: "1px solid var(--ds-border)", fontFamily: "inherit", fontSize: 12.5, padding: "0 8px" }}>
             <option value="todas">Todas as sprints</option>
@@ -107,7 +131,7 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
                   <span style={{ color: "var(--ds-muted)", whiteSpace: "nowrap" }}>{ts.reduce((a, t) => a + t.pontos, 0)} pts</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {ts.map((t) => <Card key={t.id} t={t} x={ex(t)} codigo={codigo.get(t.funcionalidade_id ?? "")} cor={cor} />)}
+                  {ts.map((t) => <Card key={t.id} t={t} x={ex(t)} codigo={codigo.get(t.funcionalidade_id ?? "")} cor={cor} onAbrir={() => setAberta(t)} />)}
                   {!ts.length && <p style={{ margin: 0, fontSize: 12, color: "var(--ds-dim)" }}>Nenhuma task.</p>}
                 </div>
               </section>
@@ -121,11 +145,13 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
   );
 }
 
-function Card({ t, x, codigo, cor }: { t: TaskKanbanResponse; x: ProdutoTaskExtra; codigo?: string; cor: Map<string, string> }) {
+function Card({ t, x, codigo, cor, onAbrir }: { t: TaskKanbanResponse; x: ProdutoTaskExtra; codigo?: string; cor: Map<string, string>; onAbrir: () => void }) {
   const feita = t.coluna_kanban === "concluida";
   const pts = x.responsaveis.length > 1 ? `${t.pontos}pt · ${x.responsaveis.map((r) => r.pontos).join(" + ")}` : `${t.pontos}pt`;
   return (
-    <article style={{ border: "1px solid var(--ds-border)", borderRadius: 10, padding: 10, background: "var(--ds-surface-2)" }}>
+    <article role="button" tabIndex={0} aria-label={`Abrir task ${t.titulo}`} onClick={onAbrir}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onAbrir(); } }}
+      style={{ border: "1px solid var(--ds-border)", borderRadius: 10, padding: 10, background: "var(--ds-surface-2)", cursor: "pointer" }}>
       <div style={{ fontSize: 13, color: feita ? "var(--ds-muted)" : "var(--ds-text)", textDecoration: feita ? "line-through" : "none", lineHeight: 1.35 }}>{t.titulo}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 7 }}>
         {x.travada && !feita && <Etiqueta tom="trav">Travada</Etiqueta>}
@@ -206,5 +232,79 @@ function PorPessoa({ tasks, ex, equipe, codigo, cor }: {
         </section>
       ))}
     </div>
+  );
+}
+
+const ORIGEM: Record<string, string> = {
+  planning: "Herdado do prazo do item na planning. ",
+  entregavel: "Herdado do prazo do entregável no Escopo. ",
+};
+
+/** Editor de Produto da task: coluna (pelas regras de sempre), prazo e "Depende do cliente". */
+function EditorTask({ t, x, codigo, hoje, onFechar }: {
+  t: TaskKanbanResponse; x: ProdutoTaskExtra; codigo?: string; hoje: string; onFechar: () => void;
+}) {
+  const { pode, ativo, executar } = useEdicao();
+  const [coluna, setColuna] = useState(t.coluna_kanban);
+  const [prazo, setPrazo] = useState(x.prazo ?? "");
+  const [cliente, setCliente] = useState(x.depende_cliente);
+  const [salvando, setSalvando] = useState(false);
+  const mudouPrazo = (prazo || null) !== x.prazo;
+  const nota = (!mudouPrazo && x.prazo_origem ? ORIGEM[x.prazo_origem] ?? "" : "")
+    + (prazo ? (prazo < hoje ? "Já passou: a task aparece como atrasada." : "Aparece na Agenda neste dia.") : "Sem prazo, a task não entra em “atrasadas”.");
+
+  const salvar = async () => {
+    setSalvando(true);
+    const ok = await executar(async () => {
+      if (coluna !== t.coluna_kanban) await moverTaskKanban(t.id, coluna);
+      if (pode && (mudouPrazo || cliente !== x.depende_cliente)) {
+        await produtoApi.task(t.id, { ...(mudouPrazo ? { prazo: prazo || null } : {}), depende_cliente: cliente });
+      }
+    });
+    setSalvando(false);
+    if (ok) onFechar();
+  };
+
+  return (
+    <Modal title="Editar task" onClose={onFechar} width={520}
+      footer={<div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <button type="button" style={botao} onClick={onFechar}>Cancelar</button>
+        <button type="button" style={botaoPrimario} disabled={salvando || !ativo} onClick={() => void salvar()}>{salvando ? "Salvando…" : "Salvar"}</button>
+      </div>}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 13, color: "var(--ds-text-2)" }}>
+        <div>
+          <div style={{ fontSize: 15, color: "var(--ds-text)", fontWeight: 600 }}>{t.titulo}</div>
+          <div style={{ color: "var(--ds-muted)", marginTop: 4 }}>
+            {codigo ? `${codigo} · ` : ""}{t.pontos} pts{x.responsaveis.length ? ` · ${x.responsaveis.map((r) => `${r.nome.split(" ")[0]} ${r.pontos} pt`).join(", ")}` : " · responsável [a preencher]"}
+          </div>
+        </div>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          Coluna
+          <select value={coluna} disabled={!ativo} onChange={(e) => setColuna(e.target.value as TaskKanbanResponse["coluna_kanban"])} style={entrada}>
+            {COLUNAS.map((c) => <option key={c.id} value={c.id}>{c.n}</option>)}
+          </select>
+        </label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          Prazo da task
+          <input type="date" value={prazo} disabled={!pode} onChange={(e) => setPrazo(e.target.value)} style={{ ...entrada, width: 170 }} />
+          <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>{nota}</span>
+        </label>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          Depende do cliente
+          <div role="radiogroup" aria-label="Depende do cliente" style={{ display: "flex", gap: 6 }}>
+            {([[true, "sim"], [false, "não"]] as const).map(([v, n]) => (
+              <button key={n} type="button" role="radio" aria-checked={cliente === v} disabled={!pode} onClick={() => setCliente(v)}
+                style={{ ...botao, borderColor: cliente === v ? "var(--ds-blue)" : "var(--ds-border)", color: cliente === v ? "var(--ds-blue)" : "var(--ds-text-2)" }}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>
+            Marque só se a task depende de o cliente fazer algo: dar um acesso, mandar um dado ou participar de uma entrevista. Mandar algo para o cliente validar não conta.
+          </span>
+        </div>
+        {!ativo && <p style={{ margin: 0, fontSize: 12, color: "var(--ds-muted)" }}>A edição aparece quando o servidor novo for publicado.</p>}
+      </div>
+    </Modal>
   );
 }
