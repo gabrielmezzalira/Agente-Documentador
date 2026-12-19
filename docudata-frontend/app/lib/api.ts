@@ -319,6 +319,8 @@ export interface Sprint {
   project_id: string;
   numero: number;
   iniciada: boolean;
+  /** Saúde marcada pelo gerente na sprint (o backend já devolve; a visão de CS usa na linha do tempo). */
+  status_saude?: "verde" | "amarelo" | "vermelho" | null;
   created_at: string;
   updated_at: string;
 }

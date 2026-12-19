@@ -22,10 +22,11 @@ function dataBr(iso?: string | null): string | null {
   return `${d}/${m}/${a}`;
 }
 
-function AcessarProjeto({ subarea, id }: { subarea: string; id: string }) {
+/** Abre a visão de CS do projeto; de lá, "Abrir no DocuData" leva ao projeto na subárea. */
+function VerProjeto({ id }: { id: string }) {
   return (
-    <Link href={`/${subarea}/projects/${id}`} style={{ color: ds.green, fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>
-      Acessar projeto →
+    <Link href={`/cs/projetos/${id}`} style={{ color: ds.green, fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>
+      Ver projeto →
     </Link>
   );
 }
@@ -48,7 +49,7 @@ function LinhaAtual({ p }: { p: ProjetoAtual }) {
       <span style={{ fontSize: 13, color: ds.muted, minWidth: 170 }}>
         Escopo <b style={{ ...mono, color: ds.text }}>{pct(p.pct_escopo)}</b> · Prazo <b style={{ ...mono, color: ds.text }}>{pct(p.pct_prazo)}</b>
       </span>
-      <AcessarProjeto subarea={p.subarea} id={p.id} />
+      <VerProjeto id={p.id} />
     </li>
   );
 }
@@ -62,7 +63,7 @@ function LinhaHistorico({ p }: { p: Project }) {
       <NomeProjeto nome={p.name} detalhe={`${SUBAREA_LABEL[p.subarea]} · ${p.gerente_nome ? `Gerente ${p.gerente_nome}` : "Sem gerente"}`} />
       <Chip tone="neutral">Entregue</Chip>
       <span style={{ ...mono, fontSize: 13, color: ds.text2, minWidth: 300 }}>{periodo}</span>
-      <AcessarProjeto subarea={p.subarea} id={p.id} />
+      <VerProjeto id={p.id} />
     </li>
   );
 }

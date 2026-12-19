@@ -12,6 +12,7 @@ import styles from "./shell.module.css";
 
 function migalhas(pathname: string, subarea: SubareaSlug): { rotulo: string; href?: string }[] {
   if (isCsPath(pathname)) {
+    if (pathname.startsWith("/cs/projetos/")) return [{ rotulo: "CS", href: "/cs" }, { rotulo: "Carteira", href: "/cs/carteira" }, { rotulo: "Projeto" }];
     return [{ rotulo: "CS", href: "/cs" }, { rotulo: pathname.startsWith("/cs/carteira") ? "Carteira" : "Dashboard" }];
   }
   const rotuloSubarea = SUBAREAS.find((s) => s.slug === subarea)?.label ?? "";

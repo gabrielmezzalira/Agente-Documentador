@@ -48,7 +48,7 @@ export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, incl
   if (area === "cs" && podeAcessarCs(cargo)) {
     // Na área de CS, Dashboard e Carteira ocupam o lugar de Projetos; o resto do menu não muda.
     items.push({ href: "/cs", label: "Dashboard", icon: "grid", group: "Trabalho", active: (p) => p === "/cs" });
-    items.push({ href: "/cs/carteira", label: "Carteira", icon: "briefcase", group: "Trabalho", active: (p) => p.startsWith("/cs/carteira") });
+    items.push({ href: "/cs/carteira", label: "Carteira", icon: "briefcase", group: "Trabalho", active: (p) => p.startsWith("/cs/carteira") || p.startsWith("/cs/projetos") });
   } else if (includeProjects) {
     items.push({ href: `/${subarea}`, label: "Projetos", icon: "folder", group: "Trabalho", active: (p) => SUBAREAS.some((s) => p === `/${s.slug}` || p.startsWith(`/${s.slug}/`)) });
   }
