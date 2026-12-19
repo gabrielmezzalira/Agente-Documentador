@@ -202,9 +202,20 @@ export interface Project {
   gerente_nome?: string | null;
   /** Papel da pessoa neste projeto: gerente só onde está vinculado; onde é só da equipe, "operacional". */
   meu_papel?: Cargo | null;
+  /** O que a tela do projeto tem, decidido pelo servidor a partir da subárea guardada.
+   * Ausente quando o backend publicado ainda é anterior à visão de Produto. */
+  perfil?: PerfilProjeto;
 }
 
 export type Subarea = "dados" | "dev" | "pta";
+
+export interface PerfilProjeto {
+  visao: "tech" | "produto" | "pta";
+  abas: string[];
+  varios_responsaveis: boolean;
+  tem_cerimonias: boolean;
+  tem_semanas_de_sprint: boolean;
+}
 
 export interface GeminiApiKeyStatus {
   configured: boolean;

@@ -1709,3 +1709,216 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- pontuacao_operacional_sprint.regua_tipo, projects.regua_performance e o valor
 -- 'regua_performance' em configuracao_historico_campo_check. Ficam no banco sem
 -- DROP (inofensivos); `regua_versao` continua em uso.
+
+-- ===== v30 — Visão de Projeto de Produto (2026-12-19) =====
+-- Spec: docs/superpowers/specs/2026-12-19-produto-visao-projeto-design.md
+-- Rodar à mão no SQL Editor do Supabase, ANTES de publicar o backend com /produto.
+-- Só ACRESCENTA tabelas novas, todas ligadas às comuns. Nenhuma coluna de projects,
+-- sprints, tasks ou funcionalidades muda. "Produto" é a subárea 'dev' (v22).
+-- Sem a migração, as rotas /produto respondem 503 e a tela de Produto mostra o aviso
+-- "ainda não ativado no servidor"; Tech, PTA e o resto do DocuData não são afetados.
+-- (A v29 é da branch feat/cs: área de CS. Este bloco não depende dela.)
+--
+-- Preflight (somente leitura): todas devem voltar NULL antes de rodar.
+-- SELECT to_regclass('public.produto_projetos'), to_regclass('public.produto_sprints'),
+--        to_regclass('public.produto_sprint_checklist'), to_regclass('public.produto_entregaveis'),
+--        to_regclass('public.produto_tasks'), to_regclass('public.task_responsaveis'),
+--        to_regclass('public.produto_eventos'), to_regclass('public.produto_links'),
+--        to_regclass('public.produto_combinados'), to_regclass('public.produto_sistemas'),
+--        to_regclass('public.produto_atencao');
+--
+-- -- Dados do projeto que só Produto usa (um recesso por projeto; pasta do Drive conferida pelo servidor).
+-- CREATE TABLE IF NOT EXISTS produto_projetos (
+--     project_id          uuid        PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+--     pontos_focais       text,
+--     recesso_inicio      date,
+--     recesso_fim         date,
+--     aceite_quem         text,
+--     aceite_dias_uteis   smallint    CHECK (aceite_dias_uteis IS NULL OR aceite_dias_uteis >= 0),
+--     checkpoint_dia      smallint    CHECK (checkpoint_dia IS NULL OR checkpoint_dia BETWEEN 1 AND 5),
+--     checkpoint_hora     time,
+--     checkpoint_com_quem text,
+--     checkpoint_desde    date,
+--     drive_pasta_id      text,
+--     drive_pasta_nome    text,
+--     drive_conferida_em  timestamptz,
+--     tec_acessos         text,
+--     tec_lacunas         text,
+--     updated_at          timestamptz NOT NULL DEFAULT now(),
+--     CHECK (recesso_fim IS NULL OR recesso_inicio IS NULL OR recesso_fim >= recesso_inicio)
+-- );
+--
+-- -- Sprint de produto: feita de semanas (qtd_semanas nulo = ainda sem semanas) e aceite do cliente.
+-- CREATE TABLE IF NOT EXISTS produto_sprints (
+--     sprint_id          uuid        PRIMARY KEY REFERENCES sprints(id) ON DELETE CASCADE,
+--     project_id         uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     nome               text        CHECK (nome IS NULL OR char_length(nome) <= 120),
+--     qtd_semanas        smallint    CHECK (qtd_semanas IS NULL OR qtd_semanas BETWEEN 0 AND 52),
+--     aceite_enviada_em  date,
+--     aceite_prazo       date,
+--     aceite_aceita_em   date,
+--     fechada_em         timestamptz,
+--     updated_at         timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_sprints_project ON produto_sprints(project_id);
+--
+-- -- Checklist "Antes de enviar" de cada sprint.
+-- CREATE TABLE IF NOT EXISTS produto_sprint_checklist (
+--     id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     sprint_id   uuid        NOT NULL REFERENCES sprints(id) ON DELETE CASCADE,
+--     project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     texto       text        NOT NULL CHECK (char_length(texto) BETWEEN 1 AND 300),
+--     feito       boolean     NOT NULL DEFAULT false,
+--     ordem       int         NOT NULL DEFAULT 0,
+--     created_at  timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_sprint_checklist_sprint ON produto_sprint_checklist(sprint_id, ordem);
+--
+-- -- Entregável = funcionalidade do Escopo. A prioridade já existe em funcionalidades.prioridade.
+-- CREATE TABLE IF NOT EXISTS produto_entregaveis (
+--     funcionalidade_id uuid        PRIMARY KEY REFERENCES funcionalidades(id) ON DELETE CASCADE,
+--     project_id        uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     prazo             date,
+--     link_arquivo      text        CHECK (link_arquivo IS NULL OR link_arquivo LIKE 'https://%'),
+--     updated_at        timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_entregaveis_project ON produto_entregaveis(project_id);
+--
+-- -- Prazo próprio da task e a etiqueta "Depende do cliente" (sem efeito em pontos;
+-- -- não confundir com tasks.bloqueio_tipo = 'cliente', que é um bloqueio).
+-- CREATE TABLE IF NOT EXISTS produto_tasks (
+--     task_id          uuid        PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+--     project_id       uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     prazo            date,
+--     prazo_origem     text        CHECK (prazo_origem IS NULL OR prazo_origem IN ('manual', 'planning', 'entregavel')),
+--     depende_cliente  boolean     NOT NULL DEFAULT false,
+--     updated_at       timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_tasks_project ON produto_tasks(project_id);
+--
+-- -- Vários responsáveis (só Produto). tasks.operacional_id continua sendo o principal = ordem 1.
+-- CREATE TABLE IF NOT EXISTS task_responsaveis (
+--     task_id         uuid        NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+--     operacional_id  uuid        NOT NULL REFERENCES operacionais(id) ON DELETE CASCADE,
+--     project_id      uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     ordem           smallint    NOT NULL CHECK (ordem >= 1),
+--     created_at      timestamptz NOT NULL DEFAULT now(),
+--     PRIMARY KEY (task_id, operacional_id),
+--     UNIQUE (task_id, ordem)
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_task_responsaveis_project ON task_responsaveis(project_id);
+-- CREATE INDEX IF NOT EXISTS idx_task_responsaveis_operacional ON task_responsaveis(operacional_id);
+--
+-- -- Grava a lista em ordem e o responsável principal na mesma transação.
+-- CREATE OR REPLACE FUNCTION produto_definir_responsaveis(p_task_id uuid, p_operacionais uuid[])
+-- RETURNS void LANGUAGE plpgsql AS $$
+-- DECLARE v_project uuid;
+-- BEGIN
+--     SELECT project_id INTO v_project FROM tasks WHERE id = p_task_id FOR UPDATE;
+--     IF v_project IS NULL THEN RAISE EXCEPTION 'task inexistente'; END IF;
+--     IF EXISTS (SELECT 1 FROM unnest(p_operacionais) o
+--                WHERE NOT EXISTS (SELECT 1 FROM operacionais x WHERE x.id = o AND x.project_id = v_project)) THEN
+--         RAISE EXCEPTION 'operacional de outro projeto';
+--     END IF;
+--     DELETE FROM task_responsaveis WHERE task_id = p_task_id;
+--     INSERT INTO task_responsaveis (task_id, operacional_id, project_id, ordem)
+--         SELECT p_task_id, o, v_project, i::smallint
+--         FROM unnest(p_operacionais) WITH ORDINALITY AS t(o, i);
+--     UPDATE tasks SET operacional_id = p_operacionais[1], updated_at = now() WHERE id = p_task_id;
+-- END $$;
+-- REVOKE ALL ON FUNCTION produto_definir_responsaveis(uuid, uuid[]) FROM PUBLIC, anon, authenticated;
+--
+-- -- Agenda: só cadastro manual nesta versão (Google Calendar é melhoria futura).
+-- CREATE TABLE IF NOT EXISTS produto_eventos (
+--     id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     data        date        NOT NULL,
+--     hora        time,
+--     tipo        text        NOT NULL CHECK (tipo IN ('cliente', 'interna', 'entrega', 'prazo', 'marco')),
+--     titulo      text        NOT NULL CHECK (char_length(titulo) BETWEEN 1 AND 200),
+--     detalhe     text,
+--     criado_por  uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     created_at  timestamptz NOT NULL DEFAULT now(),
+--     updated_at  timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_eventos_project_data ON produto_eventos(project_id, data);
+--
+-- -- Links fixos do cabeçalho (só os que existem aparecem). Sempre https://.
+-- CREATE TABLE IF NOT EXISTS produto_links (
+--     id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     tipo        text        NOT NULL CHECK (tipo IN ('figjam', 'prototipo', 'business_case', 'drive')),
+--     url         text        NOT NULL CHECK (url LIKE 'https://%' AND char_length(url) <= 2000),
+--     created_at  timestamptz NOT NULL DEFAULT now(),
+--     UNIQUE (project_id, tipo)
+-- );
+--
+-- -- Combinados com o cliente (canal, horários, aceite, entrevistas...).
+-- CREATE TABLE IF NOT EXISTS produto_combinados (
+--     id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     titulo      text        NOT NULL CHECK (char_length(titulo) BETWEEN 1 AND 120),
+--     texto       text,
+--     ordem       int         NOT NULL DEFAULT 0,
+--     created_at  timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_combinados_project ON produto_combinados(project_id, ordem);
+--
+-- -- Aba Tecnologias de Produto: ecossistema digital do cliente (não a stack do CITi).
+-- CREATE TABLE IF NOT EXISTS produto_sistemas (
+--     id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id    uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     nome          text        NOT NULL CHECK (char_length(nome) BETWEEN 1 AND 160),
+--     o_que_se_sabe text,
+--     situacao      text,
+--     situacao_tom  text        CHECK (situacao_tom IS NULL OR situacao_tom IN ('and', 'ok', 'cli', 'ni')),
+--     produto_stack text,
+--     ordem         int         NOT NULL DEFAULT 0,
+--     created_at    timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_sistemas_project ON produto_sistemas(project_id, ordem);
+--
+-- -- Itens manuais do "Precisa de atenção" (atrasadas, travadas e sem dono saem sozinhos das tasks).
+-- CREATE TABLE IF NOT EXISTS produto_atencao (
+--     id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id    uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     tipo          text        NOT NULL CHECK (tipo IN ('cli', 'ent', 'risco')),
+--     titulo        text        NOT NULL CHECK (char_length(titulo) BETWEEN 1 AND 200),
+--     detalhe       text,
+--     resolvido_em  timestamptz,
+--     created_at    timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_produto_atencao_project ON produto_atencao(project_id);
+--
+-- ALTER TABLE produto_projetos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_sprints ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_sprint_checklist ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_entregaveis ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_tasks ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE task_responsaveis ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_eventos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_links ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_combinados ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_sistemas ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE produto_atencao ENABLE ROW LEVEL SECURITY;
+--
+-- Conferir (logo depois de rodar, tudo 0 e a função existe):
+-- SELECT (SELECT count(*) FROM produto_projetos) AS projetos, (SELECT count(*) FROM produto_sprints) AS sprints,
+--        (SELECT count(*) FROM task_responsaveis) AS responsaveis, (SELECT count(*) FROM produto_eventos) AS eventos,
+--        to_regprocedure('produto_definir_responsaveis(uuid, uuid[])') AS funcao;
+--
+-- Rollback (apaga só o que é de Produto). Antes, confira se alguma sprint de Produto já foi
+-- fechada com pontos divididos: essas linhas de pontuacao_operacional_sprint ficam como estão.
+-- Sem task_responsaveis, a pontuação volta a usar só tasks.operacional_id.
+-- DROP FUNCTION IF EXISTS produto_definir_responsaveis(uuid, uuid[]);
+-- DROP TABLE IF EXISTS produto_atencao;
+-- DROP TABLE IF EXISTS produto_sistemas;
+-- DROP TABLE IF EXISTS produto_combinados;
+-- DROP TABLE IF EXISTS produto_links;
+-- DROP TABLE IF EXISTS produto_eventos;
+-- DROP TABLE IF EXISTS task_responsaveis;
+-- DROP TABLE IF EXISTS produto_tasks;
+-- DROP TABLE IF EXISTS produto_entregaveis;
+-- DROP TABLE IF EXISTS produto_sprint_checklist;
+-- DROP TABLE IF EXISTS produto_sprints;
+-- DROP TABLE IF EXISTS produto_projetos;

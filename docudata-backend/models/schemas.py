@@ -1,7 +1,8 @@
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 from typing import Literal, Optional
 from datetime import date, datetime
 
+from services.perfil_projeto import perfil_da_subarea
 from services.regua import MENSAGEM_NIVEL_INVALIDO, NIVEIS
 
 
@@ -82,6 +83,12 @@ class ProjectResponse(BaseModel):
     # Só na lista de projetos: sprint atual e gerente vinculado (gerente_nome não vai para operacional).
     sprint_atual: Optional[int] = None
     gerente_nome: Optional[str] = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def perfil(self) -> dict:
+        """O que a tela do projeto tem, derivado da subárea guardada (nunca da URL)."""
+        return perfil_da_subarea(self.subarea).como_dict()
 
 
 class ModosProjetoUpdate(BaseModel):
