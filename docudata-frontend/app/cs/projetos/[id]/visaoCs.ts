@@ -1,9 +1,9 @@
-import type { AcompDetalheResponse, FuncionalidadeResponse, Ingestion, Project, SprintWithStatus } from "../../../lib/api";
+import type { AcompDetalheResponse, CsDocumento, FuncionalidadeResponse, Ingestion, Project, SprintWithStatus } from "../../../lib/api";
 
 /** Tudo o que a visão de CS do projeto calcula a partir dos registros que já existem no DocuData. */
 
 export interface ItemDoc { rotulo: string; detalhe: string; ok: boolean }
-export interface MarcoLinha { etiqueta: string; titulo: string; detalhe?: string; tom: "feito" | "atencao" | "hoje" | "futuro" }
+export interface MarcoLinha { etiqueta: string; titulo: string; detalhe?: string; tom: "feito" | "atencao" | "hoje" | "futuro"; sprintId?: string; sprintNumero?: number; homologacao?: boolean }
 
 const DIA = 86_400_000;
 
@@ -33,8 +33,18 @@ export function sprintsIniciadas(sprints: SprintWithStatus[]): SprintWithStatus[
   return sprints.filter((s) => s.iniciada).sort((a, b) => a.numero - b.numero);
 }
 
-/** Fase calculada dos registros: ninguém digita. Homologação entra quando a sprint puder ser marcada. */
-export function fase(p: Project, d: AcompDetalheResponse | null, hoje: Date): string {
+/**
+ * Sprints de homologação: as marcadas pelo CS mais as que têm transcrição de homologação ligada a elas.
+ * (Resposta 1 do documento de pendências: as duas formas valem.)
+ */
+export function sprintsDeHomologacao(marcadas: number[], docs: CsDocumento[]): Set<number> {
+  const s = new Set(marcadas);
+  for (const d of docs) if (d.categoria === "transcricao" && d.tipo === "homologacao" && d.sprint_numero) s.add(d.sprint_numero);
+  return s;
+}
+
+/** Fase calculada dos registros: ninguém digita. */
+export function fase(p: Project, d: AcompDetalheResponse | null, hoje: Date, homologacao: Set<number> = new Set()): string {
   if (p.is_delivered) return "Entregue";
   const fimGar = fimDaGarantia(p);
   if (p.data_fim_contratada && hoje > soData(p.data_fim_contratada)) {
@@ -43,7 +53,7 @@ export function fase(p: Project, d: AcompDetalheResponse | null, hoje: Date): st
   if (d?.sprint_atual) {
     const total = d.sprint_atual.numero + d.proximas_sprints.length;
     const sprint = d.proximas_sprints.length > 0 ? `Sprint ${d.sprint_atual.numero} de ${total}` : `Sprint ${d.sprint_atual.numero}`;
-    return `${sprint} · Execução`;
+    return `${sprint} · ${homologacao.has(d.sprint_atual.numero) ? "Homologação" : "Execução"}`;
   }
   return "Onboarding";
 }
@@ -67,7 +77,8 @@ function tipoDe(i: Ingestion): string | null | undefined {
 }
 
 /** Os 9 itens da documentação, com peso igual. Dailys ficam de fora por serem opcionais. */
-export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], ingestions: Ingestion[]): ItemDoc[] {
+export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], ingestions: Ingestion[], csDocs: CsDocumento[] = []): ItemDoc[] {
+  const transcricoes = csDocs.filter((x) => x.categoria === "transcricao").length;
   const ini = sprintsIniciadas(sprints);
   const n = ini.length;
   const com = (f: (s: SprintWithStatus) => boolean) => ini.filter(f).length;
@@ -88,13 +99,13 @@ export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints
     { rotulo: "Datas do contrato", detalhe: p.data_inicio && p.data_fim_contratada ? `${dataBr(p.data_inicio)} a ${dataBr(p.data_fim_contratada)}` : "não cadastradas", ok: !!(p.data_inicio && p.data_fim_contratada) },
     { rotulo: "Descrição do projeto", detalhe: p.description?.trim() ? "preenchida" : "campo vazio", ok: !!p.description?.trim() },
     { rotulo: "Definição de sucesso", detalhe: "sai da transcrição do onboarding", ok: false },
-    { rotulo: "Transcrições com o cliente", detalhe: "nenhuma anexada", ok: false },
+    { rotulo: "Transcrições com o cliente", detalhe: transcricoes ? `${transcricoes} anexada${transcricoes === 1 ? "" : "s"}` : "nenhuma anexada", ok: transcricoes > 0 },
   ];
 }
 
 const SAUDE: Record<string, string> = { verde: "saúde verde", amarelo: "saúde amarela", vermelho: "saúde vermelha" };
 
-export function linhaDoTempo(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], hoje: Date): MarcoLinha[] {
+export function linhaDoTempo(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], hoje: Date, homologacao: Set<number> = new Set()): MarcoLinha[] {
   const marcos: MarcoLinha[] = [];
   const inicio = dataBr(p.data_inicio) ?? dataBr(p.created_at);
   marcos.push({ etiqueta: `ONBOARDING · ${inicio}`, titulo: "Projeto criado e contrato iniciado", tom: "feito" });
@@ -104,16 +115,20 @@ export function linhaDoTempo(p: Project, d: AcompDetalheResponse | null, sprints
     const pontos = x ? `${x.realizado} de ${x.previsto} pts` : `${s.previsto} pts previstos`;
     const saude = s.status_saude ? ` · ${SAUDE[s.status_saude] ?? s.status_saude}` : "";
     const avaliada = s.avaliacao_completa_em ? `avaliada em ${dataBr(s.avaliacao_completa_em)}` : "em andamento";
+    const homolog = homologacao.has(s.numero);
     marcos.push({
-      etiqueta: `EXECUÇÃO · SPRINT ${s.numero}`,
+      etiqueta: `${homolog ? "HOMOLOGAÇÃO" : "EXECUÇÃO"} · SPRINT ${s.numero}`,
       titulo: `${pontos}${saude}`,
       detalhe: avaliada,
       tom: s.status_saude && s.status_saude !== "verde" ? "atencao" : "feito",
+      sprintId: s.id,
+      sprintNumero: s.numero,
+      homologacao: homolog,
     });
   }
   const fim = p.data_fim_contratada;
   const fimGar = fimDaGarantia(p);
-  const hojeMarco: MarcoLinha = { etiqueta: `HOJE · ${dataBr(isoDe(hoje))}`, titulo: fase(p, d, hoje), tom: "hoje" };
+  const hojeMarco: MarcoLinha = { etiqueta: `HOJE · ${dataBr(isoDe(hoje))}`, titulo: fase(p, d, hoje, homologacao), tom: "hoje" };
   if (fim && hoje > soData(fim)) {
     marcos.push({ etiqueta: `ENCERRAMENTO · ${dataBr(fim)}`, titulo: "Fim do contrato", tom: "feito" });
     marcos.push(hojeMarco);

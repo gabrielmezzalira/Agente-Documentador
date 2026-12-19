@@ -6,13 +6,14 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { PENDENCIAS, STATUS_INFO, TOM_STATUS } from "../../../components/acompanhamento/visual";
 import { Chip, EmptyState, ErrorNotice } from "../../../components/ds";
 import {
-  getDetalheProjeto, getProject, listFuncionalidades, listIngestions, listSprints,
-  type AcompDetalheResponse, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
+  getDetalheProjeto, getProject, listCsDocumentos, listFuncionalidades, listIngestions, listSprints, listSprintsHomologacao, marcarHomologacao,
+  type AcompDetalheResponse, type CsDocumento, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
 } from "../../../lib/api";
 import { cardStyle, ds } from "../../../lib/ds";
 import { SUBAREA_LABEL } from "../../useCarteira";
+import { SecaoDocumentos } from "./DocumentosCs";
 import {
-  aVista, dataBr, documentacao, execucao, fase, linhaDoTempo, registrosDoSquad, validacao, type MarcoLinha,
+  aVista, dataBr, documentacao, execucao, fase, linhaDoTempo, registrosDoSquad, sprintsDeHomologacao, sprintsIniciadas, validacao, type MarcoLinha,
 } from "./visaoCs";
 
 const mono: CSSProperties = { fontFamily: ds.fontMono, fontVariantNumeric: "tabular-nums" };
@@ -25,6 +26,15 @@ interface Dados {
   sprints: SprintWithStatus[];
   ingestions: Ingestion[];
   funcs: FuncionalidadeResponse[];
+  /** Documentos do CS e sprints marcadas. `csIndisponivel`: as rotas /cs ainda não estão no servidor. */
+  csDocs: CsDocumento[];
+  homologMarcadas: number[];
+  csIndisponivel: boolean;
+}
+
+interface Acoes {
+  setCsDocs: (f: (atual: CsDocumento[]) => CsDocumento[]) => void;
+  alternarHomologacao: (sprintId: string, numero: number, marcar: boolean) => Promise<void>;
 }
 
 function Painel({ titulo, fonte, children, style }: { titulo: string; fonte?: ReactNode; children: ReactNode; style?: CSSProperties }) {
@@ -72,14 +82,32 @@ function corDoMarco(tom: MarcoLinha["tom"]): CSSProperties {
   return { width: 12, height: 12, borderRadius: "50%", background: tom === "atencao" ? ds.amber : ds.green, marginTop: 4 };
 }
 
-function VisaoGeral({ dados, hoje }: { dados: Dados; hoje: Date }) {
-  const { projeto: p, detalhe: d, sprints, ingestions, funcs } = dados;
+function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: Acoes }) {
+  const { projeto: p, detalhe: d, sprints, ingestions, funcs, csDocs } = dados;
+  const homolog = sprintsDeHomologacao(dados.homologMarcadas, csDocs);
+  const [marcando, setMarcando] = useState<string | null>(null);
+  const [erroMarcar, setErroMarcar] = useState<string | null>(null);
   const exe = execucao(d);
   const val = validacao(funcs);
-  const docs = documentacao(p, d, sprints, ingestions);
+  const docs = documentacao(p, d, sprints, ingestions, csDocs);
   const okDocs = docs.filter((x) => x.ok).length;
   const pctDocs = Math.round((okDocs / docs.length) * 100);
-  const marcos = linhaDoTempo(p, d, sprints, hoje);
+  const marcos = linhaDoTempo(p, d, sprints, hoje, homolog);
+  const soPorTranscricao = (n: number) => !dados.homologMarcadas.includes(n) && homolog.has(n);
+
+  async function alternar(m: MarcoLinha) {
+    if (!m.sprintId || m.sprintNumero == null) return;
+    const numero = m.sprintNumero;
+    setMarcando(m.sprintId);
+    setErroMarcar(null);
+    try {
+      await acoes.alternarHomologacao(m.sprintId, numero, !dados.homologMarcadas.includes(numero));
+    } catch (e) {
+      setErroMarcar((e as Error).message);
+    } finally {
+      setMarcando(null);
+    }
+  }
   const pendencias = aVista(p, d, funcs, hoje, (codigo, texto) => PENDENCIAS[codigo]?.titulo(texto) ?? texto);
   const [verDocs, setVerDocs] = useState(false);
   const spi = d?.numeros.spi_ultima_fechada ?? null;
@@ -183,17 +211,32 @@ function VisaoGeral({ dados, hoje }: { dados: Dados; hoje: Date }) {
                   <div style={{ ...etiqueta, color: m.tom === "hoje" ? ds.green : ds.muted }}>{m.etiqueta}</div>
                   <div style={{ fontWeight: 600, color: m.tom === "futuro" ? ds.text2 : ds.white }}>{m.titulo}</div>
                   {m.detalhe && <div style={muted}>{m.detalhe}</div>}
+                  {m.sprintId && m.sprintNumero != null && !dados.csIndisponivel && (() => {
+                    const numero = m.sprintNumero!;
+                    if (soPorTranscricao(numero)) return <div style={{ fontSize: 12, color: ds.muted, marginTop: 4 }}>Homologação pela transcrição anexada</div>;
+                    const marcada = dados.homologMarcadas.includes(numero);
+                    return (
+                      <button type="button" onClick={() => alternar(m)} disabled={marcando === m.sprintId} aria-pressed={marcada}
+                        style={{ marginTop: 6, padding: "4px 10px", minHeight: 32, borderRadius: 8, border: `1px solid ${marcada ? ds.greenLine : ds.borderStrong}`, background: marcada ? ds.greenSoft : "transparent", font: "inherit", fontSize: 12, fontWeight: 600, color: marcada ? ds.green : ds.text2, cursor: "pointer" }}>
+                        {marcando === m.sprintId ? "Salvando…" : marcada ? "Sprint de homologação ✓" : "Marcar como homologação"}
+                      </button>
+                    );
+                  })()}
                 </div>
               </li>
             ))}
           </ol>
+          {erroMarcar && <span role="alert" style={{ fontSize: 13, color: ds.red }}>{erroMarcar}</span>}
         </Painel>
       </div>
     </div>
   );
 }
 
-function Documentos({ dados }: { dados: Dados }) {
+function Documentos({ dados, acoes }: { dados: Dados; acoes: Acoes }) {
+  const numeros = sprintsIniciadas(dados.sprints).map((s) => s.numero);
+  const anexado = (doc: CsDocumento) => acoes.setCsDocs((atual) => [doc, ...atual]);
+  const removido = (id: string) => acoes.setCsDocs((atual) => atual.filter((x) => x.id !== id));
   const reg = useMemo(() => registrosDoSquad(dados.ingestions), [dados.ingestions]);
   const [verRegistros, setVerRegistros] = useState(false);
   return (
@@ -235,12 +278,14 @@ function Documentos({ dados }: { dados: Dados }) {
 
       <div style={{ flex: "1 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
         <Painel titulo="Transcrições">
-          <Tracejado titulo="Nenhuma transcrição anexada" texto="Toda conversa com o cliente entra aqui: as do squad (onboarding, review, homologação) e as do CS (call de feedback). O envio com tipo de reunião é a próxima entrega." />
+          <span style={{ ...muted, marginTop: -8 }}>Toda conversa com o cliente: onboarding, reviews, homologação e as calls de feedback do CS.</span>
+          <SecaoDocumentos projectId={dados.projeto.id} categoria="transcricao" docs={dados.csDocs} sprints={numeros} indisponivel={dados.csIndisponivel}
+            vazio="Nenhuma transcrição anexada." rotuloBotao="Anexar transcrição" onAnexado={anexado} onRemovido={removido} />
         </Painel>
         <Painel titulo="Guardados pelo CS">
-          <span style={{ ...muted, marginTop: -8 }}>Documentos de referência que você anexa quando achar pertinente.</span>
-          <Tracejado titulo="Contrato" texto="Anexo disponível na próxima entrega." />
-          <Tracejado titulo="Proposta comercial" texto="Anexo disponível na próxima entrega." />
+          <span style={{ ...muted, marginTop: -8 }}>Documentos de referência que você anexa quando achar pertinente: contrato, proposta e outros.</span>
+          <SecaoDocumentos projectId={dados.projeto.id} categoria="referencia" docs={dados.csDocs} sprints={numeros} indisponivel={dados.csIndisponivel}
+            vazio="Nenhum documento guardado." rotuloBotao="Anexar documento" onAnexado={anexado} onRemovido={removido} />
         </Painel>
       </div>
     </div>
@@ -262,8 +307,16 @@ export default function CsProjetoPage() {
       listSprints(id).catch(() => [] as SprintWithStatus[]),
       listIngestions(id).catch(() => [] as Ingestion[]),
       listFuncionalidades(id).catch(() => [] as FuncionalidadeResponse[]),
+      // As rotas /cs são novas: se o servidor ainda não as tem, a página funciona sem os anexos.
+      Promise.all([listCsDocumentos(id), listSprintsHomologacao(id)]).catch(() => null),
     ])
-      .then(([projeto, detalhe, sprints, ingestions, funcs]) => { if (ativo) setDados({ projeto, detalhe, sprints, ingestions, funcs }); })
+      .then(([projeto, detalhe, sprints, ingestions, funcs, cs]) => {
+        if (!ativo) return;
+        setDados({
+          projeto, detalhe, sprints, ingestions, funcs,
+          csDocs: cs?.[0] ?? [], homologMarcadas: (cs?.[1] ?? []).map((x) => x.sprint_numero), csIndisponivel: cs === null,
+        });
+      })
       .catch((e: Error) => { if (ativo) setErro(e.message || "Não foi possível abrir o projeto."); });
     return () => { ativo = false; };
   }, [id]);
@@ -272,7 +325,18 @@ export default function CsProjetoPage() {
   if (!dados) return <EmptyState>Carregando o projeto…</EmptyState>;
 
   const { projeto: p, detalhe: d } = dados;
-  const nRegistros = registrosDoSquad(dados.ingestions).total;
+  const nRegistros = registrosDoSquad(dados.ingestions).total + dados.csDocs.length;
+  const homolog = sprintsDeHomologacao(dados.homologMarcadas, dados.csDocs);
+  const acoes: Acoes = {
+    setCsDocs: (f) => setDados((atual) => (atual ? { ...atual, csDocs: f(atual.csDocs) } : atual)),
+    alternarHomologacao: async (sprintId, numero, marcar) => {
+      await marcarHomologacao(sprintId, marcar);
+      setDados((atual) => atual ? {
+        ...atual,
+        homologMarcadas: marcar ? [...atual.homologMarcadas, numero] : atual.homologMarcadas.filter((n) => n !== numero),
+      } : atual);
+    },
+  };
   const abaStyle = (ativa: boolean): CSSProperties => ({
     background: "none", border: 0, padding: "10px 0", marginBottom: -1, font: "inherit", fontSize: 14, cursor: "pointer",
     display: "flex", alignItems: "center", gap: 6, color: ativa ? ds.white : ds.muted, fontWeight: ativa ? 600 : 400,
@@ -287,7 +351,7 @@ export default function CsProjetoPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {p.is_delivered ? <Chip tone="neutral">Entregue</Chip> : d && <Chip tone={TOM_STATUS[d.status]} dot>{STATUS_INFO[d.status].nome}</Chip>}
-            <Chip tone="green">Fase: {fase(p, d, hoje)}</Chip>
+            <Chip tone="green">Fase: {fase(p, d, hoje, homolog)}</Chip>
             <Chip tone="neutral">{SUBAREA_LABEL[p.subarea]}</Chip>
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.035em", color: ds.white }}>{p.name}</h1>
@@ -309,7 +373,7 @@ export default function CsProjetoPage() {
         </button>
       </div>
 
-      {aba === "geral" ? <VisaoGeral dados={dados} hoje={hoje} /> : <Documentos dados={dados} />}
+      {aba === "geral" ? <VisaoGeral dados={dados} hoje={hoje} acoes={acoes} /> : <Documentos dados={dados} acoes={acoes} />}
     </div>
   );
 }

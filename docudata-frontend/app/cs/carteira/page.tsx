@@ -10,7 +10,7 @@ import { cardStyle, ds, labelStyle } from "../../lib/ds";
 import { SUBAREA_LABEL, rotuloSprint, useCarteira, type Conta, type ProjetoAtual } from "../useCarteira";
 
 const mono: CSSProperties = { fontFamily: ds.fontMono, fontVariantNumeric: "tabular-nums" };
-const linha: CSSProperties = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 20px", padding: "14px 0", borderTop: `1px solid ${ds.border}` };
+const linha: CSSProperties = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 20px", padding: "14px 10px", margin: "0 -10px", borderRadius: 10, color: "inherit" };
 
 function pct(v: number | null): string {
   return v == null ? "—" : `${Math.round(v)}%`;
@@ -22,12 +22,15 @@ function dataBr(iso?: string | null): string | null {
   return `${d}/${m}/${a}`;
 }
 
-/** Abre a visão de CS do projeto; de lá, "Abrir no DocuData" leva ao projeto na subárea. */
-function VerProjeto({ id }: { id: string }) {
+/** A linha inteira abre a visão de CS do projeto; de lá, "Abrir no DocuData" leva ao projeto na subárea. */
+function CardProjeto({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <Link href={`/cs/projetos/${id}`} style={{ color: ds.green, fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>
-      Ver projeto →
-    </Link>
+    <li style={{ borderTop: `1px solid ${ds.border}` }}>
+      <Link href={`/cs/projetos/${id}`} className="cs-card-projeto" style={linha}>
+        {children}
+        <span aria-hidden="true" style={{ color: ds.green, fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>Ver projeto →</span>
+      </Link>
+    </li>
   );
 }
 
@@ -42,15 +45,14 @@ function NomeProjeto({ nome, detalhe }: { nome: string; detalhe: string }) {
 
 function LinhaAtual({ p }: { p: ProjetoAtual }) {
   return (
-    <li style={linha}>
+    <CardProjeto id={p.id}>
       <NomeProjeto nome={p.nome ?? "Projeto sem nome"} detalhe={`${SUBAREA_LABEL[p.subarea]} · ${p.gerente ? `Gerente ${p.gerente}` : "Sem gerente"}`} />
       <Chip tone={TOM_STATUS[p.status]} dot>{STATUS_INFO[p.status].nome}</Chip>
       <span style={{ ...mono, fontSize: 13, color: ds.text2, minWidth: 120 }}>{rotuloSprint(p)}</span>
       <span style={{ fontSize: 13, color: ds.muted, minWidth: 170 }}>
         Escopo <b style={{ ...mono, color: ds.text }}>{pct(p.pct_escopo)}</b> · Prazo <b style={{ ...mono, color: ds.text }}>{pct(p.pct_prazo)}</b>
       </span>
-      <VerProjeto id={p.id} />
-    </li>
+    </CardProjeto>
   );
 }
 
@@ -59,12 +61,11 @@ function LinhaHistorico({ p }: { p: Project }) {
   const fim = dataBr(p.data_fim_contratada);
   const periodo = inicio && fim ? `${inicio} a ${fim}` : fim ? `até ${fim}` : "datas do contrato não cadastradas";
   return (
-    <li style={linha}>
+    <CardProjeto id={p.id}>
       <NomeProjeto nome={p.name} detalhe={`${SUBAREA_LABEL[p.subarea]} · ${p.gerente_nome ? `Gerente ${p.gerente_nome}` : "Sem gerente"}`} />
       <Chip tone="neutral">Entregue</Chip>
       <span style={{ ...mono, fontSize: 13, color: ds.text2, minWidth: 300 }}>{periodo}</span>
-      <VerProjeto id={p.id} />
-    </li>
+    </CardProjeto>
   );
 }
 
