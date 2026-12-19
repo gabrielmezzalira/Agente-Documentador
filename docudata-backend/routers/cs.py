@@ -132,6 +132,30 @@ def remover_documento(doc_id: str, _=Depends(require_role("lider"))):
         pass  # a linha já saiu; um arquivo solto no bucket privado não aparece para ninguém
 
 
+# ---------------------------------------------------------------- cliente do projeto
+
+class ClienteUpdate(BaseModel):
+    cliente: str
+
+
+@router.patch("/projetos/{project_id}/cliente")
+def editar_cliente(project_id: str, body: ClienteUpdate, _=Depends(require_role("lider"))):
+    """Corrige o nome do cliente do projeto, que dá nome à conta na Carteira.
+
+    É a única escrita em tabela da operação feita pela área de CS: só o campo `client`,
+    o mesmo texto livre preenchido na criação do projeto.
+    """
+    cliente = " ".join(body.cliente.split())
+    if not cliente:
+        raise HTTPException(status_code=422, detail="O nome do cliente não pode ficar vazio.")
+    if len(cliente) > 120:
+        raise HTTPException(status_code=422, detail="O nome do cliente passa de 120 caracteres.")
+    client = get_client()
+    _projeto_ou_404(client, project_id)
+    client.table("projects").update({"client": cliente}).eq("id", project_id).execute()
+    return {"id": project_id, "client": cliente}
+
+
 # ---------------------------------------------------------------- homologação
 
 class HomologacaoUpdate(BaseModel):

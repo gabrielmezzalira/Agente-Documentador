@@ -3299,3 +3299,14 @@ export async function marcarHomologacao(sprintId: string, homologacao: boolean):
   });
   if (!res.ok) throw await erroHttp(res, "Não foi possível marcar a sprint");
 }
+
+/** Corrige o cliente do projeto (o nome da conta na Carteira). Só líder/owner. */
+export async function editarClienteCs(projectId: string, cliente: string): Promise<string> {
+  const res = await apiFetch(`${API}/cs/projetos/${projectId}/cliente`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cliente }),
+  });
+  if (!res.ok) throw await erroHttp(res, "Não foi possível salvar o cliente");
+  return ((await res.json()) as { client: string }).client;
+}

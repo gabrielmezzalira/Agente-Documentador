@@ -12,6 +12,7 @@ import {
 import { cardStyle, ds } from "../../../lib/ds";
 import { SUBAREA_LABEL } from "../../useCarteira";
 import { SecaoDocumentos } from "./DocumentosCs";
+import EditarCliente from "./EditarCliente";
 import {
   aVista, dataBr, documentacao, execucao, fase, linhaDoTempo, registrosDoSquad, sprintsDeHomologacao, sprintsIniciadas, validacao, type MarcoLinha,
 } from "./visaoCs";
@@ -355,10 +356,11 @@ export default function CsProjetoPage() {
             <Chip tone="neutral">{SUBAREA_LABEL[p.subarea]}</Chip>
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.035em", color: ds.white }}>{p.name}</h1>
-          <p style={{ color: ds.muted }}>
-            Cliente <b style={{ color: ds.white }}>{p.client}</b>
+          <div style={{ color: ds.muted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+            <EditarCliente projectId={p.id} cliente={p.client} podeEditar={!dados.csIndisponivel}
+              onSalvo={(novo) => setDados((atual) => (atual ? { ...atual, projeto: { ...atual.projeto, client: novo } } : atual))} />
             {p.gerente_nome && <> · Gerente <b style={{ color: ds.white }}>{p.gerente_nome}</b></>}
-          </p>
+          </div>
         </div>
         <Link href={`/${p.subarea}/projects/${p.id}`}
           style={{ padding: "10px 16px", borderRadius: 10, background: ds.greenFill, color: ds.onGreen, fontWeight: 600 }}>

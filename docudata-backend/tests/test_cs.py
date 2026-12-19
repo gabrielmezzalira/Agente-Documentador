@@ -47,7 +47,7 @@ class _Storage:
 @pytest.fixture
 def api(monkeypatch, autenticar):
     fake = FakeClient({
-        "projects": [{"id": PID}],
+        "projects": [{"id": PID, "name": "Acreditar - Dados", "client": "Eduardo"}],
         "sprints": [{"id": SID, "project_id": PID, "numero": 3}],
         "cs_documentos": [],
         "cs_sprints_homologacao": [],
@@ -129,4 +129,19 @@ def test_nao_toca_em_tabelas_da_operacao(api):
     _anexar(api)
     api.put(f"/cs/sprints/{SID}/homologacao", json={"homologacao": True})
     assert api.fake.tables["sprints"] == [{"id": SID, "project_id": PID, "numero": 3}]
+    assert api.fake.tables["projects"][0]["client"] == "Eduardo"
+
+
+def test_lider_corrige_o_cliente_e_so_o_cliente(api):
+    r = api.patch(f"/cs/projetos/{PID}/cliente", json={"cliente": "  Acreditar  "})
+    assert r.status_code == 200 and r.json()["client"] == "Acreditar"
+    assert api.fake.tables["projects"][0] == {"id": PID, "name": "Acreditar - Dados", "client": "Acreditar"}
+    assert api.patch(f"/cs/projetos/{PID}/cliente", json={"cliente": "   "}).status_code == 422
+    assert api.patch(f"/cs/projetos/{PID}/cliente", json={"cliente": "x" * 121}).status_code == 422
+
+
+@pytest.mark.parametrize("cargo", ["gerente", "operacional"])
+def test_abaixo_de_lider_nao_edita_cliente(api, cargo):
+    assert api.como(cargo).patch(f"/cs/projetos/{PID}/cliente", json={"cliente": "Outro"}).status_code == 403
+    assert api.fake.tables["projects"][0]["client"] == "Eduardo"
     assert "ingestions" not in api.fake.tables
