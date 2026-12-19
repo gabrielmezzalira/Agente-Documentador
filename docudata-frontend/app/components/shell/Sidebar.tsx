@@ -7,14 +7,15 @@ import { AvatarEditavel } from "../Avatar";
 import { logout, type MeResponse } from "../../lib/api";
 import Brand from "./Brand";
 import Icon from "./Icon";
-import { CARGO_LABEL, SUBAREAS, navGroupsFor, navItemsFor, subareaFromPath, type SubareaSlug } from "./navItems";
+import AreaSwitch from "./AreaSwitch";
+import { CARGO_LABEL, navGroupsFor, navItemsFor, subareaFromPath, type AreaSlug, type SubareaSlug } from "./navItems";
 import styles from "./shell.module.css";
 
 /** Menu lateral de 244px: marca, subárea, navegação por seção e cartão do usuário no rodapé. */
-export default function Sidebar({ pessoa, subarea, includeProjects }: { pessoa: MeResponse; subarea: SubareaSlug; includeProjects: boolean }) {
+export default function Sidebar({ pessoa, subarea, area, includeProjects }: { pessoa: MeResponse; subarea: SubareaSlug; area: AreaSlug; includeProjects: boolean }) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
-  const grupos = navGroupsFor(navItemsFor(pessoa.cargo, subarea, includeProjects));
+  const grupos = navGroupsFor(navItemsFor(pessoa.cargo, subarea, includeProjects, area));
   // O Acompanhamento tem seletor de subárea próprio; o da lateral levaria para a lista de projetos.
   const seletorProprio = pathname.startsWith("/acompanhamento");
 
@@ -34,15 +35,7 @@ export default function Sidebar({ pessoa, subarea, includeProjects }: { pessoa: 
         <Brand />
       </Link>
 
-      {!seletorProprio && (
-        <div className={styles.seg} role="group" aria-label="Subárea">
-          {SUBAREAS.map((s) => (
-            <Link key={s.slug} href={`/${s.slug}`} aria-pressed={s.slug === subarea} className={styles.segBtn}>
-              {s.label}
-            </Link>
-          ))}
-        </div>
-      )}
+      {!seletorProprio && <AreaSwitch area={area} cargo={pessoa.cargo} />}
 
       <nav aria-label="Principal" className={styles.nav}>
         {grupos.map((g) => (

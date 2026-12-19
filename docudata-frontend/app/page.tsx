@@ -3,17 +3,22 @@
 import Link from "next/link";
 import { useAuth } from "./components/AuthGuard";
 import { Chip } from "./components/ds";
+import Icon from "./components/shell/Icon";
+import { podeAcessarCs } from "./components/shell/navItems";
 import { ds, cardStyle, labelStyle } from "./lib/ds";
 
-const subareas = [
-  { slug: "dados", title: "Tech", description: "Projetos de tecnologia: dados, inteligência artificial e desenvolvimento de software." },
-  { slug: "dev", title: "Produto", description: "Projetos de produto." },
-  { slug: "pta", title: "PTA", description: "Projetos do processo seletivo do CITi." },
+// CS é o 03, ao lado de Produto; PTA vira o 04 e desce para a linha de baixo.
+const areas = [
+  { slug: "dados", title: "Tech", description: "Projetos de tecnologia: dados, inteligência artificial e desenvolvimento de software.", cta: "Acessar projetos →" },
+  { slug: "dev", title: "Produto", description: "Projetos de produto.", cta: "Acessar projetos →" },
+  { slug: "cs", title: "CS", description: "Carteira de clientes: histórico e projetos atuais.", cta: "Acessar carteira →" },
+  { slug: "pta", title: "PTA", description: "Projetos do processo seletivo do CITi.", cta: "Acessar projetos →" },
 ] as const;
 
 export default function SubareaSelector() {
   const auth = useAuth();
   const firstName = auth?.nome.trim().split(/\s+/)[0] ?? "";
+  const csLiberado = podeAcessarCs(auth?.cargo);
 
   return (
     <>
@@ -23,15 +28,15 @@ export default function SubareaSelector() {
           Escolha uma <span style={{ color: ds.green }}>subárea.</span>
         </h1>
         <p style={{ fontSize: 18, lineHeight: 1.55, color: ds.muted, textWrap: "pretty" }}>
-          Projetos, buscas e novos cadastros permanecem separados entre Tech, Produto e PTA.
+          Projetos, buscas e novos cadastros permanecem separados entre Tech, Produto e PTA. CS acompanha a carteira de clientes.
         </p>
       </section>
 
-      <div style={{ marginTop: 56, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20 }}>
-        {subareas.map((subarea, i) => {
+      <div style={{ marginTop: 56, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(max(280px, calc((100% - 40px) / 3)), 1fr))", gap: 20 }}>
+        {areas.map((subarea, i) => {
           const primary = i === 0;
-          return (
-            <Link key={subarea.slug} href={`/${subarea.slug}`} style={{ display: "block", color: "inherit" }}>
+          const bloqueado = subarea.slug === "cs" && !csLiberado;
+          const card = (
               <section
                 style={{
                   ...cardStyle,
@@ -48,8 +53,21 @@ export default function SubareaSelector() {
                 <span style={{ ...labelStyle, color: primary ? ds.green : ds.muted }}>{String(i + 1).padStart(2, "0")}</span>
                 <h2 style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.03em", color: ds.white }}>{subarea.title}</h2>
                 <p style={{ fontSize: 16, lineHeight: 1.55, color: ds.muted, maxWidth: 420, textWrap: "pretty" }}>{subarea.description}</p>
-                <span style={{ marginTop: "auto", color: ds.green, fontSize: 15, fontWeight: 600 }}>Acessar projetos →</span>
+                {bloqueado ? (
+                  <span style={{ marginTop: "auto", display: "inline-flex", alignItems: "center", gap: 6, color: ds.dim, fontSize: 15, fontWeight: 600 }}>
+                    <Icon name="lock" size={15} /> Restrito a líderes
+                  </span>
+                ) : (
+                  <span style={{ marginTop: "auto", color: ds.green, fontSize: 15, fontWeight: 600 }}>{subarea.cta}</span>
+                )}
               </section>
+          );
+          if (bloqueado) {
+            return <div key={subarea.slug} aria-disabled="true" style={{ display: "block", color: "inherit", opacity: 0.7, cursor: "not-allowed" }}>{card}</div>;
+          }
+          return (
+            <Link key={subarea.slug} href={`/${subarea.slug}`} style={{ display: "block", color: "inherit" }}>
+              {card}
             </Link>
           );
         })}

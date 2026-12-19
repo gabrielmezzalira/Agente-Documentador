@@ -7,7 +7,7 @@ import ChooserHeader from "./ChooserHeader";
 import Palette from "./Palette";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
-import { SUBAREAS, subareaFromPath, type SubareaSlug } from "./navItems";
+import { SUBAREAS, isCsPath, subareaFromPath, type AreaSlug, type SubareaSlug } from "./navItems";
 import styles from "./shell.module.css";
 
 const CHAVE_SUBAREA = "docudata:subarea";
@@ -22,6 +22,7 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
   // Telas sem subárea na URL (Performance, Avaliações…) mantêm a última subárea usada, em vez de cair em Dados.
   const [ultima, setUltima] = useState<SubareaSlug>("dados");
   const subarea = daUrl ?? ultima;
+  const area: AreaSlug = isCsPath(pathname) ? "cs" : subarea;
   const isChooser = pathname === "/";
   const [buscando, setBuscando] = useState(false);
 
@@ -60,9 +61,9 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
 
   return (
     <div className={styles.root}>
-      <Sidebar pessoa={pessoa} subarea={subarea} includeProjects />
+      <Sidebar pessoa={pessoa} subarea={subarea} area={area} includeProjects />
       <div className={styles.main}>
-        <Topbar subarea={subarea} onBuscar={() => setBuscando(true)} />
+        <Topbar subarea={subarea} area={area} cargo={pessoa.cargo} onBuscar={() => setBuscando(true)} />
         <main className={styles.content}>{children}</main>
       </div>
       <Palette aberta={buscando} onFechar={() => setBuscando(false)} cargo={pessoa.cargo} subarea={subarea} />
