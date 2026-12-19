@@ -176,7 +176,7 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
               </div>
               <div style={{ flex: 1, minWidth: 200, display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
                 <span style={{ fontSize: 15, fontWeight: 600, color: ds.white }}>{okDocs} de {docs.length} itens registrados no DocuData</span>
-                <span style={muted}>Faltam: {docs.filter((x) => !x.ok).map((x) => x.rotulo.toLowerCase()).join(", ") || "nada"}.</span>
+                <span style={muted}>Faltam: {docs.filter((x) => !x.ok && !x.informativo).map((x) => x.rotulo.toLowerCase()).join(", ") || "nada"}.</span>
                 <button type="button" onClick={() => setVerDocs((v) => !v)} aria-expanded={verDocs}
                   style={{ padding: "8px 14px", minHeight: 36, borderRadius: 10, border: `1px solid ${ds.borderStrong}`, background: "transparent", font: "inherit", fontSize: 13, fontWeight: 600, color: ds.text, cursor: "pointer" }}>
                   {verDocs ? "Ocultar detalhes" : "Ver detalhes"}
@@ -188,7 +188,7 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "8px 24px", fontSize: 13, paddingTop: 16, borderTop: `1px solid ${ds.border}` }}>
                   {docs.map((x) => (
                     <div key={x.rotulo} style={{ display: "flex", gap: 8 }}>
-                      <span role="img" aria-label={x.ok ? "Registrado" : "Faltando"} style={{ color: x.ok ? ds.green : ds.red, fontWeight: 700 }}>{x.ok ? "✓" : "✕"}</span>
+                      <span role="img" aria-label={x.ok ? "Registrado" : x.informativo ? "Informativo" : "Faltando"} style={{ color: x.ok ? ds.green : x.informativo ? ds.muted : ds.red, fontWeight: 700 }}>{x.ok ? "✓" : x.informativo ? "•" : "✕"}</span>
                       <span style={{ color: ds.text }}>{x.rotulo} <span style={{ color: ds.muted }}>· {x.detalhe}</span></span>
                     </div>
                   ))}

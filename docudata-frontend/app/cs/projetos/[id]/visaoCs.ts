@@ -2,7 +2,8 @@ import type { AcompDetalheResponse, CsDocumento, FuncionalidadeResponse, Ingesti
 
 /** Tudo o que a visão de CS do projeto calcula a partir dos registros que já existem no DocuData. */
 
-export interface ItemDoc { rotulo: string; detalhe: string; ok: boolean }
+/** `informativo`: o item só mostra a contagem; não conta como feito. */
+export interface ItemDoc { rotulo: string; detalhe: string; ok: boolean; informativo?: boolean }
 export interface MarcoLinha { etiqueta: string; titulo: string; detalhe?: string; tom: "feito" | "atencao" | "hoje" | "futuro"; sprintId?: string; sprintNumero?: number; homologacao?: boolean }
 
 const DIA = 86_400_000;
@@ -99,7 +100,8 @@ export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints
     { rotulo: "Datas do contrato", detalhe: p.data_inicio && p.data_fim_contratada ? `${dataBr(p.data_inicio)} a ${dataBr(p.data_fim_contratada)}` : "não cadastradas", ok: !!(p.data_inicio && p.data_fim_contratada) },
     { rotulo: "Descrição do projeto", detalhe: p.description?.trim() ? "preenchida" : "campo vazio", ok: !!p.description?.trim() },
     { rotulo: "Definição de sucesso", detalhe: "sai da transcrição do onboarding", ok: false },
-    { rotulo: "Transcrições com o cliente", detalhe: transcricoes ? `${transcricoes} anexada${transcricoes === 1 ? "" : "s"}` : "nenhuma anexada", ok: transcricoes > 0 },
+    // Ter transcrição não marca o item como feito: só mostra quantas há.
+    { rotulo: "Transcrições com o cliente", detalhe: transcricoes ? `${transcricoes} anexada${transcricoes === 1 ? "" : "s"}` : "nenhuma anexada", ok: false, informativo: transcricoes > 0 },
   ];
 }
 
