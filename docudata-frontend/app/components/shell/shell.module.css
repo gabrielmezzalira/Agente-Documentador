@@ -48,6 +48,8 @@
 .segBtn:hover { color: var(--ds-text); }
 .segBtn[aria-pressed="true"]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; flex: none; border-radius: 50%; background: var(--ds-green); }
 .segBtn[aria-pressed="true"] { background: var(--ds-green-soft); color: var(--ds-green); }
+.segBtn[aria-disabled="true"] { color: var(--ds-dim); cursor: not-allowed; }
+.segBtn[aria-disabled="true"]:hover { color: var(--ds-dim); }
 
 .segMobile { display: none; }
 .nav { display: flex; flex-direction: column; gap: 2px; overflow: auto; }

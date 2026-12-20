@@ -5,10 +5,16 @@ import { usePathname } from "next/navigation";
 import Brand from "./Brand";
 import Icon from "./Icon";
 import ThemeToggle from "./ThemeToggle";
-import { SUBAREAS, TITULO_DA_TELA, type SubareaSlug } from "./navItems";
+import type { Cargo } from "../../lib/api";
+import AreaSwitch from "./AreaSwitch";
+import { SUBAREAS, TITULO_DA_TELA, isCsPath, type AreaSlug, type SubareaSlug } from "./navItems";
 import styles from "./shell.module.css";
 
 function migalhas(pathname: string, subarea: SubareaSlug): { rotulo: string; href?: string }[] {
+  if (isCsPath(pathname)) {
+    if (pathname.startsWith("/cs/projetos/")) return [{ rotulo: "CS", href: "/cs" }, { rotulo: "Carteira", href: "/cs/carteira" }, { rotulo: "Projeto" }];
+    return [{ rotulo: "CS", href: "/cs" }, { rotulo: pathname.startsWith("/cs/carteira") ? "Carteira" : "Dashboard" }];
+  }
   const rotuloSubarea = SUBAREAS.find((s) => s.slug === subarea)?.label ?? "";
   const tela = TITULO_DA_TELA.find((t) => pathname.startsWith(t.prefixo));
   if (tela) return [{ rotulo: tela.titulo }];
@@ -19,7 +25,7 @@ function migalhas(pathname: string, subarea: SubareaSlug): { rotulo: string; hre
 }
 
 /** Barra superior: migalhas, busca rápida (⌘K), tema e ação primária. */
-export default function Topbar({ subarea, onBuscar }: { subarea: SubareaSlug; onBuscar: () => void }) {
+export default function Topbar({ subarea, area, cargo, onBuscar }: { subarea: SubareaSlug; area: AreaSlug; cargo?: Cargo; onBuscar: () => void }) {
   const pathname = usePathname();
   const trilha = migalhas(pathname, subarea);
 
@@ -45,13 +51,7 @@ export default function Topbar({ subarea, onBuscar }: { subarea: SubareaSlug; on
 
       {/* Em telas estreitas a lateral some; o seletor de subárea passa para cá. */}
       {!pathname.startsWith("/acompanhamento") && (
-        <div className={`${styles.seg} ${styles.segMobile}`} role="group" aria-label="Subárea">
-          {SUBAREAS.map((s) => (
-            <Link key={s.slug} href={`/${s.slug}`} aria-pressed={s.slug === subarea} className={styles.segBtn}>
-              {s.label}
-            </Link>
-          ))}
-        </div>
+        <AreaSwitch area={area} cargo={cargo} className={styles.segMobile} />
       )}
 
       <button type="button" className={styles.searchBtn} onClick={onBuscar}>

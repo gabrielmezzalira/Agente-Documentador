@@ -15,6 +15,10 @@ const TOPBAR = readFileSync(
   new URL("../app/components/shell/Topbar.tsx", import.meta.url),
   "utf8",
 );
+const AREA_SWITCH = readFileSync(
+  new URL("../app/components/shell/AreaSwitch.tsx", import.meta.url),
+  "utf8",
+);
 const STYLES = readFileSync(
   new URL("../app/components/shell/shell.module.css", import.meta.url),
   "utf8",
@@ -45,8 +49,10 @@ test("configurações permitem mover o projeto preservando seu id", () => {
 });
 
 test("casca recolhe o menu lateral em telas estreitas e as abas rolam sem sobreposição", () => {
-  assert.ok(TOPBAR.includes("SUBAREAS.map"));
-  assert.ok(TOPBAR.includes('aria-label="Subárea"'));
+  // O seletor (CS + subáreas) é compartilhado com a lateral e aparece na barra superior no celular.
+  assert.ok(TOPBAR.includes("<AreaSwitch") && TOPBAR.includes("styles.segMobile"));
+  assert.ok(AREA_SWITCH.includes("SUBAREAS.map"));
+  assert.ok(AREA_SWITCH.includes('aria-label="Área"'));
   assert.ok(STYLES.includes("@media (max-width: 1023px)"));
   assert.ok(STYLES.includes(".sidebar { display: none; }"));
   assert.ok(TABS.includes('overflowX: "auto"'));

@@ -250,3 +250,7 @@ input[type="file"]::file-selector-button:hover { background: rgb(var(--ds-fg-rgb
 @keyframes ds-drawer-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ds-drawer { animation: ds-drawer-in 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .ds-drawer { animation: none; } }
+
+/* Carteira de CS: a linha do projeto inteira é clicável. */
+.cs-card-projeto { transition: background 0.15s; }
+.cs-card-projeto:hover, .cs-card-projeto:focus-visible { background: rgb(var(--ds-fg-rgb) / 0.04); }
