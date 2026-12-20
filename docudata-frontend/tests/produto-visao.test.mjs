@@ -39,10 +39,10 @@ test("componentes de Produto não fazem fetch direto", () => {
   for (const [nome, src] of COMPONENTES) assert.doesNotMatch(src, /\bfetch\(/, nome);
 });
 
-test("abas de Produto: as oito do documento, sem Planning/Review/Escopo", () => {
+test("abas de Produto: as do documento mais Escopo, sem Planning/Review", () => {
   const perfil = COMPONENTES.find(([n]) => n === "perfil.ts")[1];
   const rotulos = [...perfil.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rotulos, ["Visão geral", "Sprints", "Tasks", "Agenda", "Métricas", "Tecnologias", "Documentos", "Configurações"]);
+  assert.deepEqual(rotulos, ["Visão geral", "Sprints", "Escopo", "Tasks", "Agenda", "Métricas", "Tecnologias", "Documentos", "Configurações"]);
 });
 
 test("campo vazio aparece como [a preencher] tracejado", () => {
