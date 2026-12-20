@@ -23,7 +23,7 @@ from core.observability import (
 )
 from core.rate_limit import limiter
 from core.security import require_app_key, require_discovery_key, require_painel_key
-from routers import projects, ingest, generate, ingestions, search, sprints, sprint_docs, export, commit_ingest, enrich, funcionalidades, painel, revisao_ingest, composer, boletins, sprint_funcionalidades, operacionais, tasks, metricas, auth, performance, avaliacoes, pontuacao, metodologia, solicitacoes, pessoas, settings, github_integration, discovery_ingest, discovery, classificador, metas, acompanhamento, propostas, painel_leitura, task_anexos, fotos, backlog
+from routers import projects, ingest, generate, ingestions, search, sprints, sprint_docs, export, commit_ingest, enrich, funcionalidades, painel, revisao_ingest, composer, boletins, sprint_funcionalidades, operacionais, tasks, metricas, auth, performance, avaliacoes, pontuacao, metodologia, solicitacoes, pessoas, settings, github_integration, discovery_ingest, discovery, classificador, metas, acompanhamento, propostas, painel_leitura, task_anexos, fotos, backlog, cs
 from services.gemini_key import (
     GeminiApiKeyInvalid,
     GeminiApiKeyNotConfigured,
@@ -208,6 +208,8 @@ app.include_router(discovery.router, dependencies=authenticated)
 app.include_router(classificador.router, dependencies=authenticated)
 app.include_router(metas.router, dependencies=authenticated)
 app.include_router(acompanhamento.router, dependencies=authenticated)
+# Área de CS: só líder/owner (cada rota exige); tabelas e bucket próprios, separados da operação.
+app.include_router(cs.router, dependencies=authenticated)
 app.include_router(composer.router, dependencies=authenticated)
 app.include_router(boletins.router, dependencies=authenticated)
 app.include_router(sprint_funcionalidades.router, dependencies=authenticated)

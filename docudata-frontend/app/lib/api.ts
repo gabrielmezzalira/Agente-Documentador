@@ -319,6 +319,8 @@ export interface Sprint {
   project_id: string;
   numero: number;
   iniciada: boolean;
+  /** Saúde marcada pelo gerente na sprint (o backend já devolve; a visão de CS usa na linha do tempo). */
+  status_saude?: "verde" | "amarelo" | "vermelho" | null;
   created_at: string;
   updated_at: string;
 }
@@ -3212,4 +3214,99 @@ export async function listarConexoesClaude(): Promise<ConexaoClaude[]> {
 export async function desconectarClaude(clientId: string): Promise<void> {
   const res = await apiFetch(`${API}/mcp-oauth/conexoes/${encodeURIComponent(clientId)}`, { method: "DELETE" });
   if (!res.ok) throw new Error("Não foi possível desconectar");
+}
+
+// ---------------------------------------------------------------------------
+// Área de CS: documentos do CS e sprints de homologação (só líder/owner)
+// ---------------------------------------------------------------------------
+
+export type CsCategoria = "transcricao" | "referencia";
+export type CsTipoTranscricao = "onboarding" | "review_cliente" | "homologacao" | "feedback_cs" | "outra";
+export type CsTipoReferencia = "contrato" | "proposta" | "outro";
+
+export interface CsDocumento {
+  id: string;
+  project_id: string;
+  categoria: CsCategoria;
+  tipo: CsTipoTranscricao | CsTipoReferencia | null;
+  titulo: string;
+  data_reuniao: string | null;
+  sprint_numero: number | null;
+  extensao: "pdf" | "docx" | "txt" | "md";
+  tamanho: number;
+  created_at: string;
+}
+
+export interface CsNovoDocumento {
+  categoria: CsCategoria;
+  tipo: string;
+  titulo: string;
+  arquivo: File;
+  data_reuniao?: string;
+  sprint_numero?: number;
+}
+
+/** Erro com o status HTTP, para a tela distinguir "ainda não ativado no servidor" de uma falha comum. */
+export class ErroHttp extends Error {
+  constructor(public status: number, mensagem: string) { super(mensagem); }
+}
+
+async function erroHttp(res: Response, padrao: string): Promise<ErroHttp> {
+  const body = await res.json().catch(() => ({}));
+  const detail = (body as { detail?: unknown }).detail;
+  return new ErroHttp(res.status, typeof detail === "string" ? detail : padrao);
+}
+
+export async function listCsDocumentos(projectId: string): Promise<CsDocumento[]> {
+  const res = await apiFetch(`${API}/cs/projetos/${projectId}/documentos`);
+  if (!res.ok) throw await erroHttp(res, "Erro ao buscar os documentos do CS");
+  return res.json();
+}
+
+export async function anexarCsDocumento(projectId: string, novo: CsNovoDocumento): Promise<CsDocumento> {
+  const form = new FormData();
+  form.append("arquivo", novo.arquivo);
+  form.append("categoria", novo.categoria);
+  form.append("tipo", novo.tipo);
+  form.append("titulo", novo.titulo);
+  if (novo.data_reuniao) form.append("data_reuniao", novo.data_reuniao);
+  if (novo.sprint_numero) form.append("sprint_numero", String(novo.sprint_numero));
+  const res = await apiFetch(`${API}/cs/projetos/${projectId}/documentos`, { method: "POST", body: form });
+  if (!res.ok) throw await erroHttp(res, "Não foi possível anexar o documento");
+  return res.json();
+}
+
+export async function removerCsDocumento(docId: string): Promise<void> {
+  const res = await apiFetch(`${API}/cs/documentos/${docId}`, { method: "DELETE" });
+  if (!res.ok) throw await erroHttp(res, "Não foi possível remover o documento");
+}
+
+export function csDocumentoUrl(docId: string): string {
+  return `${API}/cs/documentos/${docId}/arquivo`;
+}
+
+export async function listSprintsHomologacao(projectId: string): Promise<{ sprint_id: string; sprint_numero: number }[]> {
+  const res = await apiFetch(`${API}/cs/projetos/${projectId}/homologacao`);
+  if (!res.ok) throw await erroHttp(res, "Erro ao buscar as sprints de homologação");
+  return res.json();
+}
+
+export async function marcarHomologacao(sprintId: string, homologacao: boolean): Promise<void> {
+  const res = await apiFetch(`${API}/cs/sprints/${sprintId}/homologacao`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ homologacao }),
+  });
+  if (!res.ok) throw await erroHttp(res, "Não foi possível marcar a sprint");
+}
+
+/** Corrige o cliente do projeto (o nome da conta na Carteira). Só líder/owner. */
+export async function editarClienteCs(projectId: string, cliente: string): Promise<string> {
+  const res = await apiFetch(`${API}/cs/projetos/${projectId}/cliente`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cliente }),
+  });
+  if (!res.ok) throw await erroHttp(res, "Não foi possível salvar o cliente");
+  return ((await res.json()) as { client: string }).client;
 }

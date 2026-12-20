@@ -1709,3 +1709,46 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- pontuacao_operacional_sprint.regua_tipo, projects.regua_performance e o valor
 -- 'regua_performance' em configuracao_historico_campo_check. Ficam no banco sem
 -- DROP (inofensivos); `regua_versao` continua em uso.
+
+-- ===== v29 — Área de CS: documentos do CS e sprints de homologação (2026-12-19) =====
+-- Só ACRESCENTA: duas tabelas novas, usadas apenas pelas rotas /cs (líder/owner).
+-- Nenhuma tabela existente é alterada; a operação dos squads não lê nem escreve aqui.
+-- O bucket privado `cs-documentos` é criado pelo backend no primeiro upload.
+--
+-- Preflight (somente leitura) — as duas devem voltar vazias antes de rodar:
+-- SELECT to_regclass('public.cs_documentos'), to_regclass('public.cs_sprints_homologacao');
+--
+-- CREATE TABLE IF NOT EXISTS cs_documentos (
+--     id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     categoria      text        NOT NULL CHECK (categoria IN ('transcricao', 'referencia')),
+--     tipo           text        CHECK (tipo IS NULL OR tipo IN (
+--                                  'onboarding', 'review_cliente', 'homologacao', 'feedback_cs', 'outra',
+--                                  'contrato', 'proposta', 'outro')),
+--     titulo         text        NOT NULL CHECK (char_length(titulo) BETWEEN 1 AND 160),
+--     data_reuniao   date,
+--     sprint_numero  int         CHECK (sprint_numero IS NULL OR sprint_numero >= 1),
+--     extensao       text        NOT NULL CHECK (extensao IN ('pdf', 'docx', 'txt', 'md')),
+--     tamanho        int         NOT NULL CHECK (tamanho > 0),
+--     criado_por     uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     created_at     timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_documentos_project ON cs_documentos(project_id, created_at DESC);
+-- ALTER TABLE cs_documentos ENABLE ROW LEVEL SECURITY;
+--
+-- CREATE TABLE IF NOT EXISTS cs_sprints_homologacao (
+--     sprint_id      uuid        PRIMARY KEY REFERENCES sprints(id) ON DELETE CASCADE,
+--     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     sprint_numero  int         NOT NULL,
+--     marcado_por    uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     created_at     timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_sprints_homologacao_project ON cs_sprints_homologacao(project_id);
+-- ALTER TABLE cs_sprints_homologacao ENABLE ROW LEVEL SECURITY;
+--
+-- Sem a migração, as rotas /cs de documentos e homologação respondem erro e a tela de CS
+-- mostra o aviso "ainda não ativado"; o resto do DocuData não é afetado.
+--
+-- Rollback (apaga só o que é do CS; o bucket `cs-documentos` pode ser removido no painel do Supabase):
+-- DROP TABLE IF EXISTS cs_sprints_homologacao;
+-- DROP TABLE IF EXISTS cs_documentos;

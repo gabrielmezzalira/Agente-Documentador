@@ -9,6 +9,20 @@ export const SUBAREAS = [
 
 export type SubareaSlug = (typeof SUBAREAS)[number]["slug"];
 
+/** Área de CS: visão da carteira de clientes, acima das subáreas. Não é subárea de projeto. */
+export const AREA_CS = { slug: "cs", label: "CS" } as const;
+/** Onde a pessoa está: numa subárea de projetos ou na área de CS. */
+export type AreaSlug = SubareaSlug | "cs";
+
+export function isCsPath(pathname: string): boolean {
+  return pathname === "/cs" || pathname.startsWith("/cs/");
+}
+
+/** Só líder e owner abrem a área de CS; os demais a veem bloqueada. */
+export function podeAcessarCs(cargo?: Cargo): boolean {
+  return cargo === "owner" || cargo === "lider";
+}
+
 export function subareaFromPath(pathname: string): SubareaSlug | null {
   const first = pathname.split("/")[1];
   return SUBAREAS.find((s) => s.slug === first)?.slug ?? null;
@@ -29,9 +43,13 @@ export interface NavItem {
 const isOwnerOrLider = (c?: Cargo) => c === "owner" || c === "lider";
 
 /** Itens do menu lateral, na ordem do protótipo, respeitando o cargo (mesmas regras do seletor de subárea). */
-export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, includeProjects: boolean): NavItem[] {
+export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, includeProjects: boolean, area?: AreaSlug): NavItem[] {
   const items: NavItem[] = [];
-  if (includeProjects) {
+  if (area === "cs" && podeAcessarCs(cargo)) {
+    // Na área de CS, Dashboard e Carteira ocupam o lugar de Projetos; o resto do menu não muda.
+    items.push({ href: "/cs", label: "Dashboard", icon: "grid", group: "Trabalho", active: (p) => p === "/cs" });
+    items.push({ href: "/cs/carteira", label: "Carteira", icon: "briefcase", group: "Trabalho", active: (p) => p.startsWith("/cs/carteira") || p.startsWith("/cs/projetos") });
+  } else if (includeProjects) {
     items.push({ href: `/${subarea}`, label: "Projetos", icon: "folder", group: "Trabalho", active: (p) => SUBAREAS.some((s) => p === `/${s.slug}` || p.startsWith(`/${s.slug}/`)) });
   }
   if (isOwnerOrLider(cargo)) items.push({ href: "/performance", label: "Performance", icon: "trophy", group: "Liderança", lock: true, active: (p) => p.startsWith("/performance") });
@@ -55,7 +73,8 @@ export function navGroupsFor(items: NavItem[]): { group: NavItem["group"]; items
     const g = ORDEM_GRUPO[a.group] - ORDEM_GRUPO[b.group];
     if (g !== 0) return g;
     if (a.group === "Trabalho") {
-      const ordem = (i: NavItem) => (i.href === "/acompanhamento" ? 1 : i.href === "/backlog" ? 2 : 0);
+      const ORDEM_TRABALHO = ["/cs", "/cs/carteira", "/acompanhamento", "/backlog"];
+      const ordem = (i: NavItem) => ORDEM_TRABALHO.indexOf(i.href);
       return ordem(a) - ordem(b);
     }
     return ORDEM_ITEM.indexOf(a.href) - ORDEM_ITEM.indexOf(b.href);
