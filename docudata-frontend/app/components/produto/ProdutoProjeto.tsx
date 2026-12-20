@@ -2,7 +2,7 @@
 // Tela do projeto de Produto: carrega a visão do servidor (ou monta a de reserva
 // com o que já existe) e desenha a aba pedida. Métricas e Configurações não
 // passam por aqui: são as de sempre, no page.tsx.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   getProdutoVisao, listTasksKanban, produtoApi,
   type FuncionalidadeResponse, type GeneratedDoc, type OperacionalResponse, type ProdutoVisao,
@@ -76,6 +76,8 @@ export interface ProdutoProjetoProps {
   funcionalidades: FuncionalidadeResponse[];
   operacionais: OperacionalResponse[];
   docs: GeneratedDoc[];
+  /** Linha de documento gerado da tela de sempre (abrir, editar, exportar, PDF). */
+  renderDoc: (doc: GeneratedDoc) => ReactNode;
   /** Gestão do projeto (gerente vinculado, líder, owner). */
   podeGerir: boolean;
 }
@@ -86,7 +88,7 @@ function hojeLocal(): string {
 }
 
 export default function ProdutoProjeto(props: ProdutoProjetoProps) {
-  const { project, aba, onAba, sprints, funcionalidades, operacionais, docs, podeGerir } = props;
+  const { project, aba, onAba, sprints, funcionalidades, operacionais, docs, renderDoc, podeGerir } = props;
   const [visao, setVisao] = useState<ProdutoVisao | null>(null);
   const [tasks, setTasks] = useState<TaskKanbanResponse[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -143,7 +145,7 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
       {aba === "p_tasks" && <TasksProduto visao={visao} tasks={tasks} operacionais={operacionais} funcionalidades={funcionalidades} sprints={sprints} project={project} onMudou={carregar} />}
       {aba === "p_agenda" && <Agenda visao={visao} />}
       {aba === "p_tecnologias" && <Tecnologias visao={visao} clienteNome={project.client} />}
-      {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} />}
+      {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} renderDoc={renderDoc} />}
     </div>
     </EdicaoContexto.Provider>
   );

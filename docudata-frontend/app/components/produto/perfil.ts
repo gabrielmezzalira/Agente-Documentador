@@ -10,10 +10,11 @@ export function perfilDoProjeto(project: Pick<Project, "subarea" | "perfil">): P
 }
 
 /** Abas de Produto. Ids próprios (p_*) para nunca casar com os ramos da tela de Tech;
- *  Métricas e Configurações são as que já existem. */
+ *  Escopo, Métricas e Configurações são as que já existem. */
 export const ABAS_PRODUTO = [
   { id: "p_visao", label: "Visão geral" },
   { id: "p_sprints", label: "Sprints" },
+  { id: "escopo", label: "Escopo" },
   { id: "p_tasks", label: "Tasks" },
   { id: "p_agenda", label: "Agenda" },
   { id: "metricas", label: "Métricas" },

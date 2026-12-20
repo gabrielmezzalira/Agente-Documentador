@@ -9,7 +9,7 @@ from services.perfil_projeto import ABAS_PRODUTO, eh_produto, perfil_da_subarea
 def test_dev_e_a_visao_de_produto():
     p = perfil_da_subarea("dev")
     assert p.visao == "produto"
-    assert p.abas == ("visao", "sprints", "tasks", "agenda", "metricas", "tecnologias", "documentos", "config")
+    assert p.abas == ("visao", "sprints", "escopo", "tasks", "agenda", "metricas", "tecnologias", "documentos", "config")
     assert p.varios_responsaveis is True
     assert p.tem_cerimonias is False
     assert p.tem_semanas_de_sprint is True

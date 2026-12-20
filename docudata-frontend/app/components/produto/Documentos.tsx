@@ -2,15 +2,15 @@
 // Documentos de Produto: a pasta do projeto no Drive no centro (navegação de
 // verdade, pela conta da subárea no servidor) e, embaixo, os arquivos ligados
 // aos entregáveis e os documentos gerados no DocuData.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getProdutoDrive, produtoApi, type GeneratedDoc, type ProdutoDrive, type ProdutoVisao } from "../../lib/api";
 import { CampoEditavel, botaoLink, useEdicao } from "./edicao";
 import { APreencher, Etiqueta, STATUS_ENTREGAVEL, caixa, dm, rotuloSecao } from "./ui";
 
-const NOME_DOC: Record<string, string> = { planning: "Planning", review: "Review", retrospectiva: "Retrospectiva", daily: "Daily", ata: "Ata" };
 
-export default function Documentos({ visao, projectId, projectName, docs }: {
+export default function Documentos({ visao, projectId, projectName, docs, renderDoc }: {
   visao: ProdutoVisao; projectId: string; projectName: string; docs: GeneratedDoc[];
+  renderDoc: (doc: GeneratedDoc) => ReactNode;
 }) {
   const { pode, executar } = useEdicao();
   const [pasta, setPasta] = useState<string | undefined>(undefined);
@@ -103,14 +103,9 @@ export default function Documentos({ visao, projectId, projectName, docs }: {
       <section style={caixa} aria-label="Gerados no DocuData">
         <p style={rotuloSecao}>Gerados no DocuData · {docs.length}</p>
         {!docs.length && <p style={{ margin: 0, fontSize: 13, color: "var(--ds-muted)" }}>Nenhum documento gerado ainda.</p>}
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {docs.map((d, i) => (
-            <li key={d.id} style={{ padding: "8px 0", borderTop: i ? "1px solid var(--ds-border)" : "none", fontSize: 13, color: "var(--ds-text)" }}>
-              {d.title || NOME_DOC[d.doc_type] || d.doc_type}{d.sprint_number ? ` · Sprint ${d.sprint_number}` : ""}
-              <span style={{ color: "var(--ds-muted)" }}> · {dm(d.created_at)}</span>
-            </li>
-          ))}
-        </ul>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {docs.map((d) => renderDoc(d))}
+        </div>
       </section>
     </div>
   );

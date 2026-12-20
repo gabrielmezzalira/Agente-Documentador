@@ -1612,6 +1612,7 @@ export default function ProjectDashboard() {
           funcionalidades={funcionalidades}
           operacionais={operacionais}
           docs={docs}
+          renderDoc={renderDocRow}
           podeGerir={cargo !== "operacional"}
         />
       )}
