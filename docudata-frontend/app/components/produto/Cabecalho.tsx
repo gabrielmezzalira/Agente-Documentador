@@ -1,7 +1,7 @@
 "use client";
 // Cabeçalho do projeto de Produto, desenhado nos espaços que o page.tsx reserva no
-// topo da tela (portais): nome da sprint no selo, "Decisor · Pontos focais · Gerente"
-// na linha do cliente e a fileira de LINKS logo abaixo (desce junto se a descrição abrir).
+// topo da tela (portais): nome da sprint no selo, "Decisor · Ponto focal" na linha do
+// cliente, depois do "Ver descrição", e a fileira de LINKS logo abaixo (desce junto se a descrição abrir).
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { produtoApi, type ProdutoVisao } from "../../lib/api";
@@ -38,7 +38,7 @@ export function rotuloPontosFocais(valor: string | null | undefined): string {
   return valor && /,|\se\s/.test(valor) ? "Pontos focais" : "Ponto focal";
 }
 
-function Pessoas({ visao, gerente }: { visao: ProdutoVisao; gerente: string | null | undefined }) {
+function Pessoas({ visao }: { visao: ProdutoVisao }) {
   const { projectId } = useEdicao();
   const p = visao.projeto;
   return (
@@ -56,10 +56,6 @@ function Pessoas({ visao, gerente }: { visao: ProdutoVisao; gerente: string | nu
         {rotuloPontosFocais(p.pontos_focais)}{" "}
         <CampoEditavel rotulo="pontos focais" valor={p.pontos_focais} largura={280} mostrar={<b style={forte}>{p.pontos_focais}</b>}
           onSalvar={(v) => produtoApi.projeto(projectId, { pontos_focais: v })} />
-      </span>
-      {separador}
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-        Gerente {gerente ? <b style={forte}>{gerente}</b> : <APreencher />}
       </span>
     </>
   );
@@ -112,14 +108,12 @@ function Links({ visao }: { visao: ProdutoVisao }) {
   );
 }
 
-export default function Cabecalho({ visao, gerente, sprintNumero }: {
-  visao: ProdutoVisao; gerente: string | null | undefined; sprintNumero: number | null;
-}) {
+export default function Cabecalho({ visao, sprintNumero }: { visao: ProdutoVisao; sprintNumero: number | null }) {
   const nome = sprintNumero != null ? visao.sprints.find((s) => s.numero === sprintNumero)?.nome : null;
   return (
     <>
       {nome && <Portal id={SLOT_SPRINT}><span> · {nome}</span></Portal>}
-      <Portal id={SLOT_PESSOAS}><Pessoas visao={visao} gerente={gerente} /></Portal>
+      <Portal id={SLOT_PESSOAS}><Pessoas visao={visao} /></Portal>
       <Portal id={SLOT_LINKS}><Links visao={visao} /></Portal>
     </>
   );

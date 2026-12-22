@@ -1559,11 +1559,10 @@ export default function ProjectDashboard() {
             </h1>
             <div style={{ display: "flex", alignItems: "center", gap: visaoProduto ? "6px 8px" : 16, fontSize: 13, color: "var(--ds-muted)", flexWrap: "wrap" }}>
               <span>Cliente <b style={{ color: "var(--ds-text-2)", fontWeight: visaoProduto ? 600 : 500 }}>{project.client}</b></span>
-              {/* Produto: "· Decisor · Ponto focal · Gerente" vêm do cabeçalho de Produto (portal). */}
-              {visaoProduto && <span id={SLOT_PESSOAS} style={{ display: "contents" }} />}
               {githubRepositories.find((r) => r.active) && (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{githubRepositories.find((r) => r.active)!.full_name}</span>
               )}
+              {visaoProduto && project.description && <span aria-hidden style={{ color: "var(--ds-dim)" }}>·</span>}
               {project.description && (
                 <button
                   type="button"
@@ -1574,6 +1573,8 @@ export default function ProjectDashboard() {
                   {descOpen ? "Ocultar descrição ▴" : "Ver descrição ▾"}
                 </button>
               )}
+              {/* Produto: "· Decisor · Ponto focal" vêm do cabeçalho de Produto (portal), depois do "Ver descrição". */}
+              {visaoProduto && <span id={SLOT_PESSOAS} style={{ display: "contents" }} />}
             </div>
             {descOpen && project.description && (
               <p style={{ color: "var(--ds-muted)", fontSize: 14, lineHeight: 1.6, maxWidth: 640 }}>{project.description}</p>

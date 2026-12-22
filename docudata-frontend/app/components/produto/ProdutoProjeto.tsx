@@ -80,7 +80,7 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
 
   if (carregando) return aba ? <p style={{ color: "var(--ds-muted)", fontSize: 13 }}>Carregando…</p> : null;
   if (!visao) return aba ? <ErrorNotice>{erro ?? "Não foi possível carregar o projeto."}</ErrorNotice> : null;
-  const cabecalho = <Cabecalho visao={visao} gerente={project.gerente_nome} sprintNumero={sprintNumero} />;
+  const cabecalho = <Cabecalho visao={visao} sprintNumero={sprintNumero} />;
   if (!aba) return <EdicaoContexto.Provider value={edicao}>{cabecalho}</EdicaoContexto.Provider>;
 
   return (

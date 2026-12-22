@@ -16,15 +16,16 @@ test("page.tsx decide a visão de Produto pelo projeto do servidor, num ponto s�
   assert.match(PAGE, /aba=\{ehAbaProduto\(activeTab\) \? activeTab : null\}/);
 });
 
-test("cabeçalho de Produto: decisor, ponto focal e gerente na linha do cliente; LINKS abaixo da descrição", () => {
+test("cabeçalho de Produto: Cliente · Ver descrição · Decisor · Ponto focal; LINKS abaixo da descrição", () => {
   const cab = COMPONENTES.find(([n]) => n === "Cabecalho.tsx")[1];
   for (const slot of ["SLOT_SPRINT", "SLOT_PESSOAS", "SLOT_LINKS"]) assert.match(PAGE, new RegExp(`id=\\{${slot}\\}`));
   // a fileira de links vem depois do parágrafo da descrição
   assert.ok(PAGE.indexOf("id={SLOT_LINKS}") > PAGE.indexOf("{project.description}</p>"));
-  // os espaços de pessoas ficam antes do botão "Ver descrição"
-  assert.ok(PAGE.indexOf("id={SLOT_PESSOAS}") < PAGE.indexOf("Ver descrição"));
-  assert.match(cab, /Decisor/);
-  assert.match(cab, /Gerente/);
+  // ordem da linha: Cliente · Ver descrição · Decisor · Ponto focal
+  assert.ok(PAGE.indexOf("Cliente <b") < PAGE.indexOf("Ver descrição"));
+  assert.ok(PAGE.indexOf("Ver descrição") < PAGE.indexOf("id={SLOT_PESSOAS}"));
+  assert.ok(cab.indexOf("Decisor") < cab.indexOf("rotuloPontosFocais(p.pontos_focais)"));
+  assert.doesNotMatch(cab, /Gerente/);
   assert.match(cab, /LINKS/);
   assert.match(cab, /produtoApi\.projeto\(projectId, \{ decisor: v \}\)/);
 });
