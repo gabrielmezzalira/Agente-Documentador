@@ -216,3 +216,11 @@ def test_continuar_nao_repete_eventos_ja_criados():
     api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
     carga.carregar(api, DADOS, carga.conferir(api, DADOS, feito), feito)
     assert [c[1] for c in falsa.chamadas].count(f"/produto/projetos/{PID}/eventos") == len(DADOS["eventos"]) - 5
+
+
+def test_nivel_pula_o_classificador():
+    falsa = ApiFalsa()
+    api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
+    carga.carregar(api, DADOS, carga.conferir(api, DADOS), {}, nivel=2)
+    tasks = [c[2] for c in falsa.chamadas if c[:2] == ("POST", "/tasks")]
+    assert tasks and all(t["nivel_gerente"] == 2 for t in tasks)

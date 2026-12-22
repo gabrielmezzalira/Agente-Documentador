@@ -109,11 +109,11 @@ def descricao_da_task(t: dict, d: dict) -> str:
     return f"Entregável {ent['codigo']}: {ent['titulo']}."
 
 
-def carregar(api: Api, d: dict, ops: dict[str, str], feito: dict) -> dict:
+def carregar(api: Api, d: dict, ops: dict[str, str], feito: dict, nivel: int | None = None) -> dict:
     """Grava na ordem. `feito` vai sendo preenchido, para saber o que já existe se parar no meio.
     Se `feito` já vem com sprints e entregáveis (--continuar), pula até as tasks que faltam."""
     if feito.get("sprints") and feito.get("entregaveis"):
-        return _carregar_tasks_e_resto(api, d, ops, feito)
+        return _carregar_tasks_e_resto(api, d, ops, feito, nivel)
     pid = d["project_id"]
     feito.update({"sprints": {}, "entregaveis": {}, "tasks": {}})
 
@@ -145,10 +145,10 @@ def carregar(api: Api, d: dict, ops: dict[str, str], feito: dict) -> dict:
         feito["entregaveis"][e["codigo"]] = f["id"]
         api.patch(f"/produto/entregaveis/{f['id']}", {"prazo": e["prazo"]})
 
-    return _carregar_tasks_e_resto(api, d, ops, feito)
+    return _carregar_tasks_e_resto(api, d, ops, feito, nivel)
 
 
-def _carregar_tasks_e_resto(api: Api, d: dict, ops: dict[str, str], feito: dict) -> dict:
+def _carregar_tasks_e_resto(api: Api, d: dict, ops: dict[str, str], feito: dict, nivel: int | None = None) -> dict:
     pid = d["project_id"]
     feito.setdefault("tasks", {})
     provisorio = ops[d["responsavel_provisorio"]]
@@ -166,6 +166,8 @@ def _carregar_tasks_e_resto(api: Api, d: dict, ops: dict[str, str], feito: dict)
             "coluna_kanban": t["coluna"], "avisar_atribuicao": False,
             "descricao": descricao_da_task(t, d),
         }
+        if nivel is not None:  # --nivel: como o gerente escolhendo; não chama o classificador
+            corpo["nivel_gerente"] = nivel
         tid = existentes.get(t["titulo"]) or api.post("/tasks", corpo)["id"]
         api.patch(f"/produto/tasks/{tid}", {"prazo": t["prazo"], "depende_cliente": t["depende_cliente"]})
         if len(dono) > 1:
@@ -192,6 +194,8 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--aplicar", action="store_true", help="grava de verdade (sem isto, só confere)")
     p.add_argument("--continuar", action="store_true", help="retoma a partir de us_rad_criado.json")
+    p.add_argument("--nivel", type=int, choices=(1, 2, 3, 5),
+                   help="nível das tasks novas, sem passar pelo classificador (mais rápido)")
     args = p.parse_args(argv)
     url, sessao = os.environ.get("DOCUDATA_API_URL"), os.environ.get("DOCUDATA_SESSION")
     if not url or not sessao:
@@ -224,7 +228,7 @@ def main(argv=None) -> int:
             if not args.aplicar:
                 print("Nada gravado. Rode com --aplicar para gravar.")
                 return 0
-            carregar(api, d, ops, feito)
+            carregar(api, d, ops, feito, args.nivel)
         except (Parar, httpx.HTTPError) as exc:
             print(f"Parou: {exc}", file=sys.stderr)
             _guardar(feito)
