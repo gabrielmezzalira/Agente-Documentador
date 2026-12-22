@@ -152,6 +152,10 @@ def _carregar_tasks_e_resto(api: Api, d: dict, ops: dict[str, str], feito: dict)
     pid = d["project_id"]
     feito.setdefault("tasks", {})
     provisorio = ops[d["responsavel_provisorio"]]
+    # Task que já existe no projeto (pelo título, únicos nos dados) e não está em `feito`:
+    # foi criada mas a resposta se perdeu (queda de conexão). Reaproveita e refaz os
+    # passos seguintes, que podem ser repetidos sem duplicar.
+    existentes = {t["titulo"]: t["id"] for t in api.get("/tasks", params={"project_id": pid}) or []}
     for t in d["tasks"]:
         if t["painel"] in feito["tasks"]:
             continue
@@ -162,17 +166,22 @@ def _carregar_tasks_e_resto(api: Api, d: dict, ops: dict[str, str], feito: dict)
             "coluna_kanban": t["coluna"], "avisar_atribuicao": False,
             "descricao": descricao_da_task(t, d),
         }
-        criada = api.post("/tasks", corpo)
-        tid = criada["id"]
-        feito["tasks"][t["painel"]] = tid
+        tid = existentes.get(t["titulo"]) or api.post("/tasks", corpo)["id"]
         api.patch(f"/produto/tasks/{tid}", {"prazo": t["prazo"], "depende_cliente": t["depende_cliente"]})
         if len(dono) > 1:
             api.put(f"/produto/tasks/{tid}/responsaveis", {"operacionais": dono})
         if t["responsavel_a_preencher"]:
             api.patch(f"/tasks/{tid}", {"operacional_id": None})
+        # Só entra em `feito` com todos os passos feitos; salva a cada task.
+        feito["tasks"][t["painel"]] = tid
+        _guardar(feito, silencioso=True)
 
-    for ev in d["eventos"]:
+    for i, ev in enumerate(d["eventos"]):
+        if i < feito.get("eventos", 0):
+            continue
         api.post(f"/produto/projetos/{pid}/eventos", {k: v for k, v in ev.items() if v is not None})
+        feito["eventos"] = i + 1
+        _guardar(feito, silencioso=True)
 
     aviso = api.post("/tasks/avisar-atribuicoes", {"project_id": pid, "task_ids": list(feito["tasks"].values())})
     feito["emails"] = aviso.get("enviados", [])
@@ -216,7 +225,7 @@ def main(argv=None) -> int:
                 print("Nada gravado. Rode com --aplicar para gravar.")
                 return 0
             carregar(api, d, ops, feito)
-        except Parar as exc:
+        except (Parar, httpx.HTTPError) as exc:
             print(f"Parou: {exc}", file=sys.stderr)
             _guardar(feito)
             return 1
@@ -225,12 +234,13 @@ def main(argv=None) -> int:
     return 0
 
 
-def _guardar(feito: dict) -> None:
+def _guardar(feito: dict, silencioso: bool = False) -> None:
     """IDs do que foi criado (fora do git), para conferir ou desfazer à mão se parar no meio."""
     if feito:
         saida = DADOS.with_name("us_rad_criado.json")
         saida.write_text(json.dumps(feito, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"IDs criados em scripts/dados/{saida.name}")
+        if not silencioso:
+            print(f"IDs criados em scripts/dados/{saida.name}")
 
 
 if __name__ == "__main__":

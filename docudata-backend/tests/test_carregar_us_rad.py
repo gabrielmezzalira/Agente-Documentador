@@ -13,6 +13,14 @@ DADOS = json.loads(carga.DADOS.read_text(encoding="utf-8"))
 PID = DADOS["project_id"]
 
 
+@pytest.fixture(autouse=True)
+def _sem_gravar_o_arquivo_real(tmp_path, monkeypatch):
+    """_guardar escreve ao lado de DADOS: nos testes, numa pasta temporária."""
+    copia = tmp_path / "us_rad.json"
+    copia.write_text(carga.DADOS.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(carga, "DADOS", copia)
+
+
 class ApiFalsa:
     def __init__(self, vazio=True, equipe=("Vivian Lima", "Gabriela Souza", "Matheus Rocha"), v30=True):
         self.chamadas = []
@@ -33,6 +41,8 @@ class ApiFalsa:
                 return httpx.Response(200 if self.v30 else 500, json={})
             if p == f"/operacionais/projects/{PID}":
                 return httpx.Response(200, json=self.ops)
+            if p == "/tasks":
+                return httpx.Response(200, json=getattr(self, "existentes", []))
         if m == "POST" and p == "/tasks/avisar-atribuicoes":
             return httpx.Response(200, json={"enviados": [{"nome": "Gabriela", "tasks": 3}]})
         self.n += 1
@@ -185,3 +195,24 @@ def test_continuar_le_o_arquivo_salvo(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("DOCUDATA_SESSION", "x")
     assert carga.main(["--continuar", "--aplicar"]) == 0
     assert [c[1] for c in falsa.chamadas if c[0] == "POST"].count("/tasks") == len(DADOS["tasks"]) - 1
+
+
+def test_continuar_reaproveita_task_criada_sem_resposta():
+    """Queda de conexão no POST: a task existe no banco, mas não em `feito`."""
+    feito = _feito_parcial()
+    falsa = ApiFalsaParcial(feito)
+    perdida = DADOS["tasks"][1]
+    falsa.existentes = [{"id": "t-perdida", "titulo": perdida["titulo"]}]
+    api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
+    carga.carregar(api, DADOS, carga.conferir(api, DADOS, feito), feito)
+    assert [c[1] for c in falsa.chamadas if c[0] == "POST"].count("/tasks") == len(DADOS["tasks"]) - 2
+    assert feito["tasks"][perdida["painel"]] == "t-perdida"
+    assert ("PATCH", "/produto/tasks/t-perdida") in [(c[0], c[1]) for c in falsa.chamadas]
+
+
+def test_continuar_nao_repete_eventos_ja_criados():
+    feito = {**_feito_parcial(), "tasks": {t["painel"]: f"t-{i}" for i, t in enumerate(DADOS["tasks"])}, "eventos": 5}
+    falsa = ApiFalsaParcial(feito)
+    api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
+    carga.carregar(api, DADOS, carga.conferir(api, DADOS, feito), feito)
+    assert [c[1] for c in falsa.chamadas].count(f"/produto/projetos/{PID}/eventos") == len(DADOS["eventos"]) - 5
