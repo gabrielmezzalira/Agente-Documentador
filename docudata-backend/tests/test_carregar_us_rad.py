@@ -110,3 +110,78 @@ def test_acha_a_equipe_pelo_nome_do_meio():
     falsa = ApiFalsa(equipe=("Vivian Azevedo", "Maria Gabriela Heleno", "Matheus Agra"))
     api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
     assert carga.conferir(api, DADOS) == {"Vivian": "op-vivian", "Gabriela": "op-maria", "Matheus": "op-matheus"}
+
+
+def test_toda_task_vai_com_descricao():
+    """O classificador recusa task sem descrição nem checklist (422 'faltando')."""
+    falsa = ApiFalsa()
+    rodar(falsa)
+    tasks = [c[2] for c in falsa.chamadas if c[:2] == ("POST", "/tasks")]
+    assert len(tasks) == len(DADOS["tasks"])
+    assert all((t.get("descricao") or "").strip() for t in tasks)
+    sem = next(t for t in DADOS["tasks"] if not t["descricao"])
+    ent = next(e for e in DADOS["entregaveis"] if e["codigo"] == sem["entregavel"])
+    assert carga.descricao_da_task(sem, DADOS) == f"Entregável {ent['codigo']}: {ent['titulo']}."
+
+
+class ApiFalsaParcial(ApiFalsa):
+    """Projeto com as sprints e os entregáveis da 1ª rodada já criados."""
+    def __init__(self, feito, **kw):
+        super().__init__(**kw)
+        self.feito = feito
+
+    def __call__(self, req):
+        if req.method == "GET" and req.url.path == f"/projects/{PID}/sprints":
+            self.chamadas.append(("GET", req.url.path, None))
+            return httpx.Response(200, json=[{"id": i} for i in self.feito["sprints"].values()])
+        if req.method == "GET" and req.url.path == "/funcionalidades":
+            self.chamadas.append(("GET", req.url.path, None))
+            return httpx.Response(200, json=[{"id": i} for i in self.feito["entregaveis"].values()])
+        return super().__call__(req)
+
+
+def _feito_parcial():
+    return {
+        "sprints": {s["numero"]: f"sp-{s['numero']}" for s in DADOS["sprints"]},
+        "entregaveis": {e["codigo"]: f"ent-{e['codigo']}" for e in DADOS["entregaveis"]},
+        "tasks": {DADOS["tasks"][0]["painel"]: "t-ja"},
+    }
+
+
+def test_continuar_cria_so_o_que_falta():
+    feito = _feito_parcial()
+    falsa = ApiFalsaParcial(feito)
+    api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
+    ops = carga.conferir(api, DADOS, feito)
+    carga.carregar(api, DADOS, ops, feito)
+    rotas = [c[1] for c in falsa.chamadas if c[0] != "GET"]
+    assert rotas.count("/tasks") == len(DADOS["tasks"]) - 1
+    assert not any(r.endswith("/sprints") or r == "/funcionalidades" or r.endswith("/contrato") for r in rotas)
+    assert rotas.count(f"/produto/projetos/{PID}/eventos") == len(DADOS["eventos"])
+    assert rotas[-1] == "/tasks/avisar-atribuicoes"
+    assert len(feito["tasks"]) == len(DADOS["tasks"])
+
+
+def test_continuar_recusa_se_o_banco_nao_bate():
+    feito = _feito_parcial()
+    outro = {**feito, "sprints": {**feito["sprints"], 1: "sp-diferente"}}
+    falsa = ApiFalsaParcial(outro)
+    api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
+    with pytest.raises(carga.Parar, match="sprints"):
+        carga.conferir(api, DADOS, feito)
+
+
+def test_continuar_le_o_arquivo_salvo(tmp_path, monkeypatch, capsys):
+    """O us_rad_criado.json volta com as chaves das sprints como texto."""
+    feito = _feito_parcial()
+    dados = tmp_path / "us_rad.json"
+    dados.write_text(json.dumps(DADOS), encoding="utf-8")
+    (tmp_path / "us_rad_criado.json").write_text(json.dumps(feito), encoding="utf-8")
+    monkeypatch.setattr(carga, "DADOS", dados)
+    falsa = ApiFalsaParcial(feito)
+    real = httpx.Client
+    monkeypatch.setattr(carga.httpx, "Client", lambda **kw: real(base_url="http://teste", transport=httpx.MockTransport(falsa)))
+    monkeypatch.setenv("DOCUDATA_API_URL", "http://teste")
+    monkeypatch.setenv("DOCUDATA_SESSION", "x")
+    assert carga.main(["--continuar", "--aplicar"]) == 0
+    assert [c[1] for c in falsa.chamadas if c[0] == "POST"].count("/tasks") == len(DADOS["tasks"]) - 1

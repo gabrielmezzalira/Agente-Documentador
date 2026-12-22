@@ -19,7 +19,10 @@ Regras:
   com a lista das tasks dela (POST /tasks/avisar-atribuicoes). Requer o backend desta branch.
 - O cookie nunca é impresso.
 - Se parar no meio, os IDs do que já foi criado ficam em scripts/dados/us_rad_criado.json
-  (fora do git) e a 2ª rodada recusa, porque o projeto não está mais vazio.
+  (fora do git) e a 2ª rodada recusa, porque o projeto não está mais vazio. Para retomar,
+  use --continuar: ele lê esses IDs, confere que batem com o banco e cria só o que falta.
+- Task sem descrição recebe "Entregável Fxx: <título do entregável>.", porque o
+  classificador recusa task sem descrição nem checklist.
 """
 from __future__ import annotations
 
@@ -62,16 +65,26 @@ class Api:
         return self._r("PUT", rota, json=corpo)
 
 
-def conferir(api: Api, d: dict) -> dict[str, str]:
-    """Confere tudo antes de gravar. Devolve {nome: operacional_id} da equipe."""
+def conferir(api: Api, d: dict, feito: dict | None = None) -> dict[str, str]:
+    """Confere tudo antes de gravar. Devolve {nome: operacional_id} da equipe.
+    Com `feito` (--continuar), em vez de exigir projeto vazio exige que o que existe
+    seja exatamente o que a rodada anterior criou."""
     pid = d["project_id"]
     projeto = api.get(f"/projects/{pid}")
     if (projeto.get("perfil") or {}).get("visao") != "produto":
         raise Parar("O projeto não é de Produto")
-    if api.get(f"/projects/{pid}/sprints"):
-        raise Parar("O projeto já tem sprints: a carga só roda em projeto vazio")
-    if api.get("/funcionalidades", params={"project_id": pid}):
-        raise Parar("O projeto já tem entregáveis: a carga só roda em projeto vazio")
+    sprints = {s["id"] for s in api.get(f"/projects/{pid}/sprints") or []}
+    funcs = {f["id"] for f in api.get("/funcionalidades", params={"project_id": pid}) or []}
+    if feito is None:
+        if sprints:
+            raise Parar("O projeto já tem sprints: a carga só roda em projeto vazio")
+        if funcs:
+            raise Parar("O projeto já tem entregáveis: a carga só roda em projeto vazio")
+    else:
+        if sprints != set(feito.get("sprints", {}).values()) or len(sprints) != len(d["sprints"]):
+            raise Parar("As sprints do projeto não batem com us_rad_criado.json: não dá para continuar")
+        if funcs != set(feito.get("entregaveis", {}).values()) or len(funcs) != len(d["entregaveis"]):
+            raise Parar("Os entregáveis do projeto não batem com us_rad_criado.json: não dá para continuar")
     try:
         api.get(f"/produto/projetos/{pid}")
     except Parar as exc:
@@ -89,8 +102,18 @@ def conferir(api: Api, d: dict) -> dict[str, str]:
     return por_nome
 
 
+def descricao_da_task(t: dict, d: dict) -> str:
+    if t["descricao"]:
+        return t["descricao"]
+    ent = next(e for e in d["entregaveis"] if e["codigo"] == t["entregavel"])
+    return f"Entregável {ent['codigo']}: {ent['titulo']}."
+
+
 def carregar(api: Api, d: dict, ops: dict[str, str], feito: dict) -> dict:
-    """Grava na ordem. `feito` vai sendo preenchido, para saber o que já existe se parar no meio."""
+    """Grava na ordem. `feito` vai sendo preenchido, para saber o que já existe se parar no meio.
+    Se `feito` já vem com sprints e entregáveis (--continuar), pula até as tasks que faltam."""
+    if feito.get("sprints") and feito.get("entregaveis"):
+        return _carregar_tasks_e_resto(api, d, ops, feito)
     pid = d["project_id"]
     feito.update({"sprints": {}, "entregaveis": {}, "tasks": {}})
 
@@ -122,16 +145,23 @@ def carregar(api: Api, d: dict, ops: dict[str, str], feito: dict) -> dict:
         feito["entregaveis"][e["codigo"]] = f["id"]
         api.patch(f"/produto/entregaveis/{f['id']}", {"prazo": e["prazo"]})
 
+    return _carregar_tasks_e_resto(api, d, ops, feito)
+
+
+def _carregar_tasks_e_resto(api: Api, d: dict, ops: dict[str, str], feito: dict) -> dict:
+    pid = d["project_id"]
+    feito.setdefault("tasks", {})
     provisorio = ops[d["responsavel_provisorio"]]
     for t in d["tasks"]:
+        if t["painel"] in feito["tasks"]:
+            continue
         dono = [ops[n] for n in t["responsaveis"]] or [provisorio]
         corpo = {
             "project_id": pid, "titulo": t["titulo"], "funcionalidade_id": feito["entregaveis"][t["entregavel"]],
             "sprint_id": feito["sprints"][t["sprint"]], "operacional_id": dono[0],
             "coluna_kanban": t["coluna"], "avisar_atribuicao": False,
+            "descricao": descricao_da_task(t, d),
         }
-        if t["descricao"]:
-            corpo["descricao"] = t["descricao"]
         criada = api.post("/tasks", corpo)
         tid = criada["id"]
         feito["tasks"][t["painel"]] = tid
@@ -152,6 +182,7 @@ def carregar(api: Api, d: dict, ops: dict[str, str], feito: dict) -> dict:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--aplicar", action="store_true", help="grava de verdade (sem isto, só confere)")
+    p.add_argument("--continuar", action="store_true", help="retoma a partir de us_rad_criado.json")
     args = p.parse_args(argv)
     url, sessao = os.environ.get("DOCUDATA_API_URL"), os.environ.get("DOCUDATA_SESSION")
     if not url or not sessao:
@@ -161,10 +192,24 @@ def main(argv=None) -> int:
     with httpx.Client(base_url=url, cookies={"docudata_session": sessao}, timeout=120) as c:
         api = Api(c)
         feito: dict = {}
+        criado = DADOS.with_name("us_rad_criado.json")
+        if args.continuar:
+            if not criado.exists():
+                print("Sem scripts/dados/us_rad_criado.json: nada para continuar", file=sys.stderr)
+                return 2
+            feito = json.loads(criado.read_text(encoding="utf-8"))
+            # O JSON guarda as chaves das sprints como texto ("1"); os dados usam número.
+            feito["sprints"] = {int(k): v for k, v in feito.get("sprints", {}).items()}
         try:
-            ops = conferir(api, d)
-            print(f"Conferido: projeto vazio, v30 respondendo, equipe {', '.join(ops)}.")
-            print(f"Vai criar {len(d['sprints'])} sprints, {len(d['entregaveis'])} entregáveis, "
+            ops = conferir(api, d, feito if args.continuar else None)
+            if args.continuar:
+                faltam = [t for t in d["tasks"] if t["painel"] not in feito.get("tasks", {})]
+                print(f"Conferido para continuar: equipe {', '.join(ops)}. Faltam {len(faltam)} tasks, "
+                      f"os {len(d['eventos'])} eventos e os e-mails.")
+            else:
+                print(f"Conferido: projeto vazio, v30 respondendo, equipe {', '.join(ops)}.")
+            if not args.continuar:
+                print(f"Vai criar {len(d['sprints'])} sprints, {len(d['entregaveis'])} entregáveis, "
                   f"{len(d['tasks'])} tasks ({sum(t['responsavel_a_preencher'] for t in d['tasks'])} a preencher) "
                   f"e {len(d['eventos'])} eventos.")
             if not args.aplicar:
