@@ -26,6 +26,7 @@ class PerfilProjeto:
     varios_responsaveis: bool
     tem_cerimonias: bool
     tem_semanas_de_sprint: bool
+    tem_repositorios: bool  # GitHub (commits no contexto). Produto não tem repositório.
 
     def como_dict(self) -> dict:
         d = asdict(self)
@@ -33,9 +34,9 @@ class PerfilProjeto:
         return d
 
 
-_TECH = PerfilProjeto("tech", ABAS_PADRAO, False, True, False)
-_PTA = PerfilProjeto("pta", ABAS_PADRAO, False, True, False)
-_PRODUTO = PerfilProjeto("produto", ABAS_PRODUTO, True, False, True)
+_TECH = PerfilProjeto("tech", ABAS_PADRAO, False, True, False, True)
+_PTA = PerfilProjeto("pta", ABAS_PADRAO, False, True, False, True)
+_PRODUTO = PerfilProjeto("produto", ABAS_PRODUTO, True, False, True, False)
 
 _POR_SUBAREA = {"dados": _TECH, "dev": _PRODUTO, "pta": _PTA}
 

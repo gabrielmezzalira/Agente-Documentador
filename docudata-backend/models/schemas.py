@@ -47,12 +47,26 @@ class WipConfigResponse(BaseModel):
 Subarea = Literal["dados", "dev", "produto", "pta"]
 
 
+class OperacionalNovoProjeto(BaseModel):
+    """Pessoa do squad escolhida na criação do projeto (vem da busca por nome)."""
+    nome: str = Field(..., min_length=1, max_length=120)
+    email: Optional[str] = Field(default=None, max_length=200)
+    papel: Optional[str] = Field(default=None, max_length=80)
+    github_login: Optional[str] = Field(default=None, max_length=80)
+    github_email: Optional[str] = Field(default=None, max_length=200)
+
+
 class ProjectCreate(BaseModel):
     name: str
     client: str
     subarea: Subarea
     description: Optional[str] = None
+    # Texto legado: hoje é preenchido a partir dos operacionais escolhidos.
     squad: Optional[str] = None
+    # Gerente e squad escolhidos no formulário (obrigatórios na tela; opcionais
+    # aqui para não quebrar quem já cria projeto por outro caminho).
+    gerente_pessoa_id: Optional[str] = None
+    operacionais: Optional[list[OperacionalNovoProjeto]] = Field(default=None, max_length=30)
 
 
 class ProjectResponse(BaseModel):

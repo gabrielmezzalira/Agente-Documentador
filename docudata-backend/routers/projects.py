@@ -63,17 +63,47 @@ def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pesso
     if pessoa["cargo"] == "operacional":
         raise HTTPException(status_code=403, detail="Operacional não cria projeto")
     client = get_client()
+
+    # Confere tudo antes de gravar, para não deixar projeto pela metade.
+    gerente_id = data.gerente_pessoa_id or pessoa["id"]
+    if data.gerente_pessoa_id and data.gerente_pessoa_id != pessoa["id"]:
+        alvo = client.table("pessoa").select("id, cargo").eq("id", data.gerente_pessoa_id).execute().data or []
+        if not alvo or alvo[0].get("cargo") not in _CARGOS_GERENCIAVEIS:
+            raise HTTPException(status_code=422, detail="Escolha como gerente alguém com conta de gerente, líder ou owner.")
+    squad: list[dict] = []
+    vistos: set[str] = set()
+    for op in data.operacionais or []:
+        nome = op.nome.strip()
+        email = (op.email or "").strip().lower() or None
+        chave = email or nome.lower()
+        if not nome or chave in vistos:
+            continue
+        vistos.add(chave)
+        # Mesmas chaves em todas as linhas: o insert em lote do PostgREST exige.
+        squad.append({
+            "nome": nome, "email": email, "papel": (op.papel or "").strip() or None,
+            "github_login": (op.github_login or "").strip() or None,
+            "github_email": (op.github_email or "").strip().lower() or None,
+        })
+
     payload = {
         "name": data.name,
         "client": data.client,
         "subarea": data.subarea,
         "description": data.description,
-        "squad": data.squad,
+        "squad": ", ".join(o["nome"] for o in squad) if squad else data.squad,
     }
     response = client.table("projects").insert(payload).execute()
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to create project")
-    vincular_gerente(client, response.data[0]["id"], pessoa["id"], pessoa["id"])
+    project_id = response.data[0]["id"]
+    vincular_gerente(client, project_id, gerente_id, pessoa["id"])
+    # Quem cria como gerente continua vendo o projeto que criou.
+    if gerente_id != pessoa["id"] and pessoa["cargo"] == "gerente":
+        vincular_gerente(client, project_id, pessoa["id"], pessoa["id"])
+    if squad:
+        # Um insert só: as pessoas entram juntas ou nenhuma entra.
+        client.table("operacionais").insert([{"project_id": project_id, **o} for o in squad]).execute()
     return _sanitize(response.data[0])
 
 

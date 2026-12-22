@@ -215,6 +215,8 @@ export interface PerfilProjeto {
   varios_responsaveis: boolean;
   tem_cerimonias: boolean;
   tem_semanas_de_sprint: boolean;
+  /** GitHub: commits no contexto. Produto não tem repositório. Ausente em backend antigo. */
+  tem_repositorios?: boolean;
 }
 
 export interface GeminiApiKeyStatus {
@@ -665,19 +667,31 @@ export async function getExtratoPontos(operacionalId: string, sprintId?: string)
   return res.json();
 }
 
+export interface OperacionalNovoProjeto {
+  nome: string;
+  email?: string | null;
+  papel?: string | null;
+  github_login?: string | null;
+  github_email?: string | null;
+}
+
 export async function createProject(data: {
   name: string;
   client: string;
   subarea: Subarea;
   description?: string;
   squad?: string;
+  /** Gerente escolhido pela busca (conta de gerente, líder ou owner). */
+  gerente_pessoa_id?: string;
+  /** Squad escolhido pela busca: entra direto na equipe do projeto. */
+  operacionais?: OperacionalNovoProjeto[];
 }): Promise<Project> {
   const res = await apiFetch(`${API}/projects`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error("Erro ao criar projeto");
+  if (!res.ok) throw await erroApi(res, "Erro ao criar projeto");
   return res.json();
 }
 
@@ -3506,4 +3520,12 @@ export async function editarClienteCs(projectId: string, cliente: string): Promi
   });
   if (!res.ok) throw await erroHttp(res, "Não foi possível salvar o cliente");
   return ((await res.json()) as { client: string }).client;
+}
+
+
+/** Gerentes e operacionais que podem entrar num projeto que ainda vai ser criado. */
+export async function getCandidatosNovoProjeto(): Promise<{ gerentes: CandidatoGerente[]; operacionais: OperacionalDisponivel[] }> {
+  const res = await apiFetch(`${API}/operacionais/candidatos-novo-projeto`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar as pessoas do DocuData");
+  return res.json();
 }

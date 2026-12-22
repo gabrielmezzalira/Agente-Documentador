@@ -113,7 +113,31 @@ def listar_operacionais_disponiveis(project_id: str, pessoa: dict = Depends(requ
     check = client.table("projects").select("id").eq("id", project_id).execute()
     if not check.data:
         raise HTTPException(status_code=404, detail="Project not found")
+    return pessoas_disponiveis(client, pessoa, project_id)
 
+
+@router.get("/candidatos-novo-projeto")
+def candidatos_novo_projeto(pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Quem pode entrar num projeto que ainda vai ser criado: operacionais (já
+    cadastrados em algum projeto ou com conta de operacional) e gerentes
+    (contas de gerente, líder ou owner). O formulário de criação busca pelo nome."""
+    client = get_client()
+    gerentes = (
+        client.table("pessoa").select("id, nome, email, cargo")
+        .in_("cargo", ["gerente", "lider", "owner"]).execute().data or []
+    )
+    return {
+        "operacionais": pessoas_disponiveis(client, pessoa, None),
+        "gerentes": sorted(
+            [{"pessoa_id": g["id"], "nome": g.get("nome") or "", "email": g.get("email"), "cargo": g.get("cargo")} for g in gerentes],
+            key=lambda g: g["nome"].lower(),
+        ),
+    }
+
+
+def pessoas_disponiveis(client, pessoa: dict, project_id: str | None) -> list[dict]:
+    """Pessoas para vincular sem redigitar, agrupadas por e-mail (ou nome).
+    Com project_id, tira quem já está nesse projeto."""
     todos = (
         client.table("operacionais")
         .select("nome, email, papel, github_login, github_email, project_id")

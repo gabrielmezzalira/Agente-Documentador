@@ -13,6 +13,7 @@ def test_dev_e_a_visao_de_produto():
     assert p.varios_responsaveis is True
     assert p.tem_cerimonias is False
     assert p.tem_semanas_de_sprint is True
+    assert p.tem_repositorios is False
 
 
 def test_tech_e_pta_seguem_a_tela_de_sempre():
@@ -21,6 +22,7 @@ def test_tech_e_pta_seguem_a_tela_de_sempre():
         assert p.visao == visao
         assert p.varios_responsaveis is False
         assert p.tem_cerimonias is True
+        assert p.tem_repositorios is True
         assert "escopo" in p.abas and "agenda" not in p.abas
 
 

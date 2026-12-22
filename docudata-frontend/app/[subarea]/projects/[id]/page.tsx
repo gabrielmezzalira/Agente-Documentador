@@ -74,7 +74,8 @@ import {
 } from "../../../lib/api";
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
-import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto } from "../../../components/produto/perfil";
+import BuscaPessoa from "../../../components/BuscaPessoa";
+import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios } from "../../../components/produto/perfil";
 import Icon from "../../../components/shell/Icon";
 import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
@@ -182,12 +183,12 @@ function GerentesSection({ projectId }: { projectId: string }) {
   const disponiveis = candidatos.filter((c) => !vinculados.has(c.pessoa_id));
   const podeRemover = gerentes.length > 1;
 
-  async function handleVincular() {
-    if (!escolhido) return;
+  async function handleVincular(pessoaId: string = escolhido) {
+    if (!pessoaId) return;
     setBusy(true);
     setErr("");
     try {
-      setGerentes(await vincularGerente(projectId, escolhido));
+      setGerentes(await vincularGerente(projectId, pessoaId));
       setEscolhido("");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Erro ao vincular gerente.");
@@ -231,20 +232,17 @@ function GerentesSection({ projectId }: { projectId: string }) {
 
       {podeGerir && (
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
-          <DsSelect
-            aria-label="Gerente a vincular"
-            value={escolhido}
-            onChange={(e) => setEscolhido(e.target.value)}
-            style={{ width: "auto", minWidth: 260, flex: "1 1 260px" }}
-          >
-            <option value="">{disponiveis.length ? "Selecione um gerente" : "Nenhum candidato disponível"}</option>
-            {disponiveis.map((c) => (
-              <option key={c.pessoa_id} value={c.pessoa_id}>{c.nome}{c.email ? ` (${c.email})` : ""}</option>
-            ))}
-          </DsSelect>
-          <DsButton variant="primary" onClick={handleVincular} disabled={busy || !escolhido}>
-            {busy ? "Vinculando…" : "Vincular"}
-          </DsButton>
+          <div style={{ flex: "1 1 320px", minWidth: 260 }}>
+            <BuscaPessoa
+              rotulo="Gerente a vincular"
+              desabilitado={busy}
+              placeholder={disponiveis.length ? "Digite o nome do gerente para vincular" : "Nenhum candidato disponível"}
+              vazio="Ninguém com esse nome entre os gerentes, líderes e owners."
+              opcoes={disponiveis.map((c) => ({ ...c, chave: c.pessoa_id, detalhe: c.email }))}
+              onEscolher={(c) => void handleVincular(c.pessoa_id)}
+            />
+          </div>
+          {busy && <span style={{ fontSize: 12, color: "var(--ds-muted)" }}>Vinculando…</span>}
         </div>
       )}
 
@@ -435,30 +433,27 @@ function OperacionaisSection({
 
       {adding && (
         <div style={{ marginTop: 12 }}>
-          {disponiveis.length > 0 && (
-            <div style={{ background: "rgb(var(--ds-violet-rgb) / 0.10)", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
-              <p style={{ fontSize: 12, fontWeight: 700, color: "var(--ds-violet)", margin: "0 0 6px" }}>
-                Já trabalha em outro projeto?
-              </p>
-              <p style={{ fontSize: 11, color: "var(--ds-violet)", margin: "0 0 8px" }}>
-                Selecione a pessoa para reaproveitar o cadastro. Redigitar com e-mail
-                diferente faz ela contar como duas pessoas no acompanhamento.
-              </p>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {disponiveis.map((pessoa) => (
-                  <button
-                    key={pessoa.email || pessoa.nome}
-                    type="button"
-                    onClick={() => preencherCom(pessoa)}
-                    style={{ background: "var(--ds-modal-bg)", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)", borderRadius: 999, padding: "5px 12px", fontSize: 12, cursor: "pointer", color: "var(--ds-violet)", fontWeight: 600 }}
-                    title={pessoa.projetos.join(", ")}
-                  >
-                    {pessoa.nome}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <div style={{ marginBottom: 12 }}>
+            <p style={{ fontSize: 12, fontWeight: 700, color: "var(--ds-text-2)", margin: "0 0 6px" }}>
+              Buscar no DocuData
+            </p>
+            <BuscaPessoa
+              rotulo="Buscar pessoa no DocuData"
+              placeholder="Digite o nome de quem vai entrar no projeto"
+              opcoes={disponiveis.map((p) => ({
+                ...p,
+                chave: p.email || p.nome,
+                detalhe: [p.email, p.papel, p.projetos.length ? `em ${p.projetos.join(", ")}` : ""].filter(Boolean).join(" · ") || null,
+              }))}
+              onEscolher={(p) => preencherCom(p)}
+              onNova={(n) => { limparForm(); setNome(n); }}
+              vazio="Ninguém com esse nome no DocuData. Preencha os campos abaixo para cadastrar."
+            />
+            <p style={{ fontSize: 11, color: "var(--ds-muted)", margin: "6px 0 0" }}>
+              Escolher alguém da lista reaproveita o cadastro. Redigitar com e-mail diferente faz a
+              pessoa contar como duas no acompanhamento.
+            </p>
+          </div>
 
           <form onSubmit={handleAdd} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
             <div>
@@ -1051,11 +1046,15 @@ export default function ProjectDashboard() {
     });
   }, [visaoProduto, cargo]);
 
+  // Produto não tem repositório: sem card de "conecte os repositórios" nas abas
+  // e sem a seção de GitHub em Configurações (decidido pelo perfil do servidor).
+  const comRepositorios = project ? temRepositorios(project) : false;
   useEffect(() => {
     const subareaProjeto = project?.subarea;
     if (!subareaProjeto) return;
     let active = true;
     setGithubVisible(false);
+    if (!comRepositorios) return;
     getGitHubCapabilities()
       .then(async (capabilities) => {
         if (
@@ -1088,7 +1087,7 @@ export default function ProjectDashboard() {
       // Backend antigo ou credenciais ausentes mantêm o restante do projeto funcional.
       .catch(() => {});
     return () => { active = false; };
-  }, [id, project?.subarea]);
+  }, [id, project?.subarea, comRepositorios]);
 
 
   function refreshSprints() {

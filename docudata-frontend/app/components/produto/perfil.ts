@@ -9,6 +9,12 @@ export function perfilDoProjeto(project: Pick<Project, "subarea" | "perfil">): P
   return project.subarea === "dev" ? "produto" : project.subarea === "pta" ? "pta" : "tech";
 }
 
+/** GitHub (commits no contexto). Produto não tem repositório. Backend antigo sem o campo: decide pela visão. */
+export function temRepositorios(project: Pick<Project, "subarea" | "perfil">): boolean {
+  if (typeof project.perfil?.tem_repositorios === "boolean") return project.perfil.tem_repositorios;
+  return perfilDoProjeto(project) !== "produto";
+}
+
 /** Abas de Produto. Ids próprios (p_*) para nunca casar com os ramos da tela de Tech;
  *  Escopo, Métricas e Configurações são as que já existem. */
 export const ABAS_PRODUTO = [
