@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from models.schemas import (
     OpiniaoNivelRequest,
@@ -32,6 +33,7 @@ from services.auth import (
 from services.frente import atualizar_frente_da_task
 from services.email_service import (
     email_task_atribuida,
+    email_tasks_atribuidas_lote,
     email_task_concluida,
     email_task_pendente_aprovacao,
     email_task_rejeitada,
@@ -160,6 +162,47 @@ def _avisar_operacional_atribuicao(client, task: dict) -> None:
         send_email(operacional_email, subject, html)
     except Exception as exc:
         _LOG.warning("notificacao_atribuicao_falhou exc=%s", type(exc).__name__)
+
+
+class AvisoAtribuicoesLote(BaseModel):
+    project_id: str
+    task_ids: list[str] = Field(..., min_length=1, max_length=500)
+
+
+@router.post("/avisar-atribuicoes")
+def avisar_atribuicoes_em_lote(data: AvisoAtribuicoesLote, pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Depois de criar várias tasks com avisar_atribuicao=false: um e-mail por pessoa,
+    com a lista das tasks dela, em vez de um e-mail por task. Best-effort por pessoa."""
+    client = get_client()
+    exigir_acesso(client, pessoa, data.project_id)
+    tasks = []
+    for i in range(0, len(data.task_ids), _LOTE_IN):
+        tasks += (
+            client.table("tasks").select("id, titulo, operacional_id, sprint_id, project_id")
+            .in_("id", data.task_ids[i:i + _LOTE_IN]).eq("project_id", data.project_id).execute().data or []
+        )
+    proj = client.table("projects").select("name").eq("id", data.project_id).execute().data
+    projeto_nome = proj[0]["name"] if proj else "projeto"
+    sprints = {
+        s["id"]: s["numero"]
+        for s in client.table("sprints").select("id, numero").eq("project_id", data.project_id).execute().data or []
+    }
+    por_op: dict[str, list[tuple[str, int | None]]] = {}
+    for t in sorted(tasks, key=lambda t: (sprints.get(t.get("sprint_id")) or 0, t.get("titulo") or "")):
+        if t.get("operacional_id"):
+            por_op.setdefault(t["operacional_id"], []).append((t["titulo"], sprints.get(t.get("sprint_id"))))
+    enviados = []
+    for op_id, itens in por_op.items():
+        op = client.table("operacionais").select("nome, email").eq("id", op_id).execute().data or []
+        if not op or not op[0].get("email"):
+            continue
+        try:
+            subject, html = email_tasks_atribuidas_lote(projeto_nome, op[0]["nome"], itens)
+            send_email(op[0]["email"], subject, html)
+            enviados.append({"nome": op[0]["nome"], "tasks": len(itens)})
+        except Exception as exc:  # noqa: BLE001 — um e-mail que falha não impede os outros
+            _LOG.warning("aviso_lote_falhou exc=%s", type(exc).__name__)
+    return {"enviados": enviados}
 
 
 _LOTE_IN = 100
@@ -453,7 +496,7 @@ async def create_task(
 
     _sincronizar_funcionalidades(client, [data.funcionalidade_id], pessoa.get("email"))
 
-    if payload.get("operacional_id"):
+    if payload.get("operacional_id") and data.avisar_atribuicao:
         _avisar_operacional_atribuicao(client, criada)
 
     background.add_task(atualizar_frente_da_task, criada["id"])

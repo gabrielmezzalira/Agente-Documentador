@@ -85,6 +85,24 @@ def email_task_atribuida(projeto_nome: str, operacional_nome: str, task_titulo: 
     return subject, _base_template("Nova task atribuída a você", corpo)
 
 
+def email_tasks_atribuidas_lote(projeto_nome: str, operacional_nome: str, itens: list[tuple[str, int | None]]) -> tuple[str, str]:
+    """Um e-mail só com todas as tasks atribuídas de uma vez a uma pessoa (criação em lote)."""
+    from html import escape
+    n = len(itens)
+    subject = f"[DocuData] {n} {'tasks atribuídas' if n != 1 else 'task atribuída'} a você em {projeto_nome}"
+    def linha(titulo: str, sprint: int | None) -> str:
+        onde = f" <span style='color:#64748b'>(Sprint {sprint})</span>" if sprint is not None else ""
+        return f"<li>{escape(titulo)}{onde}</li>"
+
+    linhas = "".join(linha(titulo, sprint) for titulo, sprint in itens)
+    corpo = f"""
+    <p>Olá, <strong>{escape(operacional_nome)}</strong>. Você foi designado(a) para {n} {'tasks' if n != 1 else 'task'} no projeto <strong>{escape(projeto_nome)}</strong>:</p>
+    <ul>{linhas}</ul>
+    <p>Acesse o DocuData para ver os detalhes, os prazos e o checklist de cada uma.</p>
+    """
+    return subject, _base_template("Novas tasks atribuídas a você", corpo)
+
+
 def email_solicitacao_task(
     projeto_nome: str, operacional_nome: str, sprint_numero: int | None, sugestao: str | None = None
 ) -> tuple[str, str]:

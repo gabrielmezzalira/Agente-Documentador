@@ -558,6 +558,9 @@ class TaskCreate(BaseModel):
     checklist: Optional[list[dict]] = None  # [{texto, done}]
     ordem: int = 0
     extra: bool = False  # task concedida além do que a pessoa tinha; não entra no previsto da sprint
+    # False = criação em lote: sem o e-mail de "task atribuída" desta task; o resumo vai
+    # depois, um e-mail por pessoa, pela rota POST /tasks/avisar-atribuicoes.
+    avisar_atribuicao: bool = True
     requer_aprovacao: bool = False  # true: não pode ir direto pra concluida, precisa passar por pendente_aprovacao
 
     @field_validator("funcionalidade_id", mode="before")
