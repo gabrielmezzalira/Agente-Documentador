@@ -103,3 +103,10 @@ def test_sem_aplicar_so_le(monkeypatch, capsys):
     assert carga.main([]) == 0
     assert all(c[0] == "GET" for c in falsa.chamadas)
     assert "segredo-de-teste" not in capsys.readouterr().out
+
+
+def test_acha_a_equipe_pelo_nome_do_meio():
+    """No banco a Gabriela é "Maria Gabriela Heleno"; o primeiro nome não basta."""
+    falsa = ApiFalsa(equipe=("Vivian Azevedo", "Maria Gabriela Heleno", "Matheus Agra"))
+    api = carga.Api(httpx.Client(base_url="http://teste", transport=httpx.MockTransport(falsa)))
+    assert carga.conferir(api, DADOS) == {"Vivian": "op-vivian", "Gabriela": "op-maria", "Matheus": "op-matheus"}

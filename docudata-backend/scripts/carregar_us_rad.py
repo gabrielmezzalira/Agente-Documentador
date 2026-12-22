@@ -79,7 +79,8 @@ def conferir(api: Api, d: dict) -> dict[str, str]:
     ops = api.get(f"/operacionais/projects/{pid}")
     por_nome = {}
     for nome in d["equipe"]:
-        achados = [o for o in ops if (o.get("nome") or "").split()[0].lower() == nome.lower()]
+        # Por qualquer palavra do nome: no banco a Gabriela é "Maria Gabriela Heleno".
+        achados = [o for o in ops if nome.lower() in (o.get("nome") or "").lower().split()]
         if len(achados) != 1:
             raise Parar(f"{nome}: esperava 1 operacional no projeto, achei {len(achados)}")
         por_nome[nome] = achados[0]["id"]
