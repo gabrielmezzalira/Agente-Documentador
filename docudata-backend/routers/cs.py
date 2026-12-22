@@ -3,12 +3,13 @@
 Tudo aqui vive em tabelas próprias (`cs_documentos`, `cs_sprints_homologacao`) e num bucket próprio:
 não toca em ingestões, sprints, tasks nem documentos gerados, então a operação dos squads não muda.
 """
-from datetime import date
-from typing import Optional
-from uuid import UUID
+from datetime import date, datetime, timezone
+from typing import Literal, Optional
+from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core.observability import falha_externa
 from services import cs_documentos as docs
@@ -130,6 +131,89 @@ def remover_documento(doc_id: str, _=Depends(require_role("lider"))):
         client.storage.from_(docs.BUCKET).remove([docs.caminho(doc["project_id"], doc["id"], doc["extensao"])])
     except Exception:
         pass  # a linha já saiu; um arquivo solto no bucket privado não aparece para ninguém
+
+
+# ---------------------------------------------------------------- último contato
+
+@router.get("/contatos")
+def ultimos_contatos(_=Depends(require_role("lider"))):
+    """Último contato de CS por projeto: call de feedback anexada ou resposta de CSAT/NPS.
+
+    Vale a data informada no anexo; sem ela, o dia em que o arquivo entrou. Datas futuras não contam.
+    """
+    linhas = (get_client().table("cs_documentos").select("project_id, tipo, data_reuniao, created_at")
+              .in_("tipo", ["feedback_cs", "csat"]).execute().data or [])
+    hoje = datetime.now(ZoneInfo("America/Recife")).date().isoformat()
+    contatos: dict[str, dict] = {}
+    for x in linhas:
+        data = x.get("data_reuniao") or _dia_local(x.get("created_at"))
+        if not data or data > hoje:
+            continue
+        atual = contatos.get(x["project_id"])
+        if atual is None or data > atual["data"]:
+            contatos[x["project_id"]] = {"data": data, "origem": x["tipo"]}
+    return contatos
+
+
+def _dia_local(instante: Optional[str]) -> Optional[str]:
+    if not instante:
+        return None
+    momento = datetime.fromisoformat(instante.replace("Z", "+00:00"))
+    return momento.astimezone(ZoneInfo("America/Recife")).date().isoformat()
+
+
+# ---------------------------------------------------------------- base da gestão
+
+class BaseItem(BaseModel):
+    categoria: Literal["pesquisa", "matriz", "regra"]
+    titulo: str = Field(min_length=1, max_length=160)
+    link: Optional[str] = Field(None, max_length=2000)
+    conteudo: str = Field("", max_length=50_000)
+
+
+_CAMPOS_BASE = "id, categoria, titulo, link, conteudo, updated_at"
+
+
+def _linha_base(body: BaseItem) -> dict:
+    titulo = " ".join(body.titulo.split())
+    link = (body.link or "").strip() or None
+    if not titulo:
+        raise HTTPException(status_code=422, detail="Dê um título ao item.")
+    if link and not link.lower().startswith(("https://", "http://")):
+        raise HTTPException(status_code=422, detail="O link precisa começar com https://")
+    return {"categoria": body.categoria, "titulo": titulo, "link": link, "conteudo": body.conteudo.strip()}
+
+
+@router.get("/base")
+def listar_base(_=Depends(require_role("lider"))):
+    try:
+        return get_client().table("cs_base_itens").select(_CAMPOS_BASE).order("titulo").execute().data or []
+    except Exception as exc:
+        raise falha_externa("supabase.cs_base_itens.select", exc, "A Base de CS ainda não foi ativada no banco", status_code=503)
+
+
+@router.post("/base", status_code=201)
+def criar_item_base(body: BaseItem, pessoa: dict = Depends(require_role("lider"))):
+    linha = {**_linha_base(body), "id": str(uuid4()), "criado_por": pessoa.get("id"),
+             "updated_at": datetime.now(timezone.utc).isoformat()}
+    salvo = get_client().table("cs_base_itens").insert(linha).execute().data
+    return (salvo or [linha])[0]
+
+
+@router.put("/base/{item_id}")
+def editar_item_base(item_id: str, body: BaseItem, _=Depends(require_role("lider"))):
+    _uuid_ou_404(item_id, "Item não encontrado")
+    linha = {**_linha_base(body), "updated_at": datetime.now(timezone.utc).isoformat()}
+    salvo = get_client().table("cs_base_itens").update(linha).eq("id", item_id).execute().data
+    if not salvo:
+        raise HTTPException(status_code=404, detail="Item não encontrado")
+    return salvo[0]
+
+
+@router.delete("/base/{item_id}", status_code=204)
+def remover_item_base(item_id: str, _=Depends(require_role("lider"))):
+    _uuid_ou_404(item_id, "Item não encontrado")
+    get_client().table("cs_base_itens").delete().eq("id", item_id).execute()
 
 
 # ---------------------------------------------------------------- cliente do projeto

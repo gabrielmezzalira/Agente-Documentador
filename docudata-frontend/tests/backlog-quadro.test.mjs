@@ -29,3 +29,10 @@ test("cards se reordenam arrastando, sem seletores de prioridade/mover", () => {
   assert.match(pagina, /LinhaDeEncaixe/);
   assert.doesNotMatch(pagina, /<Select/);
 });
+
+test("na área de CS a Base entra no lugar do Meu backlog, com o mesmo ícone", () => {
+  const nav = ler("app/components/shell/navItems.ts");
+  assert.match(nav, /href: "\/cs\/base", label: "Base", icon: "list"/);
+  assert.match(nav, /area !== "cs" && cargo && cargo !== "operacional"\) items\.push\(\{ href: "\/backlog"/);
+  assert.ok(nav.includes('["/cs", "/cs/carteira", "/cs/base", "/acompanhamento", "/backlog"]'));
+});

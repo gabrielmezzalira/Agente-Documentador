@@ -50,6 +50,7 @@ def api(monkeypatch, autenticar):
         "projects": [{"id": PID, "name": "Acreditar - Dados", "client": "Eduardo"}],
         "sprints": [{"id": SID, "project_id": PID, "numero": 3}],
         "cs_documentos": [],
+        "cs_base_itens": [],
         "cs_sprints_homologacao": [],
     })
     fake.storage = _Storage()
@@ -145,3 +146,30 @@ def test_abaixo_de_lider_nao_edita_cliente(api, cargo):
     assert api.como(cargo).patch(f"/cs/projetos/{PID}/cliente", json={"cliente": "Outro"}).status_code == 403
     assert api.fake.tables["projects"][0]["client"] == "Eduardo"
     assert "ingestions" not in api.fake.tables
+
+
+def test_ultimo_contato_vale_a_call_ou_o_csat_mais_recente(api):
+    _anexar(api, tipo="feedback_cs", data_reuniao="2026-11-20")
+    _anexar(api, categoria="referencia", tipo="csat", data_reuniao="2026-12-01")
+    _anexar(api, tipo="onboarding", data_reuniao="2026-12-10")  # não conta como contato de CS
+    _anexar(api, tipo="feedback_cs", data_reuniao="2099-01-01")  # futuro não conta
+    assert api.get("/cs/contatos").json() == {PID: {"data": "2026-12-01", "origem": "csat"}}
+
+
+def test_base_cria_edita_lista_e_remove(api):
+    item = {"categoria": "pesquisa", "titulo": "CSAT + NPS final", "link": "https://exemplo.com/f", "conteudo": "Oi!"}
+    r = api.post("/cs/base", json=item)
+    assert r.status_code == 201, r.text
+    iid = r.json()["id"]
+    assert api.put(f"/cs/base/{iid}", json={**item, "titulo": "Final"}).json()["titulo"] == "Final"
+    assert [i["titulo"] for i in api.get("/cs/base").json()] == ["Final"]
+    assert api.post("/cs/base", json={**item, "link": "javascript:alert(1)"}).status_code == 422
+    assert api.delete(f"/cs/base/{iid}").status_code == 204
+    assert api.get("/cs/base").json() == []
+
+
+@pytest.mark.parametrize("cargo", ["gerente", "operacional"])
+def test_abaixo_de_lider_nao_ve_base_nem_contatos(api, cargo):
+    outro = api.como(cargo)
+    assert outro.get("/cs/base").status_code == 403
+    assert outro.get("/cs/contatos").status_code == 403

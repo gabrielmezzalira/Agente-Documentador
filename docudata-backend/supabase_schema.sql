@@ -1965,3 +1965,86 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- DROP TABLE IF EXISTS produto_sprint_checklist;
 -- DROP TABLE IF EXISTS produto_sprints;
 -- DROP TABLE IF EXISTS produto_projetos;
+
+-- ===== v31 — CS: resposta de CSAT/NPS no projeto e Base da gestão (2026-12-22) =====
+-- Rodar à mão no SQL Editor do Supabase, ANTES de publicar o backend com /cs/base.
+-- 1) Aceita o tipo 'csat' nos documentos do CS (só alarga o conjunto; nenhum dado muda).
+-- 2) Cria a tabela da Base de CS (pesquisas, matrizes, regras), usada só pelas rotas /cs.
+--
+-- Preflight (somente leitura): a primeira mostra o CHECK atual de tipo; a segunda volta vazia.
+-- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
+--  WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
+-- SELECT to_regclass('public.cs_base_itens');
+--
+-- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
+-- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
+--     'onboarding', 'review_cliente', 'homologacao', 'feedback_cs', 'outra',
+--     'contrato', 'proposta', 'csat', 'outro'));
+--
+-- CREATE TABLE IF NOT EXISTS cs_base_itens (
+--     id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     categoria   text        NOT NULL CHECK (categoria IN ('pesquisa', 'matriz', 'regra')),
+--     titulo      text        NOT NULL CHECK (char_length(titulo) BETWEEN 1 AND 160),
+--     link        text,
+--     conteudo    text        NOT NULL DEFAULT '',
+--     criado_por  uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     created_at  timestamptz NOT NULL DEFAULT now(),
+--     updated_at  timestamptz NOT NULL DEFAULT now()
+-- );
+-- ALTER TABLE cs_base_itens ENABLE ROW LEVEL SECURITY;
+
+-- 3) Conteúdo inicial da Base (opcional; não duplica se rodar de novo).
+--
+-- INSERT INTO cs_base_itens (categoria, titulo, conteudo)
+-- SELECT 'pesquisa', 'Forms final: CSAT + NPS (um link só)', $cs$Mensagem de envio:
+-- Oi! Como comentei na reunião final, segue a pesquisa sobre o projeto. É um formulário só e leva poucos minutos. Ajuda muito a gente.
+--
+-- CSAT (0 a 5)
+-- 1. Como você avalia a qualidade técnica da entrega final?
+-- 2. Como você considera a interação entre as pessoas que participaram do projeto com você, ao longo de todo o projeto?
+-- 3. O quanto você avalia a sua experiência com o CITi nesse projeto, de forma geral?
+--
+-- NPS (0 a 10)
+-- 4. Considerando toda a experiência de trabalhar com o CITi nesse projeto, o quanto você indicaria o CITi para seus amigos e/ou conhecidos?
+--
+-- Abertas
+-- 5. O que você diria que foi o ponto mais forte do projeto?
+-- 6. E o que poderia ter sido melhor?$cs$
+-- WHERE NOT EXISTS (SELECT 1 FROM cs_base_itens WHERE titulo = 'Forms final: CSAT + NPS (um link só)');
+--
+-- INSERT INTO cs_base_itens (categoria, titulo, conteudo)
+-- SELECT 'pesquisa', 'CSAT de meio de projeto (projetos de 2 meses ou mais)', $cs$CSAT (0 a 5)
+-- 1. Como você avalia a qualidade técnica do que foi entregue até aqui?
+-- 2. Como você considera a interação entre as pessoas que participaram do projeto com você?
+-- 3. O quanto você avalia a sua experiência até agora?
+-- 4. O quanto você sente que o projeto está caminhando na direção do que você precisa?
+--
+-- NPS intermediário (0 a 10)
+-- 5. O quanto você recomendaria o CITi, considerando o projeto até aqui?
+--
+-- Abertas
+-- 6. Qual foi o ponto mais forte do projeto até agora?
+-- 7. O que precisa de mais atenção daqui pra frente?
+-- 8. O ritmo de contato foi pouco, na medida certa ou demais?$cs$
+-- WHERE NOT EXISTS (SELECT 1 FROM cs_base_itens WHERE titulo = 'CSAT de meio de projeto (projetos de 2 meses ou mais)');
+--
+-- INSERT INTO cs_base_itens (categoria, titulo, conteudo)
+-- SELECT 'regra', 'Cadência de contato com o cliente', $cs$Vale para contas no plano base. Conta delicada tem mais conversas a sós.
+--
+-- - Pelo menos uma call de feedback por mês, sem o time do projeto.
+-- - Projeto curto: uma reunião de feedback na entrega do meio. No final, participar da reunião final só para avisar que vem a pesquisa e, logo depois, enviar um único forms com CSAT e NPS.
+-- - Sem check semanal com o cliente.
+-- - O Dashboard de CS marca amarelo a partir de 14 dias sem contato e vermelho a partir de 30.
+-- - Contato = call de feedback ou resposta de CSAT/NPS anexada no projeto.$cs$
+-- WHERE NOT EXISTS (SELECT 1 FROM cs_base_itens WHERE titulo = 'Cadência de contato com o cliente');
+--
+-- INSERT INTO cs_base_itens (categoria, titulo, conteudo)
+-- SELECT 'matriz', 'Saúde da conta em 5 eixos', $cs$Eixos: prazo, validação, relacionamento, resultado e escopo.
+--
+-- - A pior cor entre os eixos vale para a conta.
+-- - O mesmo eixo amarelo em duas atualizações quinzenais seguidas vira vermelho.
+-- - Ameaça de cancelamento ou perda de confiança é vermelho direto.$cs$
+-- WHERE NOT EXISTS (SELECT 1 FROM cs_base_itens WHERE titulo = 'Saúde da conta em 5 eixos');
+--
+-- Rollback: DROP TABLE IF EXISTS cs_base_itens; e, sem nenhum documento 'csat' gravado,
+-- recriar cs_documentos_tipo_check sem 'csat'.

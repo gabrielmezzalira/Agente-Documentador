@@ -46,9 +46,10 @@ const isOwnerOrLider = (c?: Cargo) => c === "owner" || c === "lider";
 export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, includeProjects: boolean, area?: AreaSlug): NavItem[] {
   const items: NavItem[] = [];
   if (area === "cs" && podeAcessarCs(cargo)) {
-    // Na área de CS, Dashboard e Carteira ocupam o lugar de Projetos; o resto do menu não muda.
+    // Na área de CS, Dashboard, Carteira e Base ocupam o lugar de Projetos e do backlog.
     items.push({ href: "/cs", label: "Dashboard", icon: "grid", group: "Trabalho", active: (p) => p === "/cs" });
     items.push({ href: "/cs/carteira", label: "Carteira", icon: "briefcase", group: "Trabalho", active: (p) => p.startsWith("/cs/carteira") || p.startsWith("/cs/projetos") });
+    items.push({ href: "/cs/base", label: "Base", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/cs/base") });
   } else if (includeProjects) {
     items.push({ href: `/${subarea}`, label: "Projetos", icon: "folder", group: "Trabalho", active: (p) => SUBAREAS.some((s) => p === `/${s.slug}` || p.startsWith(`/${s.slug}/`)) });
   }
@@ -57,7 +58,8 @@ export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, incl
   if (isOwnerOrLider(cargo)) items.push({ href: "/classificador", label: "Classificador", icon: "layers", group: "Liderança", lock: true, active: (p) => p.startsWith("/classificador") });
   if (isOwnerOrLider(cargo)) items.push({ href: "/avaliacoes", label: "Avaliações", icon: "star", group: "Liderança", active: (p) => p.startsWith("/avaliacoes") });
   if (isOwnerOrLider(cargo)) items.push({ href: "/pessoas", label: "Pessoas", icon: "users", group: "Liderança", active: (p) => p.startsWith("/pessoas") });
-  if (cargo && cargo !== "operacional") items.push({ href: "/backlog", label: "Meu backlog", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/backlog") });
+  // Na área de CS a Base ocupa o lugar (e o ícone) do backlog pessoal.
+  if (area !== "cs" && cargo && cargo !== "operacional") items.push({ href: "/backlog", label: "Meu backlog", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/backlog") });
   items.push({ href: "/metodologia", label: "Documentos", icon: "book", group: "Sistema", active: (p) => p.startsWith("/metodologia") });
   items.push({ href: "/conexoes-claude", label: "Conexões com o Claude", icon: "plug", group: "Sistema", active: (p) => p.startsWith("/conexoes-claude") });
   if (isOwnerOrLider(cargo)) items.push({ href: "/settings", label: "Configurações", icon: "gear", group: "Sistema", active: (p) => p.startsWith("/settings") });
@@ -73,7 +75,7 @@ export function navGroupsFor(items: NavItem[]): { group: NavItem["group"]; items
     const g = ORDEM_GRUPO[a.group] - ORDEM_GRUPO[b.group];
     if (g !== 0) return g;
     if (a.group === "Trabalho") {
-      const ORDEM_TRABALHO = ["/cs", "/cs/carteira", "/acompanhamento", "/backlog"];
+      const ORDEM_TRABALHO = ["/cs", "/cs/carteira", "/cs/base", "/acompanhamento", "/backlog"];
       const ordem = (i: NavItem) => ORDEM_TRABALHO.indexOf(i.href);
       return ordem(a) - ordem(b);
     }

@@ -15,6 +15,7 @@ export const TIPOS_TRANSCRICAO: { valor: string; rotulo: string }[] = [
 export const TIPOS_REFERENCIA: { valor: string; rotulo: string }[] = [
   { valor: "contrato", rotulo: "Contrato" },
   { valor: "proposta", rotulo: "Proposta comercial" },
+  { valor: "csat", rotulo: "Resposta de CSAT/NPS" },
   { valor: "outro", rotulo: "Outro documento" },
 ];
 const ROTULO_TIPO = Object.fromEntries([...TIPOS_TRANSCRICAO, ...TIPOS_REFERENCIA].map((t) => [t.valor, t.rotulo]));
@@ -41,7 +42,7 @@ function LinhaDocumento({ doc, onRemovido }: { doc: CsDocumento; onRemovido: (id
   const [erro, setErro] = useState<string | null>(null);
   const detalhes = [
     doc.tipo ? ROTULO_TIPO[doc.tipo] : null,
-    doc.data_reuniao ? `reunião em ${dataBr(doc.data_reuniao)}` : null,
+    doc.data_reuniao ? `${doc.tipo === "csat" ? "resposta" : "reunião"} em ${dataBr(doc.data_reuniao)}` : null,
     doc.sprint_numero ? `sprint ${doc.sprint_numero}` : null,
     `${doc.extensao.toUpperCase()} · ${tamanho(doc.tamanho)}`,
   ].filter(Boolean).join(" · ");
@@ -103,7 +104,7 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
     try {
       const doc = await anexarCsDocumento(projectId, {
         categoria, tipo, titulo, arquivo,
-        data_reuniao: transcricao && data ? data : undefined,
+        data_reuniao: (transcricao || tipo === "csat") && data ? data : undefined,
         sprint_numero: transcricao && tipo === "homologacao" && sprint ? Number(sprint) : undefined,
       });
       onAnexado(doc);
@@ -129,9 +130,9 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
             {tipos.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
           </select>
         </label>
-        {transcricao && (
+        {(transcricao || tipo === "csat") && (
           <label style={rotulo} htmlFor={`${prefixo}-data`}>
-            Data da reunião
+            {transcricao ? "Data da reunião" : "Data da resposta"}
             <input id={`${prefixo}-data`} type="date" value={data} onChange={(e) => setData(e.target.value)} style={campo} />
           </label>
         )}

@@ -13,7 +13,7 @@ import styles from "./shell.module.css";
 function migalhas(pathname: string, subarea: SubareaSlug): { rotulo: string; href?: string }[] {
   if (isCsPath(pathname)) {
     if (pathname.startsWith("/cs/projetos/")) return [{ rotulo: "CS", href: "/cs" }, { rotulo: "Carteira", href: "/cs/carteira" }, { rotulo: "Projeto" }];
-    return [{ rotulo: "CS", href: "/cs" }, { rotulo: pathname.startsWith("/cs/carteira") ? "Carteira" : "Dashboard" }];
+    return [{ rotulo: "CS", href: "/cs" }, { rotulo: pathname.startsWith("/cs/carteira") ? "Carteira" : pathname.startsWith("/cs/base") ? "Base" : "Dashboard" }];
   }
   const rotuloSubarea = SUBAREAS.find((s) => s.slug === subarea)?.label ?? "";
   const tela = TITULO_DA_TELA.find((t) => pathname.startsWith(t.prefixo));

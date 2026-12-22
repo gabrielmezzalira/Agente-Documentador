@@ -334,6 +334,8 @@ export interface Sprint {
   iniciada: boolean;
   /** Saúde marcada pelo gerente na sprint (o backend já devolve; a visão de CS usa na linha do tempo). */
   status_saude?: "verde" | "amarelo" | "vermelho" | null;
+  /** Fim da sprint, quando há data cadastrada. */
+  data_fim?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -3433,7 +3435,7 @@ export const produtoApi = {
 
 export type CsCategoria = "transcricao" | "referencia";
 export type CsTipoTranscricao = "onboarding" | "review_cliente" | "homologacao" | "feedback_cs" | "outra";
-export type CsTipoReferencia = "contrato" | "proposta" | "outro";
+export type CsTipoReferencia = "contrato" | "proposta" | "csat" | "outro";
 
 export interface CsDocumento {
   id: string;
@@ -3509,6 +3511,40 @@ export async function marcarHomologacao(sprintId: string, homologacao: boolean):
     body: JSON.stringify({ homologacao }),
   });
   if (!res.ok) throw await erroHttp(res, "Não foi possível marcar a sprint");
+}
+
+export interface CsContato { data: string; origem: "feedback_cs" | "csat" }
+
+/** Último contato de CS por id de projeto. */
+export async function getCsContatos(): Promise<Record<string, CsContato>> {
+  const res = await apiFetch(`${API}/cs/contatos`);
+  if (!res.ok) throw await erroHttp(res, "Erro ao buscar os últimos contatos");
+  return res.json();
+}
+
+export type CsBaseCategoria = "pesquisa" | "matriz" | "regra";
+export interface CsBaseNovo { categoria: CsBaseCategoria; titulo: string; link: string | null; conteudo: string }
+export interface CsBaseItem extends CsBaseNovo { id: string; updated_at: string }
+
+export async function listCsBase(): Promise<CsBaseItem[]> {
+  const res = await apiFetch(`${API}/cs/base`);
+  if (!res.ok) throw await erroHttp(res, "Erro ao buscar a Base de CS");
+  return res.json();
+}
+
+export async function salvarCsBaseItem(item: CsBaseNovo, id?: string): Promise<CsBaseItem> {
+  const res = await apiFetch(id ? `${API}/cs/base/${id}` : `${API}/cs/base`, {
+    method: id ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(item),
+  });
+  if (!res.ok) throw await erroHttp(res, "Não foi possível salvar o item");
+  return res.json();
+}
+
+export async function removerCsBaseItem(id: string): Promise<void> {
+  const res = await apiFetch(`${API}/cs/base/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await erroHttp(res, "Não foi possível remover o item");
 }
 
 /** Corrige o cliente do projeto (o nome da conta na Carteira). Só líder/owner. */
