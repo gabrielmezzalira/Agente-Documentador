@@ -28,3 +28,6 @@ out/
 # graphify (regenerable knowledge graph cache)
 graphify-out/
 .knowledge-graph/
+
+# IDs gerados ao rodar scripts/carregar_us_rad.py
+docudata-backend/scripts/dados/us_rad_criado.json

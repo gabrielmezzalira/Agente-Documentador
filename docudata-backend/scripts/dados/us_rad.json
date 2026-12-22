@@ -1,0 +1,1475 @@
+{
+ "_fonte": "Lista aprovada em 21/12/2026 (painel Discovery US Radioproteção e protótipo do US Rad). Ludmilla não entra: os entregáveis e as tasks dela ficam com responsável [a preencher].",
+ "project_id": "8865f936-a8bf-4c66-9f54-af01351cb4e8",
+ "equipe": [
+  "Vivian",
+  "Gabriela",
+  "Matheus"
+ ],
+ "responsavel_provisorio": "Gabriela",
+ "contrato": {
+  "data_inicio": "2026-12-07",
+  "data_fim_contratada": "2027-01-22"
+ },
+ "projeto": {
+  "pontos_focais": "Uilson (decisor) e Lucas (ponto focal)",
+  "recesso_inicio": "2026-12-22",
+  "recesso_fim": "2027-01-04",
+  "aceite_quem": "Uilson",
+  "aceite_dias_uteis": 5,
+  "checkpoint_dia": 1,
+  "checkpoint_hora": "17:00",
+  "checkpoint_com_quem": "Uilson",
+  "checkpoint_desde": "2026-12-14",
+  "tec_acessos": "O Lucas é o canal para agenda, arquivos e acessos.",
+  "tec_lacunas": "Export do banco do V-Quality e volume do acervo em PDF."
+ },
+ "links": [
+  {
+   "tipo": "figjam",
+   "url": "https://www.figma.com/board/IVVdaBp4wZ5Y1L4kMIlbbM"
+  },
+  {
+   "tipo": "prototipo",
+   "url": "https://claude.ai/artifact/BdG3QeHFVEXLZAVxvGF7j2"
+  }
+ ],
+ "combinados": [
+  {
+   "titulo": "WhatsApp",
+   "texto": "O Uilson responde das 8h às 18h; sem resposta, mande de novo (ele passa muito tempo na estrada)."
+  },
+  {
+   "titulo": "Lucas",
+   "texto": "Canal para agenda, arquivos e acessos; regra de negócio é só com o Uilson."
+  },
+  {
+   "titulo": "Recesso",
+   "texto": "O CITi para de 22/12 a 04/01 e a US volta na semana de 11/01; no recesso, o Uilson só não responde em 25/12 e 01/01."
+  }
+ ],
+ "sistemas": [
+  {
+   "nome": "V-Quality",
+   "o_que_se_sabe": "Cadastro de clientes e vencimentos; export do banco pedido e atrasado.",
+   "situacao": "Aguardando cliente",
+   "situacao_tom": "cli"
+  },
+  {
+   "nome": "Planilhas de cálculo dos testes",
+   "o_que_se_sabe": null,
+   "situacao": "Mapeado · F03",
+   "situacao_tom": "ok"
+  },
+  {
+   "nome": "Acervo de laudos em PDF",
+   "o_que_se_sabe": "Volume a levantar com o Lucas.",
+   "situacao": "A mapear",
+   "situacao_tom": "ni"
+  }
+ ],
+ "sprints": [
+  {
+   "numero": 1,
+   "nome": "Diagnóstico e viabilidade",
+   "qtd_semanas": 2,
+   "iniciada": true,
+   "checklist": [
+    {
+     "texto": "Diagnóstico validado no checkpoint de 14/12",
+     "feito": true
+    },
+    {
+     "texto": "Entrevista com o Lucas feita (18/12, 15h)",
+     "feito": true
+    },
+    {
+     "texto": "Revisão cruzada no WD de 18/12",
+     "feito": false
+    },
+    {
+     "texto": "E-mail de envio com pedido de aceite",
+     "feito": false
+    }
+   ]
+  },
+  {
+   "numero": 2,
+   "nome": "Desenho da solução",
+   "qtd_semanas": 2,
+   "iniciada": true,
+   "checklist": [
+    {
+     "texto": "Roteiro da sessão de teste pronto",
+     "feito": false
+    },
+    {
+     "texto": "Teste interno com alguém de fora do squad",
+     "feito": false
+    },
+    {
+     "texto": "Protótipo congelado e testado fora do computador de quem fez",
+     "feito": false
+    },
+    {
+     "texto": "Arquitetura explicada pelo efeito no trabalho dele",
+     "feito": false
+    }
+   ]
+  },
+  {
+   "numero": 3,
+   "nome": "Business Case e roadmap",
+   "qtd_semanas": 1,
+   "iniciada": false,
+   "checklist": [
+    {
+     "texto": "Todos os números com fonte",
+     "feito": false
+    },
+    {
+     "texto": "Contas refeitas por outra pessoa do time",
+     "feito": false
+    },
+    {
+     "texto": "Revisão cruzada de todos os entregáveis",
+     "feito": false
+    },
+    {
+     "texto": "Ensaio da apresentação final",
+     "feito": false
+    },
+    {
+     "texto": "E-mail da entrega final com pedido de aceite formal",
+     "feito": false
+    }
+   ]
+  },
+  {
+   "numero": 4,
+   "nome": "PRD e handoff",
+   "qtd_semanas": 1,
+   "iniciada": false,
+   "checklist": [
+    {
+     "texto": "Delivery fechado com o CITi",
+     "feito": false
+    },
+    {
+     "texto": "Protótipo validado e Business Case aceito",
+     "feito": false
+    }
+   ]
+  }
+ ],
+ "entregaveis": [
+  {
+   "codigo": "F01",
+   "titulo": "Mapeamento ponta a ponta do ciclo do laudo",
+   "pronto_quando": "AS-IS, gargalos e quick wins validados no checkpoint, com fonte em cada número",
+   "responsavel": "[a preencher]",
+   "sprint": 1,
+   "prazo": "2026-12-18"
+  },
+  {
+   "codigo": "F02",
+   "titulo": "Catálogo dos tipos de documento",
+   "pronto_quando": "Lista fechada de tipos, volume e regras dos de maior volume",
+   "responsavel": "Vivian",
+   "sprint": 1,
+   "prazo": "2026-12-18"
+  },
+  {
+   "codigo": "F03",
+   "titulo": "Resultado do teste de automação",
+   "pronto_quando": "Diz em quais testes o cálculo sai da planilha e em quais segue manual",
+   "responsavel": "Matheus",
+   "sprint": 1,
+   "prazo": "2026-12-18"
+  },
+  {
+   "codigo": "F04",
+   "titulo": "Modelo de preenchimento por exceção",
+   "pronto_quando": "Padrões pré-preenchidos de cada tipo de análise priorizado",
+   "responsavel": "Gabriela",
+   "sprint": 1,
+   "prazo": "2026-12-18"
+  },
+  {
+   "codigo": "F05",
+   "titulo": "Decisão do caminho da solução",
+   "pronto_quando": "O Uilson escolheu quais tipos entram na v1",
+   "responsavel": "Vivian",
+   "sprint": 1,
+   "prazo": "2026-12-18"
+  },
+  {
+   "codigo": "F06",
+   "titulo": "Arquitetura em nível de desenho",
+   "pronto_quando": "Ambiente, guarda e backup, acesso, assinatura, área do cliente e alertas",
+   "responsavel": "Matheus",
+   "sprint": 2,
+   "prazo": "2027-01-08"
+  },
+  {
+   "codigo": "F07",
+   "titulo": "TO-BE: fluxo futuro",
+   "pronto_quando": "Cada mudança ligada a um gargalo do AS-IS",
+   "responsavel": "[a preencher]",
+   "sprint": 2,
+   "prazo": "2027-01-08"
+  },
+  {
+   "codigo": "F08",
+   "titulo": "Plano de migração",
+   "pronto_quando": "Banco do V-Quality, cadastro de clientes, acervo em PDF e vencimentos",
+   "responsavel": "Vivian",
+   "sprint": 2,
+   "prazo": "2027-01-08"
+  },
+  {
+   "codigo": "F09",
+   "titulo": "Protótipo navegável dos dois lados",
+   "pronto_quando": "Lado US e lado cliente, validado com o Uilson na sessão de teste",
+   "responsavel": "Gabriela",
+   "sprint": 2,
+   "prazo": "2027-01-12"
+  },
+  {
+   "codigo": "F10",
+   "titulo": "Personas e matriz de papéis e permissões",
+   "pronto_quando": "Baseadas nas entrevistas; viram o controle de acesso",
+   "responsavel": "[a preencher]",
+   "sprint": 2,
+   "prazo": "2027-01-08"
+  },
+  {
+   "codigo": "F11",
+   "titulo": "Matriz É / Não É e objetivos com KPIs",
+   "pronto_quando": "O Não É tão explícito quanto o É; KPIs com baseline",
+   "responsavel": "[a preencher]",
+   "sprint": 2,
+   "prazo": "2027-01-08"
+  },
+  {
+   "codigo": "F12",
+   "titulo": "Business Case",
+   "pronto_quando": "ROI, payback e custo recorrente em três cenários, cada número com origem",
+   "responsavel": "[a preencher]",
+   "sprint": 3,
+   "prazo": "2027-01-15"
+  },
+  {
+   "codigo": "F13",
+   "titulo": "Matriz de riscos",
+   "pronto_quando": "Cada risco com probabilidade, impacto e mitigação",
+   "responsavel": "[a preencher]",
+   "sprint": 3,
+   "prazo": "2027-01-15"
+  },
+  {
+   "codigo": "F14",
+   "titulo": "Roadmap faseado",
+   "pronto_quando": "Marcos e critérios de aceite, no tamanho do investimento da US",
+   "responsavel": "Matheus",
+   "sprint": 3,
+   "prazo": "2027-01-15"
+  },
+  {
+   "codigo": "F15",
+   "titulo": "Proposta técnico-comercial do Delivery",
+   "pronto_quando": "Ligada aos números do Business Case, com a estimativa do Matheus",
+   "responsavel": "Matheus",
+   "sprint": 3,
+   "prazo": "2027-01-15"
+  },
+  {
+   "codigo": "F16",
+   "titulo": "Slides da apresentação final",
+   "pronto_quando": "No padrão CITi, revisados por todas",
+   "responsavel": "Gabriela",
+   "sprint": 3,
+   "prazo": "2027-01-15"
+  },
+  {
+   "codigo": "F17",
+   "titulo": "PRD no padrão CITi",
+   "pronto_quando": "User stories com critérios de aceite, regras de negócio, LGPD e rastreabilidade",
+   "responsavel": "[a preencher]",
+   "sprint": 4,
+   "prazo": "2027-01-22"
+  },
+  {
+   "codigo": "F18",
+   "titulo": "Especificação funcional",
+   "pronto_quando": "Tela a tela: cada botão, estado e fluxo do protótipo validado",
+   "responsavel": "Gabriela",
+   "sprint": 4,
+   "prazo": "2027-01-22"
+  },
+  {
+   "codigo": "F19",
+   "titulo": "Revisão do PRD com o Matheus",
+   "pronto_quando": "Histórias estimáveis pelo time técnico",
+   "responsavel": "Matheus",
+   "sprint": 4,
+   "prazo": "2027-01-22"
+  },
+  {
+   "codigo": "F20",
+   "titulo": "Reunião de handoff",
+   "pronto_quando": "Dúvidas do time de dev respondidas e documentos aceitos",
+   "responsavel": "Todas",
+   "sprint": 4,
+   "prazo": "2027-01-22"
+  }
+ ],
+ "tasks": [
+  {
+   "painel": "t01",
+   "titulo": "Ensaio do checkpoint: slides, protótipo e modelo de laudo abertos, e quem fala em cada bloco",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "concluida",
+   "prazo": "2026-12-14",
+   "depende_cliente": false,
+   "descricao": "De manhã"
+  },
+  {
+   "painel": "t02",
+   "titulo": "Conduzir o checkpoint das 17h: diagnóstico, 2 ou 3 quick wins, reação ao protótipo e ao novo modelo de laudo",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "concluida",
+   "prazo": "2026-12-14",
+   "depende_cliente": true,
+   "descricao": null
+  },
+  {
+   "painel": "t04",
+   "titulo": "No checkpoint: confirmar o calendário (recesso, checkpoint de 11/01, entrega final em 15/01 e apresentação em 18/01)",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "concluida",
+   "prazo": "2026-12-14",
+   "depende_cliente": true,
+   "descricao": null
+  },
+  {
+   "painel": "t05",
+   "titulo": "Síntese do checkpoint no projeto: decisões, respostas e pendências com dono",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "concluida",
+   "prazo": "2026-12-14",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t09",
+   "titulo": "Repontuar a matriz de priorização (seção 7 do board) com as notas de 14/12",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-15",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t10",
+   "titulo": "Teste de automação: reproduzir o relatório 634/2026 (José Rocha) a partir da planilha",
+   "sprint": 1,
+   "entregavel": "F03",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-15",
+   "depende_cliente": false,
+   "descricao": "Usar o .xlsx se chegar; senão, os números do PDF"
+  },
+  {
+   "painel": "t57",
+   "titulo": "Lista de dúvidas em aberto com dono e prazo (a partir da pauta de 14/12)",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "pendente_aprovacao",
+   "prazo": "2026-12-15",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t58",
+   "titulo": "Registrar os insumos do contrato: o que chegou, o que falta e quando foi pedido",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-15",
+   "depende_cliente": false,
+   "descricao": "Volume e tempo por tipo, .xlsx original, formulários da Vigilância, cadastro, acervo. É a base para ajustar o prazo (Cláusula 13ª)"
+  },
+  {
+   "painel": "t12",
+   "titulo": "Diagnóstico v2: AS-IS, gargalos e quick wins com as correções de 07/12 e 14/12",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-16",
+   "depende_cliente": false,
+   "descricao": "De manhã (PFL à tarde). Dá para usar a skill de diagnóstico do CITi"
+  },
+  {
+   "painel": "t13",
+   "titulo": "Catálogo dos tipos de documento v1: lista, volume, se usa planilha e regras dos de maior volume",
+   "sprint": 1,
+   "entregavel": "F02",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-16",
+   "depende_cliente": false,
+   "descricao": "De manhã (PFL à tarde)"
+  },
+  {
+   "painel": "t14",
+   "titulo": "Modelo de preenchimento por exceção: padrões pré-preenchidos de ultrassom e odonto",
+   "sprint": 1,
+   "entregavel": "F04",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-16",
+   "depende_cliente": false,
+   "descricao": "Partir do modelo de ultrassom que já existe"
+  },
+  {
+   "painel": "t59",
+   "titulo": "Fechar o mapa de stakeholders: Uilson, Lucas, Paula, novo físico e clínicas clientes",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-16",
+   "depende_cliente": false,
+   "descricao": "Nome, papel e por que ouvir cada um"
+  },
+  {
+   "painel": "t60",
+   "titulo": "Quantificar as dores: horas de digitação por tipo, ciclo de 10 a 15 dias, laudos reenviados por print, recadastro de equipamento",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-16",
+   "depende_cliente": false,
+   "descricao": "Número com fonte; o que não tem dado vira dúvida em aberto"
+  },
+  {
+   "painel": "t16",
+   "titulo": "Roteiro da entrevista com o Lucas",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-17",
+   "depende_cliente": false,
+   "descricao": "Ver ele digitando um laudo; tempo por tipo; acesso ao administrativo do Quality; lista de tipos; exportação do cadastro e do banco; como o pagamento libera o laudo; o que ele vai assumir"
+  },
+  {
+   "painel": "t17",
+   "titulo": "Resultado do teste de automação: o que sai da planilha, o que segue manual e o protocolo de coleta",
+   "sprint": 1,
+   "entregavel": "F03",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-17",
+   "depende_cliente": false,
+   "descricao": "À tarde (PFTL de manhã)"
+  },
+  {
+   "painel": "t61",
+   "titulo": "Documento de Diagnóstico no padrão CITi: controle, contexto, metodologia, stakeholders, AS-IS, gargalos, quick wins, dúvidas, próximos passos e anexos",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-17",
+   "depende_cliente": false,
+   "descricao": "Dá para usar a skill de diagnóstico do CITi"
+  },
+  {
+   "painel": "t19",
+   "titulo": "Entrevista com o Lucas às 15h (dentro do WD)",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-18",
+   "depende_cliente": true,
+   "descricao": "Gabriela de apoio e anotando"
+  },
+  {
+   "painel": "t20",
+   "titulo": "Levar as respostas do Lucas ao board, ao catálogo e à lista de pendências",
+   "sprint": 1,
+   "entregavel": "F02",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-18",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t23",
+   "titulo": "Enviar os entregáveis do Bloco 1 ao Uilson por e-mail e pedir o aceite",
+   "sprint": 1,
+   "entregavel": "F05",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-18",
+   "depende_cliente": true,
+   "descricao": "5 dias úteis para aprovar; sem resposta, aceite tácito"
+  },
+  {
+   "painel": "t62",
+   "titulo": "Triangular os gargalos de fonte única com a entrevista do Lucas e os dados do Quality",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-18",
+   "depende_cliente": false,
+   "descricao": "Nada vira Confirmado sem uma segunda fonte"
+  },
+  {
+   "painel": "t63",
+   "titulo": "Revisão interna do diagnóstico no WD: lacunas resolvidas ou sinalizadas",
+   "sprint": 1,
+   "entregavel": "F01",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-18",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t66",
+   "titulo": "Explorar o administrativo do Quality, se o Lucas liberar o acesso: tipos, status e telas",
+   "sprint": 1,
+   "entregavel": "F02",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-18",
+   "depende_cliente": false,
+   "descricao": "Prints e notas de campo no board"
+  },
+  {
+   "painel": "t15",
+   "titulo": "Arquitetura v1: ambiente exclusivo, área do cliente, guarda e backup, acesso, assinatura em lote, verificação, alertas e PDF até 8 MB",
+   "sprint": 2,
+   "entregavel": "F06",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-16",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t18",
+   "titulo": "TO-BE v1 (fluxo futuro) no board, cada mudança ligada a um gargalo",
+   "sprint": 2,
+   "entregavel": "F07",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-17",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t22",
+   "titulo": "Plano de migração v1: banco completo do V-Quality, cadastro de clientes, acervo em PDF e datas de vencimento",
+   "sprint": 2,
+   "entregavel": "F08",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-18",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t27",
+   "titulo": "Lista de ajustes do protótipo a partir do checkpoint de 14/12 e das respostas",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-21",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t53",
+   "titulo": "Arquitetura v2 com o retorno do Bloco 1",
+   "sprint": 2,
+   "entregavel": "F06",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-21",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t54",
+   "titulo": "Confirmar com o Lucas o checkpoint de 21/12 e conduzir, se a US estiver trabalhando",
+   "sprint": 2,
+   "entregavel": "F07",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-21",
+   "depende_cliente": true,
+   "descricao": "Mostrar TO-BE v1 e arquitetura v1"
+  },
+  {
+   "painel": "t64",
+   "titulo": "Entrevistar a Paula (laudos odontológicos): como trabalha hoje e o que espera do sistema",
+   "sprint": 2,
+   "entregavel": "F10",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-21",
+   "depende_cliente": true,
+   "descricao": "Marcar pelo Lucas; base das personas"
+  },
+  {
+   "painel": "t67",
+   "titulo": "Personas: físico que assina, físicos novos, administrativo e clínica cliente",
+   "sprint": 2,
+   "entregavel": "F10",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-21",
+   "depende_cliente": false,
+   "descricao": "Baseadas nas entrevistas, não em suposição"
+  },
+  {
+   "painel": "t68",
+   "titulo": "Matriz de papéis e permissões: quem cadastra, preenche, revisa, assina e vê cada laudo",
+   "sprint": 2,
+   "entregavel": "F10",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-21",
+   "depende_cliente": false,
+   "descricao": "Vira o controle de acesso da arquitetura (Matheus)"
+  },
+  {
+   "painel": "t69",
+   "titulo": "Atualizar a Matriz CSD com o diagnóstico validado",
+   "sprint": 2,
+   "entregavel": "F11",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-21",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t31",
+   "titulo": "Roteiro da sessão de teste do protótipo: tarefas, perguntas e critério de sucesso",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t34",
+   "titulo": "TO-BE final",
+   "sprint": 2,
+   "entregavel": "F07",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t56",
+   "titulo": "Combinar o que cada uma retoma em 04/01",
+   "sprint": 2,
+   "entregavel": "F07",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t65",
+   "titulo": "Conversar com 1 ou 2 clínicas clientes da US sobre como acessam e usam os laudos",
+   "sprint": 2,
+   "entregavel": "F10",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": true,
+   "descricao": "Pedir os contatos ao Uilson; base da persona do cliente e da área do cliente"
+  },
+  {
+   "painel": "t70",
+   "titulo": "Matriz É / Não É: pagamento e cobrança fora; orçamento, CRM e treinamento a decidir",
+   "sprint": 2,
+   "entregavel": "F11",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": false,
+   "descricao": "O Não É tão explícito quanto o É"
+  },
+  {
+   "painel": "t71",
+   "titulo": "Objetivos, North Star e KPIs com baseline",
+   "sprint": 2,
+   "entregavel": "F11",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": false,
+   "descricao": "Sem baseline, registrar como lacuna. Os mesmos KPIs vão para o Business Case"
+  },
+  {
+   "painel": "t72",
+   "titulo": "Triagem de viabilidade técnica por feature: veredito, esforço e riscos",
+   "sprint": 2,
+   "entregavel": "F06",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": false,
+   "descricao": "Dá para usar a skill de viabilidade do CITi"
+  },
+  {
+   "painel": "t26",
+   "titulo": "Retomada: respostas do recesso, aceite do Bloco 1 e plano da semana",
+   "sprint": 2,
+   "entregavel": "F07",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-04",
+   "depende_cliente": false,
+   "descricao": "30 min online"
+  },
+  {
+   "painel": "t28",
+   "titulo": "Arquitetura final e custo recorrente: hospedagem, certificado, e-mail e WhatsApp, backup",
+   "sprint": 2,
+   "entregavel": "F06",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-04",
+   "depende_cliente": false,
+   "descricao": "O custo recorrente entra no Business Case"
+  },
+  {
+   "painel": "t73",
+   "titulo": "Fluxo de telas cobrindo todos os passos do TO-BE",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-04",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t29",
+   "titulo": "Protótipo, lado US: subir a planilha ou abrir o laudo pré-preenchido, revisar, emitir e assinar em lote",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-05",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t30",
+   "titulo": "Plano de migração final",
+   "sprint": 2,
+   "entregavel": "F08",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-05",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t32",
+   "titulo": "Confirmar com o Lucas o checkpoint de 11/01 e se a Paula ou o novo físico podem testar junto",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-05",
+   "depende_cliente": true,
+   "descricao": null
+  },
+  {
+   "painel": "t33",
+   "titulo": "Protótipo, lado cliente: acessar, baixar e verificar o laudo, receber o aviso de vencimento",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-06",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t37",
+   "titulo": "Teste interno do protótipo com alguém de fora do squad, seguindo o roteiro",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-07",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t74",
+   "titulo": "Revisão interna da solução com o Matheus: nenhuma feature inviável no escopo",
+   "sprint": 2,
+   "entregavel": "F06",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-07",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t40",
+   "titulo": "Congelar o protótipo e ensaiar a sessão de teste",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-08",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t41",
+   "titulo": "Enviar ao Uilson a arquitetura, o plano de migração e o TO-BE",
+   "sprint": 2,
+   "entregavel": "F06",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-08",
+   "depende_cliente": true,
+   "descricao": null
+  },
+  {
+   "painel": "t42",
+   "titulo": "Conduzir a sessão de teste do protótipo no checkpoint das 17h",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-11",
+   "depende_cliente": true,
+   "descricao": "Gabriela opera o protótipo; Matheus explica arquitetura e migração"
+  },
+  {
+   "painel": "t43",
+   "titulo": "Síntese da sessão de teste: o que funcionou, o que travou e os ajustes",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-11",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t44",
+   "titulo": "Ajustes finais do protótipo",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-12",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t75",
+   "titulo": "Pedir o aceite do Bloco 2 por e-mail: arquitetura, migração, TO-BE e protótipo validado",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-12",
+   "depende_cliente": true,
+   "descricao": "5 dias úteis para aprovar (Cláusula 11ª)"
+  },
+  {
+   "painel": "t47",
+   "titulo": "Mandar o protótipo ajustado ao Uilson com um vídeo curto (2ª sessão de teste, assíncrona)",
+   "sprint": 2,
+   "entregavel": "F09",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-13",
+   "depende_cliente": true,
+   "descricao": "O contrato prevê 1 a 2 sessões"
+  },
+  {
+   "painel": "t24",
+   "titulo": "Lote de perguntas do recesso: valor médio do laudo, reação à simulação de horas, PDFs acima de 8 MB, orçamento e CRM no escopo",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": true,
+   "descricao": "Respostas até 04/01"
+  },
+  {
+   "painel": "t55",
+   "titulo": "Business Case: tipo (financeiro completo ou só custo), horizonte, taxa de desconto, estrutura e premissas",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2026-12-22",
+   "depende_cliente": false,
+   "descricao": "1.800 laudos/ano, simulação de horas, R$ 1.000/mês do sistema atual. Só projetar retorno se o discovery sustentar os números"
+  },
+  {
+   "painel": "t77",
+   "titulo": "Custo da inação: horas de digitação, R$ 1.000/mês do Quality, risco de fraude e de perda de dados",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-05",
+   "depende_cliente": false,
+   "descricao": "Com fonte em cada número"
+  },
+  {
+   "painel": "t35",
+   "titulo": "Estimativa de esforço do Delivery por fase",
+   "sprint": 3,
+   "entregavel": "F15",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-06",
+   "depende_cliente": false,
+   "descricao": "Implantação + recorrente + contingência de 10 a 20%. Base do roadmap e da proposta"
+  },
+  {
+   "painel": "t36",
+   "titulo": "Cobrar do Uilson o que faltar para o Business Case",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-06",
+   "depende_cliente": true,
+   "descricao": null
+  },
+  {
+   "painel": "t78",
+   "titulo": "Alternativas: manter o Quality, outro sistema pronto, sistema próprio e não fazer nada",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-06",
+   "depende_cliente": false,
+   "descricao": "Comparadas por custo, tempo até valor e risco"
+  },
+  {
+   "painel": "t38",
+   "titulo": "Business Case v1: premissas, ROI e payback em três cenários",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-07",
+   "depende_cliente": false,
+   "descricao": "Dá para usar a skill de Business Case do CITi"
+  },
+  {
+   "painel": "t39",
+   "titulo": "Matriz de riscos v1",
+   "sprint": 3,
+   "entregavel": "F13",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-07",
+   "depende_cliente": false,
+   "descricao": "Riscos técnicos com o Matheus"
+  },
+  {
+   "painel": "t45",
+   "titulo": "Business Case v2 com os números do Uilson e o custo recorrente",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-12",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t46",
+   "titulo": "Roadmap faseado com marcos e critérios de aceite",
+   "sprint": 3,
+   "entregavel": "F14",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-12",
+   "depende_cliente": false,
+   "descricao": "Fases com a estimativa do Matheus"
+  },
+  {
+   "painel": "t48",
+   "titulo": "Proposta técnico-comercial do Delivery",
+   "sprint": 3,
+   "entregavel": "F15",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-13",
+   "depende_cliente": false,
+   "descricao": "Esforço do Matheus; validar o preço com a gerência"
+  },
+  {
+   "painel": "t79",
+   "titulo": "Documento do Business Case no padrão CITi: sumário, custo da inação, objetivos, solução, alternativas, investimento, retorno, riscos, premissas, governança e decisão pedida",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-13",
+   "depende_cliente": false,
+   "descricao": "Dá para usar a skill de Business Case do CITi"
+  },
+  {
+   "painel": "t80",
+   "titulo": "Refazer as contas do Business Case (outra pessoa do time)",
+   "sprint": 3,
+   "entregavel": "F12",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-13",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t49",
+   "titulo": "Revisão cruzada de todos os entregáveis",
+   "sprint": 3,
+   "entregavel": "F16",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-14",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t50",
+   "titulo": "Slides da apresentação final no padrão CITi",
+   "sprint": 3,
+   "entregavel": "F16",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-14",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t51",
+   "titulo": "Entrega final por e-mail: Business Case, riscos, roadmap, proposta e protótipo validado",
+   "sprint": 3,
+   "entregavel": "F16",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-15",
+   "depende_cliente": true,
+   "descricao": "Dia 25 do contrato"
+  },
+  {
+   "painel": "t52",
+   "titulo": "Ensaio da apresentação final",
+   "sprint": 3,
+   "entregavel": "F16",
+   "responsaveis": [
+    "Gabriela",
+    "Vivian",
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-15",
+   "depende_cliente": false,
+   "descricao": null
+  },
+  {
+   "painel": "t81",
+   "titulo": "Pedir o aceite formal da entrega final por e-mail",
+   "sprint": 3,
+   "entregavel": "F16",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-18",
+   "depende_cliente": true,
+   "descricao": "Depois da apresentação final; 2ª parcela devida na entrega"
+  },
+  {
+   "painel": "t82",
+   "titulo": "PRD no padrão CITi",
+   "sprint": 4,
+   "entregavel": "F17",
+   "responsaveis": [],
+   "responsavel_a_preencher": true,
+   "coluna": "planejado",
+   "prazo": "2027-01-19",
+   "depende_cliente": false,
+   "descricao": "Fora do contrato da US: só se o Delivery for fechado com o CITi. Dá para usar a skill de PRD do CITi"
+  },
+  {
+   "painel": "t83",
+   "titulo": "Especificação funcional tela a tela do protótipo validado",
+   "sprint": 4,
+   "entregavel": "F18",
+   "responsaveis": [
+    "Gabriela"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-20",
+   "depende_cliente": false,
+   "descricao": "Só se o Delivery for fechado. Dá para usar a skill de especificação funcional do CITi"
+  },
+  {
+   "painel": "t84",
+   "titulo": "Revisar o PRD: histórias estimáveis pelo time técnico",
+   "sprint": 4,
+   "entregavel": "F19",
+   "responsaveis": [
+    "Matheus"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-21",
+   "depende_cliente": false,
+   "descricao": "Só se o Delivery for fechado"
+  },
+  {
+   "painel": "t85",
+   "titulo": "Reunião de handoff com o cliente e o time de dev",
+   "sprint": 4,
+   "entregavel": "F20",
+   "responsaveis": [
+    "Vivian"
+   ],
+   "responsavel_a_preencher": false,
+   "coluna": "planejado",
+   "prazo": "2027-01-22",
+   "depende_cliente": true,
+   "descricao": "Só se o Delivery for fechado"
+  }
+ ],
+ "eventos": [
+  {
+   "data": "2026-12-14",
+   "hora": "17:00",
+   "tipo": "cliente",
+   "titulo": "Checkpoint com o Uilson: diagnóstico, quick wins e protótipo",
+   "detalhe": "com Uilson · conduz: Gabriela · Seguir a pauta de 14/12 do projeto. Pedir a decisão dos tipos da v1, o certificado (A1 ou A3) e liberar o Lucas para sexta às 15h."
+  },
+  {
+   "data": "2026-12-18",
+   "hora": null,
+   "tipo": "entrega",
+   "titulo": "Envio do Bloco 1 por e-mail",
+   "detalhe": "com Uilson · conduz: [a preencher] · a confirmar · Pedir o aceite: ele tem 5 dias úteis; sem resposta, aceite tácito."
+  },
+  {
+   "data": "2026-12-18",
+   "hora": "13:00",
+   "tipo": "interna",
+   "titulo": "WD presencial: fechamento do Bloco 1",
+   "detalhe": "conduz: Todos · 13h às 16h. Revisão cruzada do diagnóstico, catálogo, teste de automação e modelo por exceção."
+  },
+  {
+   "data": "2026-12-18",
+   "hora": "15:00",
+   "tipo": "cliente",
+   "titulo": "Entrevista com o Lucas",
+   "detalhe": "com Lucas · conduz: Vivian · a confirmar · 40 min, online, dentro do WD. Ver ele digitando um laudo, acesso ao administrativo do Quality, lista de tipos, .xlsx original, PDF do Notes, cadastro de clientes e banco do V-Quality."
+  },
+  {
+   "data": "2026-12-21",
+   "hora": "17:00",
+   "tipo": "cliente",
+   "titulo": "Checkpoint com o Uilson: retorno do Bloco 1 e primeiros desenhos",
+   "detalhe": "com Uilson · conduz: Vivian · a confirmar · Confirmar se a US ainda está trabalhando nesse dia. Mostrar TO-BE v1 e arquitetura v1 pelo efeito no trabalho dele."
+  },
+  {
+   "data": "2027-01-04",
+   "hora": "10:00",
+   "tipo": "interna",
+   "titulo": "Retomada do squad",
+   "detalhe": "conduz: Todos · a confirmar · 30 min online: respostas do recesso, aceite do Bloco 1 e plano da semana."
+  },
+  {
+   "data": "2027-01-08",
+   "hora": null,
+   "tipo": "entrega",
+   "titulo": "Envio de arquitetura, plano de migração e TO-BE",
+   "detalhe": "com Uilson · conduz: [a preencher] · a confirmar"
+  },
+  {
+   "data": "2027-01-11",
+   "hora": "17:00",
+   "tipo": "cliente",
+   "titulo": "Checkpoint: sessão de teste do protótipo",
+   "detalhe": "com Uilson (e Paula, se der) · conduz: Vivian · a confirmar · 1ª sessão de teste prevista no contrato. Explicar arquitetura e migração pelo efeito no trabalho dele."
+  },
+  {
+   "data": "2027-01-12",
+   "hora": null,
+   "tipo": "entrega",
+   "titulo": "Bloco 2 fechado",
+   "detalhe": "conduz: Gabriela · a confirmar · Protótipo ajustado depois da sessão de teste."
+  },
+  {
+   "data": "2027-01-15",
+   "hora": null,
+   "tipo": "entrega",
+   "titulo": "Entrega final por e-mail (dia 25 do contrato)",
+   "detalhe": "com Uilson · conduz: [a preencher] · a confirmar · Business Case, matriz de riscos, roadmap, proposta do Delivery e protótipo validado."
+  },
+  {
+   "data": "2027-01-18",
+   "hora": "17:00",
+   "tipo": "cliente",
+   "titulo": "Apresentação final e decisão sobre o Delivery",
+   "detalhe": "com Uilson · conduz: Todos · a confirmar"
+  },
+  {
+   "data": "2027-01-25",
+   "hora": "17:00",
+   "tipo": "cliente",
+   "titulo": "Checkpoint reserva (só se o aceite pedir ajustes)",
+   "detalhe": "com Uilson · a confirmar"
+  }
+ ]
+}
