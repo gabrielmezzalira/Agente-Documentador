@@ -11,7 +11,22 @@ const COMPONENTES = readdirSync(DIR).map((f) => [f, readFileSync(new URL(f, DIR)
 test("page.tsx decide a visão de Produto pelo projeto do servidor, num ponto só", () => {
   assert.match(PAGE, /const visaoProduto = project \? perfilDoProjeto\(project\) === "produto" : false;/);
   assert.equal((PAGE.match(/perfilDoProjeto\(/g) ?? []).length, 1);
-  assert.match(PAGE, /visaoProduto && ehAbaProduto\(activeTab\) && \(\s*<ProdutoProjeto/);
+  // Montado em todas as abas de um projeto de Produto: nas comuns (Escopo, Métricas, Configurações) só desenha o cabeçalho.
+  assert.match(PAGE, /visaoProduto && \(\s*<ProdutoProjeto/);
+  assert.match(PAGE, /aba=\{ehAbaProduto\(activeTab\) \? activeTab : null\}/);
+});
+
+test("cabeçalho de Produto: decisor, ponto focal e gerente na linha do cliente; LINKS abaixo da descrição", () => {
+  const cab = COMPONENTES.find(([n]) => n === "Cabecalho.tsx")[1];
+  for (const slot of ["SLOT_SPRINT", "SLOT_PESSOAS", "SLOT_LINKS"]) assert.match(PAGE, new RegExp(`id=\\{${slot}\\}`));
+  // a fileira de links vem depois do parágrafo da descrição
+  assert.ok(PAGE.indexOf("id={SLOT_LINKS}") > PAGE.indexOf("{project.description}</p>"));
+  // os espaços de pessoas ficam antes do botão "Ver descrição"
+  assert.ok(PAGE.indexOf("id={SLOT_PESSOAS}") < PAGE.indexOf("Ver descrição"));
+  assert.match(cab, /Decisor/);
+  assert.match(cab, /Gerente/);
+  assert.match(cab, /LINKS/);
+  assert.match(cab, /produtoApi\.projeto\(projectId, \{ decisor: v \}\)/);
 });
 
 test("só perfil.ts compara a subárea dentro de components/produto", () => {

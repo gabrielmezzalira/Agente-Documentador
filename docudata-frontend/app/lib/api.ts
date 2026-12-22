@@ -3309,6 +3309,9 @@ export interface ProdutoVisao {
   ativo: boolean;
   hoje: string;
   projeto: {
+    /** Quem aprova (v31). decisor_ativo=false: o banco ainda não tem o campo. */
+    decisor?: string | null;
+    decisor_ativo?: boolean;
     pontos_focais: string | null;
     contrato_inicio: string | null;
     contrato_fim: string | null;
@@ -3389,7 +3392,7 @@ async function produtoEnviar<T>(url: string, metodo: string, corpo?: unknown): P
 }
 
 export type ProdutoProjetoCampos = Partial<{
-  pontos_focais: string | null; recesso_inicio: string | null; recesso_fim: string | null;
+  decisor: string | null; pontos_focais: string | null; recesso_inicio: string | null; recesso_fim: string | null;
   aceite_quem: string | null; aceite_dias_uteis: number | null; checkpoint_dia: number | null;
   checkpoint_hora: string | null; checkpoint_com_quem: string | null; checkpoint_desde: string | null;
   tec_acessos: string | null; tec_lacunas: string | null;

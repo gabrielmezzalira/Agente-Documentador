@@ -17,60 +17,15 @@ import Tecnologias from "./Tecnologias";
 import VisaoGeral from "./VisaoGeral";
 import type { AbaProduto } from "./perfil";
 import { visaoSemServidor } from "./semServidor";
-import { Adicionar, CampoEditavel, EdicaoContexto, botao, botaoLink, botaoPrimario, entrada, useEdicao, type Edicao } from "./edicao";
-import { APreencher } from "./ui";
-
-const NOME_LINK = { figjam: "FigJam", prototipo: "Protótipo", business_case: "Business Case", drive: "Drive" } as const;
-
-/** Links fixos (só os que existem; sem nenhum, "+ Adicionar link") e pontos focais do cliente. */
-function Cabecalho({ visao }: { visao: ProdutoVisao }) {
-  const { pode, projectId, executar } = useEdicao();
-  const [tipo, setTipo] = useState<keyof typeof NOME_LINK>("figjam");
-  const [url, setUrl] = useState("");
-  return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 18px", fontSize: 13, color: "var(--ds-muted)" }}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-        Pontos focais{" "}
-        <CampoEditavel rotulo="pontos focais" valor={visao.projeto.pontos_focais} largura={280}
-          mostrar={<b style={{ color: "var(--ds-text-2)", fontWeight: 500 }}>{visao.projeto.pontos_focais}</b>}
-          onSalvar={(v) => produtoApi.projeto(projectId, { pontos_focais: v })} />
-      </span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        {visao.links.map((l) => (
-          <span key={l.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-            <a href={l.url} target="_blank" rel="noopener noreferrer"
-               style={{ color: "var(--ds-green)", textDecoration: "none", border: "1px solid var(--ds-border)", borderRadius: 8, padding: "3px 9px", fontSize: 12.5 }}>
-              {NOME_LINK[l.tipo]} ↗
-            </a>
-            {pode && <button type="button" aria-label={`Remover link ${NOME_LINK[l.tipo]}`} style={{ ...botaoLink, color: "var(--ds-muted)" }}
-              onClick={() => void executar(() => produtoApi.apagarLink(l.id))}>×</button>}
-          </span>
-        ))}
-        {!visao.links.length && <span>Nenhum link cadastrado</span>}
-        {pode ? (
-          <Adicionar rotulo="Adicionar link">
-            {(fechar) => (
-              <>
-                <select aria-label="Tipo de link" value={tipo} onChange={(e) => setTipo(e.target.value as keyof typeof NOME_LINK)} style={entrada}>
-                  {Object.entries(NOME_LINK).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-                </select>
-                <input aria-label="Endereço do link" type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} style={{ ...entrada, width: 260 }} />
-                <button type="button" style={botaoPrimario} onClick={async () => {
-                  if (await executar(() => produtoApi.definirLink(projectId, tipo, url.trim()))) { setUrl(""); fechar(); }
-                }}>Salvar</button>
-                <button type="button" style={botao} onClick={fechar}>Cancelar</button>
-              </>
-            )}
-          </Adicionar>
-        ) : !visao.links.length && <APreencher>+ Adicionar link</APreencher>}
-      </span>
-    </div>
-  );
-}
+import Cabecalho from "./Cabecalho";
+import { EdicaoContexto, type Edicao } from "./edicao";
 
 export interface ProdutoProjetoProps {
   project: Project;
-  aba: AbaProduto;
+  /** Aba de Produto aberta; null nas abas comuns (Escopo, Métricas, Configurações): aí só o cabeçalho. */
+  aba: AbaProduto | null;
+  /** Número da sprint do selo no topo da tela, para mostrar o nome dela ao lado. */
+  sprintNumero: number | null;
   onAba: (aba: AbaProduto) => void;
   sprints: SprintWithStatus[];
   funcionalidades: FuncionalidadeResponse[];
@@ -88,7 +43,7 @@ function hojeLocal(): string {
 }
 
 export default function ProdutoProjeto(props: ProdutoProjetoProps) {
-  const { project, aba, onAba, sprints, funcionalidades, operacionais, docs, renderDoc, podeGerir } = props;
+  const { project, aba, sprintNumero, onAba, sprints, funcionalidades, operacionais, docs, renderDoc, podeGerir } = props;
   const [visao, setVisao] = useState<ProdutoVisao | null>(null);
   const [tasks, setTasks] = useState<TaskKanbanResponse[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -123,8 +78,10 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
     },
   }), [podeGerir, visao?.ativo, project.id, carregar]);
 
-  if (carregando) return <p style={{ color: "var(--ds-muted)", fontSize: 13 }}>Carregando…</p>;
-  if (!visao) return <ErrorNotice>{erro ?? "Não foi possível carregar o projeto."}</ErrorNotice>;
+  if (carregando) return aba ? <p style={{ color: "var(--ds-muted)", fontSize: 13 }}>Carregando…</p> : null;
+  if (!visao) return aba ? <ErrorNotice>{erro ?? "Não foi possível carregar o projeto."}</ErrorNotice> : null;
+  const cabecalho = <Cabecalho visao={visao} gerente={project.gerente_nome} sprintNumero={sprintNumero} />;
+  if (!aba) return <EdicaoContexto.Provider value={edicao}>{cabecalho}</EdicaoContexto.Provider>;
 
   return (
     <EdicaoContexto.Provider value={edicao}>
@@ -139,7 +96,7 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
       {podeGerir && !visao.ativo && (
         <p style={{ margin: 0, fontSize: 12, color: "var(--ds-muted)" }}>A edição aparece quando o servidor novo for publicado.</p>
       )}
-      <Cabecalho visao={visao} />
+      {cabecalho}
       {aba === "p_visao" && <VisaoGeral visao={visao} tasks={tasks} onAba={onAba} />}
       {aba === "p_sprints" && <Sprints visao={visao} />}
       {aba === "p_tasks" && <TasksProduto visao={visao} tasks={tasks} operacionais={operacionais} funcionalidades={funcionalidades} sprints={sprints} project={project} onMudou={carregar} />}

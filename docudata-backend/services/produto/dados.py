@@ -18,6 +18,20 @@ TABELAS_PRODUTO = (
 )
 
 
+# Colunas que vieram depois da v30. Sem a migração delas, a tela segue sem o campo.
+COLUNAS_NOVAS = ("decisor",)
+MARCAS_COLUNA_AUSENTE = ("42703", "PGRST204", "does not exist", "Could not find", "schema cache")
+
+
+def coluna_ausente(exc: Exception) -> str | None:
+    """Nome da coluna nova (v31+) que o banco ainda não tem, se for esse o erro."""
+    texto = str(exc)
+    for coluna in COLUNAS_NOVAS:
+        if coluna in texto and any(m in texto for m in MARCAS_COLUNA_AUSENTE):
+            return coluna
+    return None
+
+
 class TabelaProdutoAusente(Exception):
     """A v30 ainda não foi aplicada no banco."""
 
@@ -93,8 +107,17 @@ def _carregar_extra(client, pid: str) -> dict:
         "tec_acessos, tec_lacunas",
         pid,
     )
+    projeto = dict(proj[0]) if proj else {}
+    try:  # v31: decisor separado dos pontos focais
+        linha = _ler(client, "produto_projetos", "decisor", pid)
+        projeto["decisor"] = linha[0].get("decisor") if linha else None
+        projeto["decisor_ativo"] = True
+    except Exception as exc:  # noqa: BLE001
+        if not coluna_ausente(exc):
+            raise
+        projeto["decisor"], projeto["decisor_ativo"] = None, False
     return {
-        "projeto": proj[0] if proj else {},
+        "projeto": projeto,
         "sprints": _ler(client, "produto_sprints", "sprint_id, nome, qtd_semanas, aceite_enviada_em, aceite_prazo, aceite_aceita_em, fechada_em", pid),
         "checklist": _ler(client, "produto_sprint_checklist", "id, sprint_id, texto, feito, ordem", pid),
         "entregaveis": _ler(client, "produto_entregaveis", "funcionalidade_id, prazo, link_arquivo", pid),

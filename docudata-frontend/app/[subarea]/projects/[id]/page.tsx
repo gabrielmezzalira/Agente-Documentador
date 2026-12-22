@@ -75,7 +75,7 @@ import {
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
 import BuscaPessoa from "../../../components/BuscaPessoa";
-import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios } from "../../../components/produto/perfil";
+import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios, SLOT_LINKS, SLOT_PESSOAS, SLOT_SPRINT } from "../../../components/produto/perfil";
 import Icon from "../../../components/shell/Icon";
 import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
@@ -1552,13 +1552,15 @@ export default function ProjectDashboard() {
               {project.is_delivered
                 ? <Chip tone="green" dot>Entregue</Chip>
                 : <Chip tone="green" dot>Em andamento</Chip>}
-              {sprintAtual && <Chip>Sprint {sprintAtual.numero}</Chip>}
+              {sprintAtual && <Chip>Sprint {sprintAtual.numero}{visaoProduto && <span id={SLOT_SPRINT} />}</Chip>}
             </div>
             <h1 style={{ fontSize: 30, lineHeight: 1.1, fontWeight: 700, letterSpacing: "-0.035em", color: "var(--ds-white)", margin: 0 }}>
               {project.name}
             </h1>
-            <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 13, color: "var(--ds-muted)", flexWrap: "wrap" }}>
-              <span>Cliente <b style={{ color: "var(--ds-text-2)", fontWeight: 500 }}>{project.client}</b></span>
+            <div style={{ display: "flex", alignItems: "center", gap: visaoProduto ? "6px 8px" : 16, fontSize: 13, color: "var(--ds-muted)", flexWrap: "wrap" }}>
+              <span>Cliente <b style={{ color: "var(--ds-text-2)", fontWeight: visaoProduto ? 600 : 500 }}>{project.client}</b></span>
+              {/* Produto: "· Decisor · Ponto focal · Gerente" vêm do cabeçalho de Produto (portal). */}
+              {visaoProduto && <span id={SLOT_PESSOAS} style={{ display: "contents" }} />}
               {githubRepositories.find((r) => r.active) && (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{githubRepositories.find((r) => r.active)!.full_name}</span>
               )}
@@ -1576,6 +1578,8 @@ export default function ProjectDashboard() {
             {descOpen && project.description && (
               <p style={{ color: "var(--ds-muted)", fontSize: 14, lineHeight: 1.6, maxWidth: 640 }}>{project.description}</p>
             )}
+            {/* Produto: fileira de LINKS, abaixo da descrição quando ela está aberta. */}
+            {visaoProduto && <div id={SLOT_LINKS} style={{ marginTop: 6 }} />}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {/* A pílula "Como usar" da aba ativa é renderizada aqui (TutorialBanner usa portal). */}
@@ -1602,10 +1606,11 @@ export default function ProjectDashboard() {
         onChange={(t) => setActiveTab(t as TabId)}
       />
 
-      {project && visaoProduto && ehAbaProduto(activeTab) && (
+      {project && visaoProduto && (
         <ProdutoProjeto
           project={project}
-          aba={activeTab}
+          aba={ehAbaProduto(activeTab) ? activeTab : null}
+          sprintNumero={sprintAtual?.numero ?? null}
           onAba={(a) => setActiveTab(a)}
           sprints={sprints}
           funcionalidades={funcionalidades}

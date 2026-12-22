@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 
 from core.observability import falha_externa
-from services.produto.dados import tabela_ausente
+from services.produto.dados import coluna_ausente, tabela_ausente
 
 MSG_NAO_ATIVADO = "Visão de Produto ainda não ativada no servidor (migração v30)."
 
@@ -22,6 +22,8 @@ def agora() -> str:
 def erro(exc: Exception, escopo: str) -> HTTPException:
     if isinstance(exc, HTTPException):
         return exc
+    if coluna_ausente(exc):  # antes da tabela: o erro de coluna também cita a tabela
+        return HTTPException(status_code=503, detail="Este campo ainda não está ativado no servidor (migração v31)")
     if tabela_ausente(exc):
         return HTTPException(status_code=503, detail=MSG_NAO_ATIVADO)
     return falha_externa(f"supabase.produto.{escopo}", exc, "Não foi possível salvar", status_code=500)

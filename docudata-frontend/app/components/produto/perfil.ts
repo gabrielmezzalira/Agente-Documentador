@@ -37,3 +37,8 @@ export const ABAS_PRODUTO_OPERACIONAL = new Set<string>(["p_sprints", "p_tasks",
 export function ehAbaProduto(id: string): id is AbaProduto {
   return id.startsWith("p_");
 }
+
+/** Espaços no topo da tela do projeto onde o cabeçalho de Produto se desenha (portais). */
+export const SLOT_SPRINT = "produto-slot-sprint";
+export const SLOT_PESSOAS = "produto-slot-pessoas";
+export const SLOT_LINKS = "produto-slot-links";

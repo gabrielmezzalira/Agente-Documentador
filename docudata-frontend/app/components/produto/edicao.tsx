@@ -93,10 +93,12 @@ export function CampoEditavel({ valor, mostrar, tipo = "texto", rotulo, onSalvar
 }
 
 /** Formulário curto de "adicionar" que abre por um botão. */
-export function Adicionar({ rotulo, children }: { rotulo: string; children: (fechar: () => void) => ReactNode }) {
+export function Adicionar({ rotulo, children, estilo }: {
+  rotulo: string; children: (fechar: () => void) => ReactNode; estilo?: CSSProperties;
+}) {
   const { pode } = useEdicao();
   const [aberto, setAberto] = useState(false);
   if (!pode) return null;
-  if (!aberto) return <button type="button" style={botaoLink} onClick={() => setAberto(true)}>+ {rotulo}</button>;
+  if (!aberto) return <button type="button" style={estilo ?? botaoLink} onClick={() => setAberto(true)}>+ {rotulo}</button>;
   return <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 6 }}>{children(() => setAberto(false))}</div>;
 }

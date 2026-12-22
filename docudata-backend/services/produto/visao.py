@@ -250,6 +250,8 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
         "ativo": dados.ativo,
         "hoje": hoje.isoformat(),
         "projeto": {
+            "decisor": pp.get("decisor"),
+            "decisor_ativo": bool(pp.get("decisor_ativo")),
             "pontos_focais": pp.get("pontos_focais"),
             "contrato_inicio": _iso(_data(proj.get("data_inicio"))),
             "contrato_fim": _iso(_data(proj.get("data_fim_contratada"))),

@@ -116,6 +116,7 @@ def _pelo_item_produto(client, pessoa: dict, tabela: str, item_id: str) -> dict:
 
 
 class ProjetoProdutoUpdate(BaseModel):
+    decisor: Optional[str] = Field(default=None, max_length=200)
     pontos_focais: Optional[str] = Field(default=None, max_length=500)
     recesso_inicio: Optional[date] = None
     recesso_fim: Optional[date] = None
@@ -134,7 +135,7 @@ def editar_projeto(project_id: str, data: ProjetoProdutoUpdate) -> dict:
     client = get_client()
     projeto_de_produto(client, project_id)
     campos = data.model_dump(exclude_unset=True, mode="json")
-    for k in ("pontos_focais", "aceite_quem", "checkpoint_com_quem", "tec_acessos", "tec_lacunas"):
+    for k in ("decisor", "pontos_focais", "aceite_quem", "checkpoint_com_quem", "tec_acessos", "tec_lacunas"):
         if k in campos:
             campos[k] = _texto(campos[k])
     if ("recesso_inicio" in campos) != ("recesso_fim" in campos):

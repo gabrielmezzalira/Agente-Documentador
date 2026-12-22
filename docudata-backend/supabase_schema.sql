@@ -1965,3 +1965,23 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- DROP TABLE IF EXISTS produto_sprint_checklist;
 -- DROP TABLE IF EXISTS produto_sprints;
 -- DROP TABLE IF EXISTS produto_projetos;
+
+-- ===== v31 — Decisor separado dos pontos focais em Produto (2026-12-22) =====
+-- O cabeçalho do projeto de Produto mostra "Decisor" (quem aprova) e "Pontos focais"
+-- (quem participa das entrevistas e do dia a dia) separados. Aditiva e idempotente.
+-- Sem ela, o DocuData segue funcionando: o decisor aparece como "[a preencher]" e
+-- salvar o decisor responde que o campo ainda não está ativado.
+--
+-- Preflight (somente leitura): a 1ª deve voltar o nome da tabela (v30 aplicada) e a 2ª, 0.
+-- SELECT to_regclass('public.produto_projetos');
+-- SELECT count(*) FROM information_schema.columns
+--  WHERE table_schema = 'public' AND table_name = 'produto_projetos' AND column_name = 'decisor';
+--
+-- ALTER TABLE produto_projetos
+--     ADD COLUMN IF NOT EXISTS decisor text CHECK (decisor IS NULL OR char_length(decisor) <= 200);
+--
+-- Conferir (deve voltar 1):
+-- SELECT count(*) FROM information_schema.columns
+--  WHERE table_schema = 'public' AND table_name = 'produto_projetos' AND column_name = 'decisor';
+--
+-- Rollback: ALTER TABLE produto_projetos DROP COLUMN IF EXISTS decisor;
