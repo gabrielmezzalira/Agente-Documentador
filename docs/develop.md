@@ -3,7 +3,7 @@
 A `main` é o deploy (Railway e Vercel) e só recebe código com o aval de Gabriel.
 A `develop` junta e testa as entregas antes disso.
 
-**Próxima etapa:** agenda em Tech e PTA. O ponto de partida está em [Agenda em Tech e PTA](#agenda-em-tech-e-pta).
+**Próxima etapa:** agenda no Meu backlog. O ponto de partida está em [Agenda no Meu backlog](#agenda-no-meu-backlog).
 
 ## Fluxo de cada entrega
 
@@ -117,38 +117,43 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
 - **Quando remover:** ao sair uma versão acima da 13.0.0 com a correção, atualizar o `requirements.txt`,
   tirar o `--ignore-vuln` de `.github/workflows/ci.yml` e apagar o teste.
 
+### Aba Agenda em Tech e PTA (2026-12-26)
+
+- **Branch:** `feat/agenda-tech-pta`. **Migração:** nenhuma nova; usa a tabela `produto_eventos`, da v30.
+- **O que faz:** projetos de Tech e PTA ganham a aba Agenda, uma semana por vez, com eventos criados à mão.
+  Sábado e domingo só aparecem quando têm evento.
+- **Acesso:** todo o time do projeto vê; só a gestão cria, edita e apaga.
+- **Produto para Tech:** os eventos são do projeto, então seguem com ele ao mudar de subárea. Checkpoint,
+  recesso, fim de sprint e tasks continuam só na agenda de Produto.
+- **Datas do contrato:** não são necessárias, ao contrário da agenda de Produto.
+- **Sem a v30:** a aba abre vazia, com aviso, e gravar responde 503.
+- **API:** `GET /agenda/projetos/{id}?dia=AAAA-MM-DD` (a semana que contém o dia; sem ele, a atual),
+  `POST /agenda/projetos/{id}/eventos`, `PATCH` e `DELETE /agenda/eventos/{id}`.
+- **Também muda em Produto:** apagar o título, a data ou o tipo de um evento pela API agora responde 422;
+  antes dava erro 500. Os eventos passam a abrir pelo teclado.
+- **Código:** `docudata-backend/routers/agenda.py`, `docudata-backend/services/produto/eventos.py`,
+  `docudata-frontend/app/components/AgendaTab.tsx` e `components/produto/SemanaAgenda.tsx`.
+- **Detalhes:** `.planning/quick/261226-agd-agenda-tech-pta/`.
+
 ## Próxima etapa
 
-### Agenda em Tech e PTA
+### Agenda no Meu backlog
 
-Ainda não começou: não há branch nem código. Criar a branch a partir da `develop`; se precisar de
-migração, é a v34.
+Ainda não começou. Criar a branch a partir da `develop`; se precisar de migração, é a v34.
 
 **O que foi pedido**
-- Agenda semanal nos projetos de Tech e PTA e no Meu backlog, com a agenda do projeto e a da equipe.
-- Em uma entrega seguinte, cada pessoa conecta o próprio Google Calendar e adiciona um evento à sua
-  agenda em um clique.
+- Agenda semanal também no Meu backlog, com a agenda dos projetos da pessoa e a da equipe.
+- Em outra entrega, cada pessoa conecta o próprio Google Calendar e adiciona um evento à sua agenda em um clique.
 
 **Decidido**
+- Tasks de Tech e PTA não terão prazo; a agenda mostra só eventos.
 - Na agenda da equipe, os colegas veem o título dos compromissos pessoais, não só "ocupado".
+- Google Calendar: o evento marcado como "Particular" aparece só como "Ocupado". Antes de conectar a conta,
+  a tela avisa o que os colegas verão.
 
 **Em aberto (perguntar antes de implementar)**
-- **Prazo nas tasks:** as tasks de Tech e PTA não têm prazo. Falta decidir se terão e se aparecem na agenda.
-- Se a primeira entrega traz só eventos criados à mão, no projeto. É a recomendação, ainda sem confirmação.
-- Quando entra a agenda no Meu backlog: junto da primeira entrega ou depois.
-- Google Calendar: evento "Particular" aparecer só como "ocupado", e aviso antes de conectar a conta.
-  Foi proposto, sem confirmação.
-
-**O que já existe em Produto**
-- **Tela:** `docudata-frontend/app/components/produto/Agenda.tsx`, uma semana por vez, de segunda a sexta.
-  Recebe a visão inteira de Produto (`ProdutoVisao`), então não dá para usar em Tech sem separar essa parte.
-- **Dados:** tabela `produto_eventos` (data, hora, tipo, título e detalhe), ligada ao projeto. Os tipos
-  são `cliente`, `interna`, `entrega`, `prazo` e `marco`. Como os links, os eventos seguem com o projeto.
-- **API:** as rotas de eventos ficam em `docudata-backend/routers/produto.py` e respondem 404 fora de
-  Produto. A aba Onboarding resolveu o mesmo caso com rotas próprias sobre a tabela de Produto.
-- **Semanas:** `services/produto/visao.py` monta a agenda pelo início e fim do contrato
-  (`projects.data_inicio` e `data_fim_contratada`). Sem essas datas, a agenda de Produto fica vazia.
-- **Acesso em Produto:** todo o time vê; só a gestão cria, edita e apaga.
+- Se a pessoa também cria compromissos pessoais à mão no Meu backlog. Exigiria tabela nova.
+- Quem conta como "equipe": colegas dos mesmos projetos ou toda a subárea.
 
 **Cuidados**
 - A spec `docs/superpowers/specs/2026-12-08-cronograma-projeto-design.md` trata de um tema próximo, mas

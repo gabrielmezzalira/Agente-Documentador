@@ -19,6 +19,7 @@ from services.perfil_projeto import eh_produto
 from services.produto import drive as drive_produto
 from services.produto import escrita
 from services.produto.dados import carregar, tabela_ausente
+from services.produto.eventos import EventoNovo, EventoUpdate
 from services.produto.links import LinkNovo, gravar as gravar_link, https as _https
 from services.produto.visao import montar
 from services.supabase_client import get_client
@@ -265,25 +266,6 @@ def editar_task(task_id: str, data: TaskProdutoUpdate, pessoa: dict = Depends(re
 
 
 # --------------------------------------------------------------------------- listas do projeto
-
-TipoEvento = Literal["cliente", "interna", "entrega", "prazo", "marco"]
-
-
-class EventoNovo(BaseModel):
-    data: date
-    hora: Optional[time] = None
-    tipo: TipoEvento
-    titulo: str = Field(..., min_length=1, max_length=200)
-    detalhe: Optional[str] = Field(default=None, max_length=500)
-
-
-class EventoUpdate(BaseModel):
-    data: Optional[date] = None
-    hora: Optional[time] = None
-    tipo: Optional[TipoEvento] = None
-    titulo: Optional[str] = Field(default=None, min_length=1, max_length=200)
-    detalhe: Optional[str] = Field(default=None, max_length=500)
-
 
 class CombinadoNovo(BaseModel):
     titulo: str = Field(..., min_length=1, max_length=120)

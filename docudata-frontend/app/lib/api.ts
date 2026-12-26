@@ -3475,6 +3475,34 @@ export const onboardingApi = {
   apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE", undefined, "/onboarding"),
 };
 
+// Aba Agenda (Tech e PTA): a semana pedida, com os eventos do projeto.
+// ---------------------------------------------------------------------------
+
+export interface AgendaSemana {
+  /** false: o banco ainda não tem as tabelas de Produto (v30). */
+  ativo: boolean;
+  hoje: string;
+  segunda: string;
+  rotulo: string;
+  dias: ProdutoSemanaAgenda["dias"];
+}
+
+/** Sem `dia`, a semana atual. */
+export async function getAgenda(projectId: string, dia?: string): Promise<AgendaSemana> {
+  const q = dia ? `?dia=${encodeURIComponent(dia)}` : "";
+  const res = await apiFetch(`${API}/agenda/projetos/${encodeURIComponent(projectId)}${q}`);
+  if (!res.ok) throw new Error("Não foi possível carregar a agenda");
+  return res.json();
+}
+
+export const agendaApi = {
+  criar: (projectId: string, evento: Record<string, unknown>) =>
+    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/eventos`, "POST", evento, "/agenda"),
+  editar: (eventoId: string, evento: Record<string, unknown>) =>
+    produtoEnviar(`/eventos/${encodeURIComponent(eventoId)}`, "PATCH", evento, "/agenda"),
+  apagar: (eventoId: string) => produtoEnviar(`/eventos/${encodeURIComponent(eventoId)}`, "DELETE", undefined, "/agenda"),
+};
+
 // Área de CS: documentos do CS e sprints de homologação (só líder/owner)
 // ---------------------------------------------------------------------------
 
