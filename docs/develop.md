@@ -1,0 +1,46 @@
+# Branch `develop`: fluxo e pendências para a produção
+
+A `main` é o deploy (Railway e Vercel) e só recebe código com o aval de Gabriel.
+A `develop` junta e testa as entregas antes disso.
+
+## Fluxo de cada entrega
+
+1. Criar a branch a partir da `develop` atualizada.
+2. Implementar, documentar aqui e testar a branch (**pré-merge**).
+3. `git merge --no-ff` na `develop`, sem PR por enquanto.
+4. Repetir os testes na `develop` (**pós-merge**) e só então fazer o push dela.
+5. Criar a próxima branch a partir da `develop`.
+
+Testes: `pytest -q` no backend; `npm test` e `npm run build` no frontend. Se houver
+migração, ela também é aplicada no Supabase local antes do merge.
+
+## Banco de dados
+
+O SQL fica em `docudata-backend/supabase_schema.sql`, em blocos comentados, e **não roda
+sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Supabase:
+
+1. rodar o preflight do bloco (somente leitura) e conferir o resultado esperado;
+2. rodar os comandos da migração, sem o `-- ` do início das linhas e sem o rollback;
+3. rodar a conferência;
+4. só depois publicar o código e marcar a tabela abaixo.
+
+As migrações vão em ordem crescente. A próxima livre é a **v33**.
+
+| Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
+|---|---|---|---|---|---|---|
+| v32 | Coluna `backlog_pessoal.checklist` (`jsonb`, obrigatória, padrão `[]`) | v18 | Backlog funciona; salvar checklist responde 503 | Remove a coluna e apaga os checklists salvos | aplicada em 2026-12-26 | **pendente** |
+
+Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
+preflight de cada bloco.
+
+## Entregas na `develop`
+
+### Checklist no Meu backlog (2026-12-26)
+
+- **Branch:** `feat/backlog-checklist`. **Migração:** v32.
+- **O que faz:** cada item aceita até 50 passos de até 300 caracteres, marcados direto no card.
+  Checklist incompleto não impede concluir o item.
+- **API:** `POST /backlog` e `PATCH /backlog/{id}` aceitam `checklist: [{texto, done}]`. No
+  `PATCH` vai a lista inteira, e a lista vazia apaga o checklist. As respostas sempre trazem o campo.
+- **Código:** `docudata-backend/routers/backlog.py`, `docudata-frontend/app/backlog/`.
+- **Detalhes:** `.planning/quick/261226-o7p-checklist-nos-itens-do-meu-backlog/`.

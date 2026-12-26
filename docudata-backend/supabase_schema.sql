@@ -1985,3 +1985,22 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --  WHERE table_schema = 'public' AND table_name = 'produto_projetos' AND column_name = 'decisor';
 --
 -- Rollback: ALTER TABLE produto_projetos DROP COLUMN IF EXISTS decisor;
+
+-- ===== v32 — Checklist nos itens do Meu backlog (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Requer a v18. Aditiva e idempotente.
+-- Mesmo formato do checklist das tasks: [{"texto": "...", "done": false}].
+-- Itens que já existem ficam com lista vazia; nenhum outro dado muda.
+-- Sem ela o Meu backlog funciona como antes; só salvar checklist responde 503.
+--
+-- Preflight (somente leitura): a 1ª deve voltar o nome da tabela (v18 aplicada) e a 2ª, 0.
+-- SELECT to_regclass('public.backlog_pessoal');
+-- SELECT count(*) FROM information_schema.columns
+--  WHERE table_schema = 'public' AND table_name = 'backlog_pessoal' AND column_name = 'checklist';
+--
+-- ALTER TABLE backlog_pessoal ADD COLUMN IF NOT EXISTS checklist jsonb NOT NULL DEFAULT '[]';
+--
+-- Conferir (deve voltar jsonb | NO):
+-- SELECT data_type, is_nullable FROM information_schema.columns
+--  WHERE table_schema = 'public' AND table_name = 'backlog_pessoal' AND column_name = 'checklist';
+--
+-- Rollback (apaga os checklists salvos): ALTER TABLE backlog_pessoal DROP COLUMN IF EXISTS checklist;

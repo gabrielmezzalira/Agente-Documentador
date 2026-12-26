@@ -3143,6 +3143,9 @@ export type BacklogPrioridade = "alta" | "media" | "baixa";
 
 export type BacklogStatus = "planejado" | "andamento" | "concluido";
 
+/** Um passo do checklist; mesmo formato do checklist das tasks. */
+export interface PassoChecklist { texto: string; done: boolean }
+
 export interface BacklogItem {
   id: string;
   titulo: string;
@@ -3151,6 +3154,7 @@ export interface BacklogItem {
   status: BacklogStatus;
   /** Posição manual dentro da coluna (migração v20); ausente em linhas antigas. */
   ordem?: number;
+  checklist: PassoChecklist[];
   feito: boolean;
   concluido_em: string | null;
   criado_em: string;
@@ -3168,7 +3172,7 @@ export async function listBacklog(): Promise<BacklogItem[]> {
   return res.json();
 }
 
-export async function createBacklogItem(data: { titulo: string; notas?: string; prioridade: BacklogPrioridade; status?: BacklogStatus }): Promise<BacklogItem> {
+export async function createBacklogItem(data: { titulo: string; notas?: string; prioridade: BacklogPrioridade; status?: BacklogStatus; checklist?: PassoChecklist[] }): Promise<BacklogItem> {
   const res = await apiFetch(`${API}/backlog`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   if (!res.ok) throw await erroDoBacklog(res, "Não foi possível criar o item");
   return res.json();
@@ -3176,7 +3180,7 @@ export async function createBacklogItem(data: { titulo: string; notas?: string; 
 
 export async function updateBacklogItem(
   id: string,
-  data: Partial<{ titulo: string; notas: string; prioridade: BacklogPrioridade; status: BacklogStatus }>,
+  data: Partial<{ titulo: string; notas: string; prioridade: BacklogPrioridade; status: BacklogStatus; checklist: PassoChecklist[] }>,
 ): Promise<BacklogItem> {
   const res = await apiFetch(`${API}/backlog/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   if (!res.ok) throw await erroDoBacklog(res, "Não foi possível atualizar o item");
