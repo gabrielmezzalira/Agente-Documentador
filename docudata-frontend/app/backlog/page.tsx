@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
 import { Button, Card, Chip, ErrorNotice, Input, PageHeader, Textarea } from "../components/ds";
 import { ds } from "../lib/ds";
@@ -8,6 +8,7 @@ import {
   createBacklogItem, deleteBacklogItem, listBacklog, reordenarBacklog, updateBacklogItem,
   type BacklogItem, type BacklogStatus,
 } from "../lib/api";
+import { CHECKLIST_VAZIO, ChecklistDoCard, ChecklistEditor, mesmoChecklist, passosDoRascunho } from "./Checklist";
 
 // Mesmas colunas e cores do Kanban das tasks, sem "Pendente de aprovação" (aqui não há aprovação).
 const COLUNAS: { id: BacklogStatus; label: string; color: string }[] = [
@@ -27,12 +28,16 @@ export default function BacklogPage() {
   const [erro, setErro] = useState("");
   const [titulo, setTitulo] = useState("");
   const [notas, setNotas] = useState("");
+  const [checklist, setChecklist] = useState(CHECKLIST_VAZIO);
   const [salvando, setSalvando] = useState(false);
   const [arrastando, setArrastando] = useState<string | null>(null);
   // Onde o card arrastado cairia: coluna e posição (a linha colorida marca o ponto).
   const [alvo, setAlvo] = useState<{ col: BacklogStatus; indice: number } | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
-  const [rascunho, setRascunho] = useState({ titulo: "", notas: "" });
+  const [rascunho, setRascunho] = useState({ titulo: "", notas: "", checklist: CHECKLIST_VAZIO });
+  // Cada marcação grava a lista inteira: as gravações vão uma de cada vez, na ordem dos cliques.
+  const filaChecklist = useRef<Promise<void>>(Promise.resolve());
+  const ultimaMarcacao = useRef(0);
 
   useEffect(() => {
     if (!liberado) return;
@@ -41,7 +46,8 @@ export default function BacklogPage() {
 
   const porColuna = useMemo(() => {
     const mapa: Record<BacklogStatus, BacklogItem[]> = { planejado: [], andamento: [], concluido: [] };
-    for (const i of itens ?? []) mapa[i.status].push(i);
+    // Backend ainda sem checklist (deploy no meio do caminho): trata como lista vazia.
+    for (const i of itens ?? []) mapa[i.status].push({ ...i, checklist: i.checklist ?? [] });
     for (const col of COLUNAS) {
       mapa[col.id].sort((x, y) =>
         (x.ordem ?? 0) - (y.ordem ?? 0) || (col.id === "concluido"
@@ -65,9 +71,12 @@ export default function BacklogPage() {
     if (!titulo.trim()) return;
     setSalvando(true);
     await executar(async () => {
-      const novo = await createBacklogItem({ titulo: titulo.trim(), notas: notas.trim() || undefined, prioridade: "media" });
+      const passos = passosDoRascunho(checklist);
+      const novo = await createBacklogItem({
+        titulo: titulo.trim(), notas: notas.trim() || undefined, prioridade: "media", ...(passos.length ? { checklist: passos } : {}),
+      });
       setItens((atual) => [novo, ...(atual ?? [])]);
-      setTitulo(""); setNotas("");
+      setTitulo(""); setNotas(""); setChecklist(CHECKLIST_VAZIO);
     });
     setSalvando(false);
   }
@@ -108,17 +117,34 @@ export default function BacklogPage() {
     });
   };
 
+  /** Marca ou desmarca um passo no card: já na tela, e volta ao que está salvo se o servidor recusar. */
+  function marcarPasso(i: BacklogItem, passo: number) {
+    const novos = i.checklist.map((p, n) => (n === passo ? { ...p, done: !p.done } : p));
+    const vez = ++ultimaMarcacao.current;
+    trocar({ ...i, checklist: novos });
+    filaChecklist.current = filaChecklist.current.then(() => executar(async () => {
+      try {
+        const salvo = await updateBacklogItem(i.id, { checklist: novos });
+        // Com outra marcação na fila, a tela já está à frente desta resposta.
+        if (vez === ultimaMarcacao.current) trocar(salvo);
+      } catch (e) { setItens(await listBacklog()); throw e; }
+    }));
+  }
+
   function abrir(i: BacklogItem) {
     setAberto(i.id);
-    setRascunho({ titulo: i.titulo, notas: i.notas ?? "" });
+    setRascunho({ titulo: i.titulo, notas: i.notas ?? "", checklist: { passos: i.checklist, novo: "" } });
   }
 
   async function salvarEdicao(i: BacklogItem) {
     const novoTitulo = rascunho.titulo.trim();
     if (!novoTitulo) return;
-    if (novoTitulo === i.titulo && rascunho.notas.trim() === (i.notas ?? "")) { setAberto(null); return; }
+    const passos = passosDoRascunho(rascunho.checklist);
+    const checklistMudou = !mesmoChecklist(passos, i.checklist);
+    if (novoTitulo === i.titulo && rascunho.notas.trim() === (i.notas ?? "") && !checklistMudou) { setAberto(null); return; }
     await executar(async () => {
-      trocar(await updateBacklogItem(i.id, { titulo: novoTitulo, notas: rascunho.notas }));
+      await filaChecklist.current;
+      trocar(await updateBacklogItem(i.id, { titulo: novoTitulo, notas: rascunho.notas, ...(checklistMudou ? { checklist: passos } : {}) }));
       setAberto(null);
     });
   }
@@ -138,6 +164,7 @@ export default function BacklogPage() {
             <Button type="submit" variant="primary" disabled={salvando || !titulo.trim()}>Adicionar</Button>
           </div>
           <Textarea aria-label="Notas" placeholder="Notas (opcional)" rows={2} value={notas} maxLength={5000} onChange={(e) => setNotas(e.target.value)} />
+          <ChecklistEditor rascunho={checklist} onChange={setChecklist} />
         </form>
       </Card>
 
@@ -171,7 +198,9 @@ export default function BacklogPage() {
                   </div>
                 )}
 
-                {doStatus.map((i, n) => (
+                {doStatus.map((i, n) => {
+                  const feitos = i.checklist.filter((p) => p.done).length;
+                  return (
                   <Fragment key={i.id}>
                   {arrastando && alvo?.col === col.id && alvo.indice === n && <LinhaDeEncaixe cor={col.color} />}
                   <article
@@ -196,6 +225,7 @@ export default function BacklogPage() {
                       <>
                         <Input autoFocus aria-label="Título" value={rascunho.titulo} maxLength={200} onChange={(e) => setRascunho({ ...rascunho, titulo: e.target.value })} />
                         <Textarea aria-label="Notas" rows={3} placeholder="Notas (opcional)" value={rascunho.notas} maxLength={5000} onChange={(e) => setRascunho({ ...rascunho, notas: e.target.value })} />
+                        <ChecklistEditor rascunho={rascunho.checklist} onChange={(c) => setRascunho({ ...rascunho, checklist: c })} />
                         <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
                           <Button type="button" variant="secondary" onClick={() => void apagar(i)} style={{ color: ds.red }}>Apagar</Button>
                           <span style={{ display: "flex", gap: 8 }}>
@@ -213,12 +243,19 @@ export default function BacklogPage() {
                           {i.titulo}
                         </button>
                         {i.notas && <span style={{ fontSize: 13, lineHeight: 1.5, color: ds.muted, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{i.notas}</span>}
-                        {i.status === "concluido" && <div><Chip tone="green">Feito</Chip></div>}
+                        {i.checklist.length > 0 && i.status !== "concluido" && <ChecklistDoCard passos={i.checklist} onMarcar={(n) => marcarPasso(i, n)} />}
+                        {(i.checklist.length > 0 || i.status === "concluido") && (
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {i.status === "concluido" && <Chip tone="green">Feito</Chip>}
+                            {i.checklist.length > 0 && <Chip tone={feitos === i.checklist.length ? "green" : "neutral"}>{feitos}/{i.checklist.length} ✓</Chip>}
+                          </div>
+                        )}
                       </>
                     )}
                   </article>
                   </Fragment>
-                ))}
+                  );
+                })}
                 {arrastando && alvo?.col === col.id && alvo.indice >= doStatus.length && doStatus.length > 0 && <LinhaDeEncaixe cor={col.color} />}
               </div>
             );

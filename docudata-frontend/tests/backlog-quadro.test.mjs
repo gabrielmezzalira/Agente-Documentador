@@ -29,3 +29,11 @@ test("cards se reordenam arrastando, sem seletores de prioridade/mover", () => {
   assert.match(pagina, /LinhaDeEncaixe/);
   assert.doesNotMatch(pagina, /<Select/);
 });
+
+test("item do backlog tem checklist na criação, na edição e no card", () => {
+  const pagina = ler("app/backlog/page.tsx");
+  assert.equal(pagina.match(/<ChecklistEditor/g).length, 2);
+  assert.match(pagina, /<ChecklistDoCard/);
+  // Só manda o checklist quando ele mudou: título e notas seguem salvando sem a migração v32.
+  assert.match(pagina, /checklistMudou \? \{ checklist: passos \} : \{\}/);
+});
