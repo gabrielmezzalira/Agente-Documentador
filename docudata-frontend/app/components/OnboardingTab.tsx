@@ -2,7 +2,8 @@
 // Aba Onboarding (Tech e PTA): o que o time precisa para entender o projeto que recebeu.
 // Os links são os mesmos que Produto cadastra na aba Links dele.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { getOnboarding, onboardingApi, type Onboarding, type Project } from "../lib/api";
+import { getOnboarding, onboardingApi, type GeneratedDoc, type Onboarding, type Project } from "../lib/api";
+import DocumentacaoInicial from "./DocumentacaoInicial";
 import { ErrorNotice } from "./ds";
 import { EdicaoContexto, type Edicao } from "./produto/edicao";
 import ListaLinks from "./produto/ListaLinks";
@@ -25,7 +26,13 @@ function Abrir({ url, children }: { url: string; children: ReactNode }) {
   );
 }
 
-export default function OnboardingTab({ project, podeGerir }: { project: Project; podeGerir: boolean }) {
+export default function OnboardingTab({ project, docs, renderDoc, onDocCriado, podeGerir }: {
+  project: Project;
+  docs: GeneratedDoc[];
+  renderDoc: (doc: GeneratedDoc) => ReactNode;
+  onDocCriado: (doc: GeneratedDoc) => void;
+  podeGerir: boolean;
+}) {
   const [dados, setDados] = useState<Onboarding | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -70,6 +77,8 @@ export default function OnboardingTab({ project, podeGerir }: { project: Project
             )}
           </dl>
         </section>
+
+        <DocumentacaoInicial projectId={project.id} docs={docs} renderDoc={renderDoc} onCriado={onDocCriado} podeGerir={podeGerir} />
 
         <ListaLinks titulo="Materiais do projeto" links={dados.links}
           definir={(tipo, url) => onboardingApi.definirLink(project.id, tipo, url)} apagar={onboardingApi.apagarLink} />

@@ -1,5 +1,5 @@
 /**
- * Metadados dos 10 tipos de documento gerados pelo DocuData.
+ * Metadados dos tipos de documento gerados pelo DocuData.
  *
  * Cada entrada explica o que é o doc, pra que serve, quando usar e em quais
  * insumos ele se baseia. Os campos são consumidos pelo DocTypeCard (UI) e
@@ -18,6 +18,7 @@ export type DocTypeKey =
   | "ata_reuniao"
   | "log_decisoes"
   | "onboarding"
+  | "documentacao_inicial"
   | "documentacao_final"
   | "planning"
   | "daily"
@@ -80,13 +81,23 @@ export const DOC_TYPES: Record<DocTypeKey, DocTypeMeta> = {
   },
   onboarding: {
     key: "onboarding",
-    label: "Onboarding",
+    label: "Passagem de Projeto",
     icone: "🎒",
     scope: "project",
     o_que: "Guia completo pra quem vai assumir o projeto: o que é, contexto do cliente, stack atual, decisões importantes, próximos passos.",
     pra_que: "Reduzir o tempo de ramp-up de um novo gerente ou analista entrando no projeto.",
     quando: "Antes de trocar de gerente, no início da gestão, ou pra integrar um novo analista ao projeto.",
     fontes: "Todas as ingestões e commits do projeto. A sprint mais recente define o estado ATUAL.",
+  },
+  documentacao_inicial: {
+    key: "documentacao_inicial",
+    label: "Documentação Inicial",
+    icone: "🧭",
+    scope: "project",
+    o_que: "De onde o projeto veio: contexto, problema, regras de negócio, achados do discovery e escopo inicial.",
+    pra_que: "Dar ao time que vai construir o que foi aprendido antes dele chegar.",
+    quando: "Ao fim do discovery ou na chegada do projeto em Tech. Criada na aba Onboarding ou em Documentos, no projeto de Produto.",
+    fontes: "Só os arquivos enviados na hora (PRD, relatório ou transcrição do discovery).",
   },
   documentacao_final: {
     key: "documentacao_final",

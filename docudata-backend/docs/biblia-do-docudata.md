@@ -324,6 +324,13 @@ Existe nos projetos de Tech e PTA e ajuda o time a entender o projeto que recebe
 
 Em Produto, a gestão cadastra esses links na aba **Links** do projeto, que só existe lá. Nenhum link é obrigatório. Quando o projeto muda de subárea, eles vão junto e aparecem aqui sem nova digitação. Todo o time do projeto abre os links; só Gerente, Líder e Owner adicionam, trocam ou removem. Quem abre um link ainda precisa ter acesso ao material na ferramenta de origem.
 
+A aba também guarda a **Documentação Inicial**, que explica o contexto do projeto, as regras de negócio e o que foi descoberto no discovery. A gestão pode criá-la em Produto, na aba Documentos, e ela segue com o projeto para Tech, ou criá-la direto na aba Onboarding. Há dois caminhos:
+
+- **Gerar com IA:** de 1 a 5 arquivos (DOCX, PDF com texto, TXT ou MD).
+- **Usar o arquivo como está:** um arquivo já pronto, sem IA. Guarda o texto, sem imagens nem a formatação original.
+
+O arquivo enviado não fica guardado, só o documento. Dá para editar, renomear e baixar em PDF como os demais. Criar de novo não apaga a versão anterior.
+
 #### Aba Configurações do projeto
 
 Na ordem em que as seções aparecem:
@@ -1989,7 +1996,7 @@ Ingestão é o caminho "arquivo solto vira conhecimento estruturado". Ela tem tr
 
 #### 4.4.1 Upload livre
 
-Abre pelo menu "···" do card da sprint. A tela explica que o material enviado é avulso e alimenta o contexto do projeto e os documentos gerais, como Onboarding e Documentação Final. Serve para prints, código, atas externas e PDFs do cliente.
+Abre pelo menu "···" do card da sprint. A tela explica que o material enviado é avulso e alimenta o contexto do projeto e os documentos gerais, como Passagem de Projeto e Documentação Final. Serve para prints, código, atas externas e PDFs do cliente.
 
 - **Aba Arquivo:** um arquivo por vez. Aceita documentos (TXT, DOCX, PDF), imagens (PNG, JPG, JPEG, WEBP) e arquivos de código ou configuração de várias linguagens e formatos, como Python, JavaScript, TypeScript, SQL, Markdown, YAML, JSON, CSV, HTML, CSS, Java, Go, Rust, Ruby, shell, TOML e XML.
 - **Aba Pasta / Projeto:** envia uma pasta inteira. O sistema filtra pelos tipos aceitos, ignora arquivos muito pequenos (menos de 100 bytes) e pula pastas que não interessam, como as de dependências, de controle de versão, de cache, de compilação e de configuração de editor. Processa vários arquivos ao mesmo tempo, mostra o progresso, lista os arquivos que deram erro e permite cancelar. O nome registrado é o caminho relativo do arquivo na pasta.
@@ -2058,7 +2065,7 @@ Não é um envio de arquivo. É uma rotina que recebe o conjunto de alterações
 
 #### 4.5.1 Catálogo dos tipos
 
-O sistema gera **nove tipos de documento**, mais o Resumo semanal, que é produzido por regras fixas (4.3.5).
+O sistema gera **dez tipos de documento**, mais o Resumo semanal, que é produzido por regras fixas (4.3.5).
 
 | Documento | Escopo | De onde vem a informação |
 |---|---|---|
@@ -2069,7 +2076,8 @@ O sistema gera **nove tipos de documento**, mais o Resumo semanal, que é produz
 | **Daily** | Sprint | Só o registro da Daily recém-criada |
 | **Ata de Reunião** | Arquivo | Só o registro da transcrição ou pauta escolhida |
 | **Log de Decisões** | Projeto | Todos os registros do projeto, em ordem crescente de sprint |
-| **Onboarding** | Projeto | Todos os registros do projeto; a sprint mais recente define o estado atual |
+| **Passagem de Projeto** (antes, Onboarding) | Projeto | Todos os registros do projeto; a sprint mais recente define o estado atual |
+| **Documentação Inicial** | Projeto | Só os arquivos enviados na hora, lidos por inteiro. Não usa registros de sprint nem commits |
 | **Documentação Final** | Projeto | Todos os registros do projeto |
 
 Na interface, Planning, Daily, Review e Retrospectiva são gerados pelos próprios formulários da sprint (4.2 e 4.3). Os demais saem do botão do card da sprint (Repasse) ou da sub-aba Cross-sprint da aba Documentos (4.5.4).
@@ -2103,7 +2111,8 @@ Documentos muito longos, como a Documentação Final, podem sair truncados pelo 
 | **Daily** | Data; **O que foi feito desde a última Daily**; **O que será feito até a próxima**; **Impedimentos / Riscos** ("Nenhum impedimento reportado nesta daily"); **Observações adicionais**, só se o anexo trouxe algo novo. |
 | **Ata de Reunião** | Data, tópico e andamento; **Participantes e cargos** (sem nomes, usa Gerente de Dados CITi, Analista de Dados CITi e Representante do Cliente); **Tópicos discutidos** (numerados); **Decisões tomadas** (com verbo no infinitivo, incluindo validações do cliente); **Outcomes**; **Outputs**; **Conclusão executiva**. |
 | **Log de Decisões** | Título do log técnico do projeto e itens "Sprint X — Decisão" com o **Motivo**, em ordem cronológica. Inclui decisões técnicas, de escopo, de arquitetura e alinhamentos com o cliente. |
-| **Onboarding** | Pensado para um novo gerente ou analista: **O que é este projeto**; **Contexto do cliente**; **O que já foi feito** (tabela por sprint) e estado atual; **Stack atual** (só as tecnologias da sprint mais recente); **Decisões importantes**; **Problemas que apareceram**; **Próximos passos imediatos**; **Quem contatar**. A sprint mais recente é o estado atual, e as mudanças detectadas indicam o que foi removido. |
+| **Documentação Inicial** | **Contexto do projeto e do cliente**; **Problema e objetivo**; **Regras de negócio**; **O que foi descoberto no discovery**; **Escopo inicial**; **Pontos em aberto**. O que não está no material aparece como "Não informado no material enviado." |
+| **Passagem de Projeto** | Pensado para um novo gerente ou analista: **O que é este projeto**; **Contexto do cliente**; **O que já foi feito** (tabela por sprint) e estado atual; **Stack atual** (só as tecnologias da sprint mais recente); **Decisões importantes**; **Problemas que apareceram**; **Próximos passos imediatos**; **Quem contatar**. A sprint mais recente é o estado atual, e as mudanças detectadas indicam o que foi removido. |
 | **Documentação Final** | Template oficial do CITi com nove capítulos: 1 Overview (definição, escopo, dores e objetivos, cronograma, responsáveis); 2 Arquitetura da Solução (requisitos, tecnologias, metodologia, rituais, decisões estratégicas); 3 Projeto de Dados (banco, linhagem dos dados, automações); 4 Qualidade de Dados (dicionário, pipeline de ETL, regras, credenciais); 5 Design de Interfaces; 6 Documentação de Modelo; 7 Interface do Usuário (fluxos, telas, user stories); 8 Deploy; 9 Glossário. |
 
 #### 4.5.4 A aba Documentos do projeto
@@ -2112,7 +2121,7 @@ A aba tem duas sub-abas.
 
 **Por sprint.** Mostra os documentos que pertencem a uma sprint, agrupados em um painel por sprint, com a mais recente primeiro ("Sprint N · M documentos"). Não gera nada aqui: a geração acontece nos chips e botões do card da sprint. Quando está vazia, a tela orienta a gerar Planning, Review, Repasse ou Retrospectiva na aba Sprints.
 
-**Cross-sprint.** Mostra os documentos que olham o projeto como um todo. Tem quatro cards: **Ata de Reunião**, **Log de Decisões**, **Onboarding** e **Documentação Final**, cada um indicando "Não gerado" ou "Gerado em" com a data do último. Abaixo ficam:
+**Cross-sprint.** Mostra os documentos que olham o projeto como um todo. Tem quatro cards: **Ata de Reunião**, **Log de Decisões**, **Passagem de Projeto** e **Documentação Final**, cada um indicando "Não gerado" ou "Gerado em" com a data do último. Abaixo ficam:
 
 - o campo **Observações adicionais (opcional)**;
 - o botão **+ Adicionar documento manual** ("Sem custo de IA");

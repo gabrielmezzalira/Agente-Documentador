@@ -34,6 +34,7 @@ export interface ProdutoProjetoProps {
   docs: GeneratedDoc[];
   /** Linha de documento gerado da tela de sempre (abrir, editar, exportar, PDF). */
   renderDoc: (doc: GeneratedDoc) => ReactNode;
+  onDocCriado: (doc: GeneratedDoc) => void;
   /** Gestão do projeto (gerente vinculado, líder, owner). */
   podeGerir: boolean;
 }
@@ -44,7 +45,7 @@ function hojeLocal(): string {
 }
 
 export default function ProdutoProjeto(props: ProdutoProjetoProps) {
-  const { project, aba, sprintNumero, onAba, sprints, funcionalidades, operacionais, docs, renderDoc, podeGerir } = props;
+  const { project, aba, sprintNumero, onAba, sprints, funcionalidades, operacionais, docs, renderDoc, onDocCriado, podeGerir } = props;
   const [visao, setVisao] = useState<ProdutoVisao | null>(null);
   const [tasks, setTasks] = useState<TaskKanbanResponse[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -103,7 +104,7 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
       {aba === "p_tasks" && <TasksProduto visao={visao} tasks={tasks} operacionais={operacionais} funcionalidades={funcionalidades} sprints={sprints} project={project} onMudou={carregar} />}
       {aba === "p_agenda" && <Agenda visao={visao} />}
       {aba === "p_tecnologias" && <Tecnologias visao={visao} clienteNome={project.client} />}
-      {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} renderDoc={renderDoc} />}
+      {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} renderDoc={renderDoc} onDocCriado={onDocCriado} podeGerir={podeGerir} />}
       {aba === "p_links" && (
         <ListaLinks titulo="Links do projeto" links={visao.links}
           definir={(tipo, url) => produtoApi.definirLink(project.id, tipo, url)} apagar={produtoApi.apagarLink} />

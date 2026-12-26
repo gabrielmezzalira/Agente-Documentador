@@ -76,3 +76,19 @@ preflight de cada bloco.
   para cada acesso. Nenhum é obrigatório. A aba só existe em Produto, e o operacional a vê sem editar.
 - **Tech e PTA:** continuam vendo os mesmos links na aba Onboarding.
 - **Código:** `docudata-frontend/app/components/produto/ListaLinks.tsx`, usado pelas duas abas.
+
+### Documentação inicial e Passagem de projeto (2026-12-26)
+
+- **Branch:** `feat/documentacao-inicial`. **Migração:** nenhuma. O documento fica em `generated_docs`,
+  com `doc_type = 'documentacao_inicial'`, e segue com o projeto quando ele muda de subárea.
+- **O que faz:** explica contexto, problema, regras de negócio, achados do discovery, escopo inicial e
+  pontos em aberto. Pode ser gerada por IA (1 a 5 arquivos) ou ser um arquivo pronto, sem IA.
+- **Onde:** aba Documentos em Produto; aba Onboarding em Tech e PTA. Só a gestão cria; o time todo lê.
+- **Fonte:** o texto inteiro dos arquivos, inclusive tabelas do DOCX, com segredos conhecidos removidos.
+  Até 300 mil caracteres somados; acima disso recusa, em vez de cortar. O arquivo original não é guardado.
+- **Renomeado:** o documento "Onboarding" passa a se chamar "Passagem de Projeto". O valor no banco
+  continua `onboarding`, então os documentos já gerados não mudam. No painel, o rótulo também muda.
+- **API:** `POST /onboarding/projetos/{id}/documentacao-inicial`, multipart com `modo` (`gerar` ou
+  `pronto`), `arquivos` e `observacoes`.
+- **Código:** `docudata-backend/services/documentacao_inicial.py` e
+  `docudata-frontend/app/components/DocumentacaoInicial.tsx`.
