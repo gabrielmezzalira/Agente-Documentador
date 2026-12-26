@@ -38,13 +38,15 @@ export const entrada: CSSProperties = {
 type Tipo = "texto" | "data" | "hora" | "numero" | "textarea" | "link";
 
 /** Mostra o valor (ou "[a preencher]") e, para a gestão, um "editar" que vira campo + Salvar/Cancelar. */
-export function CampoEditavel({ valor, mostrar, tipo = "texto", rotulo, onSalvar, vazio, largura = 220 }: {
+export function CampoEditavel({ valor, mostrar, tipo = "texto", rotulo, onSalvar, vazio, acaoVazio = "editar", largura = 220 }: {
   valor: string | number | null | undefined;
   mostrar?: ReactNode;
   tipo?: Tipo;
   rotulo: string;
   onSalvar: (v: string | null) => Promise<unknown>;
   vazio?: ReactNode;
+  /** Texto do botão enquanto não há valor. */
+  acaoVazio?: string;
   largura?: number;
 }) {
   const { pode, executar } = useEdicao();
@@ -60,7 +62,7 @@ export function CampoEditavel({ valor, mostrar, tipo = "texto", rotulo, onSalvar
         {pode && (
           <button type="button" style={botaoLink} aria-label={`Editar ${rotulo}`}
             onClick={() => { setRascunho(temValor ? String(valor) : ""); setEditando(true); }}>
-            editar
+            {temValor ? "editar" : acaoVazio}
           </button>
         )}
       </span>

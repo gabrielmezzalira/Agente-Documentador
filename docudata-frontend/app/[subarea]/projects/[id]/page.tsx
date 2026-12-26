@@ -75,7 +75,7 @@ import {
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
 import BuscaPessoa from "../../../components/BuscaPessoa";
-import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios, SLOT_LINKS, SLOT_PESSOAS, SLOT_SPRINT } from "../../../components/produto/perfil";
+import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios, SLOT_PESSOAS, SLOT_SPRINT } from "../../../components/produto/perfil";
 import Icon from "../../../components/shell/Icon";
 import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
@@ -152,7 +152,7 @@ const GitHubRepositoryPicker = dynamic(
 );
 
 type TabId = "sprints" | "onboarding" | "escopo" | "painel" | "tasks" | "metricas" | "tecnologias" | "documentos" | "config"
-  | "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos";
+  | "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos" | "p_links";
 const OPERACIONAL_TABS = new Set<string>(["sprints", "onboarding", "tasks", "tecnologias", "documentos"]);
 
 
@@ -1582,8 +1582,6 @@ export default function ProjectDashboard() {
             {descOpen && project.description && (
               <p style={{ color: "var(--ds-muted)", fontSize: 14, lineHeight: 1.6, maxWidth: 640 }}>{project.description}</p>
             )}
-            {/* Produto: fileira de LINKS, abaixo da descrição quando ela está aberta. */}
-            {visaoProduto && <div id={SLOT_LINKS} style={{ marginTop: 6 }} />}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {/* A pílula "Como usar" da aba ativa é renderizada aqui (TutorialBanner usa portal). */}
@@ -1789,7 +1787,7 @@ export default function ProjectDashboard() {
         <MetricasTab projectId={id} modoTrabalho={project?.modo_trabalho ?? "ATRIBUICAO"} />
       )}
 
-      {/* ABA: ONBOARDING (Tech e PTA; em Produto os links ficam no cabeçalho) */}
+      {/* ABA: ONBOARDING (Tech e PTA; em Produto os links ficam na aba Links) */}
       {activeTab === "onboarding" && project && !visaoProduto && (
         <OnboardingTab project={project} podeGerir={cargo !== "operacional"} />
       )}

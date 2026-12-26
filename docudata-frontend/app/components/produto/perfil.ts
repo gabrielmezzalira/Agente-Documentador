@@ -26,13 +26,14 @@ export const ABAS_PRODUTO = [
   { id: "metricas", label: "Métricas" },
   { id: "p_tecnologias", label: "Tecnologias" },
   { id: "p_documentos", label: "Documentos" },
+  { id: "p_links", label: "Links" },
   { id: "config", label: "Configurações" },
 ] as const;
 
-export type AbaProduto = "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos";
+export type AbaProduto = "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos" | "p_links";
 
 /** O operacional vê o mesmo recorte que já vê em Tech: trabalho e documentos, sem gestão. */
-export const ABAS_PRODUTO_OPERACIONAL = new Set<string>(["p_sprints", "p_tasks", "p_agenda", "p_tecnologias", "p_documentos"]);
+export const ABAS_PRODUTO_OPERACIONAL = new Set<string>(["p_sprints", "p_tasks", "p_agenda", "p_tecnologias", "p_documentos", "p_links"]);
 
 export function ehAbaProduto(id: string): id is AbaProduto {
   return id.startsWith("p_");
@@ -41,4 +42,3 @@ export function ehAbaProduto(id: string): id is AbaProduto {
 /** Espaços no topo da tela do projeto onde o cabeçalho de Produto se desenha (portais). */
 export const SLOT_SPRINT = "produto-slot-sprint";
 export const SLOT_PESSOAS = "produto-slot-pessoas";
-export const SLOT_LINKS = "produto-slot-links";

@@ -58,7 +58,7 @@ preflight de cada bloco.
 
 - **Branch:** `feat/onboarding-links`. **Migração:** v33.
 - **O que faz:** projetos de Tech e PTA ganham a aba Onboarding, com descrição, cliente, decisor,
-  pontos focais, pasta do Drive e os links do projeto. Produto cadastra os links no cabeçalho.
+  pontos focais, pasta do Drive e os links do projeto. Produto cadastra os links na aba Links.
 - **Produto para Tech:** os links são do projeto, então seguem com ele ao mudar de subárea. Nada é copiado.
 - **Se precisar voltar o código:** rode antes o `DELETE` do rollback da v33 (e copie os links).
   O backend anterior não conhece os tipos novos e a tela de Produto do projeto deixa de carregar.
@@ -68,3 +68,11 @@ preflight de cada bloco.
 - **Código:** `docudata-backend/routers/onboarding.py`, `docudata-backend/services/produto/links.py`,
   `docudata-frontend/app/components/OnboardingTab.tsx` e `components/produto/links.ts`.
 - **Detalhes:** `.planning/quick/261226-onb-aba-onboarding/`.
+
+### Aba Links em Produto (2026-12-26)
+
+- **Branch:** `feat/produto-aba-links`. **Migração:** nenhuma nova; usa a v33.
+- **O que muda:** os links saem do topo do projeto de Produto e ficam na aba Links, com uma linha
+  para cada acesso. Nenhum é obrigatório. A aba só existe em Produto, e o operacional a vê sem editar.
+- **Tech e PTA:** continuam vendo os mesmos links na aba Onboarding.
+- **Código:** `docudata-frontend/app/components/produto/ListaLinks.tsx`, usado pelas duas abas.

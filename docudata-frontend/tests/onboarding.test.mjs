@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const ler = (p) => readFileSync(new URL(p, import.meta.url), "utf-8");
 const PAGE = ler("../app/[subarea]/projects/[id]/page.tsx");
 const ABA = ler("../app/components/OnboardingTab.tsx");
+const LISTA = ler("../app/components/produto/ListaLinks.tsx");
 
 test("aba Onboarding em Tech e PTA, visível ao operacional e fora de Produto", () => {
   assert.match(PAGE, /OPERACIONAL_TABS = new Set<string>\(\[[^\]]*"onboarding"/);
@@ -20,5 +21,14 @@ test("tipos de link iguais aos do servidor", () => {
 
 test("aba não faz fetch direto e abre links sem expor a página de origem", () => {
   assert.doesNotMatch(ABA, /\bfetch\(/);
-  assert.match(ABA, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(LISTA, /target="_blank" rel="noopener noreferrer"/);
+});
+
+test("aba Links só em Produto, aberta ao operacional, com todos os links opcionais", () => {
+  const perfil = ler("../app/components/produto/perfil.ts");
+  assert.match(perfil, /ABAS_PRODUTO_OPERACIONAL = new Set<string>\(\[[^\]]*"p_links"/);
+  assert.match(ler("../app/components/produto/ProdutoProjeto.tsx"), /aba === "p_links" && \(\s*<ListaLinks/);
+  assert.doesNotMatch(PAGE, /id: "(p_)?links"|label: "Links"/);
+  assert.match(LISTA, /Não cadastrado/);
+  assert.doesNotMatch(LISTA, /APreencher|a preencher|required/);
 });

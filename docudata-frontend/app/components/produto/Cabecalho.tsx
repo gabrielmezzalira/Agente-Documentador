@@ -1,25 +1,16 @@
 "use client";
 // Cabeçalho do projeto de Produto, desenhado nos espaços que o page.tsx reserva no
 // topo da tela (portais): nome da sprint no selo, "Decisor · Ponto focal" na linha do
-// cliente, depois do "Ver descrição", e a fileira de LINKS logo abaixo (desce junto se a descrição abrir).
+// cliente, depois do "Ver descrição". Os links do projeto ficam na aba Links.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { produtoApi, type ProdutoVisao, type TipoLinkProjeto } from "../../lib/api";
-import { Adicionar, CampoEditavel, botao, botaoPrimario, entrada, useEdicao } from "./edicao";
-import { LINKS_PROJETO, NOME_LINK } from "./links";
-import { SLOT_LINKS, SLOT_PESSOAS, SLOT_SPRINT } from "./perfil";
+import { produtoApi, type ProdutoVisao } from "../../lib/api";
+import { CampoEditavel, useEdicao } from "./edicao";
+import { SLOT_PESSOAS, SLOT_SPRINT } from "./perfil";
 import { APreencher } from "./ui";
 
 const forte: CSSProperties = { color: "var(--ds-text-2)", fontWeight: 600 };
 const separador = <span aria-hidden style={{ color: "var(--ds-dim)" }}>·</span>;
-
-/** Pílula com borda, como no protótipo. */
-export const pilula: CSSProperties = {
-  display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 14px", borderRadius: 10,
-  border: "1px solid var(--ds-border-strong)", background: "var(--ds-surface, transparent)",
-  color: "var(--ds-text-2)", fontSize: 13.5, fontWeight: 500, textDecoration: "none",
-  cursor: "pointer", fontFamily: "inherit", lineHeight: 1.2,
-};
 
 function Portal({ id, children }: { id: string; children: ReactNode }) {
   const [alvo, setAlvo] = useState<HTMLElement | null>(null);
@@ -59,60 +50,12 @@ function Pessoas({ visao }: { visao: ProdutoVisao }) {
   );
 }
 
-function Links({ visao }: { visao: ProdutoVisao }) {
-  const { pode, projectId, executar } = useEdicao();
-  const [tipo, setTipo] = useState<TipoLinkProjeto>("prd");
-  const [url, setUrl] = useState("");
-  const [sobre, setSobre] = useState<string | null>(null);
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-      <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11.5, letterSpacing: "0.12em", color: "var(--ds-muted)", marginRight: 6 }}>
-        LINKS
-      </span>
-      {visao.links.map((l) => (
-        <span key={l.id} style={{ position: "relative", display: "inline-flex" }}
-          onMouseEnter={() => setSobre(l.id)} onMouseLeave={() => setSobre(null)}>
-          <a href={l.url} target="_blank" rel="noopener noreferrer" style={pilula}>
-            {NOME_LINK[l.tipo]} <span aria-hidden style={{ color: "var(--ds-muted)" }}>↗</span>
-          </a>
-          {pode && (
-            <button type="button" aria-label={`Remover link ${NOME_LINK[l.tipo]}`} title="Remover link"
-              onClick={() => void executar(() => produtoApi.apagarLink(l.id))}
-              style={{
-                position: "absolute", top: -7, right: -7, width: 18, height: 18, borderRadius: 9, padding: 0,
-                border: "1px solid var(--ds-border-strong)", background: "var(--ds-bg, #fff)", color: "var(--ds-muted)",
-                fontSize: 11, lineHeight: "16px", cursor: "pointer", opacity: sobre === l.id ? 1 : 0, transition: "opacity .12s",
-              }}>×</button>
-          )}
-        </span>
-      ))}
-      {pode ? (
-        <Adicionar rotulo="Adicionar link" estilo={pilula}>
-          {(fechar) => (
-            <>
-              <select aria-label="Tipo de link" value={tipo} onChange={(e) => setTipo(e.target.value as TipoLinkProjeto)} style={entrada}>
-                {LINKS_PROJETO.map((l) => <option key={l.tipo} value={l.tipo}>{l.nome}</option>)}
-              </select>
-              <input aria-label="Endereço do link" type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} style={{ ...entrada, width: 260 }} />
-              <button type="button" style={botaoPrimario} onClick={async () => {
-                if (await executar(() => produtoApi.definirLink(projectId, tipo, url.trim()))) { setUrl(""); fechar(); }
-              }}>Salvar</button>
-              <button type="button" style={botao} onClick={fechar}>Cancelar</button>
-            </>
-          )}
-        </Adicionar>
-      ) : !visao.links.length && <APreencher>sem links</APreencher>}
-    </div>
-  );
-}
-
 export default function Cabecalho({ visao, sprintNumero }: { visao: ProdutoVisao; sprintNumero: number | null }) {
   const nome = sprintNumero != null ? visao.sprints.find((s) => s.numero === sprintNumero)?.nome : null;
   return (
     <>
       {nome && <Portal id={SLOT_SPRINT}><span> · {nome}</span></Portal>}
       <Portal id={SLOT_PESSOAS}><Pessoas visao={visao} /></Portal>
-      <Portal id={SLOT_LINKS}><Links visao={visao} /></Portal>
     </>
   );
 }
