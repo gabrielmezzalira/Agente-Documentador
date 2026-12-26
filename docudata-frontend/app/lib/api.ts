@@ -3309,6 +3309,10 @@ export interface ProdutoSemanaAgenda {
   dias: { data: string; dia: string; recesso: boolean; itens: ProdutoItemAgenda[] }[];
 }
 
+/** Tipos de link do projeto (prd, discovery e claude vieram na migração v33). */
+export type TipoLinkProjeto = "prd" | "discovery" | "figjam" | "prototipo" | "business_case" | "drive" | "claude";
+export interface LinkProjeto { id: string; tipo: TipoLinkProjeto; url: string }
+
 export interface ProdutoVisao {
   ativo: boolean;
   hoje: string;
@@ -3328,7 +3332,7 @@ export interface ProdutoVisao {
     tec_acessos: string | null;
     tec_lacunas: string | null;
   };
-  links: { id: string; tipo: "figjam" | "prototipo" | "business_case" | "drive"; url: string }[];
+  links: LinkProjeto[];
   semanas: { total: number; usadas: number; livres: number };
   sprints: ProdutoSprint[];
   tasks: Record<string, ProdutoTaskExtra>;
@@ -3378,8 +3382,8 @@ export async function getProdutoDrive(projectId: string, pasta?: string): Promis
 
 // ---- edição da visão de Produto (parte c). Só a gestão; o servidor confere de novo.
 
-async function produtoEnviar<T>(url: string, metodo: string, corpo?: unknown): Promise<T> {
-  const res = await apiFetch(`${API}/produto${url}`, {
+async function produtoEnviar<T>(url: string, metodo: string, corpo?: unknown, base = "/produto"): Promise<T> {
+  const res = await apiFetch(`${API}${base}${url}`, {
     method: metodo,
     headers: corpo === undefined ? undefined : { "Content-Type": "application/json" },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
@@ -3419,7 +3423,7 @@ export const produtoApi = {
     produtoEnviar(`/entregaveis/${encodeURIComponent(funcionalidadeId)}`, "PATCH", campos),
   task: (taskId: string, campos: Partial<{ prazo: string | null; depende_cliente: boolean }>) =>
     produtoEnviar(`/tasks/${encodeURIComponent(taskId)}`, "PATCH", campos),
-  definirLink: (projectId: string, tipo: ProdutoVisao["links"][number]["tipo"], url: string) =>
+  definirLink: (projectId: string, tipo: TipoLinkProjeto, url: string) =>
     produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/links`, "PUT", { tipo, url }),
   apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE"),
   criar: (lista: "eventos" | "combinados" | "sistemas" | "atencao", projectId: string, corpo: Record<string, unknown>) =>
@@ -3433,6 +3437,30 @@ export const produtoApi = {
     produtoEnviar(`/tasks/${encodeURIComponent(taskId)}/responsaveis`, "PUT", { operacionais }),
   /** Fecha a sprint de Produto (sem Avaliação) e trava a pontuação. */
   fecharSprint: (sprintId: string) => produtoEnviar(`/sprints/${encodeURIComponent(sprintId)}/fechar`, "POST"),
+};
+
+// Aba Onboarding: o que Produto cadastrou, visível em qualquer subárea.
+// ---------------------------------------------------------------------------
+
+export interface Onboarding {
+  /** false: o banco ainda não tem as tabelas de Produto (v30). */
+  ativo: boolean;
+  links: LinkProjeto[];
+  decisor: string | null;
+  pontos_focais: string | null;
+  pasta_drive: { nome: string | null; url: string } | null;
+}
+
+export async function getOnboarding(projectId: string): Promise<Onboarding> {
+  const res = await apiFetch(`${API}/onboarding/projetos/${encodeURIComponent(projectId)}`);
+  if (!res.ok) throw new Error("Não foi possível carregar o onboarding");
+  return res.json();
+}
+
+export const onboardingApi = {
+  definirLink: (projectId: string, tipo: TipoLinkProjeto, url: string) =>
+    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/links`, "PUT", { tipo, url }, "/onboarding"),
+  apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE", undefined, "/onboarding"),
 };
 
 // Área de CS: documentos do CS e sprints de homologação (só líder/owner)

@@ -19,6 +19,7 @@ from services.perfil_projeto import eh_produto
 from services.produto import drive as drive_produto
 from services.produto import escrita
 from services.produto.dados import carregar, tabela_ausente
+from services.produto.links import LinkNovo, gravar as gravar_link, https as _https
 from services.produto.visao import montar
 from services.supabase_client import get_client
 
@@ -86,17 +87,6 @@ def drive_do_projeto(project_id: str, pasta: Optional[str] = Query(default=None,
 # desmarcar o checklist "Antes de enviar", que qualquer pessoa do projeto faz.
 
 GESTAO = [Depends(require_not_operacional), Depends(require_project_access)]
-
-
-def _https(v: Optional[str]) -> Optional[str]:
-    if v is None:
-        return None
-    v = v.strip()
-    if not v:
-        return None
-    if not v.startswith("https://") or len(v) > 2000 or any(c.isspace() for c in v):
-        raise ValueError("Use um link completo começando com https://")
-    return v
 
 
 def _texto(v: Optional[str]) -> Optional[str]:
@@ -295,13 +285,6 @@ class EventoUpdate(BaseModel):
     detalhe: Optional[str] = Field(default=None, max_length=500)
 
 
-class LinkNovo(BaseModel):
-    tipo: Literal["figjam", "prototipo", "business_case", "drive"]
-    url: str
-
-    _url = field_validator("url")(classmethod(lambda cls, v: _https(v) or (_ for _ in ()).throw(ValueError("Informe o link"))))
-
-
 class CombinadoNovo(BaseModel):
     titulo: str = Field(..., min_length=1, max_length=120)
     texto: Optional[str] = Field(default=None, max_length=2000)
@@ -422,13 +405,7 @@ def definir_link(project_id: str, data: LinkNovo) -> dict:
     """Um link por tipo: gravar de novo troca o anterior."""
     client = get_client()
     projeto_de_produto(client, project_id)
-    try:
-        r = client.table("produto_links").upsert(
-            {"project_id": project_id, "tipo": data.tipo, "url": data.url}, on_conflict="project_id,tipo"
-        ).execute().data or []
-    except Exception as exc:  # noqa: BLE001
-        raise escrita.erro(exc, "links")
-    return r[0] if r else {"project_id": project_id, "tipo": data.tipo, "url": data.url}
+    return gravar_link(client, project_id, data)
 
 
 @router.delete("/links/{item_id}", status_code=204)

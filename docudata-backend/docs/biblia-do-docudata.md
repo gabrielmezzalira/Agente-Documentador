@@ -96,7 +96,7 @@ O sistema tem quatro cargos, em ordem crescente de alcance: Operacional, Gerente
 
 | Cargo | Papel |
 |---|---|
-| **Operacional** | Vê apenas os projetos em que está vinculado e só as abas Sprints, Tasks, Tecnologias e Documentos |
+| **Operacional** | Vê apenas os projetos em que está vinculado e só as abas Sprints, Onboarding, Tasks, Tecnologias e Documentos |
 | **Gerente** | Vê e configura só os projetos aos quais está **vinculado** como gerente (contrato, modos de trabalho, equipe, GitHub, subárea). Não vê o ranking de performance nem o histórico de avaliações |
 | **Líder** | Vê todos os projetos e faz tudo o que o Gerente faz, mais as telas restritas à liderança: Performance, Acompanhamento, Avaliações, Classificador, Pessoas, Configurações e a meta de funcionalidades por sprint |
 | **Owner** | Tudo o que o Líder faz, mais a gestão dos cargos das outras pessoas. É o único que promove ou rebaixa |
@@ -122,7 +122,7 @@ Quem pode vincular: Líder e Owner em qualquer projeto, e um gerente já vincula
 |---|---|---|---|---|
 | Ver a lista de projetos | só os que está vinculado | só os que está vinculado | todos | todos |
 | Abrir um projeto | só se vinculado | só se vinculado | sim | sim |
-| Abas do projeto | Sprints, Tasks, Tecnologias, Documentos | todas | todas | todas |
+| Abas do projeto | Sprints, Onboarding, Tasks, Tecnologias, Documentos | todas | todas | todas |
 | Mover tasks | só as próprias (e puxar ou devolver em modo Pull) | sim | sim | sim |
 | Propor melhoria (projetos PTA) | sim | não | não | não |
 | Criar, editar e excluir tasks | não | sim | sim | sim |
@@ -302,11 +302,12 @@ O projeto já nasce com configurações padrão: modo de trabalho Atribuição, 
 
 #### As abas do projeto
 
-O dashboard tem oito abas. A aba que abre primeiro é **Sprints**.
+O dashboard tem nove abas. A aba que abre primeiro é **Sprints**.
 
 | Aba | Operacional vê? |
 |---|---|
 | Sprints | sim |
+| Onboarding (links e contexto do projeto) | sim |
 | Planejamento (escopo e funcionalidades) | não |
 | Painel | não |
 | Tasks (Kanban) | sim |
@@ -316,6 +317,12 @@ O dashboard tem oito abas. A aba que abre primeiro é **Sprints**.
 | Configurações | não |
 
 Cada aba é detalhada em seu capítulo. Aqui o foco é a aba Configurações e o contrato do projeto.
+
+#### Aba Onboarding
+
+Existe nos projetos de Tech e PTA e ajuda o time a entender o projeto que recebeu. Mostra a descrição, o cliente, o decisor, os pontos focais e a pasta do Drive, quando preenchidos, e os links do **PRD**, **Discovery**, **FigJam**, **Protótipo**, **Business Case**, **Drive** e **Projeto do Claude**.
+
+Em Produto, a gestão cadastra esses links no cabeçalho do projeto. Quando o projeto muda de subárea, eles vão junto e aparecem aqui sem nova digitação. Todo o time do projeto abre os links; só Gerente, Líder e Owner adicionam, trocam ou removem. Quem abre um link ainda precisa ter acesso ao material na ferramenta de origem.
 
 #### Aba Configurações do projeto
 
@@ -561,7 +568,7 @@ O escopo do projeto é formado por poucas peças que conversam entre si.
 | Aprovar ou desfazer aprovação de funcionalidade | Não | Sim | Sim |
 | Tela de Acompanhamento e definição de meta | Não | Não | Só líder e owner |
 
-O operacional enxerga apenas as abas de Sprints, Tasks, Tecnologias e Documentos do projeto.
+O operacional enxerga apenas as abas de Sprints, Onboarding, Tasks, Tecnologias e Documentos do projeto.
 
 ---
 

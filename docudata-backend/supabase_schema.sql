@@ -2004,3 +2004,31 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --  WHERE table_schema = 'public' AND table_name = 'backlog_pessoal' AND column_name = 'checklist';
 --
 -- Rollback (apaga os checklists salvos): ALTER TABLE backlog_pessoal DROP COLUMN IF EXISTS checklist;
+
+-- ===== v33 — Links do Onboarding: PRD, Discovery e projeto do Claude (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Requer a v30. Idempotente; nenhuma linha muda.
+-- Só amplia a lista de tipos aceitos em produto_links. Os links são do projeto, então
+-- continuam nele quando passa de Produto para Tech, na aba Onboarding.
+-- Sem ela a aba abre e os tipos antigos funcionam; salvar um dos três novos responde 503.
+-- Se voltar o backend para antes desta entrega, rode também o DELETE do rollback: o código
+-- antigo não conhece os tipos novos e a tela de Produto do projeto deixa de carregar.
+--
+-- Preflight (somente leitura): a 1ª deve voltar o nome da tabela (v30 aplicada); a 2ª, só
+-- figjam, prototipo, business_case e drive (ou nenhuma linha).
+-- SELECT to_regclass('public.produto_links');
+-- SELECT tipo, count(*) FROM produto_links GROUP BY tipo;
+--
+-- ALTER TABLE produto_links
+--     DROP CONSTRAINT IF EXISTS produto_links_tipo_check,
+--     ADD CONSTRAINT produto_links_tipo_check CHECK (tipo IN
+--         ('prd', 'discovery', 'figjam', 'prototipo', 'business_case', 'drive', 'claude'));
+--
+-- Conferir (a definição deve citar os sete tipos):
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint
+--  WHERE conrelid = 'public.produto_links'::regclass AND conname = 'produto_links_tipo_check';
+--
+-- Rollback (apaga os links dos três tipos novos; copie-os antes):
+-- DELETE FROM produto_links WHERE tipo IN ('prd', 'discovery', 'claude');
+-- ALTER TABLE produto_links
+--     DROP CONSTRAINT IF EXISTS produto_links_tipo_check,
+--     ADD CONSTRAINT produto_links_tipo_check CHECK (tipo IN ('figjam', 'prototipo', 'business_case', 'drive'));
