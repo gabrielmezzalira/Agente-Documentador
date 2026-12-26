@@ -6,7 +6,7 @@
 > Nada pendente de código. Passo externo restante: migração manual do
 > Supabase antes do próximo deploy (ver memória `project_manual_migrations.md`).
 
-Nenhuma feature-flow em progresso no momento.
+Nenhuma feature-flow em progresso no momento. Próxima etapa: agenda em Tech e PTA (ver `docs/develop.md`).
 
 ### Quick Tasks Completed
 
@@ -14,3 +14,4 @@ Nenhuma feature-flow em progresso no momento.
 |---|-------------|------|--------|-----------|
 | 261226-o7p | Checklist nos itens do Meu backlog | 2026-12-26 | 5cd0aba | [261226-o7p-checklist-nos-itens-do-meu-backlog](./quick/261226-o7p-checklist-nos-itens-do-meu-backlog/) |
 | 261226-onb | Aba Onboarding com os links que vêm de Produto | 2026-12-26 | ver `feat/onboarding-links` | [261226-onb-aba-onboarding](./quick/261226-onb-aba-onboarding/) |
+| — | Aba Links, Documentação Inicial e Passagem de Projeto | 2026-12-26 | 960f837 | [docs/develop.md](../docs/develop.md) |
