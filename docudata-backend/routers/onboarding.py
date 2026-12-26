@@ -1,15 +1,22 @@
 """Aba Onboarding: o que o time que recebe o projeto precisa para entendê-lo.
 
 Vale para qualquer subárea. Lê o que Produto cadastrou (links, decisor, pontos focais
-e pasta do Drive) e deixa a gestão do projeto completar os links.
+e pasta do Drive), deixa a gestão completar os links e cria a Documentação inicial.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from core.observability import falha_externa
+from core.rate_limit import GEMINI_RATE_LIMIT, limiter
+from models.schemas import GenerateResponse
+from services import documentacao_inicial as doc_inicial
 from services.acesso import exigir_acesso
 from services.auth import require_not_operacional, require_project_access
+from services.gemini_key import GeminiApiKeyNotConfigured, GeminiApiKeyStorageError, get_gemini_api_key
 from services.produto import escrita
 from services.produto.dados import coluna_ausente, tabela_ausente
 from services.produto.links import LinkNovo, gravar, ordenar
@@ -75,3 +82,46 @@ def apagar_link(item_id: str, pessoa: dict = Depends(require_not_operacional)) -
     client = get_client()
     exigir_acesso(client, pessoa, escrita.project_id_do_item(client, "produto_links", item_id))
     escrita.apagar(client, "produto_links", item_id)
+
+
+@router.post("/projetos/{project_id}/documentacao-inicial", response_model=GenerateResponse, status_code=201, dependencies=GESTAO)
+@limiter.limit(GEMINI_RATE_LIMIT)
+async def criar_documentacao_inicial(
+    request: Request,
+    response: Response,
+    project_id: str,
+    arquivos: list[UploadFile] = File(...),
+    modo: Literal["gerar", "pronto"] = Form("gerar"),
+    observacoes: Optional[str] = Form(None, max_length=2000),
+) -> dict:
+    """`gerar`: a IA escreve a partir dos arquivos. `pronto`: guarda o texto do arquivo, sem IA."""
+    client = get_client()
+    linhas = client.table("projects").select("id, name, client, description").eq("id", project_id).limit(1).execute().data
+    if not linhas:
+        raise HTTPException(status_code=404, detail="Projeto não encontrado")
+    if modo == "pronto" and len(arquivos) != 1:
+        raise HTTPException(status_code=422, detail="Para usar o documento pronto, envie um arquivo só.")
+    if len(arquivos) > doc_inicial.MAX_ARQUIVOS:
+        raise HTTPException(status_code=422, detail=f"Envie de 1 a {doc_inicial.MAX_ARQUIVOS} arquivos.")
+
+    lidos = [(a.filename, a.content_type, await a.read()) for a in arquivos]
+    try:
+        material = await run_in_threadpool(doc_inicial.ler_material, lidos)
+        if modo == "pronto":
+            conteudo = material[0][1]
+        else:
+            conteudo = await doc_inicial.gerar(linhas[0], material, observacoes, get_gemini_api_key())
+    except doc_inicial.MaterialInvalido as exc:
+        raise HTTPException(status_code=422, detail=exc.mensagem)
+    except (GeminiApiKeyNotConfigured, GeminiApiKeyStorageError):
+        raise  # o app já responde com a mensagem certa
+    except Exception as exc:  # noqa: BLE001
+        raise falha_externa("gemini.documentacao_inicial", exc, "Não foi possível gerar a Documentação inicial", status_code=502)
+
+    try:
+        salvo = client.table("generated_docs").insert(
+            {"project_id": project_id, "doc_type": doc_inicial.DOC_TYPE, "sprint_number": None, "content": conteudo}
+        ).execute().data
+    except Exception as exc:  # noqa: BLE001
+        raise falha_externa("supabase.documentacao_inicial", exc, "Não foi possível salvar o documento", status_code=500)
+    return salvo[0]

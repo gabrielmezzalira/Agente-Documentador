@@ -205,8 +205,11 @@ de cada sprint. Documento gerado na sprint errada pode ser movido sem regerar.
   decisões e próximos passos.
 - **Log de Decisões**: compila todas as decisões técnicas e de negócio
   registradas no projeto.
-- **Onboarding**: documento para quem entra agora, com contexto do cliente,
+- **Passagem de Projeto**: documento para quem assume o projeto agora, com contexto do cliente,
   stack, decisões e estado atual.
+- **Documentação Inicial**: contexto, regras de negócio e achados do discovery, a
+  partir dos arquivos enviados. Fica na aba Onboarding (Tech e PTA) e em
+  Documentos (Produto).
 - **Documentação Final**: o entregável de fim de projeto, com visão geral,
   timeline, decisões arquiteturais, desafios e estado final. Precisa de dados
   de pelo menos duas sprints.

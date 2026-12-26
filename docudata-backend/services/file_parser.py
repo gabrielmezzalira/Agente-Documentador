@@ -14,6 +14,7 @@ _MAX_IMAGE_DIM = 1024
 # Formatos que a interface declara aceitar. MPO entra porque é o container que
 # o Pillow reporta para parte das fotos de celular — o arquivo continua sendo
 # um JPEG válido e sempre foi aceito.
+_MAX_DOCX_XML_BYTES = 50 * 1024 * 1024
 _FORMATOS_ACEITOS = {"PNG", "JPEG", "JPG", "MPO", "WEBP"}
 
 
@@ -68,6 +69,23 @@ def parse_docx(file_bytes: bytes) -> str:
         if texto is None:
             raise ArquivoInvalido("DOCX inválido ou corrompido") from exc
         return texto
+
+
+def parse_docx_completo(file_bytes: bytes) -> str:
+    """Texto do DOCX com as tabelas, que o parse_docx deixa de fora."""
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as z:
+            # Barra zip que explode na memória ao descompactar.
+            if z.getinfo("word/document.xml").file_size > _MAX_DOCX_XML_BYTES:
+                raise ArquivoInvalido("DOCX grande demais")
+    except (zipfile.BadZipFile, KeyError) as exc:
+        raise ArquivoInvalido("DOCX inválido ou corrompido") from exc
+    texto = _docx_texto_do_xml(file_bytes)
+    if texto is None:
+        raise ArquivoInvalido("DOCX inválido ou corrompido")
+    return texto
 
 
 def _docx_texto_do_xml(file_bytes: bytes) -> str | None:

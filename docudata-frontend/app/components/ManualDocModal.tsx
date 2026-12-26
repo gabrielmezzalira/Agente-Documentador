@@ -85,6 +85,7 @@ const TIPOS_SELECIONAVEIS: DocTypeKey[] = [
   "ata_reuniao",
   "log_decisoes",
   "onboarding",
+  "documentacao_inicial",
   "documentacao_final",
   "planning",
   "daily",

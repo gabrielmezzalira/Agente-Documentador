@@ -241,7 +241,8 @@ Gerente de Dados — CITi · Centro de Informática, UFPE
 Transcrição / documento da reunião:
 {contexto}""",
 
-    # ── ONBOARDING ────────────────────────────────────────────────────────────
+    # ── PASSAGEM DE PROJETO ───────────────────────────────────────────────────
+    # A chave segue "onboarding", o nome antigo, para valer nos documentos já gerados.
     # Escopo: project-wide
     # Insumos: TODAS as ingestões do projeto; sprint mais recente = estado atual
     # Campos usados: resumo, tarefas, tecnologias, decisoes, problemas, proximos_passos,
@@ -249,7 +250,7 @@ Transcrição / documento da reunião:
     # Nota: o template instrui o modelo a usar dados da sprint mais recente para
     #       descrever stack/estado atual, e tratar sprints anteriores como histórico
     "onboarding": """Você é um assistente de documentação do CITi — Centro Integrado de Tecnologia da Informação (UFPE).
-Com base no contexto acumulado de todas as ingestões abaixo, gere um documento de Onboarding para o projeto "{projeto_nome}" (cliente: {cliente}).
+Com base no contexto acumulado de todas as ingestões abaixo, gere um documento de Passagem de Projeto para o projeto "{projeto_nome}" (cliente: {cliente}).
 
 Este documento é destinado a um novo gerente ou analista que vai assumir o projeto. Deve ser suficiente para que a pessoa entenda completamente o projeto sem precisar perguntar a ninguém.
 
@@ -257,7 +258,7 @@ IMPORTANTE: Se o contexto contiver dados de múltiplas sprints, use os dados da 
 
 Siga EXATAMENTE esta estrutura em markdown:
 
-# Onboarding — {projeto_nome}
+# Passagem de Projeto — {projeto_nome}
 **Cliente:** {cliente}
 **Data do documento:** {data_atual}
 

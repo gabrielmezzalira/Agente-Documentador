@@ -1620,6 +1620,7 @@ export default function ProjectDashboard() {
           operacionais={operacionais}
           docs={docs}
           renderDoc={renderDocRow}
+          onDocCriado={(doc) => setDocs((prev) => [doc, ...prev])}
           podeGerir={cargo !== "operacional"}
         />
       )}
@@ -1789,7 +1790,13 @@ export default function ProjectDashboard() {
 
       {/* ABA: ONBOARDING (Tech e PTA; em Produto os links ficam na aba Links) */}
       {activeTab === "onboarding" && project && !visaoProduto && (
-        <OnboardingTab project={project} podeGerir={cargo !== "operacional"} />
+        <OnboardingTab
+          project={project}
+          docs={docs}
+          renderDoc={renderDocRow}
+          onDocCriado={(doc) => setDocs((prev) => [doc, ...prev])}
+          podeGerir={cargo !== "operacional"}
+        />
       )}
 
       {/* ABA: TECNOLOGIAS */}
@@ -1853,7 +1860,7 @@ export default function ProjectDashboard() {
                 { title: "O que é Cross-sprint", body: "Documentos que cobrem o projeto inteiro: não estão ligados a uma sprint específica. São os entregáveis de documentação final para o cliente ou para novos membros da equipe." },
                 { title: "Ata de Reunião", body: "Faça upload de um PDF ou arquivo de ata de reunião (com o cliente, stakeholders, etc). O DocuData gera uma ata formatada com pauta, decisões e próximos passos. Útil para registrar reuniões fora do ciclo de sprint." },
                 { title: "Log de Decisões", body: "Compila automaticamente todas as decisões técnicas e de negócio registradas nas ingestões e commits do projeto. Ideal para onboarding de novos membros e auditoria." },
-                { title: "Onboarding", body: "Documento de integração para novos membros entrarem no projeto rapidamente: contexto do cliente, stack técnica, decisões tomadas, estado atual. Gerado a partir de todo o histórico de ingestões." },
+                { title: "Passagem de Projeto", body: "Para quem assume o projeto no meio do caminho: contexto do cliente, stack técnica, decisões tomadas, estado atual. Gerado a partir de todo o histórico de ingestões." },
                 { title: "Documentação Final", body: "Documento completo para entrega ao cliente ao final do projeto: visão geral, timeline de sprints, decisões arquiteturais, desafios superados e estado final." },
                 { title: "Observações adicionais", body: "O campo de observações permite incluir contexto extra que a IA deve considerar na geração. Use para orientações específicas, tom desejado, ou informações que não estão nos uploads." },
                 { title: "Doc manual", body: "Adicione qualquer documento sem custo de IA: cole o texto diretamente. Útil para atas já escritas, contratos, ou qualquer conteúdo que não precisa ser gerado." },

@@ -32,3 +32,12 @@ test("aba Links só em Produto, aberta ao operacional, com todos os links opcion
   assert.match(LISTA, /Não cadastrado/);
   assert.doesNotMatch(LISTA, /APreencher|a preencher|required/);
 });
+
+test("Documentação inicial em Onboarding e em Documentos de Produto; o documento antigo virou Passagem de Projeto", () => {
+  const tipos = ler("../app/lib/doc_types.ts");
+  assert.match(tipos, /key: "onboarding",\s*label: "Passagem de Projeto"/);
+  assert.match(tipos, /key: "documentacao_inicial",\s*label: "Documentação Inicial"/);
+  assert.match(ABA, /<DocumentacaoInicial /);
+  assert.match(ler("../app/components/produto/Documentos.tsx"), /<DocumentacaoInicial /);
+  assert.match(ler("../app/components/DocumentacaoInicial.tsx"), /\{podeGerir && !aberto &&/);
+});
