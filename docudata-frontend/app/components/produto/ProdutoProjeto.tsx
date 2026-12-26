@@ -11,6 +11,7 @@ import {
 import { ErrorNotice } from "../ds";
 import Agenda from "./Agenda";
 import Documentos from "./Documentos";
+import DocumentacaoInicial from "../DocumentacaoInicial";
 import ListaLinks from "./ListaLinks";
 import Sprints from "./Sprints";
 import TasksProduto from "./TasksProduto";
@@ -104,9 +105,9 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
       {aba === "p_tasks" && <TasksProduto visao={visao} tasks={tasks} operacionais={operacionais} funcionalidades={funcionalidades} sprints={sprints} project={project} onMudou={carregar} />}
       {aba === "p_agenda" && <Agenda visao={visao} />}
       {aba === "p_tecnologias" && <Tecnologias visao={visao} clienteNome={project.client} />}
-      {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} renderDoc={renderDoc} onDocCriado={onDocCriado} podeGerir={podeGerir} />}
+      {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} renderDoc={renderDoc} />}
       {aba === "p_links" && (
-        <ListaLinks titulo="Links do projeto" links={visao.links}
+        <ListaLinks links={visao.links} documento={<DocumentacaoInicial projectId={project.id} docs={docs} renderDoc={renderDoc} onCriado={onDocCriado} podeGerir={podeGerir} />}
           definir={(tipo, url) => produtoApi.definirLink(project.id, tipo, url)} apagar={produtoApi.apagarLink} />
       )}
     </div>

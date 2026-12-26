@@ -1923,7 +1923,7 @@ export default function ProjectDashboard() {
 
               {/* Histórico cross-sprint */}
               {(() => {
-                const crossSprintDocs = docs.filter((d) => d.sprint_number == null);
+                const crossSprintDocs = docs.filter((d) => d.sprint_number == null && d.doc_type !== "documentacao_inicial");
                 if (crossSprintDocs.length === 0) return null;
                 return (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 16, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>

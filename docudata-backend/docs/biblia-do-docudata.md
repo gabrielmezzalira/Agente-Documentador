@@ -320,16 +320,15 @@ Cada aba é detalhada em seu capítulo. Aqui o foco é a aba Configurações e o
 
 #### Aba Onboarding
 
-Existe nos projetos de Tech e PTA e ajuda o time a entender o projeto que recebeu. Mostra a descrição, o cliente, o decisor, os pontos focais e a pasta do Drive, quando preenchidos, e os links do **PRD**, **Discovery**, **FigJam**, **Protótipo**, **Business Case**, **Drive** e **Projeto do Claude**.
+Existe nos projetos de Tech e PTA e ajuda o time a entender o projeto que recebeu. Mostra a descrição, o cliente, o decisor, os pontos focais e a pasta do Drive, quando preenchidos, e os links do **PRD**, **Discovery**, **FigJam**, **Protótipo**, **Business Case**, **Drive** e **Projeto do Claude**. Em Tech, o Business Case não aparece; ele continua guardado e visível em Produto.
 
 Em Produto, a gestão cadastra esses links na aba **Links** do projeto, que só existe lá. Nenhum link é obrigatório. Quando o projeto muda de subárea, eles vão junto e aparecem aqui sem nova digitação. Todo o time do projeto abre os links; só Gerente, Líder e Owner adicionam, trocam ou removem. Quem abre um link ainda precisa ter acesso ao material na ferramenta de origem.
 
-A aba também guarda a **Documentação Inicial**, que explica o contexto do projeto, as regras de negócio e o que foi descoberto no discovery. A gestão pode criá-la em Produto, na aba Documentos, e ela segue com o projeto para Tech, ou criá-la direto na aba Onboarding. Há dois caminhos:
+Junto dos links, em **Materiais do projeto**, fica a **Documentação Inicial**. A gestão envia o arquivo pronto (DOCX, PDF com texto, TXT ou MD) em Produto, na aba Links, e ele segue com o projeto para Tech, ou envia direto na aba Onboarding. Antes do envio, a tela avisa as seções que o documento deve conter: contexto do projeto e do cliente, problema e objetivo, regras de negócio, o que foi descoberto no discovery, escopo inicial e pontos em aberto. O sistema não confere se elas estão lá.
 
-- **Gerar com IA:** de 1 a 5 arquivos (DOCX, PDF com texto, TXT ou MD).
-- **Usar o arquivo como está:** um arquivo já pronto, sem IA. Guarda o texto, sem imagens nem a formatação original.
+A opção **Gerar com IA** aparece bloqueada; é uma função prevista para depois.
 
-O arquivo enviado não fica guardado, só o documento. Dá para editar, renomear e baixar em PDF como os demais. Criar de novo não apaga a versão anterior.
+Fica guardado só o texto, sem imagens nem a formatação original. Dá para editar o texto e baixar em PDF, mas o nome é sempre "Documentação Inicial". Enviar de novo não apaga a versão anterior.
 
 #### Aba Configurações do projeto
 
@@ -2077,7 +2076,7 @@ O sistema gera **dez tipos de documento**, mais o Resumo semanal, que é produzi
 | **Ata de Reunião** | Arquivo | Só o registro da transcrição ou pauta escolhida |
 | **Log de Decisões** | Projeto | Todos os registros do projeto, em ordem crescente de sprint |
 | **Passagem de Projeto** (antes, Onboarding) | Projeto | Todos os registros do projeto; a sprint mais recente define o estado atual |
-| **Documentação Inicial** | Projeto | Só os arquivos enviados na hora, lidos por inteiro. Não usa registros de sprint nem commits |
+| **Documentação Inicial** | Projeto | O arquivo enviado pela gestão, sem IA |
 | **Documentação Final** | Projeto | Todos os registros do projeto |
 
 Na interface, Planning, Daily, Review e Retrospectiva são gerados pelos próprios formulários da sprint (4.2 e 4.3). Os demais saem do botão do card da sprint (Repasse) ou da sub-aba Cross-sprint da aba Documentos (4.5.4).
@@ -2111,7 +2110,7 @@ Documentos muito longos, como a Documentação Final, podem sair truncados pelo 
 | **Daily** | Data; **O que foi feito desde a última Daily**; **O que será feito até a próxima**; **Impedimentos / Riscos** ("Nenhum impedimento reportado nesta daily"); **Observações adicionais**, só se o anexo trouxe algo novo. |
 | **Ata de Reunião** | Data, tópico e andamento; **Participantes e cargos** (sem nomes, usa Gerente de Dados CITi, Analista de Dados CITi e Representante do Cliente); **Tópicos discutidos** (numerados); **Decisões tomadas** (com verbo no infinitivo, incluindo validações do cliente); **Outcomes**; **Outputs**; **Conclusão executiva**. |
 | **Log de Decisões** | Título do log técnico do projeto e itens "Sprint X — Decisão" com o **Motivo**, em ordem cronológica. Inclui decisões técnicas, de escopo, de arquitetura e alinhamentos com o cliente. |
-| **Documentação Inicial** | **Contexto do projeto e do cliente**; **Problema e objetivo**; **Regras de negócio**; **O que foi descoberto no discovery**; **Escopo inicial**; **Pontos em aberto**. O que não está no material aparece como "Não informado no material enviado." |
+| **Documentação Inicial** | **Contexto do projeto e do cliente**; **Problema e objetivo**; **Regras de negócio**; **O que foi descoberto no discovery**; **Escopo inicial**; **Pontos em aberto**. São as seções que a tela pede antes do envio |
 | **Passagem de Projeto** | Pensado para um novo gerente ou analista: **O que é este projeto**; **Contexto do cliente**; **O que já foi feito** (tabela por sprint) e estado atual; **Stack atual** (só as tecnologias da sprint mais recente); **Decisões importantes**; **Problemas que apareceram**; **Próximos passos imediatos**; **Quem contatar**. A sprint mais recente é o estado atual, e as mudanças detectadas indicam o que foi removido. |
 | **Documentação Final** | Template oficial do CITi com nove capítulos: 1 Overview (definição, escopo, dores e objetivos, cronograma, responsáveis); 2 Arquitetura da Solução (requisitos, tecnologias, metodologia, rituais, decisões estratégicas); 3 Projeto de Dados (banco, linhagem dos dados, automações); 4 Qualidade de Dados (dicionário, pipeline de ETL, regras, credenciais); 5 Design de Interfaces; 6 Documentação de Modelo; 7 Interface do Usuário (fluxos, telas, user stories); 8 Deploy; 9 Glossário. |
 

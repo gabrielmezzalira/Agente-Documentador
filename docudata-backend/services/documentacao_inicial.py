@@ -13,6 +13,8 @@ from services.discovery_redacao import redigir_segredos
 from services.file_parser import ArquivoInvalido, mime_efetivo, parse_docx_completo, parse_pdf, parse_txt
 
 DOC_TYPE = "documentacao_inicial"
+# Bloqueada por decisão de produto (docs/develop.md). Para liberar: True aqui e a opção na tela.
+GERACAO_IA_LIBERADA = False
 MAX_ARQUIVOS = 5
 MAX_CARACTERES = 300_000  # soma dos arquivos: umas 100 páginas de texto
 

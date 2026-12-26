@@ -91,16 +91,18 @@ async def criar_documentacao_inicial(
     response: Response,
     project_id: str,
     arquivos: list[UploadFile] = File(...),
-    modo: Literal["gerar", "pronto"] = Form("gerar"),
+    modo: Literal["gerar", "pronto"] = Form("pronto"),
     observacoes: Optional[str] = Form(None, max_length=2000),
 ) -> dict:
-    """`gerar`: a IA escreve a partir dos arquivos. `pronto`: guarda o texto do arquivo, sem IA."""
+    """`pronto`: guarda o texto do arquivo, sem IA. `gerar`: a IA escreve a partir dos arquivos (bloqueado)."""
+    if modo == "gerar" and not doc_inicial.GERACAO_IA_LIBERADA:
+        raise HTTPException(status_code=403, detail="A geração com IA está bloqueada por enquanto.")
     client = get_client()
     linhas = client.table("projects").select("id, name, client, description").eq("id", project_id).limit(1).execute().data
     if not linhas:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
     if modo == "pronto" and len(arquivos) != 1:
-        raise HTTPException(status_code=422, detail="Para usar o documento pronto, envie um arquivo só.")
+        raise HTTPException(status_code=422, detail="Envie um arquivo só.")
     if len(arquivos) > doc_inicial.MAX_ARQUIVOS:
         raise HTTPException(status_code=422, detail=f"Envie de 1 a {doc_inicial.MAX_ARQUIVOS} arquivos.")
 

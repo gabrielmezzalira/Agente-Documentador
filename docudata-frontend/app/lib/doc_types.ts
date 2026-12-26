@@ -96,8 +96,8 @@ export const DOC_TYPES: Record<DocTypeKey, DocTypeMeta> = {
     scope: "project",
     o_que: "De onde o projeto veio: contexto, problema, regras de negócio, achados do discovery e escopo inicial.",
     pra_que: "Dar ao time que vai construir o que foi aprendido antes dele chegar.",
-    quando: "Ao fim do discovery ou na chegada do projeto em Tech. Criada na aba Onboarding ou em Documentos, no projeto de Produto.",
-    fontes: "Só os arquivos enviados na hora (PRD, relatório ou transcrição do discovery).",
+    quando: "Ao fim do discovery ou na chegada do projeto em Tech. Adicionada nos materiais do projeto: aba Links em Produto, aba Onboarding em Tech e PTA.",
+    fontes: "O arquivo que a gestão do projeto envia.",
   },
   documentacao_final: {
     key: "documentacao_final",

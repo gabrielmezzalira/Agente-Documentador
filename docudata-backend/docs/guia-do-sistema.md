@@ -207,9 +207,9 @@ de cada sprint. Documento gerado na sprint errada pode ser movido sem regerar.
   registradas no projeto.
 - **Passagem de Projeto**: documento para quem assume o projeto agora, com contexto do cliente,
   stack, decisões e estado atual.
-- **Documentação Inicial**: contexto, regras de negócio e achados do discovery, a
-  partir dos arquivos enviados. Fica na aba Onboarding (Tech e PTA) e em
-  Documentos (Produto).
+- **Documentação Inicial**: contexto, regras de negócio e achados do discovery, no
+  arquivo que a gestão envia. Fica com os materiais do projeto: aba Links em
+  Produto e aba Onboarding em Tech e PTA.
 - **Documentação Final**: o entregável de fim de projeto, com visão geral,
   timeline, decisões arquiteturais, desafios e estado final. Precisa de dados
   de pelo menos duas sprints.

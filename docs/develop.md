@@ -92,3 +92,33 @@ preflight de cada bloco.
   `pronto`), `arquivos` e `observacoes`.
 - **Código:** `docudata-backend/services/documentacao_inicial.py` e
   `docudata-frontend/app/components/DocumentacaoInicial.tsx`.
+
+### Documentação Inicial só por arquivo (2026-12-26)
+
+Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Migração:** nenhuma.
+
+- **Envio:** a gestão envia um arquivo pronto. Antes, a tela lista as seis seções que ele deve conter;
+  o sistema não confere o conteúdo.
+- **Lugar:** em "Materiais do projeto", com os links: aba Links em Produto, aba Onboarding em Tech e PTA.
+  Saiu das listas da aba Documentos.
+- **Nome fixo:** a API recusa trocar o nome ou a sprint, e recusa criá-la como documento manual.
+- **Business Case:** não aparece no Onboarding de Tech. O link não é apagado e continua em Produto e PTA.
+
+## Para depois
+
+### Gerar a Documentação Inicial com IA
+
+Está pronta no servidor e bloqueada. Na tela, a opção aparece sem poder ser escolhida; a API responde 403.
+
+**Decisões já tomadas**
+- Usa só os arquivos enviados (1 a 5: DOCX, PDF com texto, TXT ou MD), nunca registros de sprint ou commits.
+- Lê o texto inteiro, sem a extração em seis campos, que perderia regras de negócio.
+- Mesmas seis seções do aviso. O que faltar vira "Não informado no material enviado."
+- Orientações opcionais do gerente; segredos conhecidos são removidos antes de ir para a IA.
+- Recusa material acima de 300 mil caracteres e resposta cortada, em vez de salvar incompleto.
+
+**Para liberar**
+1. `GERACAO_IA_LIBERADA = True` em `docudata-backend/services/documentacao_inicial.py`.
+2. Devolver à tela o envio de vários arquivos e as orientações. A versão pronta está no commit `4cc6e4b`,
+   em `DocumentacaoInicial.tsx` e em `criarDocumentacaoInicial` (`lib/api.ts`).
+3. Avaliar a qualidade com um PRD real: até aqui a IA só foi testada com resposta simulada.

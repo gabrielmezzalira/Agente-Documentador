@@ -43,7 +43,9 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
   const [baixando, setBaixando] = useState(false);
   const [pdfErr, setPdfErr] = useState("");
   const tipo = docTypeLabel(doc.doc_type);
-  const titulo = doc.title || tipo;
+  // A Documentação Inicial tem nome fixo e é do projeto, não de uma sprint.
+  const fixo = doc.doc_type === "documentacao_inicial";
+  const titulo = (!fixo && doc.title) || tipo;
 
   async function renomear() {
     if (renomeando.current) return;
@@ -107,7 +109,7 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
               autoFocus
               style={{ height: 32, minWidth: 220, maxWidth: 360, fontSize: 14, fontWeight: 600 }}
             />
-          ) : podeGerir ? (
+          ) : podeGerir && !fixo ? (
             <button
               type="button"
               title="Renomear"
@@ -119,7 +121,7 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
           ) : (
             <span style={{ fontSize: 15, fontWeight: 600, color: ds.white }}>{titulo}</span>
           )}
-          {doc.title && !renaming && <span style={{ fontSize: 12, color: ds.muted }}>{tipo}</span>}
+          {doc.title && !fixo && !renaming && <span style={{ fontSize: 12, color: ds.muted }}>{tipo}</span>}
           {doc.sprint_number != null && <Chip tone="green">Sprint {doc.sprint_number}</Chip>}
           <span style={{ fontFamily: ds.fontMono, fontSize: 11.5, color: ds.muted }}>{new Date(doc.created_at).toLocaleDateString("pt-BR")}</span>
         </div>
@@ -152,8 +154,8 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
           </button>
           {podeGerir && (
             <>
-              <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setNome(titulo); setRenaming(true); setRenameErr(""); }}>Renomear</button>
-              <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setMoving(true); setMoveTo(""); }}>Mover sprint</button>
+              {!fixo && <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setNome(titulo); setRenaming(true); setRenameErr(""); }}>Renomear</button>}
+              {!fixo && <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setMoving(true); setMoveTo(""); }}>Mover sprint</button>}
               <button type="button" style={actionBtn(true)} onClick={() => { if (confirm(`Excluir o documento "${titulo}"?`)) onDelete(); }}>Excluir</button>
             </>
           )}
