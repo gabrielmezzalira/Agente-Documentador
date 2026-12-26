@@ -12,6 +12,7 @@ from services.gemini_key import GeminiApiKeyNotConfigured
 from tests.fake_supabase import FakeClient
 
 TECH, PROD, OUTRO = "p-tech", "p-prod", "p-outro"
+IA = {"modo": "gerar"}
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
@@ -35,6 +36,7 @@ def amb(monkeypatch, autenticar):
     for mod in ("routers.onboarding", "routers.generate", "routers.projects", "services.auth"):
         monkeypatch.setattr(f"{mod}.get_client", lambda: fake, raising=False)
     monkeypatch.setattr("routers.onboarding.get_gemini_api_key", lambda: "chave")
+    monkeypatch.setattr(di, "GERACAO_IA_LIBERADA", True)  # a IA segue testada, embora bloqueada
     chamadas = []
     resposta = SimpleNamespace(content="# Documentação Inicial", response_metadata={"finish_reason": "STOP"})
 
@@ -50,7 +52,7 @@ def amb(monkeypatch, autenticar):
 
 
 def test_gera_com_o_texto_inteiro_de_todos_os_arquivos(amb):
-    r = amb.cliente().post(_url(TECH), files=[_arq("REGRA-A {chaves}"), _arq("REGRA-B", "t.txt", "text/plain")], data={"observacoes": "foco em vendas"})
+    r = amb.cliente().post(_url(TECH), files=[_arq("REGRA-A {chaves}"), _arq("REGRA-B", "t.txt", "text/plain")], data={**IA, "observacoes": "foco em vendas"})
     assert r.status_code == 201 and r.json()["doc_type"] == "documentacao_inicial"
     sistema, humano = amb.chamadas[0]
     for trecho in ("REGRA-A {chaves}", "REGRA-B", "foco em vendas", "Projeto p-tech", "ACME"):
@@ -66,7 +68,7 @@ def test_documento_pronto_guarda_o_texto_sem_ia_nem_chave(amb, monkeypatch):
     r = amb.cliente().post(_url(TECH), files=[_arq("# Meu doc")], data={"modo": "pronto"})
     assert r.status_code == 201 and r.json()["content"] == "# Meu doc" and not amb.chamadas
     assert amb.cliente().post(_url(TECH), files=[_arq(), _arq()], data={"modo": "pronto"}).status_code == 422
-    sem = amb.cliente().post(_url(TECH), files=[_arq()])
+    sem = amb.cliente().post(_url(TECH), files=[_arq()], data=IA)
     assert sem.status_code == 422 and "chave Gemini" in sem.json()["detail"]
 
 
@@ -92,7 +94,7 @@ def test_docx_traz_as_tabelas(amb):
     _arq("x" * (di.MAX_CARACTERES + 1)),
 ])
 def test_material_ruim_e_recusado_sem_chamar_a_ia(amb, arquivo):
-    assert amb.cliente().post(_url(TECH), files=[arquivo]).status_code == 422
+    assert amb.cliente().post(_url(TECH), files=[arquivo], data=IA).status_code == 422
     assert not amb.chamadas and not amb.fake.tables["generated_docs"]
 
 
@@ -100,13 +102,13 @@ def test_pdf_escaneado_e_mais_de_cinco_arquivos(amb, monkeypatch):
     monkeypatch.setattr(di, "parse_pdf", lambda b: {"text": "", "is_scanned": True, "b64": "x"})
     r = amb.cliente().post(_url(TECH), files=[_arq(b"%PDF", "a.pdf", "application/pdf")])
     assert r.status_code == 422 and "imagem" in r.json()["detail"]
-    assert amb.cliente().post(_url(TECH), files=[_arq()] * 6).status_code == 422
+    assert amb.cliente().post(_url(TECH), files=[_arq()] * 6, data=IA).status_code == 422
 
 
 def test_segredo_nao_vai_para_a_ia_nem_para_o_banco(amb):
     c = amb.cliente()
     segredo = "senha: abc123forte"
-    c.post(_url(TECH), files=[_arq(segredo)])
+    c.post(_url(TECH), files=[_arq(segredo)], data=IA)
     c.post(_url(TECH), files=[_arq(segredo)], data={"modo": "pronto"})
     assert "abc123forte" not in amb.chamadas[0][1].content
     assert all("abc123forte" not in d["content"] for d in amb.fake.tables["generated_docs"])
@@ -114,16 +116,43 @@ def test_segredo_nao_vai_para_a_ia_nem_para_o_banco(amb):
 
 def test_resposta_cortada_ou_falha_da_ia_nao_salva(amb):
     amb.resposta.response_metadata = {"finish_reason": "MAX_TOKENS"}
-    assert amb.cliente().post(_url(TECH), files=[_arq()]).status_code == 422
+    assert amb.cliente().post(_url(TECH), files=[_arq()], data=IA).status_code == 422
     amb.resposta.content = RuntimeError("chave secreta")
-    r = amb.cliente().post(_url(TECH), files=[_arq()])
+    r = amb.cliente().post(_url(TECH), files=[_arq()], data=IA)
     assert r.status_code == 502 and "secreta" not in r.text
     assert not amb.fake.tables["generated_docs"]
 
 
 def test_so_a_gestao_do_projeto_cria(amb, vinculos_gerente):
     vinculos_gerente["pessoa-teste"] = {TECH}
-    assert amb.cliente("operacional").post(_url(TECH), files=[_arq()]).status_code == 403
-    assert amb.cliente().post(_url(OUTRO), files=[_arq()]).status_code == 403
-    assert amb.cliente("owner").post(_url("nada"), files=[_arq()]).status_code == 404
+    assert amb.cliente("operacional").post(_url(TECH), files=[_arq()], data=IA).status_code == 403
+    assert amb.cliente().post(_url(OUTRO), files=[_arq()], data=IA).status_code == 403
+    assert amb.cliente("owner").post(_url("nada"), files=[_arq()], data=IA).status_code == 404
     assert not amb.chamadas
+
+
+def test_ia_bloqueada_e_arquivo_pronto_e_o_padrao(amb, monkeypatch):
+    monkeypatch.setattr(di, "GERACAO_IA_LIBERADA", False)
+    r = amb.cliente().post(_url(TECH), files=[_arq()], data=IA)
+    assert r.status_code == 403 and "bloqueada" in r.json()["detail"] and not amb.chamadas
+    assert amb.cliente().post(_url(TECH), files=[_arq("# Doc")]).json()["content"] == "# Doc"
+
+
+def test_a_geracao_com_ia_esta_bloqueada_no_codigo():
+    assert di.GERACAO_IA_LIBERADA is False
+
+
+def test_nome_e_sprint_sao_fixos_mas_o_texto_pode_ser_editado(amb):
+    amb.fake.tables["generated_docs"].append(
+        {"id": "d1", "project_id": TECH, "doc_type": di.DOC_TYPE, "sprint_number": None, "content": "a", "created_at": "2026-12-26T12:00:00Z"})
+    c = amb.cliente()
+    for corpo in ({"title": "Outro"}, {"sprint_number": 2}, {"title": "Outro", "content": "b"}):
+        assert c.patch("/docs/d1", json=corpo).status_code == 422
+    assert c.patch("/docs/d1", json={"content": "b"}).json()["content"] == "b"
+
+
+def test_nao_entra_pelo_documento_manual(amb):
+    corpo = {"projeto_id": TECH, "doc_type": di.DOC_TYPE, "content": "x"}
+    assert amb.cliente("operacional").post("/docs/manual", json=corpo).status_code == 422
+    r = amb.cliente("operacional").post("/docs/manual/upload", data={"projeto_id": TECH, "doc_type": di.DOC_TYPE}, files=[("arquivo", ("a.md", b"x", "text/markdown"))])
+    assert r.status_code == 422 and not amb.fake.tables["generated_docs"]

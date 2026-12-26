@@ -4,19 +4,16 @@
 // aos entregáveis e os documentos gerados no DocuData.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getProdutoDrive, produtoApi, type GeneratedDoc, type ProdutoDrive, type ProdutoVisao } from "../../lib/api";
-import DocumentacaoInicial from "../DocumentacaoInicial";
 import { CampoEditavel, botaoLink, useEdicao } from "./edicao";
 import { APreencher, Etiqueta, STATUS_ENTREGAVEL, caixa, dm, rotuloSecao } from "./ui";
 
 
-export default function Documentos({ visao, projectId, projectName, docs, renderDoc, onDocCriado, podeGerir }: {
+export default function Documentos({ visao, projectId, projectName, docs, renderDoc }: {
   visao: ProdutoVisao; projectId: string; projectName: string; docs: GeneratedDoc[];
   renderDoc: (doc: GeneratedDoc) => ReactNode;
-  onDocCriado: (doc: GeneratedDoc) => void;
-  podeGerir: boolean;
 }) {
   const { pode, executar } = useEdicao();
-  // A Documentação inicial tem seção própria.
+  // A Documentação Inicial fica com os materiais, na aba Links.
   const outros = docs.filter((d) => d.doc_type !== "documentacao_inicial");
   const [pasta, setPasta] = useState<string | undefined>(undefined);
   const [drive, setDrive] = useState<ProdutoDrive | null>(null);
@@ -39,8 +36,6 @@ export default function Documentos({ visao, projectId, projectName, docs, render
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <DocumentacaoInicial projectId={projectId} docs={docs} renderDoc={renderDoc} onCriado={onDocCriado} podeGerir={podeGerir} />
-
       <section style={caixa} aria-label="Pasta do projeto no Google Drive">
         <h2 style={{ margin: 0, fontSize: 17, color: "var(--ds-white)" }}>{projectName} no Google Drive</h2>
         {!visao.ativo || !drive || !drive.configurada ? (

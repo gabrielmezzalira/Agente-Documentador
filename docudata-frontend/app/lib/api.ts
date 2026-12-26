@@ -3458,12 +3458,11 @@ export async function getOnboarding(projectId: string): Promise<Onboarding> {
 }
 
 export const onboardingApi = {
-  /** "gerar": a IA escreve a partir dos arquivos. "pronto": guarda o texto do arquivo, sem IA. */
-  criarDocumentacaoInicial: async (projectId: string, modo: "gerar" | "pronto", arquivos: File[], observacoes: string): Promise<GeneratedDoc> => {
+  /** Guarda o texto do arquivo, sem IA. */
+  criarDocumentacaoInicial: async (projectId: string, arquivo: File): Promise<GeneratedDoc> => {
     const form = new FormData();
-    form.append("modo", modo);
-    if (observacoes.trim()) form.append("observacoes", observacoes.trim());
-    for (const a of arquivos) form.append("arquivos", a);
+    form.append("modo", "pronto");
+    form.append("arquivos", arquivo);
     const res = await apiFetch(`${API}/onboarding/projetos/${encodeURIComponent(projectId)}/documentacao-inicial`, { method: "POST", body: form });
     if (!res.ok) {
       const detail = ((await res.json().catch(() => ({}))) as { detail?: unknown }).detail;

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from core.rate_limit import GEMINI_RATE_LIMIT, limiter
 from graphs.generation_graph import generation_graph, GenerationState
 from models.schemas import GenerateRequest, GenerateResponse, ManualDocCreate
+from services.documentacao_inicial import DOC_TYPE as DOC_INICIAL
 from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa, require_not_operacional
 from services.file_parser import mime_efetivo
@@ -109,6 +110,12 @@ def list_docs(projeto_id: str, pessoa: dict = Depends(get_current_pessoa)):
     return response.data or []
 
 
+def _recusar_documentacao_inicial(doc_type: str) -> None:
+    """Ela tem rota própria, só da gestão, e nome fixo."""
+    if doc_type == DOC_INICIAL:
+        raise HTTPException(status_code=422, detail="Adicione a Documentação Inicial nos materiais do projeto.")
+
+
 @router.post("/docs/manual", response_model=GenerateResponse, status_code=201)
 def create_manual_doc(req: ManualDocCreate, pessoa: dict = Depends(get_current_pessoa)):
     """Cria um documento manualmente (markdown digitado pelo gerente), sem chamar o LLM.
@@ -118,6 +125,7 @@ def create_manual_doc(req: ManualDocCreate, pessoa: dict = Depends(get_current_p
     """
     client = get_client()
     exigir_acesso(client, pessoa, req.projeto_id)
+    _recusar_documentacao_inicial(req.doc_type)
     if not req.content.strip():
         raise HTTPException(status_code=422, detail="content não pode estar vazio")
     check = client.table("projects").select("id").eq("id", req.projeto_id).execute()
@@ -153,6 +161,7 @@ async def create_manual_doc_from_pdf(
     """
     client = get_client()
     exigir_acesso(client, pessoa, projeto_id)
+    _recusar_documentacao_inicial(doc_type)
     mime_arquivo = mime_efetivo(arquivo.filename, arquivo.content_type)
     eh_markdown = mime_arquivo == "text/markdown"
     if mime_arquivo != "application/pdf" and not eh_markdown:
@@ -226,6 +235,10 @@ def update_doc_sprint(doc_id: str, body: UpdateDocSprint, pessoa: dict = Depends
 
     client = get_client()
     exigir_acesso_por(client, pessoa, "doc", doc_id)
+    if "title" in updates or "sprint_number" in updates:
+        atual = client.table("generated_docs").select("doc_type").eq("id", doc_id).limit(1).execute().data
+        if atual and atual[0]["doc_type"] == DOC_INICIAL:
+            raise HTTPException(status_code=422, detail="A Documentação Inicial não muda de nome nem de sprint.")
     result = (
         client.table("generated_docs")
         .update(updates)

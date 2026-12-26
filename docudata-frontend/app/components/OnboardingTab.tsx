@@ -78,9 +78,8 @@ export default function OnboardingTab({ project, docs, renderDoc, onDocCriado, p
           </dl>
         </section>
 
-        <DocumentacaoInicial projectId={project.id} docs={docs} renderDoc={renderDoc} onCriado={onDocCriado} podeGerir={podeGerir} />
-
-        <ListaLinks titulo="Materiais do projeto" links={dados.links}
+        <ListaLinks links={dados.links} ocultar={project.subarea === "dados" ? ["business_case"] : []}
+          documento={<DocumentacaoInicial projectId={project.id} docs={docs} renderDoc={renderDoc} onCriado={onDocCriado} podeGerir={podeGerir} />}
           definir={(tipo, url) => onboardingApi.definirLink(project.id, tipo, url)} apagar={onboardingApi.apagarLink} />
       </div>
     </EdicaoContexto.Provider>

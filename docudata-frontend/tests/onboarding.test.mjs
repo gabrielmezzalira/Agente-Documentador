@@ -33,11 +33,26 @@ test("aba Links só em Produto, aberta ao operacional, com todos os links opcion
   assert.doesNotMatch(LISTA, /APreencher|a preencher|required/);
 });
 
-test("Documentação inicial em Onboarding e em Documentos de Produto; o documento antigo virou Passagem de Projeto", () => {
+test("Documentação Inicial fica nos materiais do projeto, com nome fixo; o documento antigo virou Passagem de Projeto", () => {
   const tipos = ler("../app/lib/doc_types.ts");
   assert.match(tipos, /key: "onboarding",\s*label: "Passagem de Projeto"/);
   assert.match(tipos, /key: "documentacao_inicial",\s*label: "Documentação Inicial"/);
-  assert.match(ABA, /<DocumentacaoInicial /);
-  assert.match(ler("../app/components/produto/Documentos.tsx"), /<DocumentacaoInicial /);
-  assert.match(ler("../app/components/DocumentacaoInicial.tsx"), /\{podeGerir && !aberto &&/);
+  for (const tela of [ABA, ler("../app/components/produto/ProdutoProjeto.tsx")]) assert.match(tela, /documento=\{<DocumentacaoInicial /);
+  assert.match(ler("../app/components/docs/DocRow.tsx"), /const fixo = doc\.doc_type === "documentacao_inicial"/);
+  assert.doesNotMatch(ler("../app/components/ManualDocModal.tsx"), /documentacao_inicial/);
+  assert.match(ler("../app/components/DocumentacaoInicial.tsx"), /\{podeGerir && \(\s*<button/);
+});
+
+test("geração com IA bloqueada na tela e seções avisadas iguais às do servidor", () => {
+  const tela = ler("../app/components/DocumentacaoInicial.tsx");
+  assert.match(tela, /<input type="radio" disabled/);
+  assert.match(tela, /Bloqueado por enquanto/);
+  const servidor = ler("../../docudata-backend/services/documentacao_inicial.py");
+  const secoes = [...servidor.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
+  assert.equal(secoes.length, 6);
+  for (const s of secoes) assert.ok(tela.includes(`"${s}"`), s);
+});
+
+test("Business Case fica fora do Onboarding de Tech", () => {
+  assert.match(ABA, /ocultar=\{project\.subarea === "dados" \? \["business_case"\] : \[\]\}/);
 });
