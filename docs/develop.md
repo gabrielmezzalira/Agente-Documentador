@@ -53,8 +53,7 @@ preflight de cada bloco.
 - **Branch:** `fix/deps-frontend`. **Migração:** nenhuma.
 - **O que muda:** `next` 15.5.28 → 15.5.31, `es-toolkit` 1.52.0 → 1.54.0 (gravidade alta) e
   `semver` 7.8.5 → 7.8.6. O `npm audit` de produção volta a zero.
-- **Pendente:** `pillow` 13.0.0 (backend, CVE-2026-137940) ainda não tem versão corrigida. Até
-  lá, o passo `pip-audit` do CI falha em todas as branches, inclusive na `main`.
+- **Pendente:** `pillow` 13.0.0 (backend); ver a exceção abaixo.
 
 ### Aba Onboarding (2026-12-26)
 
@@ -107,6 +106,16 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
   Saiu das listas da aba Documentos.
 - **Nome fixo:** a API recusa trocar o nome ou a sprint, e recusa criá-la como documento manual.
 - **Business Case:** não aparece no Onboarding de Tech. O link não é apagado e continua em Produto e PTA.
+
+### Exceção do `pillow` na auditoria do CI (2026-12-26)
+
+- **Branch:** `fix/pip-audit-pillow`. **Migração:** nenhuma. **Para o Gabriel conferir.**
+- **O que muda:** o `pip-audit` do CI ignora só a CVE-2026-137940. Qualquer outra falha continua reprovando.
+- **Por quê:** não há versão corrigida (a 13.0.0 é a mais recente e é afetada). A falha derruba o programa em
+  divisões do `ImageMath`, que nem o nosso código nem as bibliotecas do backend usam.
+- **Proteção:** `docudata-backend/tests/test_pillow_imagemath.py` reprova se o código do backend passar a usar o `ImageMath`.
+- **Quando remover:** ao sair uma versão acima da 13.0.0 com a correção, atualizar o `requirements.txt`,
+  tirar o `--ignore-vuln` de `.github/workflows/ci.yml` e apagar o teste.
 
 ## Próxima etapa
 
