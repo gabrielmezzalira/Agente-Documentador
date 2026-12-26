@@ -7,3 +7,9 @@
 > Supabase antes do próximo deploy (ver memória `project_manual_migrations.md`).
 
 Nenhuma feature-flow em progresso no momento.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261226-o7p | Checklist nos itens do Meu backlog | 2026-12-26 | 5cd0aba | [261226-o7p-checklist-nos-itens-do-meu-backlog](./quick/261226-o7p-checklist-nos-itens-do-meu-backlog/) |
