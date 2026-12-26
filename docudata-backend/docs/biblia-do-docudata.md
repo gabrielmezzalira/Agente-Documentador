@@ -322,7 +322,7 @@ Cada aba é detalhada em seu capítulo. Aqui o foco é a aba Configurações e o
 
 Existe nos projetos de Tech e PTA e ajuda o time a entender o projeto que recebeu. Mostra a descrição, o cliente, o decisor, os pontos focais e a pasta do Drive, quando preenchidos, e os links do **PRD**, **Discovery**, **FigJam**, **Protótipo**, **Business Case**, **Drive** e **Projeto do Claude**.
 
-Em Produto, a gestão cadastra esses links no cabeçalho do projeto. Quando o projeto muda de subárea, eles vão junto e aparecem aqui sem nova digitação. Todo o time do projeto abre os links; só Gerente, Líder e Owner adicionam, trocam ou removem. Quem abre um link ainda precisa ter acesso ao material na ferramenta de origem.
+Em Produto, a gestão cadastra esses links na aba **Links** do projeto, que só existe lá. Nenhum link é obrigatório. Quando o projeto muda de subárea, eles vão junto e aparecem aqui sem nova digitação. Todo o time do projeto abre os links; só Gerente, Líder e Owner adicionam, trocam ou removem. Quem abre um link ainda precisa ter acesso ao material na ferramenta de origem.
 
 #### Aba Configurações do projeto
 

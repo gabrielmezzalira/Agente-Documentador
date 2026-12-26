@@ -1,11 +1,11 @@
 "use client";
 // Aba Onboarding (Tech e PTA): o que o time precisa para entender o projeto que recebeu.
-// Os links são os mesmos que Produto cadastra no cabeçalho dele.
+// Os links são os mesmos que Produto cadastra na aba Links dele.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getOnboarding, onboardingApi, type Onboarding, type Project } from "../lib/api";
 import { ErrorNotice } from "./ds";
-import { CampoEditavel, EdicaoContexto, type Edicao } from "./produto/edicao";
-import { LINKS_PROJETO } from "./produto/links";
+import { EdicaoContexto, type Edicao } from "./produto/edicao";
+import ListaLinks from "./produto/ListaLinks";
 import { caixa, rotuloSecao } from "./produto/ui";
 
 function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
@@ -71,31 +71,8 @@ export default function OnboardingTab({ project, podeGerir }: { project: Project
           </dl>
         </section>
 
-        <section style={caixa}>
-          <h2 style={rotuloSecao}>Materiais do projeto</h2>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-            {LINKS_PROJETO.map(({ tipo, nome, paraQue }, i) => {
-              const link = dados.links.find((l) => l.tipo === tipo);
-              return (
-                <li key={tipo} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px 16px", padding: "11px 0", borderTop: i ? "1px solid var(--ds-border)" : 0 }}>
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ds-text)" }}>{nome}</div>
-                    <div style={{ fontSize: 12.5, color: "var(--ds-muted)" }}>{paraQue}</div>
-                  </div>
-                  <CampoEditavel
-                    rotulo={`link ${nome}`} tipo="link" largura={280} valor={link?.url}
-                    mostrar={link && <Abrir url={link.url}>Abrir</Abrir>}
-                    onSalvar={async (url) => {
-                      // Campo esvaziado remove o link.
-                      if (url) await onboardingApi.definirLink(project.id, tipo, url);
-                      else if (link) await onboardingApi.apagarLink(link.id);
-                    }}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <ListaLinks titulo="Materiais do projeto" links={dados.links}
+          definir={(tipo, url) => onboardingApi.definirLink(project.id, tipo, url)} apagar={onboardingApi.apagarLink} />
       </div>
     </EdicaoContexto.Provider>
   );

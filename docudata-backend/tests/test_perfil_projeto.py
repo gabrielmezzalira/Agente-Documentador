@@ -9,7 +9,7 @@ from services.perfil_projeto import ABAS_PRODUTO, eh_produto, perfil_da_subarea
 def test_dev_e_a_visao_de_produto():
     p = perfil_da_subarea("dev")
     assert p.visao == "produto"
-    assert p.abas == ("visao", "sprints", "escopo", "tasks", "agenda", "metricas", "tecnologias", "documentos", "config")
+    assert p.abas == ("visao", "sprints", "escopo", "tasks", "agenda", "metricas", "tecnologias", "documentos", "links", "config")
     assert p.varios_responsaveis is True
     assert p.tem_cerimonias is False
     assert p.tem_semanas_de_sprint is True
@@ -23,7 +23,7 @@ def test_tech_e_pta_seguem_a_tela_de_sempre():
         assert p.varios_responsaveis is False
         assert p.tem_cerimonias is True
         assert p.tem_repositorios is True
-        assert "escopo" in p.abas and "agenda" not in p.abas
+        assert "escopo" in p.abas and "agenda" not in p.abas and "links" not in p.abas
 
 
 def test_subarea_desconhecida_ou_produto_da_spec_11_cai_na_tela_padrao():

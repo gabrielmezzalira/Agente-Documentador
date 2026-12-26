@@ -11,6 +11,7 @@ import {
 import { ErrorNotice } from "../ds";
 import Agenda from "./Agenda";
 import Documentos from "./Documentos";
+import ListaLinks from "./ListaLinks";
 import Sprints from "./Sprints";
 import TasksProduto from "./TasksProduto";
 import Tecnologias from "./Tecnologias";
@@ -103,6 +104,10 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
       {aba === "p_agenda" && <Agenda visao={visao} />}
       {aba === "p_tecnologias" && <Tecnologias visao={visao} clienteNome={project.client} />}
       {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} renderDoc={renderDoc} />}
+      {aba === "p_links" && (
+        <ListaLinks titulo="Links do projeto" links={visao.links}
+          definir={(tipo, url) => produtoApi.definirLink(project.id, tipo, url)} apagar={produtoApi.apagarLink} />
+      )}
     </div>
     </EdicaoContexto.Provider>
   );
