@@ -64,6 +64,10 @@ Siga EXATAMENTE esta estrutura:
 class MaterialInvalido(ValueError):
     """Arquivo ou volume que não dá para usar; a mensagem vai para a tela."""
 
+    def __init__(self, mensagem: str):
+        super().__init__(mensagem)
+        self.mensagem = mensagem
+
 
 def ler_arquivo(nome: str | None, content_type: str | None, conteudo: bytes) -> str:
     nome = nome or "arquivo"

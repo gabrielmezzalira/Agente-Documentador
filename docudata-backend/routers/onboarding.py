@@ -112,7 +112,7 @@ async def criar_documentacao_inicial(
         else:
             conteudo = await doc_inicial.gerar(linhas[0], material, observacoes, get_gemini_api_key())
     except doc_inicial.MaterialInvalido as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=exc.mensagem)
     except (GeminiApiKeyNotConfigured, GeminiApiKeyStorageError):
         raise  # o app já responde com a mensagem certa
     except Exception as exc:  # noqa: BLE001
