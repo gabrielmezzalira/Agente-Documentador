@@ -4,13 +4,11 @@
 // cliente, depois do "Ver descrição", e a fileira de LINKS logo abaixo (desce junto se a descrição abrir).
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { produtoApi, type ProdutoVisao } from "../../lib/api";
+import { produtoApi, type ProdutoVisao, type TipoLinkProjeto } from "../../lib/api";
 import { Adicionar, CampoEditavel, botao, botaoPrimario, entrada, useEdicao } from "./edicao";
+import { LINKS_PROJETO, NOME_LINK } from "./links";
 import { SLOT_LINKS, SLOT_PESSOAS, SLOT_SPRINT } from "./perfil";
 import { APreencher } from "./ui";
-
-
-export const NOME_LINK = { figjam: "FigJam", prototipo: "Protótipo", business_case: "Business Case", drive: "Drive" } as const;
 
 const forte: CSSProperties = { color: "var(--ds-text-2)", fontWeight: 600 };
 const separador = <span aria-hidden style={{ color: "var(--ds-dim)" }}>·</span>;
@@ -63,7 +61,7 @@ function Pessoas({ visao }: { visao: ProdutoVisao }) {
 
 function Links({ visao }: { visao: ProdutoVisao }) {
   const { pode, projectId, executar } = useEdicao();
-  const [tipo, setTipo] = useState<keyof typeof NOME_LINK>("figjam");
+  const [tipo, setTipo] = useState<TipoLinkProjeto>("prd");
   const [url, setUrl] = useState("");
   const [sobre, setSobre] = useState<string | null>(null);
   return (
@@ -92,8 +90,8 @@ function Links({ visao }: { visao: ProdutoVisao }) {
         <Adicionar rotulo="Adicionar link" estilo={pilula}>
           {(fechar) => (
             <>
-              <select aria-label="Tipo de link" value={tipo} onChange={(e) => setTipo(e.target.value as keyof typeof NOME_LINK)} style={entrada}>
-                {Object.entries(NOME_LINK).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              <select aria-label="Tipo de link" value={tipo} onChange={(e) => setTipo(e.target.value as TipoLinkProjeto)} style={entrada}>
+                {LINKS_PROJETO.map((l) => <option key={l.tipo} value={l.tipo}>{l.nome}</option>)}
               </select>
               <input aria-label="Endereço do link" type="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} style={{ ...entrada, width: 260 }} />
               <button type="button" style={botaoPrimario} onClick={async () => {

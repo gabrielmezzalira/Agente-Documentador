@@ -24,11 +24,12 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v33**.
+As migrações vão em ordem crescente. A próxima livre é a **v34**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
 | v32 | Coluna `backlog_pessoal.checklist` (`jsonb`, obrigatória, padrão `[]`) | v18 | Backlog funciona; salvar checklist responde 503 | Remove a coluna e apaga os checklists salvos | aplicada em 2026-12-26 | **pendente** |
+| v33 | Amplia os tipos aceitos em `produto_links` (`prd`, `discovery`, `claude`) | v30 | Aba Onboarding abre e os tipos antigos funcionam; salvar um tipo novo responde 503 | Apaga os links dos três tipos novos e volta a regra antiga | aplicada em 2026-12-26 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -52,3 +53,18 @@ preflight de cada bloco.
   `semver` 7.8.5 → 7.8.6. O `npm audit` de produção volta a zero.
 - **Pendente:** `pillow` 13.0.0 (backend, CVE-2026-137940) ainda não tem versão corrigida. Até
   lá, o passo `pip-audit` do CI falha em todas as branches, inclusive na `main`.
+
+### Aba Onboarding (2026-12-26)
+
+- **Branch:** `feat/onboarding-links`. **Migração:** v33.
+- **O que faz:** projetos de Tech e PTA ganham a aba Onboarding, com descrição, cliente, decisor,
+  pontos focais, pasta do Drive e os links do projeto. Produto cadastra os links no cabeçalho.
+- **Produto para Tech:** os links são do projeto, então seguem com ele ao mudar de subárea. Nada é copiado.
+- **Se precisar voltar o código:** rode antes o `DELETE` do rollback da v33 (e copie os links).
+  O backend anterior não conhece os tipos novos e a tela de Produto do projeto deixa de carregar.
+- **Acesso:** todo o time do projeto lê; só a gestão grava. O PRD é um link, não um texto no DocuData.
+- **API:** `GET /onboarding/projetos/{id}`, `PUT /onboarding/projetos/{id}/links` com `{tipo, url}`
+  (um link por tipo, só `https://`) e `DELETE /onboarding/links/{id}`.
+- **Código:** `docudata-backend/routers/onboarding.py`, `docudata-backend/services/produto/links.py`,
+  `docudata-frontend/app/components/OnboardingTab.tsx` e `components/produto/links.ts`.
+- **Detalhes:** `.planning/quick/261226-onb-aba-onboarding/`.

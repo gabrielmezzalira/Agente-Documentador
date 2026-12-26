@@ -117,6 +117,9 @@ const EscopoTab = dynamic(() => import("../../../components/EscopoTab"), {
 const TasksKanbanTab = dynamic(() => import("../../../components/TasksKanbanTab"), {
   loading: abaCarregando,
 });
+const OnboardingTab = dynamic(() => import("../../../components/OnboardingTab"), {
+  loading: abaCarregando,
+});
 const MetricasTab = dynamic(() => import("../../../components/MetricasTab"), {
   loading: abaCarregando,
 });
@@ -148,9 +151,9 @@ const GitHubRepositoryPicker = dynamic(
   { loading: semPlaceholder },
 );
 
-type TabId = "sprints" | "escopo" | "painel" | "tasks" | "metricas" | "tecnologias" | "documentos" | "config"
+type TabId = "sprints" | "onboarding" | "escopo" | "painel" | "tasks" | "metricas" | "tecnologias" | "documentos" | "config"
   | "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos";
-const OPERACIONAL_TABS = new Set<string>(["sprints", "tasks", "tecnologias", "documentos"]);
+const OPERACIONAL_TABS = new Set<string>(["sprints", "onboarding", "tasks", "tecnologias", "documentos"]);
 
 
 function GerentesSection({ projectId }: { projectId: string }) {
@@ -1025,7 +1028,7 @@ export default function ProjectDashboard() {
 
   useEffect(() => {
     const solicitada = new URLSearchParams(window.location.search).get("tab") as TabId | null;
-    const validas: TabId[] = ["sprints", "escopo", "painel", "tasks", "metricas", "tecnologias", "documentos", "config"];
+    const validas: TabId[] = ["sprints", "onboarding", "escopo", "painel", "tasks", "metricas", "tecnologias", "documentos", "config"];
     if (solicitada && validas.includes(solicitada) && !ehAbaProduto(solicitada)) {
       if (cargo !== "operacional" || OPERACIONAL_TABS.has(solicitada)) setActiveTab(solicitada);
     }
@@ -1594,6 +1597,7 @@ export default function ProjectDashboard() {
           ? ABAS_PRODUTO.filter((t) => cargo !== "operacional" || ABAS_PRODUTO_OPERACIONAL.has(t.id)).map((t) => ({ id: t.id, label: t.label }))
           : [
           { id: "sprints", label: "Sprints" },
+          { id: "onboarding", label: "Onboarding" },
           { id: "escopo", label: "Escopo", badge: funcionalidades.length || undefined },
           { id: "painel", label: "Visão geral" },
           { id: "tasks", label: "Tasks" },
@@ -1783,6 +1787,11 @@ export default function ProjectDashboard() {
       {/* ABA: MÉTRICAS */}
       {activeTab === "metricas" && (
         <MetricasTab projectId={id} modoTrabalho={project?.modo_trabalho ?? "ATRIBUICAO"} />
+      )}
+
+      {/* ABA: ONBOARDING (Tech e PTA; em Produto os links ficam no cabeçalho) */}
+      {activeTab === "onboarding" && project && !visaoProduto && (
+        <OnboardingTab project={project} podeGerir={cargo !== "operacional"} />
       )}
 
       {/* ABA: TECNOLOGIAS */}

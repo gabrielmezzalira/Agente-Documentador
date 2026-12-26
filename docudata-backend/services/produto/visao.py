@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 
 from services.produto.dados import DadosProduto
+from services.produto.links import ordenar
 from services.produto.pontos import partes_da_task
 from services.produto.semanas import Semana, contagem, distribuir, eh_recesso, semanas_do_contrato
 
@@ -245,7 +246,7 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
         agenda.append({"segunda": w.segunda.isoformat(), "rotulo": _rotulo_semana(w.segunda, w.sexta),
                        "sprint": rotulo_sprint(w), "dias": dias})
 
-    links = sorted(extra.get("links", []), key=lambda l: ["figjam", "prototipo", "business_case", "drive"].index(l["tipo"]))
+    links = ordenar(extra.get("links", []))
     return {
         "ativo": dados.ativo,
         "hoje": hoje.isoformat(),

@@ -13,3 +13,4 @@ Nenhuma feature-flow em progresso no momento.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261226-o7p | Checklist nos itens do Meu backlog | 2026-12-26 | 5cd0aba | [261226-o7p-checklist-nos-itens-do-meu-backlog](./quick/261226-o7p-checklist-nos-itens-do-meu-backlog/) |
+| 261226-onb | Aba Onboarding com os links que vêm de Produto | 2026-12-26 | ver `feat/onboarding-links` | [261226-onb-aba-onboarding](./quick/261226-onb-aba-onboarding/) |
