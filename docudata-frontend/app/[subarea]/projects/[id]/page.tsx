@@ -120,6 +120,9 @@ const TasksKanbanTab = dynamic(() => import("../../../components/TasksKanbanTab"
 const OnboardingTab = dynamic(() => import("../../../components/OnboardingTab"), {
   loading: abaCarregando,
 });
+const AgendaTab = dynamic(() => import("../../../components/AgendaTab"), {
+  loading: abaCarregando,
+});
 const MetricasTab = dynamic(() => import("../../../components/MetricasTab"), {
   loading: abaCarregando,
 });
@@ -151,9 +154,9 @@ const GitHubRepositoryPicker = dynamic(
   { loading: semPlaceholder },
 );
 
-type TabId = "sprints" | "onboarding" | "escopo" | "painel" | "tasks" | "metricas" | "tecnologias" | "documentos" | "config"
+type TabId = "sprints" | "onboarding" | "escopo" | "painel" | "tasks" | "agenda" | "metricas" | "tecnologias" | "documentos" | "config"
   | "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos" | "p_links";
-const OPERACIONAL_TABS = new Set<string>(["sprints", "onboarding", "tasks", "tecnologias", "documentos"]);
+const OPERACIONAL_TABS = new Set<string>(["sprints", "onboarding", "tasks", "agenda", "tecnologias", "documentos"]);
 
 
 function GerentesSection({ projectId }: { projectId: string }) {
@@ -1028,7 +1031,7 @@ export default function ProjectDashboard() {
 
   useEffect(() => {
     const solicitada = new URLSearchParams(window.location.search).get("tab") as TabId | null;
-    const validas: TabId[] = ["sprints", "onboarding", "escopo", "painel", "tasks", "metricas", "tecnologias", "documentos", "config"];
+    const validas: TabId[] = ["sprints", "onboarding", "escopo", "painel", "tasks", "agenda", "metricas", "tecnologias", "documentos", "config"];
     if (solicitada && validas.includes(solicitada) && !ehAbaProduto(solicitada)) {
       if (cargo !== "operacional" || OPERACIONAL_TABS.has(solicitada)) setActiveTab(solicitada);
     }
@@ -1599,6 +1602,7 @@ export default function ProjectDashboard() {
           { id: "escopo", label: "Escopo", badge: funcionalidades.length || undefined },
           { id: "painel", label: "Visão geral" },
           { id: "tasks", label: "Tasks" },
+          { id: "agenda", label: "Agenda" },
           { id: "metricas", label: "Métricas" },
           { id: "tecnologias", label: "Tecnologias" },
           { id: "documentos", label: "Documentos", badge: docs.length || undefined },
@@ -1797,6 +1801,11 @@ export default function ProjectDashboard() {
           onDocCriado={(doc) => setDocs((prev) => [doc, ...prev])}
           podeGerir={cargo !== "operacional"}
         />
+      )}
+
+      {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
+      {activeTab === "agenda" && project && !visaoProduto && (
+        <AgendaTab projectId={project.id} podeGerir={cargo !== "operacional"} />
       )}
 
       {/* ABA: TECNOLOGIAS */}

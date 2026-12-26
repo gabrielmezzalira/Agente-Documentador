@@ -41,7 +41,7 @@ def dm(d: date) -> str:
     return f"{d.day:02d}/{d.month:02d}"
 
 
-def _hora(v) -> str | None:
+def hora_curta(v) -> str | None:
     if not v:
         return None
     if isinstance(v, time):
@@ -54,7 +54,7 @@ def travada(task: dict) -> bool:
     return bool(task.get("bloqueado")) or (bool(task.get("travado_automatico")) and not task.get("travado_override"))
 
 
-def _rotulo_semana(seg: date, sex: date) -> str:
+def rotulo_semana(seg: date, sex: date) -> str:
     if seg.month == sex.month:
         return f"{_dia1(seg)} a {_dia1(sex)} de {MESES[seg.month - 1]}"
     return f"{_dia1(seg)} de {MESES[seg.month - 1]} a {_dia1(sex)} de {MESES[sex.month - 1]}"
@@ -196,7 +196,7 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
     ev_por_dia: dict[str, list[dict]] = {}
     for e in eventos:
         ev_por_dia.setdefault(str(e["data"])[:10], []).append(
-            {"tipo": e["tipo"], "hora": _hora(e.get("hora")), "titulo": e["titulo"], "detalhe": e.get("detalhe") or None, "evento_id": e["id"]}
+            {"tipo": e["tipo"], "hora": hora_curta(e.get("hora")), "titulo": e["titulo"], "detalhe": e.get("detalhe") or None, "evento_id": e["id"]}
         )
     fim_sprint = {sem[-1].sexta: n for n, sem in por_sprint.items() if sem}
     nome_sprint = {s["numero"]: (ps.get(s["id"]) or {}).get("nome") for s in sprints}
@@ -206,7 +206,7 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
     def itens_do_dia(d: date, rec: bool) -> list[dict]:
         itens = list(ev_por_dia.get(d.isoformat(), []))
         if (ck_dia and not rec and d.weekday() == int(ck_dia) - 1 and (not ck_desde or d >= ck_desde)):
-            itens.append({"tipo": "cliente", "hora": _hora(pp.get("checkpoint_hora")), "titulo": "Checkpoint",
+            itens.append({"tipo": "cliente", "hora": hora_curta(pp.get("checkpoint_hora")), "titulo": "Checkpoint",
                           "detalhe": pp.get("checkpoint_com_quem") or None, "gerado": "checkpoint"})
         if d in fim_sprint:
             n = fim_sprint[d]
@@ -243,7 +243,7 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
             d = w.segunda + timedelta(days=i)
             rec = eh_recesso(d, recesso)
             dias.append({"data": d.isoformat(), "dia": DIAS[i], "recesso": rec, "itens": itens_do_dia(d, rec)})
-        agenda.append({"segunda": w.segunda.isoformat(), "rotulo": _rotulo_semana(w.segunda, w.sexta),
+        agenda.append({"segunda": w.segunda.isoformat(), "rotulo": rotulo_semana(w.segunda, w.sexta),
                        "sprint": rotulo_sprint(w), "dias": dias})
 
     links = ordenar(extra.get("links", []))
@@ -258,7 +258,7 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
             "contrato_fim": _iso(_data(proj.get("data_fim_contratada"))),
             "recesso_inicio": _iso(ri), "recesso_fim": _iso(rf),
             "aceite_quem": pp.get("aceite_quem"), "aceite_dias_uteis": pp.get("aceite_dias_uteis"),
-            "checkpoint": ({"dia": ck_dia, "hora": _hora(pp.get("checkpoint_hora")),
+            "checkpoint": ({"dia": ck_dia, "hora": hora_curta(pp.get("checkpoint_hora")),
                             "com_quem": pp.get("checkpoint_com_quem"), "desde": _iso(ck_desde)} if ck_dia else None),
             "drive": ({"pasta_id": pp["drive_pasta_id"], "pasta_nome": pp.get("drive_pasta_nome")}
                       if pp.get("drive_pasta_id") else None),
@@ -271,7 +271,7 @@ def montar(dados: DadosProduto, hoje: date) -> dict:
         "proxima_entrega": proxima,
         "atencao_auto": atencao_auto,
         "atencao": [a for a in extra.get("atencao", []) if not a.get("resolvido_em")],
-        "eventos": [{**e, "data": str(e["data"])[:10], "hora": _hora(e.get("hora"))} for e in eventos],
+        "eventos": [{**e, "data": str(e["data"])[:10], "hora": hora_curta(e.get("hora"))} for e in eventos],
         "combinados": sorted(extra.get("combinados", []), key=lambda c: c.get("ordem") or 0),
         "sistemas": sorted(extra.get("sistemas", []), key=lambda c: c.get("ordem") or 0),
         "agenda": agenda,

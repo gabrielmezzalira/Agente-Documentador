@@ -96,7 +96,7 @@ O sistema tem quatro cargos, em ordem crescente de alcance: Operacional, Gerente
 
 | Cargo | Papel |
 |---|---|
-| **Operacional** | Vê apenas os projetos em que está vinculado e só as abas Sprints, Onboarding, Tasks, Tecnologias e Documentos |
+| **Operacional** | Vê apenas os projetos em que está vinculado e só as abas Sprints, Onboarding, Tasks, Agenda, Tecnologias e Documentos |
 | **Gerente** | Vê e configura só os projetos aos quais está **vinculado** como gerente (contrato, modos de trabalho, equipe, GitHub, subárea). Não vê o ranking de performance nem o histórico de avaliações |
 | **Líder** | Vê todos os projetos e faz tudo o que o Gerente faz, mais as telas restritas à liderança: Performance, Acompanhamento, Avaliações, Classificador, Pessoas, Configurações e a meta de funcionalidades por sprint |
 | **Owner** | Tudo o que o Líder faz, mais a gestão dos cargos das outras pessoas. É o único que promove ou rebaixa |
@@ -122,7 +122,7 @@ Quem pode vincular: Líder e Owner em qualquer projeto, e um gerente já vincula
 |---|---|---|---|---|
 | Ver a lista de projetos | só os que está vinculado | só os que está vinculado | todos | todos |
 | Abrir um projeto | só se vinculado | só se vinculado | sim | sim |
-| Abas do projeto | Sprints, Onboarding, Tasks, Tecnologias, Documentos | todas | todas | todas |
+| Abas do projeto | Sprints, Onboarding, Tasks, Agenda, Tecnologias, Documentos | todas | todas | todas |
 | Mover tasks | só as próprias (e puxar ou devolver em modo Pull) | sim | sim | sim |
 | Propor melhoria (projetos PTA) | sim | não | não | não |
 | Criar, editar e excluir tasks | não | sim | sim | sim |
@@ -302,7 +302,7 @@ O projeto já nasce com configurações padrão: modo de trabalho Atribuição, 
 
 #### As abas do projeto
 
-O dashboard tem nove abas. A aba que abre primeiro é **Sprints**.
+O dashboard tem dez abas. A aba que abre primeiro é **Sprints**.
 
 | Aba | Operacional vê? |
 |---|---|
@@ -311,12 +311,19 @@ O dashboard tem nove abas. A aba que abre primeiro é **Sprints**.
 | Planejamento (escopo e funcionalidades) | não |
 | Painel | não |
 | Tasks (Kanban) | sim |
+| Agenda (eventos da semana) | sim |
 | Métricas | não |
 | Tecnologias | sim |
 | Documentos | sim |
 | Configurações | não |
 
 Cada aba é detalhada em seu capítulo. Aqui o foco é a aba Configurações e o contrato do projeto.
+
+#### Aba Agenda
+
+Existe nos projetos de Tech e PTA e mostra uma semana por vez, de segunda a sexta; sábado e domingo só aparecem quando têm evento. Cada evento tem data, tipo (reunião com o cliente, interna, entrega, prazo ou marco) e título, com hora e detalhe opcionais. Todo o time do projeto vê; só Gerente, Líder e Owner criam, editam e apagam, clicando no evento.
+
+Os eventos são cadastrados à mão. As tasks não têm prazo em Tech e PTA e não aparecem aqui. Quando o projeto vem de Produto, os eventos cadastrados lá vêm junto. Produto tem a própria agenda, montada pelas semanas do contrato.
 
 #### Aba Onboarding
 
@@ -574,7 +581,7 @@ O escopo do projeto é formado por poucas peças que conversam entre si.
 | Aprovar ou desfazer aprovação de funcionalidade | Não | Sim | Sim |
 | Tela de Acompanhamento e definição de meta | Não | Não | Só líder e owner |
 
-O operacional enxerga apenas as abas de Sprints, Onboarding, Tasks, Tecnologias e Documentos do projeto.
+O operacional enxerga apenas as abas de Sprints, Onboarding, Tasks, Agenda, Tecnologias e Documentos do projeto.
 
 ---
 
