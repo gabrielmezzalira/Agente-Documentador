@@ -49,7 +49,7 @@ export function GradeSemana({ dias, hoje, onEditar }: {
   dias: ProdutoSemanaAgenda["dias"]; hoje: string; onEditar?: (item: ProdutoItemAgenda) => void;
 }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${dias.length}, minmax(150px, 1fr))`, gap: 8, overflowX: "auto" }}>
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${dias.length}, minmax(${dias.length > 5 ? 120 : 150}px, 1fr))`, gap: 8, overflowX: "auto" }}>
       {dias.map((d) => (
         <div key={d.data} style={{
           minHeight: 150, borderRadius: 10, padding: 10, border: `1px solid ${d.data === hoje ? "var(--ds-green-line)" : "var(--ds-border)"}`,
