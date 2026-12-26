@@ -3,6 +3,8 @@
 A `main` é o deploy (Railway e Vercel) e só recebe código com o aval de Gabriel.
 A `develop` junta e testa as entregas antes disso.
 
+**Próxima etapa:** agenda em Tech e PTA. O ponto de partida está em [Agenda em Tech e PTA](#agenda-em-tech-e-pta).
+
 ## Fluxo de cada entrega
 
 1. Criar a branch a partir da `develop` atualizada.
@@ -79,6 +81,8 @@ preflight de cada bloco.
 
 ### Documentação inicial e Passagem de projeto (2026-12-26)
 
+> O lugar na tela e a geração por IA mudaram na entrega seguinte, "Documentação Inicial só por arquivo".
+
 - **Branch:** `feat/documentacao-inicial`. **Migração:** nenhuma. O documento fica em `generated_docs`,
   com `doc_type = 'documentacao_inicial'`, e segue com o projeto quando ele muda de subárea.
 - **O que faz:** explica contexto, problema, regras de negócio, achados do discovery, escopo inicial e
@@ -103,6 +107,46 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
   Saiu das listas da aba Documentos.
 - **Nome fixo:** a API recusa trocar o nome ou a sprint, e recusa criá-la como documento manual.
 - **Business Case:** não aparece no Onboarding de Tech. O link não é apagado e continua em Produto e PTA.
+
+## Próxima etapa
+
+### Agenda em Tech e PTA
+
+Ainda não começou: não há branch nem código. Criar a branch a partir da `develop`; se precisar de
+migração, é a v34.
+
+**O que foi pedido**
+- Agenda semanal nos projetos de Tech e PTA e no Meu backlog, com a agenda do projeto e a da equipe.
+- Em uma entrega seguinte, cada pessoa conecta o próprio Google Calendar e adiciona um evento à sua
+  agenda em um clique.
+
+**Decidido**
+- Na agenda da equipe, os colegas veem o título dos compromissos pessoais, não só "ocupado".
+
+**Em aberto (perguntar antes de implementar)**
+- **Prazo nas tasks:** as tasks de Tech e PTA não têm prazo. Falta decidir se terão e se aparecem na agenda.
+- Se a primeira entrega traz só eventos criados à mão, no projeto. É a recomendação, ainda sem confirmação.
+- Quando entra a agenda no Meu backlog: junto da primeira entrega ou depois.
+- Google Calendar: evento "Particular" aparecer só como "ocupado", e aviso antes de conectar a conta.
+  Foi proposto, sem confirmação.
+
+**O que já existe em Produto**
+- **Tela:** `docudata-frontend/app/components/produto/Agenda.tsx`, uma semana por vez, de segunda a sexta.
+  Recebe a visão inteira de Produto (`ProdutoVisao`), então não dá para usar em Tech sem separar essa parte.
+- **Dados:** tabela `produto_eventos` (data, hora, tipo, título e detalhe), ligada ao projeto. Os tipos
+  são `cliente`, `interna`, `entrega`, `prazo` e `marco`. Como os links, os eventos seguem com o projeto.
+- **API:** as rotas de eventos ficam em `docudata-backend/routers/produto.py` e respondem 404 fora de
+  Produto. A aba Onboarding resolveu o mesmo caso com rotas próprias sobre a tabela de Produto.
+- **Semanas:** `services/produto/visao.py` monta a agenda pelo início e fim do contrato
+  (`projects.data_inicio` e `data_fim_contratada`). Sem essas datas, a agenda de Produto fica vazia.
+- **Acesso em Produto:** todo o time vê; só a gestão cria, edita e apaga.
+
+**Cuidados**
+- A spec `docs/superpowers/specs/2026-12-08-cronograma-projeto-design.md` trata de um tema próximo, mas
+  não foi implementada. Ela propõe outra tabela (`eventos_projeto`) e deixa PTA de fora, o que
+  contraria este pedido.
+- O acesso ao Google hoje só cobre Docs e Drive, com um token por subárea. O Google Calendar exige
+  autorização por pessoa.
 
 ## Para depois
 
