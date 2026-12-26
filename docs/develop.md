@@ -44,3 +44,11 @@ preflight de cada bloco.
   `PATCH` vai a lista inteira, e a lista vazia apaga o checklist. As respostas sempre trazem o campo.
 - **Código:** `docudata-backend/routers/backlog.py`, `docudata-frontend/app/backlog/`.
 - **Detalhes:** `.planning/quick/261226-o7p-checklist-nos-itens-do-meu-backlog/`.
+
+### Dependências do frontend com falha de segurança (2026-12-26)
+
+- **Branch:** `fix/deps-frontend`. **Migração:** nenhuma.
+- **O que muda:** `next` 15.5.28 → 15.5.31, `es-toolkit` 1.52.0 → 1.54.0 (gravidade alta) e
+  `semver` 7.8.5 → 7.8.6. O `npm audit` de produção volta a zero.
+- **Pendente:** `pillow` 13.0.0 (backend, CVE-2026-137940) ainda não tem versão corrigida. Até
+  lá, o passo `pip-audit` do CI falha em todas as branches, inclusive na `main`.
