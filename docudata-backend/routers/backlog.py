@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from core.observability import falha_externa
 from services.auth import require_not_operacional
@@ -19,11 +19,28 @@ Prioridade = Literal["alta", "media", "baixa"]
 Status = Literal["planejado", "andamento", "concluido"]
 
 
+MAX_PASSOS = 50
+
+
+class PassoChecklist(BaseModel):
+    """Um passo do item. Mesmo formato do checklist das tasks de projeto."""
+    texto: str = Field(..., max_length=300)
+    done: bool = False
+
+    @field_validator("texto")
+    @classmethod
+    def _texto_preenchido(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("O passo do checklist não pode ficar vazio")
+        return v.strip()
+
+
 class BacklogCreate(BaseModel):
     titulo: str = Field(..., min_length=1, max_length=200)
     notas: Optional[str] = Field(default=None, max_length=5000)
     prioridade: Prioridade = "media"
     status: Status = "planejado"
+    checklist: list[PassoChecklist] = Field(default_factory=list, max_length=MAX_PASSOS)
 
 
 class BacklogReordenar(BaseModel):
@@ -37,17 +54,24 @@ class BacklogUpdate(BaseModel):
     notas: Optional[str] = Field(default=None, max_length=5000)
     prioridade: Optional[Prioridade] = None
     status: Optional[Status] = None
+    # A lista inteira, na ordem final; vazia apaga o checklist.
+    checklist: Optional[list[PassoChecklist]] = Field(default=None, max_length=MAX_PASSOS)
 
 
 def _com_status(linha: dict) -> dict:
-    """Linhas anteriores à migração v19 não têm status: deriva de `feito`."""
+    """Linhas anteriores à migração v19 não têm status: deriva de `feito`.
+    Antes da v32 não há checklist: devolve lista vazia."""
     linha = dict(linha)
+    linha["checklist"] = linha.get("checklist") or []
     linha["status"] = linha.get("status") or ("concluido" if linha.get("feito") else "planejado")
     return linha
 
 
 def _erro(exc: Exception, acao: str):
     texto = str(exc)
+    # Antes da checagem da v18: a mensagem de coluna ausente também cita a tabela.
+    if "checklist" in texto and any(m in texto for m in ("PGRST204", "42703")):
+        return HTTPException(status_code=503, detail="Checklist indisponível: aplique a migração v32.")
     if "backlog_pessoal" in texto and any(m in texto for m in ("PGRST205", "42P01", "does not exist")):
         return HTTPException(status_code=503, detail="Backlog indisponível: aplique a migração v18.")
     if "ordem" in texto and any(m in texto for m in ("PGRST204", "42703", "does not exist", "schema cache")):
@@ -112,6 +136,8 @@ def criar(data: BacklogCreate, pessoa: dict = Depends(require_not_operacional)):
         resp = get_client().table("backlog_pessoal").insert({
             "pessoa_id": pessoa["id"], "titulo": titulo, "notas": (data.notas or "").strip() or None,
             "prioridade": data.prioridade, **_campos_de_status(data.status),
+            # Só vai quando há passos: sem a v32, criar item sem checklist continua funcionando.
+            **({"checklist": [p.model_dump() for p in data.checklist]} if data.checklist else {}),
         }).execute()
     except Exception as exc:
         raise _erro(exc, "criar o item")
@@ -130,6 +156,8 @@ def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(require_
         campos["notas"] = data.notas.strip() or None
     if data.prioridade is not None:
         campos["prioridade"] = data.prioridade
+    if data.checklist is not None:
+        campos["checklist"] = [p.model_dump() for p in data.checklist]
     if data.status is not None:
         campos.update(_campos_de_status(data.status))
     try:

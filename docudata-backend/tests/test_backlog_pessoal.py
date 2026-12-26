@@ -75,3 +75,31 @@ def test_reordenar_grava_a_ordem_e_move_de_coluna(api):
 def test_reordenar_recusa_item_alheio(api):
     assert api.post("/backlog/reordenar", json={"status": "planejado", "ids": ["alheio"]}).status_code == 404
     assert api.post("/backlog/reordenar", json={"status": "planejado", "ids": ["x", "x"]}).status_code == 404
+
+
+def test_checklist_cria_marca_edita_e_apaga(api):
+    item = api.post("/backlog", json={"titulo": "a", "checklist": [{"texto": " ligar "}, {"texto": "enviar", "done": True}]}).json()
+    assert item["checklist"] == [{"texto": "ligar", "done": False}, {"texto": "enviar", "done": True}]
+    url = f"/backlog/{item['id']}"
+    marcado = api.patch(url, json={"checklist": [{"texto": "ligar", "done": True}, {"texto": "enviar", "done": True}]}).json()
+    assert all(p["done"] for p in marcado["checklist"]) and marcado["status"] == "planejado"
+    # Mexer em outro campo não toca no checklist
+    assert api.patch(url, json={"titulo": "b"}).json()["checklist"] == marcado["checklist"]
+    assert api.patch(url, json={"checklist": []}).json()["checklist"] == []
+
+
+def test_item_sem_checklist_devolve_lista_vazia(api):
+    api.post("/backlog", json={"titulo": "a"})
+    assert "checklist" not in api.fake.table("backlog_pessoal").select("*").eq("titulo", "a").execute().data[0]
+    assert api.get("/backlog").json()[0]["checklist"] == []
+
+
+@pytest.mark.parametrize("passos", [[{"texto": "  "}], [{"texto": "x" * 301}], [{"texto": "x"}] * 51])
+def test_checklist_invalido_e_recusado(api, passos):
+    assert api.post("/backlog", json={"titulo": "a", "checklist": passos}).status_code == 422
+    item = api.post("/backlog", json={"titulo": "a"}).json()
+    assert api.patch(f"/backlog/{item['id']}", json={"checklist": passos}).status_code == 422
+
+
+def test_checklist_de_outra_pessoa_nao_muda(api):
+    assert api.patch("/backlog/alheio", json={"checklist": [{"texto": "x"}]}).status_code == 404
