@@ -340,7 +340,8 @@ def test_minha_agenda_do_lider_sem_projeto_e_so_a_dele(dois):
 
 
 def test_minha_agenda_segue_o_acesso_do_backlog(amb):
-    assert amb.cliente().get(MINHA + SEMANA).status_code == 403
+    amb.agenda.por(ANA, summary="Da Ana", **_g("2026-12-29"))
+    assert _minha(amb.cliente())["eventos"] == []  # o operacional também vê só a dele
     assert amb.cliente("gerente").get(MINHA + "?de=2026-12-28&ate=2027-03-28").status_code == 422
     app_sem_login = TestClient(app)
     assert app_sem_login.get(MINHA + SEMANA).status_code == 401

@@ -57,7 +57,7 @@ export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, incl
   if (isOwnerOrLider(cargo)) items.push({ href: "/classificador", label: "Classificador", icon: "layers", group: "Liderança", lock: true, active: (p) => p.startsWith("/classificador") });
   if (isOwnerOrLider(cargo)) items.push({ href: "/avaliacoes", label: "Avaliações", icon: "star", group: "Liderança", active: (p) => p.startsWith("/avaliacoes") });
   if (isOwnerOrLider(cargo)) items.push({ href: "/pessoas", label: "Pessoas", icon: "users", group: "Liderança", active: (p) => p.startsWith("/pessoas") });
-  if (cargo && cargo !== "operacional") items.push({ href: "/backlog", label: "Meu backlog", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/backlog") });
+  if (cargo) items.push({ href: "/backlog", label: "Meu backlog", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/backlog") });
   items.push({ href: "/metodologia", label: "Documentos", icon: "book", group: "Sistema", active: (p) => p.startsWith("/metodologia") });
   items.push({ href: "/conexoes-claude", label: "Conexões com o Claude", icon: "plug", group: "Sistema", active: (p) => p.startsWith("/conexoes-claude") });
   if (isOwnerOrLider(cargo)) items.push({ href: "/settings", label: "Configurações", icon: "gear", group: "Sistema", active: (p) => p.startsWith("/settings") });

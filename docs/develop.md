@@ -3,8 +3,7 @@
 A `main` é o deploy (Railway e Vercel) e só recebe código com o aval de Gabriel.
 A `develop` junta e testa as entregas antes disso.
 
-**Próxima etapa:** configurar o botão **Pedir sala** da Agenda, hoje bloqueado. Falta definir como a sala é pedida e
-quem aprova.
+**Próxima etapa:** a definir. O **Pedir sala** ficou para depois (ver "Para depois").
 
 ## Fluxo de cada entrega
 
@@ -27,7 +26,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v36**.
+As migrações vão em ordem crescente. A próxima livre é a **v37**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -35,6 +34,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v36**.
 | v33 | Amplia os tipos aceitos em `produto_links` (`prd`, `discovery`, `claude`) | v30 | Aba Onboarding abre e os tipos antigos funcionam; salvar um tipo novo responde 503 | Apaga os links dos três tipos novos e volta a regra antiga | aplicada em 2026-12-26 | **pendente** |
 | v34 | Tabela `google_agenda_conexoes` (conexão de cada pessoa com o Google Calendar) | tabela `pessoa` | Aba Agenda abre sem o Google; conectar responde 503 | Apaga as conexões; todos conectam de novo. Nada muda no Google | aplicada em 2026-12-26 | **pendente** |
 | v35 | Coluna `google_agenda_conexoes.agenda_liberada_em` (permissão para mostrar a agenda à equipe) | v34 | Como sem a v34: a Agenda abre sem o Google | Remove a coluna; cada um precisa permitir de novo | aplicada em 2026-12-26 | **pendente** |
+| v36 | Fecha `backlog_pessoal` para as chaves públicas do Supabase (RLS e `REVOKE`) | v18 | Tudo funciona, mas quem tiver a chave anon lê o backlog de todos | Volta a expor a tabela | aplicada em 2026-12-26 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -231,7 +231,20 @@ Pendente, antes da produção:
 - **Senha:** o mínimo é de 6 caracteres, e redefini-la não encerra sessões abertas, que duram até 8 horas.
 - **CSP:** ainda só registra violações, sem bloquear.
 
+### Meu backlog para o operacional (2026-12-26)
+
+- **Branch:** `feat/backlog-operacional`. **Migração:** v36.
+- **O que faz:** o operacional passa a ter o **Meu backlog**, com o Quadro e a Agenda. A lista é individual: cada
+  pessoa só vê e altera os próprios itens, e nem gerente, líder ou owner vê a dos outros. A Agenda ali também é só a
+  da pessoa.
+- **Privacidade:** a tabela não tinha RLS. A v36 fecha o acesso pelas chaves públicas do Supabase.
+
 ## Para depois
+
+### Pedir sala
+
+O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. Adiado em 2026-12-26. Falta definir para onde
+vai o pedido (uma pessoa, um e-mail ou a agenda de salas do Google) e se alguém aprova ou a reserva é na hora.
 
 ### Gerar a Documentação Inicial com IA
 

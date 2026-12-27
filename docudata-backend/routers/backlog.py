@@ -1,6 +1,6 @@
-"""Backlog pessoal (gerente, líder e owner): quadro de coisas a fazer que só a própria pessoa enxerga.
+"""Backlog pessoal (todos os cargos): quadro de coisas a fazer que só a própria pessoa enxerga.
 
-Além do cargo, toda consulta filtra pelo id de quem está logado — outro Owner
+Toda consulta filtra pelo id de quem está logado — outro Owner
 (se existir) não vê nem altera a lista alheia.
 """
 from datetime import datetime, timezone
@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from core.observability import falha_externa
-from services.auth import require_not_operacional
+from services.auth import get_current_pessoa
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/backlog", tags=["backlog"])
@@ -91,7 +91,7 @@ def _campos_de_status(status: str) -> dict:
 
 
 @router.get("")
-def listar(pessoa: dict = Depends(require_not_operacional)):
+def listar(pessoa: dict = Depends(get_current_pessoa)):
     try:
         linhas = (
             get_client().table("backlog_pessoal").select("*").eq("pessoa_id", pessoa["id"])
@@ -103,7 +103,7 @@ def listar(pessoa: dict = Depends(require_not_operacional)):
 
 
 @router.post("/reordenar")
-def reordenar(data: BacklogReordenar, pessoa: dict = Depends(require_not_operacional)):
+def reordenar(data: BacklogReordenar, pessoa: dict = Depends(get_current_pessoa)):
     """Grava a ordem de uma coluna; um card vindo de outra coluna muda de status junto."""
     client = get_client()
     try:
@@ -128,7 +128,7 @@ def reordenar(data: BacklogReordenar, pessoa: dict = Depends(require_not_operaci
 
 
 @router.post("", status_code=201)
-def criar(data: BacklogCreate, pessoa: dict = Depends(require_not_operacional)):
+def criar(data: BacklogCreate, pessoa: dict = Depends(get_current_pessoa)):
     titulo = data.titulo.strip()
     if not titulo:
         raise HTTPException(status_code=422, detail="Dê um título ao item")
@@ -145,7 +145,7 @@ def criar(data: BacklogCreate, pessoa: dict = Depends(require_not_operacional)):
 
 
 @router.patch("/{item_id}")
-def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(require_not_operacional)):
+def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     campos: dict = {}
     if data.titulo is not None:
@@ -178,7 +178,7 @@ def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(require_
 
 
 @router.delete("/{item_id}", status_code=204)
-def apagar(item_id: str, pessoa: dict = Depends(require_not_operacional)):
+def apagar(item_id: str, pessoa: dict = Depends(get_current_pessoa)):
     try:
         get_client().table("backlog_pessoal").delete().eq("id", item_id).eq("pessoa_id", pessoa["id"]).execute()
     except Exception as exc:

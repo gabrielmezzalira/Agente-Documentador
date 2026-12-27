@@ -19,7 +19,7 @@ from core.observability import falha_externa, registrar_falha_externa
 from services import agenda_equipe as agenda
 from services import google_agenda as google
 from services.acesso import _ids_vinculados_gerente
-from services.auth import get_current_pessoa, require_not_operacional, require_project_access
+from services.auth import get_current_pessoa, require_project_access
 from services.google_login import caminho_interno
 from services.produto.dados import MARCAS_TABELA_AUSENTE, tabela_ausente
 from services.supabase_client import get_client
@@ -321,7 +321,7 @@ def ver(project_id: str, de: Dia, ate: Dia, pessoa: dict = Depends(require_proje
 
 
 @router.get("/minha")
-def minha(de: Dia, ate: Dia, pessoa: dict = Depends(require_not_operacional)) -> dict:
+def minha(de: Dia, ate: Dia, pessoa: dict = Depends(get_current_pessoa)) -> dict:
     """Agenda do Meu backlog: só a da pessoa. Os projetos vêm para marcar compromissos neles."""
     client = get_client()
     try:

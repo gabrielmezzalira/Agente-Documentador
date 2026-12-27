@@ -23,7 +23,7 @@ test("os três filtros e os membros marcados um a um", () => {
 
 test("Meu backlog tem quadro e agenda, só com a agenda da pessoa", () => {
   const backlog = ler("../app/backlog/page.tsx");
-  assert.match(backlog, /aba === "agenda" && liberado && <Agenda voltar="\/backlog\?aba=agenda" \/>/);
+  assert.match(backlog, /aba === "agenda" && logado && <Agenda voltar="\/backlog\?aba=agenda" \/>/);
   assert.match(ABA, /getMinhaAgenda\(\.\.\.periodo\.current\)/);
   assert.match(ABA, /\{projectId && <SegmentedControl/);
   assert.match(ABA, /\{projectId && \(\s*<Legenda/);

@@ -142,7 +142,7 @@ Quem pode vincular: Líder e Owner em qualquer projeto, e um gerente já vincula
 | Configurações do sistema (chave de IA) | não | não | sim | sim |
 | Vincular e desvincular gerentes do projeto | não | só no próprio projeto | sim | sim |
 | Definir o nível de uma task à mão e corrigir a frente | não | sim | sim | sim |
-| Backlog pessoal | não | sim | sim | sim |
+| Meu backlog (só os próprios itens) | sim | sim | sim | sim |
 | Decidir propostas de melhoria (projetos PTA) | não | sim | sim | sim |
 | Encaminhar projeto de Produto para Dados ou Dev | não | sim | sim | sim |
 | Discovery: promover requisito, analisar reunião, ver transcrição | não | sim | sim | sim |
@@ -258,7 +258,7 @@ Só o Owner altera cargos, e cada alteração fica registrada em um histórico d
 
 #### Backlog
 
-Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Planejado**, **Andamento** e **Concluído**. Cada item tem título, notas, prioridade (alta, média ou baixa) e, se a pessoa quiser, um checklist de até 50 passos. Os passos são marcados direto no card, que mostra o progresso, e um checklist incompleto não impede concluir o item. Dá para arrastar os cards entre as colunas e para cima ou para baixo dentro de uma coluna, e a ordem fica guardada. Disponível para Gerente, Líder e Owner, e **estritamente pessoal**: cada pessoa só enxerga e altera os próprios itens, nem outro Owner vê a lista alheia.
+Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Planejado**, **Andamento** e **Concluído**. Cada item tem título, notas, prioridade (alta, média ou baixa) e, se a pessoa quiser, um checklist de até 50 passos. Os passos são marcados direto no card, que mostra o progresso, e um checklist incompleto não impede concluir o item. Dá para arrastar os cards entre as colunas e para cima ou para baixo dentro de uma coluna, e a ordem fica guardada. Disponível para todos os cargos, inclusive o Operacional, e **estritamente pessoal**: cada pessoa só enxerga e altera os próprios itens, e nem gerente, líder ou Owner vê a lista alheia no sistema. Não tem relação com as tasks dos projetos.
 
 A página tem também a visão **Agenda**, com os compromissos do Google Calendar da própria pessoa. A dos colegas fica na aba Agenda de cada projeto. Ao marcar um compromisso, escolher um projeto convida a equipe dele; sem projeto, ele fica só na agenda da pessoa. As regras de quem vê e de quem edita são as mesmas da aba Agenda dos projetos.
 

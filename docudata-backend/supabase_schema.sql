@@ -2076,3 +2076,21 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --
 -- Rollback (apaga as permissões dadas; as contas continuam conectadas):
 -- ALTER TABLE google_agenda_conexoes DROP COLUMN IF EXISTS agenda_liberada_em;
+
+-- ===== v36 — Meu backlog fechado para as chaves públicas (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Requer a v18. Idempotente; nenhuma linha muda.
+-- Sem ela, a página funciona igual, mas quem tiver a chave anon do projeto lê o backlog de todos.
+-- O backend usa a service_role, que não é afetada.
+--
+-- Preflight (somente leitura): deve voltar backlog_pessoal.
+-- SELECT to_regclass('public.backlog_pessoal');
+--
+-- ALTER TABLE backlog_pessoal ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON backlog_pessoal FROM PUBLIC, anon, authenticated;
+--
+-- Conferir (deve voltar true | false):
+-- SELECT relrowsecurity, has_table_privilege('anon', oid, 'select') FROM pg_class WHERE oid = 'public.backlog_pessoal'::regclass;
+--
+-- Rollback (volta a expor a tabela às chaves públicas):
+-- ALTER TABLE backlog_pessoal DISABLE ROW LEVEL SECURITY;
+-- GRANT ALL ON backlog_pessoal TO anon, authenticated;
