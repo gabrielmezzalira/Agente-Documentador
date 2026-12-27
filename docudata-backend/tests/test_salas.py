@@ -53,6 +53,8 @@ def banco(**extra):
 @pytest.fixture
 def mundo(monkeypatch, acesso_original):
     monkeypatch.setattr("services.acesso._ids_vinculados_gerente", acesso_original)
+    # Endereço fixo: o do CI é outro, e o link do e-mail sai desta variável.
+    monkeypatch.setenv("FRONTEND_URL", "http://front.test")
     enviados = []
     monkeypatch.setattr(salas, "agora_utc", lambda: AGORA)
     monkeypatch.setattr(rota, "send_email", lambda para, assunto, html: enviados.append((para, assunto, html)))
@@ -112,7 +114,7 @@ def test_caminho_completo(mundo):
     assert (pedido["status"], pedido["inicio"], pedido["solicitante"], pedido["meu"]) == (
         "aguardando_gerente", f"{QUINTA}T14:00", "Ana", True)
     assert pedido["criado_em"] == "2026-03-02T09:00-03:00" and pedido["respondo_como"] is None
-    assert para(mundo) == ["gal", "gil"] and "http://localhost:3000/salas" in mundo.enviados[0][2]
+    assert para(mundo) == ["gal", "gil"] and "http://front.test/salas" in mundo.enviados[0][2]
     mundo.enviados.clear()
 
     meio = responder("gil", pedido["id"], "encaminhar").json()

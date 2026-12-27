@@ -30,7 +30,7 @@ Resposta: _sem resposta_
 Se for a chave pública, o DocuData inteiro para ao aplicar a v37.
 Resposta: _sem resposta_
 
-**4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v39?**
+**4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v42?**
 Elas são rodadas à mão, em ordem, antes de publicar o código.
 Resposta: _sem resposta_
 
@@ -137,7 +137,8 @@ Resposta: _sem resposta_
 
 **17. Quando será publicado, e quem acompanha?**
 Ordem: migrações, variáveis, merge e teste na produção (login com senha, login com Google, cadastro, abrir um projeto,
-Agenda). O backend e o frontend precisam subir juntos, porque o cadastro mudou nos dois.
+Agenda e Salas), inclusive em um celular de verdade, de preferência também em um iPhone: até aqui o celular só foi testado
+em simulação. O backend e o frontend precisam subir juntos, porque o cadastro mudou nos dois.
 Resposta: _sem resposta_
 
 **18. Se der errado, quem decide voltar atrás?**
