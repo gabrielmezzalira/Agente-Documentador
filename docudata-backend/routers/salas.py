@@ -1,5 +1,7 @@
 """Pedido de salas: operacional -> gerente do projeto -> diretoria. Em cada etapa vale a primeira resposta.
 
+Sem projeto, o pedido vai direto para a diretoria. Quem pediu pode cancelar.
+
 E-mails e Google Calendar saem em segundo plano; falha é registrada e não muda a resposta.
 """
 from uuid import UUID, uuid4
@@ -16,9 +18,11 @@ from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa
 from services.email_service import (
     email_sala_aprovada,
+    email_sala_cancelada,
     email_sala_para_diretoria,
     email_sala_para_gerente,
     email_sala_recusada,
+    email_sala_resultado,
     send_email,
 )
 from services.supabase_client import get_client
@@ -54,6 +58,7 @@ def listar(pessoa: dict = Depends(_usa_salas)):
         "hoje": agora.date().isoformat(),
         "antecedencia_dias": salas.ANTECEDENCIA_DIAS,
         "max_horas": salas.MAX_HORAS,
+        "pode_pedir": pessoa["cargo"] in salas.PEDEM,
         "projetos": ctx.onde_posso_pedir(),
         "pedidos": [ctx.montar(p) for p in visiveis],
         "salas_usadas": salas.salas_usadas(todos) if pessoa["cargo"] in salas.RESPONDEM_PELA_DIRETORIA else [],
@@ -73,7 +78,9 @@ def _periodo_valido(inicio, fim, agora, nome: str) -> None:
         raise HTTPException(status_code=422, detail=f"{nome}: este horário já passou.")
 
 
-def _lideranca_direta(ctx: salas.Contexto, project_id: str) -> str:
+def _lideranca_direta(ctx: salas.Contexto, project_id: str | None) -> str:
+    if not project_id:
+        return "CTO ou COO"
     cargo = ctx.pessoa["cargo"]
     if cargo in ("lider", "owner"):
         return "CTO"
@@ -92,16 +99,17 @@ def pedir(data: PedidoSalaNovo, fundo: BackgroundTasks, pessoa: dict = Depends(_
     client = _banco()
     if pessoa["cargo"] not in salas.PEDEM:
         raise HTTPException(status_code=403, detail=salas.SEM_SALAS)
-    if not tem_acesso(client, pessoa, data.project_id):
+    if data.project_id and not tem_acesso(client, pessoa, data.project_id):
         raise HTTPException(status_code=403, detail="Você não tem acesso a este projeto")
     ctx = salas.Contexto(client, pessoa, [{"solicitante_id": pessoa["id"]}])
-    projeto = ctx.projetos.get(data.project_id)
-    if not projeto:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado")
-    if projeto.get("subarea") == "pta":
-        raise HTTPException(status_code=403, detail="Projetos do PTA não usam o pedido de salas.")
-    if projeto.get("is_delivered"):
-        raise HTTPException(status_code=409, detail="Este projeto já foi entregue e não pede sala.")
+    if data.project_id:
+        projeto = ctx.projetos.get(data.project_id)
+        if not projeto:
+            raise HTTPException(status_code=404, detail="Projeto não encontrado")
+        if projeto.get("subarea") == "pta":
+            raise HTTPException(status_code=403, detail="Projetos do PTA não usam o pedido de salas.")
+        if projeto.get("is_delivered"):
+            raise HTTPException(status_code=409, detail="Este projeto já foi entregue e não pede sala.")
 
     titulo, descricao = salas.uma_linha(data.titulo), data.descricao.strip()
     if not titulo or not descricao:
@@ -120,7 +128,7 @@ def pedir(data: PedidoSalaNovo, fundo: BackgroundTasks, pessoa: dict = Depends(_
             f"O pedido precisa de {salas.ANTECEDENCIA_DIAS} dias de antecedência. Se for urgente, marque o pedido "
             f"como urgente. Se não for, fale com a sua liderança direta: {_lideranca_direta(ctx, data.project_id)}."))
 
-    direto = ctx.vai_direto(data.project_id)
+    direto = not data.project_id or ctx.vai_direto(data.project_id)
     pedido = {
         "id": str(uuid4()), "project_id": data.project_id, "solicitante_id": pessoa["id"],
         "titulo": titulo, "descricao": descricao,
@@ -207,7 +215,7 @@ def recusar(pedido_id: str, data: PedidoSalaRecusa, fundo: BackgroundTasks, pess
         f"{etapa}_id": pessoa["id"], f"{etapa}_em": salas.agora_utc().isoformat(),
     })
     registrar_auditoria(pessoa, f"/salas/pedidos/{pedido_id}/recusar", "sala -> recusado")
-    fundo.add_task(_avisar_recusa, novo, ctx.nome(pessoa["id"]))
+    fundo.add_task(_avisar_recusa, novo, pessoa)
     return ctx.montar(novo)
 
 
@@ -226,20 +234,54 @@ def aprovar(pedido_id: str, data: PedidoSalaAprovacao, fundo: BackgroundTasks, p
     if not sala:
         raise HTTPException(status_code=422, detail="Informe o nome da sala.")
     _periodo_valido(inicio, fim, salas.agora(), "Reserva")
-    outra = None if data.mesmo_ocupada else salas.reserva_em_conflito(client, pedido_id, sala, inicio, fim)
+    outra = salas.reserva_em_conflito(client, pedido_id, sala, inicio, fim)
     if outra:
-        de, ate = salas.momento(outra["sala_inicio"]), salas.momento(outra["sala_fim"])
-        quem = salas.Contexto(client, pessoa, [outra]).nome(outra["solicitante_id"])
-        raise HTTPException(status_code=409, detail={"codigo": "sala_ocupada", "mensagem": (
-            f"A sala {outra['sala']} já está reservada para {quem} em {de:%d/%m/%Y}, "
-            f"das {de:%H:%M} às {ate:%H:%M}.")})
+        raise _sala_ocupada(client, pessoa, outra)
 
-    ctx, novo = _gravar(client, pessoa, pedido, {
-        "status": salas.APROVADO, "diretoria_id": pessoa["id"], "diretoria_em": salas.agora_utc().isoformat(),
-        "sala": sala, "sala_inicio": inicio.isoformat(), "sala_fim": fim.isoformat(),
-    })
+    try:
+        ctx, novo = _gravar(client, pessoa, pedido, {
+            "status": salas.APROVADO, "diretoria_id": pessoa["id"], "diretoria_em": salas.agora_utc().isoformat(),
+            "sala": sala, "sala_chave": salas.nome_de_sala(sala),
+            "sala_inicio": inicio.isoformat(), "sala_fim": fim.isoformat(),
+        })
+    except Exception as exc:
+        # Dois aceites ao mesmo tempo: o banco (v42) recusa o segundo.
+        if getattr(exc, "code", None) != "23P01":
+            raise
+        raise _sala_ocupada(client, pessoa, salas.reserva_em_conflito(client, pedido_id, sala, inicio, fim))
     registrar_auditoria(pessoa, f"/salas/pedidos/{pedido_id}/aprovar", "sala -> aprovado")
-    fundo.add_task(_concluir_aceite, novo)
+    fundo.add_task(_concluir_aceite, novo, pessoa)
+    return ctx.montar(novo)
+
+
+def _sala_ocupada(client, pessoa: dict, outra: dict | None) -> HTTPException:
+    reservada = "Esta sala acabou de ser reservada neste horário."
+    if outra:
+        quem = salas.Contexto(client, pessoa, [outra]).nome(outra["solicitante_id"])
+        reservada = (f"A sala {outra['sala']} já está reservada para {quem} em "
+                     f"{_quando(outra['sala_inicio'], outra['sala_fim'])}.")
+    return HTTPException(status_code=409, detail={
+        "codigo": "sala_ocupada", "mensagem": f"{reservada} Escolha outra sala ou outro horário."})
+
+
+# ------------------------------------------------------------------ cancelamento
+
+@router.post("/pedidos/{pedido_id}/cancelar")
+def cancelar(pedido_id: str, fundo: BackgroundTasks, pessoa: dict = Depends(_usa_salas)):
+    client = _banco()
+    ctx, pedido = _abrir(client, pessoa, pedido_id)
+    if pedido["solicitante_id"] != pessoa["id"]:
+        raise HTTPException(status_code=403, detail="Só quem pediu pode cancelar este pedido.")
+    if not ctx.posso_cancelar(pedido):
+        raise HTTPException(status_code=409, detail={
+            salas.RECUSADO: "Este pedido foi recusado e não pode ser cancelado.",
+            salas.CANCELADO: "Este pedido já foi cancelado.",
+        }.get(pedido["status"], "O horário reservado já começou e não pode mais ser cancelado."))
+    ctx, novo = _gravar(client, pessoa, pedido, {
+        "status": salas.CANCELADO, "cancelado_em": salas.agora_utc().isoformat(),
+    })
+    registrar_auditoria(pessoa, f"/salas/pedidos/{pedido_id}/cancelar", "sala -> cancelado")
+    fundo.add_task(_avisar_cancelamento, novo, pedido["status"], pessoa)
     return ctx.montar(novo)
 
 
@@ -262,13 +304,20 @@ def _quando(inicio, fim) -> str:
     return f"{de:%d/%m/%Y}, das {de:%H:%M} às {ate:%H:%M}"
 
 
+def _nome_do_projeto(ctx: salas.Contexto, pedido: dict) -> str | None:
+    """None quando o pedido não tem projeto."""
+    if not pedido.get("project_id"):
+        return None
+    return (ctx.projetos.get(pedido["project_id"]) or {}).get("name") or "projeto"
+
+
 def _avisar_etapa(pedido: dict, pessoa: dict) -> None:
     """Pedido esperando o gerente ou a diretoria."""
     try:
         client = get_client()
         ctx = salas.Contexto(client, pessoa, [pedido])
         dados = {
-            "projeto": (ctx.projetos.get(pedido["project_id"]) or {}).get("name") or "projeto",
+            "projeto": _nome_do_projeto(ctx, pedido),
             "solicitante": ctx.nome(pedido["solicitante_id"]), "titulo": pedido["titulo"],
             "descricao": pedido["descricao"], "quando": _quando(pedido["inicio"], pedido["fim"]),
             "alternativo": _quando(pedido["alt_inicio"], pedido["alt_fim"]) if pedido.get("alt_inicio") else None,
@@ -287,55 +336,120 @@ def _solicitante(client, pedido: dict) -> list[str]:
     return [p["email"] for p in linhas if p.get("email")]
 
 
-def _avisar_recusa(pedido: dict, quem: str) -> None:
+def _confirmar_a_quem_respondeu(ctx: salas.Contexto, pedido: dict, resultado: str, detalhe: str) -> None:
+    """Resposta da diretoria: confirmação para quem respondeu e para o gerente que encaminhou."""
+    destinos = salas.sem_quem_pediu(
+        ctx, pedido, salas.emails_de(ctx, pedido.get("diretoria_id"), pedido.get("gerente_id")))
+    _enviar(destinos, *email_sala_resultado(
+        pedido["titulo"], ctx.nome(pedido["solicitante_id"]), ctx.nome(pedido.get("diretoria_id")),
+        resultado, detalhe, _link()))
+
+
+def _avisar_recusa(pedido: dict, pessoa: dict) -> None:
     try:
         client = get_client()
-        _enviar(_solicitante(client, pedido),
-                *email_sala_recusada(pedido["titulo"], quem, pedido["motivo_recusa"], _link()))
+        ctx = salas.Contexto(client, pessoa, [pedido])
+        _enviar(_solicitante(client, pedido), *email_sala_recusada(
+            pedido["titulo"], ctx.nome(pessoa["id"]), pedido["motivo_recusa"], _link()))
+        if salas.recusado_por(pedido) == "diretoria":
+            _confirmar_a_quem_respondeu(ctx, pedido, "recusado", f"Motivo: {pedido['motivo_recusa']}")
     except Exception as exc:  # noqa: BLE001
         registrar_falha_externa("salas.aviso", exc, 200)
 
 
-def _marcar_na_agenda(client, pedido: dict) -> str:
-    """"ok", "sem_conta" (falta conectar ou permitir) ou "falha". Só a agenda de quem pediu."""
+def _marcar_na_agenda(client, pedido: dict) -> tuple[str, str | None]:
+    """("ok", id do evento), ("sem_conta", None: falta conectar ou permitir) ou ("falha", None).
+    Só a agenda de quem pediu."""
     conexao = None
     try:
         if not google.configurado():
-            return "falha"
+            return "falha", None
         conexao = google.conexoes(client, [pedido["solicitante_id"]]).get(pedido["solicitante_id"])
         if not conexao or conexao.get("expirada_em") or not conexao.get("agenda_liberada_em"):
-            return "sem_conta"
+            return "sem_conta", None
         compromisso = agenda_equipe.CompromissoNovo(
             titulo=pedido["titulo"][:200], inicio=salas.momento(pedido["sala_inicio"]),
             fim=salas.momento(pedido["sala_fim"]), descricao=pedido["descricao"][:4000],
         )
         corpo = agenda_equipe.corpo_novo(compromisso, None, conexao["google_email"], [])
-        google.criar(conexao, {**corpo, "location": pedido["sala"]})
-        return "ok"
+        evento = google.criar(conexao, {**corpo, "location": pedido["sala"]})
+        return "ok", evento.get("id")
     except google.ConexaoExpirada as exc:
         registrar_falha_externa("google.salas", exc, 200)
         google.marcar_expirada(client, pedido["solicitante_id"])
-        return "sem_conta"
+        return "sem_conta", None
     except Exception as exc:  # noqa: BLE001
         registrar_falha_externa("google.salas", exc, 200)
-        return "falha"
+        return "falha", None
 
 
-def _concluir_aceite(pedido: dict) -> None:
+def _tirar_da_agenda(client, pedido: dict) -> bool:
+    """Apaga o evento de quem pediu. True só quando dá para afirmar que saiu."""
+    if not pedido.get("evento_id"):
+        return False
+    try:
+        conexao = google.conexoes(client, [pedido["solicitante_id"]]).get(pedido["solicitante_id"])
+        if not conexao or not google.configurado():
+            return False
+        google.apagar(conexao, pedido["evento_id"])
+        return True
+    except google.ConexaoExpirada as exc:
+        registrar_falha_externa("google.salas", exc, 200)
+        google.marcar_expirada(client, pedido["solicitante_id"])
+    except google.ErroGoogle as exc:
+        if exc.status == 410:  # já tinha sido apagado
+            return True
+        registrar_falha_externa("google.salas", exc, 200)
+    except Exception as exc:  # noqa: BLE001
+        registrar_falha_externa("google.salas", exc, 200)
+    return False
+
+
+def _concluir_aceite(pedido: dict, pessoa: dict) -> None:
     """Primeiro a agenda, para o e-mail dizer o que de fato aconteceu."""
     client = get_client()
     try:
-        agenda = _marcar_na_agenda(client, pedido)
+        agenda, evento_id = _marcar_na_agenda(client, pedido)
     except Exception as exc:  # noqa: BLE001
         registrar_falha_externa("google.salas", exc, 200)
-        agenda = "falha"
+        agenda, evento_id = "falha", None
     try:
-        client.table(salas.TABELA).update({"na_agenda": agenda == "ok"}).eq("id", pedido["id"]).execute()
+        gravado = (client.table(salas.TABELA).update({"na_agenda": agenda == "ok", "evento_id": evento_id})
+                   .eq("id", pedido["id"]).eq("status", salas.APROVADO).execute().data)
+        if not gravado:  # cancelado enquanto a agenda era marcada
+            _tirar_da_agenda(client, {**pedido, "evento_id": evento_id})
+            return
     except Exception as exc:  # noqa: BLE001
         registrar_falha_externa("supabase.salas", exc, 200)
+    quando = _quando(pedido["sala_inicio"], pedido["sala_fim"])
     try:
         _enviar(_solicitante(client, pedido), *email_sala_aprovada(
-            pedido["titulo"], pedido["sala"], _quando(pedido["sala_inicio"], pedido["sala_fim"]),
-            salas.qual_horario(pedido), agenda, _link()))
+            pedido["titulo"], pedido["sala"], quando, salas.qual_horario(pedido), agenda, _link()))
+        _confirmar_a_quem_respondeu(salas.Contexto(client, pessoa, [pedido]), pedido,
+                                    "aprovado", f"Sala: {pedido['sala']}, em {quando}.")
+    except Exception as exc:  # noqa: BLE001
+        registrar_falha_externa("salas.aviso", exc, 200)
+
+
+def _avisar_cancelamento(pedido: dict, antes: str, pessoa: dict) -> None:
+    """Tira da agenda e avisa quem estava com o pedido na situação anterior."""
+    try:
+        client = get_client()
+        saiu = _tirar_da_agenda(client, pedido)
+        ctx = salas.Contexto(client, pessoa, [pedido])
+        if antes == salas.AGUARDA_GERENTE:
+            emails = salas.emails_dos_gerentes(ctx, pedido["project_id"])
+        else:
+            emails = salas.emails_de(ctx, pedido.get("gerente_id"))
+            if antes == salas.AGUARDA_DIRETORIA:
+                emails = salas.emails_da_diretoria(client) + emails
+            else:
+                emails = salas.emails_de(ctx, pedido.get("diretoria_id")) + emails
+        aprovado = antes == salas.APROVADO
+        inicio, fim = (pedido["sala_inicio"], pedido["sala_fim"]) if aprovado else (pedido["inicio"], pedido["fim"])
+        _enviar(salas.sem_quem_pediu(ctx, pedido, emails), *email_sala_cancelada(
+            pedido["titulo"], ctx.nome(pedido["solicitante_id"]), _nome_do_projeto(ctx, pedido),
+            _quando(inicio, fim), pedido["sala"] if aprovado else None,
+            saiu if aprovado and (saiu or pedido.get("na_agenda")) else None, _link()))
     except Exception as exc:  # noqa: BLE001
         registrar_falha_externa("salas.aviso", exc, 200)

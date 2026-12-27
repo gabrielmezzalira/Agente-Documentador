@@ -13,8 +13,10 @@ export const precisaUrgente = (hoje: string, antecedencia: number, inicio: strin
 
 export const passaDoMaximo = (inicio: string, fim: string, maxHoras: number) => emUtc(fim) - emUtc(inicio) > maxHoras * 3_600_000;
 
-/** Com quem falar quando o prazo é curto: operacional → gerente, gerente → líder, líder → CTO. */
-export function liderancaDireta(cargo: string | undefined, vaiDireto: boolean, gerentes: string[]): string {
+/** Com quem falar quando o prazo é curto: operacional → gerente, gerente → líder, líder → CTO.
+ *  `gerentes` null: pedido sem projeto, que vai direto para a diretoria. */
+export function liderancaDireta(cargo: string | undefined, vaiDireto: boolean, gerentes: string[] | null): string {
+  if (!gerentes) return "CTO ou COO";
   if (cargo === "lider" || cargo === "owner") return "CTO";
   if (vaiDireto) return "líder";
   if (!gerentes.length) return "líder";
@@ -46,6 +48,7 @@ export const ETAPAS: Record<PedidoSala["status"], string> = {
   aguardando_diretoria: "Aguardando a diretoria (CTO ou COO)",
   recusado: "Recusado",
   aprovado: "Aprovado",
+  cancelado: "Cancelado",
 };
 
 export const MUDANCA_DE_HORARIO = { sugerido: "no horário sugerido", alternativo: "no horário alternativo", outro: "em outro horário" } as const;

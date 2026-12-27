@@ -3,37 +3,39 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
+import CancelarSalaModal from "../components/salas/CancelarSalaModal";
 import PedirSalaModal from "../components/salas/PedirSalaModal";
 import ResponderSalaModal from "../components/salas/ResponderSalaModal";
 import { Button, Card, Chip, EmptyState, ErrorNotice, PageHeader, Select } from "../components/ds";
 import { getSalas, type PainelSalas, type PedidoSala } from "../lib/api";
 import { ehDiretoria, veLideranca } from "../lib/cargos";
 import { ds, labelStyle, type Tone } from "../lib/ds";
-import { agoraEmBrasilia, ETAPAS, horarioPassou, horarioPorExtenso, MUDANCA_DE_HORARIO, quando, separarPedidos } from "../lib/salas";
+import { agoraEmBrasilia, aguardando, ETAPAS, horarioPassou, horarioPorExtenso, MUDANCA_DE_HORARIO, quando, separarPedidos } from "../lib/salas";
 import { useAtualizacaoAutomatica } from "../lib/useAtualizacaoAutomatica";
 
 const toque = { minHeight: 44 } as const;
-const TOM: Record<PedidoSala["status"], Tone> = { aguardando_gerente: "amber", aguardando_diretoria: "violet", recusado: "red", aprovado: "green" };
+const TOM: Record<PedidoSala["status"], Tone> = { aguardando_gerente: "amber", aguardando_diretoria: "violet", recusado: "red", aprovado: "green", cancelado: "neutral" };
 
-function CartaoPedido({ pedido: p, agora, onResponder }: { pedido: PedidoSala; agora: string; onResponder?: () => void }) {
+function CartaoPedido({ pedido: p, agora, onResponder, onCancelar }: { pedido: PedidoSala; agora: string; onResponder?: () => void; onCancelar: () => void }) {
   const linha = { margin: 0, fontSize: 13.5, color: ds.text2, overflowWrap: "anywhere" } as const;
   return (
     <Card>
       <article aria-label={p.titulo} style={{ padding: 18, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {p.urgente && <Chip tone="red">Urgente</Chip>}
-          <Chip tone={TOM[p.status]} dot>{p.status === "aprovado" ? "Aprovado" : p.status === "recusado" ? "Recusado" : "Aguardando"}</Chip>
+          <Chip tone={TOM[p.status]} dot>{aguardando(p) ? "Aguardando" : ETAPAS[p.status]}</Chip>
           {horarioPassou(p, agora) && <Chip tone="amber">Horário já passou sem resposta</Chip>}
         </div>
         <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: ds.white, overflowWrap: "anywhere" }}>{p.titulo}</h3>
-        <p style={{ ...linha, color: ds.muted }}>{p.projeto_nome} · pedido por {p.meu ? "você" : p.solicitante} em {quando(p.criado_em)}</p>
+        <p style={{ ...linha, color: ds.muted }}>{p.projeto_nome ?? "Sem projeto"} · pedido por {p.meu ? "você" : p.solicitante} em {quando(p.criado_em)}</p>
         <p style={{ ...linha, color: ds.text }}>{horarioPorExtenso(p.inicio, p.fim)}</p>
         {p.alt_inicio && p.alt_fim && <p style={linha}>Alternativo: {horarioPorExtenso(p.alt_inicio, p.alt_fim)}</p>}
         <p style={{ ...linha, whiteSpace: "pre-wrap" }}>{p.descricao}</p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: `1px solid ${ds.border}`, paddingTop: 10 }}>
           {p.status !== "recusado" && p.gerente && <p style={linha}>Encaminhado por {p.gerente.nome} em {quando(p.gerente.em)}.</p>}
-          {(p.status === "aguardando_gerente" || p.status === "aguardando_diretoria") && <p style={linha}>{ETAPAS[p.status]}.</p>}
+          {aguardando(p) && <p style={linha}>{ETAPAS[p.status]}.</p>}
+          {p.status === "cancelado" && <p style={linha}>Cancelado por {p.meu ? "você" : p.solicitante}{p.cancelado_em ? ` em ${quando(p.cancelado_em)}` : ""}.</p>}
           {p.status === "recusado" && (() => {
             const quem = p.recusado_por === "gerente" ? p.gerente : p.diretoria;
             return (
@@ -59,14 +61,20 @@ function CartaoPedido({ pedido: p, agora, onResponder }: { pedido: PedidoSala; a
             </>
           )}
         </div>
-        {onResponder && <Button variant="primary" onClick={onResponder} style={{ ...toque, alignSelf: "flex-start" }}>Responder</Button>}
+        {(onResponder || p.posso_cancelar) && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {onResponder && <Button variant="primary" onClick={onResponder} style={toque}>Responder</Button>}
+            {p.posso_cancelar && <Button variant="danger" onClick={onCancelar} style={toque}>Cancelar pedido</Button>}
+          </div>
+        )}
       </article>
     </Card>
   );
 }
 
-function Bloco({ titulo, pedidos, vazio, agora, onResponder, filtro }: {
-  titulo: string; pedidos: PedidoSala[]; vazio: string; agora: string; onResponder?: (p: PedidoSala) => void; filtro?: React.ReactNode;
+function Bloco({ titulo, pedidos, vazio, agora, onResponder, onCancelar, filtro }: {
+  titulo: string; pedidos: PedidoSala[]; vazio: string; agora: string; onResponder?: (p: PedidoSala) => void;
+  onCancelar: (p: PedidoSala) => void; filtro?: React.ReactNode;
 }) {
   return (
     <section aria-label={titulo} style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
@@ -76,7 +84,7 @@ function Bloco({ titulo, pedidos, vazio, agora, onResponder, filtro }: {
       </div>
       {pedidos.length === 0 ? <EmptyState>{vazio}</EmptyState> : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(340px, 100%), 1fr))", gap: 12, alignItems: "start" }}>
-          {pedidos.map((p) => <CartaoPedido key={p.id} pedido={p} agora={agora} onResponder={onResponder && (() => onResponder(p))} />)}
+          {pedidos.map((p) => <CartaoPedido key={p.id} pedido={p} agora={agora} onResponder={onResponder && (() => onResponder(p))} onCancelar={() => onCancelar(p)} />)}
         </div>
       )}
     </section>
@@ -92,6 +100,7 @@ export default function SalasPage() {
   const [situacao, setSituacao] = useState("");
   const [pedindo, setPedindo] = useState(false);
   const [respondendo, setRespondendo] = useState<PedidoSala | null>(null);
+  const [cancelando, setCancelando] = useState<PedidoSala | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -110,12 +119,13 @@ export default function SalasPage() {
   const { responder, meus, outros } = separarPedidos(dados?.pedidos ?? []);
   const agora = agoraEmBrasilia();
   const diretoria = ehDiretoria(auth?.cargo); // responde, mas não pede
+  const cancelar = (p: PedidoSala) => { setAviso(""); setCancelando(p); };
 
   return (
     <>
-      <PageHeader eyebrow="Trabalho" title="Salas" subtitle={diretoria ? "Pedidos de sala dos projetos de Tech e Produto. Em cada pedido, vale a primeira resposta." : "Peça uma sala para o seu projeto e acompanhe a resposta da gerência e da diretoria."} />
+      <PageHeader eyebrow="Trabalho" title="Salas" subtitle={diretoria ? "Pedidos de sala de Tech e Produto, com ou sem projeto. Em cada pedido, vale a primeira resposta." : "Peça uma sala, com ou sem projeto, e acompanhe a resposta."} />
 
-      {!!dados?.projetos.length && (
+      {dados?.pode_pedir && (
         <Button variant="primary" onClick={() => { setAviso(""); setPedindo(true); }} style={{ ...toque, alignSelf: "flex-start" }}>Pedir sala</Button>
       )}
       {aviso && <p role="status" style={{ margin: 0, fontSize: 14, color: ds.green }}>{aviso}</p>}
@@ -124,11 +134,11 @@ export default function SalasPage() {
 
       {dados && (
         <>
-          {(responder.length > 0 || diretoria) && <Bloco titulo="Para responder" pedidos={responder} vazio="Nenhum pedido espera a sua resposta." agora={agora} onResponder={(p) => { setAviso(""); setRespondendo(p); }} />}
-          {(meus.length > 0 || !diretoria) && <Bloco titulo="Meus pedidos" pedidos={meus} agora={agora}
-            vazio={dados.projetos.length ? "Você ainda não pediu nenhuma sala. Use o botão Pedir sala." : "Você não tem pedidos de sala. Eles aparecem aqui quando você pede uma sala para um projeto em que trabalha."} />}
+          {(responder.length > 0 || diretoria) && <Bloco titulo="Para responder" pedidos={responder} vazio="Nenhum pedido espera a sua resposta." agora={agora} onCancelar={cancelar} onResponder={(p) => { setAviso(""); setRespondendo(p); }} />}
+          {(meus.length > 0 || !diretoria) && <Bloco titulo="Meus pedidos" pedidos={meus} agora={agora} onCancelar={cancelar}
+            vazio={dados.pode_pedir ? "Você ainda não pediu nenhuma sala. Use o botão Pedir sala." : "Você não tem pedidos de sala."} />}
           {(outros.length > 0 || veLideranca(auth?.cargo)) && (
-            <Bloco titulo="Outros pedidos" agora={agora}
+            <Bloco titulo="Outros pedidos" agora={agora} onCancelar={cancelar}
               pedidos={outros.filter((p) => !situacao || p.status === situacao)}
               vazio={situacao ? "Nenhum pedido nessa situação." : "Nenhum pedido de outras pessoas por aqui."}
               filtro={
@@ -145,6 +155,10 @@ export default function SalasPage() {
       )}
 
       {pedindo && <PedirSalaModal onClose={() => setPedindo(false)} onEnviado={() => { setPedindo(false); setAviso("Pedido enviado."); void carregar(); }} />}
+      {cancelando && (
+        <CancelarSalaModal pedido={cancelando} onClose={() => setCancelando(null)} onDesatualizado={() => void carregar()}
+          onCancelado={() => { setCancelando(null); setAviso(cancelando.na_agenda ? "Pedido cancelado. Se a reserva continuar na sua agenda do Google, apague por lá." : "Pedido cancelado."); void carregar(); }} />
+      )}
       {respondendo && dados && (
         <ResponderSalaModal pedido={respondendo} salasUsadas={dados.salas_usadas} onClose={() => setRespondendo(null)}
           onDesatualizado={() => void carregar()}

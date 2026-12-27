@@ -120,12 +120,16 @@ Operações vê só os projetos que a COO liberar, mas neles vê também as nota
 Precisa da migração v40.
 Resposta: _sem resposta_
 
-**22. Você aprova o pedido de salas, os e-mails que ele dispara e a migração v41?**
-O operacional pede ao gerente do projeto, e a CTO ou a COO reserva; gerente, líder e Owner vão direto. Com menos de 3
-dias, só segue como urgente. O PTA fica fora. Saem e-mails aos gerentes do projeto quando chega um pedido, à CTO e à COO
-quando ele chega à diretoria (sem nenhuma conta dessas, aos Owners) e a quem pediu na recusa e na aprovação. Na
-aprovação, a reserva entra no Google Calendar de quem pediu, se a conta estiver conectada. Precisa da migração v41, e
-passa a permitir que CTO e COO gravem essa única resposta. Detalhes em `docs/develop.md`.
+**22. Você aprova o pedido de salas, os e-mails que ele dispara e as migrações v41 e v42?**
+Com projeto, o operacional pede ao gerente do projeto, e a CTO ou a COO reserva; gerente, líder e Owner vão direto. Sem
+projeto, qualquer um desses cargos pede e vai direto para a CTO ou a COO. Com menos de 3 dias, só segue como urgente. O PTA
+fica fora. O banco impede duas reservas da mesma sala no mesmo horário. Quem pediu pode cancelar antes de o horário
+reservado começar. Saem e-mails aos gerentes do projeto quando chega um pedido, à CTO e à COO quando ele chega à diretoria
+(sem nenhuma conta dessas, aos Owners) e a quem pediu na recusa e na aprovação; a resposta da diretoria é confirmada a
+quem respondeu e ao gerente que encaminhou; o cancelamento avisa quem estava com o pedido. Na aprovação, a reserva entra no
+Google Calendar de quem pediu, se a conta estiver conectada, e o cancelamento a apaga. Precisa das migrações v41 e v42 (a
+v42 instala a extensão `btree_gist`), e passa a permitir que CTO e COO gravem a resposta do pedido. Detalhes em
+`docs/develop.md`.
 Resposta: _sem resposta_
 
 ## Publicação

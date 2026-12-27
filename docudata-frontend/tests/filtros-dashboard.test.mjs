@@ -81,3 +81,9 @@ test("telas: aba por operacional, evolução e conta em botões separados", () =
   for (const s of ["aria-expanded={verEvolucao}", "aria-expanded={aberto}", "Explicar", "Recolher"]) assert.ok(perf.includes(s), s);
   assert.match(ler("app/avaliacoes/page.tsx"), /aria-expanded=\{aberto\}/);
 });
+
+test("evolução da nota em barras: resumo acessível e nota 0 diferente de sem nota", () => {
+  const g = readFileSync(new URL("../app/components/performance/EvolucaoNota.tsx", import.meta.url), "utf8");
+  for (const t of ['role="img"', "Evolução da nota. ${resumo}", "p.nota != null && <span", "Math.max(3,", "maxWidth: 40", "ds.greenFill", '"—"']) assert.ok(g.includes(t), t);
+  assert.doesNotMatch(g, /<line|<circle|<svg|#[0-9a-fA-F]{3,6}\b/);
+});
