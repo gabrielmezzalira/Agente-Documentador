@@ -17,16 +17,35 @@ test("aba Agenda em Tech e PTA, visível ao operacional e fora de Produto", () =
 
 test("os três filtros e os membros marcados um a um", () => {
   const filtros = (nome) => [...ABA.match(new RegExp(`${nome}[^=]*= \\[([\\s\\S]+?)\\n\\];`))[1].matchAll(/value: "(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(filtros("DO_PROJETO"), ["geral", "projetos", "membros"]);
-  assert.deepEqual(filtros("DO_BACKLOG"), ["minha", "projetos", "membros", "geral"]);
+  assert.deepEqual(filtros("FILTROS"), ["geral", "projetos", "membros"]);
   assert.match(ABA, /aria-pressed=\{ativo\} onClick=\{\(\) => alternar\(i\.id\)\}/);
 });
 
-test("Meu backlog tem quadro e agenda, e não lê os colegas sem precisar", () => {
+test("Meu backlog tem quadro e agenda, só com a agenda da pessoa", () => {
   const backlog = ler("../app/backlog/page.tsx");
   assert.match(backlog, /aba === "agenda" && liberado && <Agenda voltar="\/backlog\?aba=agenda" \/>/);
-  assert.match(ABA, /comEquipe = useRef\(!!projectId\)/);
-  assert.match(ABA, /getMinhaAgenda\(\.\.\.periodo\.current, comEquipe\.current\)/);
+  assert.match(ABA, /getMinhaAgenda\(\.\.\.periodo\.current\)/);
+  assert.match(ABA, /\{projectId && <SegmentedControl/);
+  assert.match(ABA, /\{projectId && \(\s*<Legenda/);
+});
+
+test("ordem das abas em Tech e PTA", () => {
+  const lista = PAGE.slice(PAGE.indexOf("<Tabs"), PAGE.indexOf("active={activeTab}"));
+  assert.deepEqual([...lista.matchAll(/\{ id: "(\w+)"/g)].map((m) => m[1]),
+    ["sprints", "onboarding", "painel", "tasks", "agenda", "documentos", "escopo", "metricas", "tecnologias", "config"]);
+});
+
+test("Pedir sala aparece bloqueado e só para o gerente", () => {
+  assert.match(PAGE, /pedirSala=\{cargo === "gerente"\}/);
+  assert.match(ABA, /\{pedirSala && <Button disabled /);
+});
+
+test("login com Google ou senha, e cadastro só com o e-mail confirmado", () => {
+  const login = ler("../app/login/page.tsx"), cadastro = ler("../app/cadastro/page.tsx");
+  assert.match(login, /<BotaoGoogle voltar=\{voltarSeguro\(/);
+  assert.match(login, /autoComplete="username"[\s\S]+autoComplete="current-password"/);
+  assert.match(cadastro, /email === null && \([\s\S]+<BotaoGoogle>/);
+  assert.doesNotMatch(cadastro, /onChange=\{\(e\) => setEmail/);
 });
 
 test("repetições iguais às do servidor", () => {

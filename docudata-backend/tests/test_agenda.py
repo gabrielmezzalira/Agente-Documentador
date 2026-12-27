@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from main import app
 from services import google_agenda as google
 from services.google_agenda import ConexaoExpirada, ErroGoogle
-from tests.fake_google import FakeGoogle
+from tests.fake_google import FakeGoogle, id_token
 from tests.test_produto_visao import PID, TECH, FakeSemV30, _tabelas
 
 EU, ANA, BIA = "pessoa@citi.org.br", "ana@citi.org.br", "bia@citi.org.br"
@@ -286,8 +286,8 @@ def test_evento_de_outro_projeto_nao_troca_de_dono(amb):
 
 # ------------------------------------------------------------------ Meu backlog
 
-def _minha(c, extra=""):
-    r = c.get(MINHA + SEMANA + extra)
+def _minha(c):
+    r = c.get(MINHA + SEMANA)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -312,33 +312,29 @@ def dois(amb):
     return amb
 
 
-def test_minha_agenda_junta_os_meus_projetos_e_so_le_os_colegas_quando_pedido(dois):
+def test_minha_agenda_mostra_so_a_minha(dois):
     c = dois.cliente("gerente")
     v = _minha(c)
     assert {x[0] for x in dois.agenda.chamadas} == {EU}
-    assert sorted(e["titulo"] for e in v["eventos"]) == ["Entrevista", "Meu"]
+    assert [e["titulo"] for e in v["eventos"]] == ["Meu"]
     assert [(p["nome"], p["marca_no_google"]) for p in v["projetos"]] == [("Discovery", False), ("Tech", True)]
-    v = _minha(c, "&equipe=true")
-    assert sorted(e["titulo"] for e in v["eventos"]) == ["Da Ana", "De duda", "Entrevista", "Meu"]
-    assert sorted(m["nome"] for m in v["membros"]) == ["Ana", "Bia", "Caio", "Duda", "Eu"]
 
 
 def test_minha_agenda_diz_o_projeto_e_quem_falta_em_cada_um(dois):
     c = dois.cliente("gerente")
     c.post(f"{URL}/eventos", json=NOVO)
-    alheio = dois.agenda.por(ANA, summary="Outro", extendedProperties={"shared": {"docudata_projeto": "p-alheio"}},
+    alheio = dois.agenda.por(EU, summary="Outro", extendedProperties={"shared": {"docudata_projeto": "p-alheio"}},
                              description="Sigiloso", **_g("2026-12-30"))
     assert alheio
-    por = {e["titulo"]: e for e in _minha(c, "&equipe=true")["eventos"]}
+    por = {e["titulo"]: e for e in _minha(c)["eventos"]}
     assert (por["Review"]["projeto"], por["Review"]["faltam_convites"]) == (TECH, 0)
-    assert (por["Outro"]["projeto"], por["Outro"]["descricao"]) == (None, None)
-    assert (por["Entrevista"]["projeto"], por["Meu"]["projeto"]) == (PID, None)
+    assert (por["Outro"]["projeto"], por["Meu"]["projeto"]) == (None, None)
 
 
 def test_minha_agenda_do_lider_sem_projeto_e_so_a_dele(dois):
     dois.banco.tables["projeto_gerentes"] = []
     dois.banco.tables["operacionais"] = [o for o in dois.banco.tables["operacionais"] if o["nome"] != "Eu"]
-    v = _minha(dois.cliente("lider"), "&equipe=true")
+    v = _minha(dois.cliente("lider"))
     assert ([e["titulo"] for e in v["eventos"]], v["projetos"], [m["eu"] for m in v["membros"]]) == (["Meu"], [], [True])
     assert v["conta"]["estado"] == "conectado"
 
@@ -387,12 +383,14 @@ def _pedir(c, voltar="/dados/projects/1?tab=agenda", liberar=True):
     return httpx.URL(r.json()["url"]).params
 
 
+def _tokens(**conta):
+    return httpx.Response(200, json={"access_token": "a", "refresh_token": "r-secreto", "scope": f"openid {google.ESCOPO_AGENDA}", "id_token": id_token(**conta)})
+
+
 @pytest.fixture
 def oauth(monkeypatch):
-    respostas = {"token": httpx.Response(200, json={"access_token": "a", "refresh_token": "r-secreto", "scope": f"openid {google.ESCOPO_AGENDA}"}),
-                 "perfil": httpx.Response(200, json={"email": "Pessoa@Citi.org.br", "email_verified": True})}
+    respostas = {"token": _tokens(email="Pessoa@Citi.org.br")}
     monkeypatch.setattr(google.httpx, "post", lambda url, **k: respostas["token"])
-    monkeypatch.setattr(google.httpx, "get", lambda url, **k: respostas["perfil"])
     return respostas
 
 
@@ -437,15 +435,16 @@ def test_reconectar_mantem_a_permissao_so_na_mesma_conta(amb, oauth):
     c = amb.cliente()
     assert _conectar(c, liberar=False) == "conectado"
     assert amb.banco.tables[google.TABELA][0]["agenda_liberada_em"] and not amb.banco.tables[google.TABELA][0]["expirada_em"]
-    oauth["perfil"] = httpx.Response(200, json={"email": "outra@citi.org.br", "email_verified": True})
+    oauth["token"] = _tokens(email="outra@citi.org.br")
     _conectar(c, liberar=False)
     assert c.get("/agenda/google").json()["conta"] == {"estado": "sem_permissao", "email": "outra@citi.org.br"}
 
 
-@pytest.mark.parametrize("email", ["eu@gmail.com", "eu@citi.org.br.mal.com", "eu@malciti.org.br"])
-def test_so_conecta_conta_do_citi(amb, oauth, email):
+@pytest.mark.parametrize("email, hd", [("eu@gmail.com", None), ("eu@citi.org.br.mal.com", "citi.org.br"), ("eu@malciti.org.br", "malciti.org.br"),
+                                       ("eu@citi.org.br", None)])
+def test_so_conecta_conta_do_citi(amb, oauth, email, hd):
     amb.banco.tables[google.TABELA] = []
-    oauth["perfil"] = httpx.Response(200, json={"email": email, "email_verified": True})
+    oauth["token"] = _tokens(email=email, hd=hd)
     c = amb.cliente()
     assert _pedir(c)["hd"] == "citi.org.br"
     assert _conectar(c) == "outra_conta" and amb.banco.tables[google.TABELA] == []

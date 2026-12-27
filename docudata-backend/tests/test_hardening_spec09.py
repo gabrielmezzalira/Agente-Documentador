@@ -393,11 +393,12 @@ def test_cadastro_publico_tem_limite_por_hora(monkeypatch):
     from main import app
 
     supabase = MagicMock()
-    supabase.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
-        {"id": "ja-existe"}
+    supabase.table.return_value.select.return_value.ilike.return_value.execute.return_value.data = [
+        {"id": "ja-existe", "email": "novo@citi.org.br"}
     ]
     monkeypatch.setattr(auth_router, "get_client", lambda: supabase)
     cliente = TestClient(app)
+    app.dependency_overrides[auth_router._email_confirmado] = lambda: {"email": "novo@citi.org.br", "nome": "Novo"}
     payload = {
         "nome": "Novo",
         "email": "novo@citi.org.br",
@@ -414,6 +415,7 @@ def test_cadastro_publico_tem_limite_por_hora(monkeypatch):
     excedente = cliente.post("/auth/signup/novo", json=payload, headers=cabecalhos)
 
     assert all(r.status_code == 409 for r in dentro)
+    app.dependency_overrides.pop(auth_router._email_confirmado)
     assert excedente.status_code == 429
 
 
@@ -426,6 +428,7 @@ def test_claim_publico_tambem_tem_limite_por_hora(monkeypatch):
     supabase.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
     monkeypatch.setattr(auth_router, "get_client", lambda: supabase)
     cliente = TestClient(app)
+    app.dependency_overrides[auth_router._email_confirmado] = lambda: {"email": "novo@citi.org.br", "nome": "Novo"}
     payload = {
         "operacional_id": "operacional-inexistente",
         "email": "novo@citi.org.br",
@@ -442,6 +445,7 @@ def test_claim_publico_tambem_tem_limite_por_hora(monkeypatch):
     excedente = cliente.post("/auth/signup/claim", json=payload, headers=cabecalhos)
 
     assert all(r.status_code == 404 for r in dentro)
+    app.dependency_overrides.pop(auth_router._email_confirmado)
     assert excedente.status_code == 429
 
 

@@ -159,14 +159,14 @@ Quem não está logado só enxerga quatro telas: login, cadastro, "esqueci minha
 
 #### Login
 
-A pessoa entra com e-mail e senha. Se errar o e-mail ou a senha, a mensagem é sempre a mesma ("Email ou senha inválidos"), de propósito: assim ninguém consegue descobrir quais e-mails têm conta. A sessão dura 8 horas; depois disso é preciso entrar de novo. Se a sessão expirar com a aba aberta, a próxima ação leva automaticamente ao login, em vez de a tela parecer logada e nada funcionar.
+A pessoa entra de duas formas: pelo botão **Entrar com o Google do CITi**, escolhendo uma das contas já abertas no navegador, ou com e-mail e senha. Pelo Google, entra quem já tem conta no DocuData com aquele e-mail; quem não tem é levado ao cadastro. Entrar pelo Google não dá acesso ao calendário da pessoa. Se errar o e-mail ou a senha, a mensagem é sempre a mesma ("Email ou senha inválidos"), de propósito: assim ninguém consegue descobrir quais e-mails têm conta. A sessão dura 8 horas; depois disso é preciso entrar de novo. Se a sessão expirar com a aba aberta, a próxima ação leva automaticamente ao login, em vez de a tela parecer logada e nada funcionar.
 
 #### Cadastro
 
-A tela de cadastro tem dois caminhos:
+Primeiro, a pessoa confirma o e-mail do CITi pelo Google, e a conta é criada com ele. Isso impede que alguém se cadastre com o e-mail de outra pessoa. Quem não tem conta Google do CITi não consegue se cadastrar. Depois, há dois caminhos:
 
-- **Já sou operacional em algum projeto.** A tela lista os operacionais que um gerente já cadastrou em algum projeto e que ainda não têm conta. A pessoa escolhe o próprio nome e assume aquele cadastro. Se o gerente já tinha registrado um e-mail para ela, o e-mail digitado precisa ser o mesmo; se não tinha, o e-mail digitado fica gravado no cadastro. A conta usa o nome do operacional.
-- **Sou novo.** A pessoa informa nome, e-mail e senha e cria a conta do zero.
+- **Já sou operacional em algum projeto.** A tela lista os operacionais que um gerente já cadastrou em algum projeto e que ainda não têm conta. A pessoa escolhe o próprio nome e assume aquele cadastro. Se o gerente já tinha registrado um e-mail para ela, o e-mail confirmado precisa ser o mesmo; se não tinha, o e-mail confirmado fica gravado no cadastro. A conta usa o nome do operacional.
+- **Sou novo.** A pessoa informa nome e senha e cria a conta do zero.
 
 Nos dois caminhos são pedidos o **usuário do GitHub** e o **e-mail do GitHub**. Eles são obrigatórios porque é isso que liga um commit à pessoa que o escreveu. O e-mail do GitHub fica separado do e-mail de login porque o Git usa o e-mail configurado na máquina de cada um, que nem sempre é o mesmo do login. Depois do cadastro, a pessoa já entra logada. A senha tem no mínimo 6 caracteres.
 
@@ -260,7 +260,7 @@ Só o Owner altera cargos, e cada alteração fica registrada em um histórico d
 
 Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Planejado**, **Andamento** e **Concluído**. Cada item tem título, notas, prioridade (alta, média ou baixa) e, se a pessoa quiser, um checklist de até 50 passos. Os passos são marcados direto no card, que mostra o progresso, e um checklist incompleto não impede concluir o item. Dá para arrastar os cards entre as colunas e para cima ou para baixo dentro de uma coluna, e a ordem fica guardada. Disponível para Gerente, Líder e Owner, e **estritamente pessoal**: cada pessoa só enxerga e altera os próprios itens, nem outro Owner vê a lista alheia.
 
-A página tem também a visão **Agenda**, que reúne os compromissos do Google Calendar de todos os projetos em andamento em que a pessoa trabalha. Os filtros são **Minha agenda**, **Meus projetos**, **Equipe** (os colegas desses projetos) e **Geral**. Ao marcar um compromisso, escolher um projeto convida a equipe dele; sem projeto, ele fica só na agenda da pessoa. As regras de quem vê e de quem edita são as mesmas da aba Agenda dos projetos.
+A página tem também a visão **Agenda**, com os compromissos do Google Calendar da própria pessoa. A dos colegas fica na aba Agenda de cada projeto. Ao marcar um compromisso, escolher um projeto convida a equipe dele; sem projeto, ele fica só na agenda da pessoa. As regras de quem vê e de quem edita são as mesmas da aba Agenda dos projetos.
 
 #### Meu perfil
 
@@ -333,6 +333,7 @@ Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia,
 - **Marcar:** clique em um horário ou em **+ Compromisso**. O compromisso do projeto entra na agenda do Google de toda a equipe, como convite. Desmarcando essa opção, ele fica só na sua agenda. Dá para repetir, marcar o dia inteiro e criar a chamada do Google Meet.
 - **Mudar:** arraste para remarcar, estique para mudar a duração ou clique para editar e apagar. Cada um só muda o que criou, inclusive a gestão. Se o compromisso se repete, a tela pergunta se vale só para ele ou para todos.
 - **Evento criado no Google:** aparece sozinho na agenda. Para contar como do projeto, quem criou clica nele e em **É deste projeto**, o que convida a equipe.
+- **Pedir sala:** aparece só para o gerente do projeto e ainda está bloqueado.
 - **Quem entrou depois:** quem criou o compromisso clica nele e em **Convidar quem falta**.
 
 **O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para parar de mostrar a agenda quando quiser.

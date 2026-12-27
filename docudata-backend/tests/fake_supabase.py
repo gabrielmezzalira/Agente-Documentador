@@ -65,6 +65,12 @@ class _Query:
         self._filtros.append(lambda r: r.get(col) is None)
         return self
 
+    def ilike(self, col, padrao):
+        """Sem curingas: só o caso de igualdade sem diferenciar maiúsculas, com `%` e `_` escapados."""
+        alvo = padrao.replace("\\_", "_").replace("\\%", "%").replace("\\\\", "\\").lower()
+        self._filtros.append(lambda r: str(r.get(col) or "").lower() == alvo)
+        return self
+
     def in_(self, col, vals):
         conjunto = set(vals)
         self._filtros.append(lambda r: r.get(col) in conjunto)

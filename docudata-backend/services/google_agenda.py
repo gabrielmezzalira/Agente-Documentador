@@ -12,14 +12,15 @@ from datetime import datetime, timezone
 from urllib.parse import quote, urlencode
 
 import httpx
+import jwt
 from cryptography.fernet import Fernet, InvalidToken
 
 AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 REVOGAR = "https://oauth2.googleapis.com/revoke"
-PERFIL = "https://openidconnect.googleapis.com/v1/userinfo"
 EVENTOS = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
-ESCOPO_AGENDA = "https://www.googleapis.com/auth/calendar.events"
+# Só os eventos das agendas da própria pessoa, sem as que outros compartilharam com ela.
+ESCOPO_AGENDA = "https://www.googleapis.com/auth/calendar.events.owned"
 
 TABELA = "google_agenda_conexoes"
 ESTADO_SEGUNDOS = 600
@@ -76,8 +77,12 @@ def _dominio() -> str:
     return (os.environ.get("GOOGLE_CALENDAR_DOMINIO", "").strip() or "citi.org.br").lower()
 
 
+def endereco_do_site() -> str:
+    return os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+
+
 def _redirecionamento() -> str:
-    return os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/") + "/api/agenda/google/callback"
+    return endereco_do_site() + "/api/agenda/google/callback"
 
 
 # ------------------------------------------------------------------ conexão da conta
@@ -103,24 +108,42 @@ def ler_estado(estado: str) -> dict | None:
     return dados if isinstance(dados, dict) and dados.get("uso") == "agenda" else None
 
 
-def trocar_codigo(codigo: str) -> tuple[str, str] | None:
-    """(e-mail, refresh token cifrado). None se a pessoa desmarcou a permissão da agenda."""
+def trocar(codigo: str, redirecionamento: str) -> dict:
+    """Troca o código da volta do Google pelos tokens."""
     cid, segredo = _credenciais()
     r = httpx.post(TOKEN, timeout=_ESPERA, data={
         "code": codigo, "client_id": cid, "client_secret": segredo,
-        "redirect_uri": _redirecionamento(), "grant_type": "authorization_code",
+        "redirect_uri": redirecionamento, "grant_type": "authorization_code",
     })
     if r.status_code != 200:
         raise ErroGoogle(r.status_code, _motivo(r))
-    d = r.json()
+    return r.json()
+
+
+def identidade(tokens: dict) -> dict:
+    """Dados da conta no `id_token`, com o e-mail em minúsculas. Só aceita conta do Workspace do CITi.
+    A assinatura não é conferida porque o token veio direto do Google, por HTTPS e com a nossa chave."""
+    cid, _ = _credenciais()
+    try:
+        d = jwt.decode(tokens.get("id_token") or "", options={"verify_signature": False})
+    except jwt.PyJWTError as exc:
+        raise ErroGoogle(200, "id_token inválido") from exc
+    emissor = d.get("iss") in ("https://accounts.google.com", "accounts.google.com")
+    if not emissor or d.get("aud") != cid or d.get("exp", 0) < time.time() or not d.get("email") or d.get("email_verified") is not True:
+        raise ErroGoogle(200, "id_token recusado")
+    email = d["email"].lower()
+    # O `hd` do pedido só sugere a conta; o do token diz de qual Workspace ela é.
+    if str(d.get("hd", "")).lower() != _dominio() or not email.endswith(f"@{_dominio()}"):
+        raise ContaDeFora
+    return {**d, "email": email}
+
+
+def trocar_codigo(codigo: str) -> tuple[str, str] | None:
+    """(e-mail, refresh token cifrado). None se a pessoa desmarcou a permissão da agenda."""
+    d = trocar(codigo, _redirecionamento())
     if ESCOPO_AGENDA not in d.get("scope", "").split() or not d.get("refresh_token"):
         return None
-    p = httpx.get(PERFIL, timeout=_ESPERA, headers={"Authorization": f"Bearer {d['access_token']}"})
-    if p.status_code != 200 or not p.json().get("email") or not p.json().get("email_verified"):
-        raise ErroGoogle(p.status_code, "perfil sem e-mail")
-    email = p.json()["email"].lower()
-    if not email.endswith(f"@{_dominio()}"):  # o `hd` do pedido só sugere: quem garante é esta checagem
-        raise ContaDeFora
+    email = identidade(d)["email"]
     return email, _fernet().encrypt(d["refresh_token"].encode()).decode()
 
 

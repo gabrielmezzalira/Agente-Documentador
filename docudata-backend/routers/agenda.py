@@ -6,7 +6,6 @@ só para leitura.
 """
 from __future__ import annotations
 
-import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Annotated, Optional
@@ -21,6 +20,7 @@ from services import agenda_equipe as agenda
 from services import google_agenda as google
 from services.acesso import _ids_vinculados_gerente
 from services.auth import get_current_pessoa, require_not_operacional, require_project_access
+from services.google_login import caminho_interno
 from services.produto.dados import MARCAS_TABELA_AUSENTE, tabela_ausente
 from services.supabase_client import get_client
 
@@ -126,7 +126,7 @@ class Conectar(BaseModel):
     @field_validator("voltar")
     @classmethod
     def _caminho_interno(cls, v: str) -> str:
-        if not v.startswith("/") or v.startswith("//") or "\\" in v or any(ord(c) < 33 for c in v):
+        if not caminho_interno(v):
             raise ValueError("Endereço de volta inválido")
         return v
 
@@ -168,9 +168,8 @@ def conectar(data: Conectar, pessoa: dict = Depends(get_current_pessoa)) -> dict
 def callback(state: str = "", code: str = "", error: str = "", pessoa: dict = Depends(get_current_pessoa)) -> RedirectResponse:
     """Volta do Google. O pedido tem que ser da mesma pessoa que está logada."""
     def ir(caminho: str, resultado: str) -> RedirectResponse:
-        base = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
         sep = "&" if "?" in caminho else "?"
-        return RedirectResponse(f"{base}{caminho}{sep}google={resultado}", status_code=303)
+        return RedirectResponse(f"{google.endereco_do_site()}{caminho}{sep}google={resultado}", status_code=303)
 
     try:
         pedido = google.ler_estado(state)
@@ -268,9 +267,8 @@ def _ler_calendarios(client, conexoes: dict[str, dict], de: date, ate: date) -> 
     return calendarios, estados
 
 
-def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, *, pessoal: bool, equipe: bool) -> dict:
-    """`pessoal`: a agenda inteira de quem pede entra, mesmo fora das equipes (Meu backlog).
-    Sem `equipe`, só o calendário de quem pede é lido no Google."""
+def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, *, pessoal: bool) -> dict:
+    """`pessoal` (Meu backlog): só o calendário de quem pede é lido, por inteiro."""
     if not 0 <= (ate - de).days <= MAX_DIAS:
         raise HTTPException(status_code=422, detail=f"Peça de 1 a {MAX_DIAS} dias")
     configurado, conexoes, ids = google.configurado(), {}, [p["id"] for p in projetos]
@@ -280,7 +278,7 @@ def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, 
         if pessoal and eu["id"] not in membros:
             conta = client.table("pessoa").select("nome").eq("id", eu["id"]).limit(1).execute().data
             membros[eu["id"]] = {"id": eu["id"], "nome": conta[0]["nome"] if conta else eu["email"], "email": eu["email"], "tem_conta": True}
-        eventos = _eventos_de_produto(client, ids, de, ate)
+        eventos = [] if pessoal else _eventos_de_produto(client, ids, de, ate)
         if configurado:
             try:
                 conexoes = google.conexoes(client, sorted({m["id"] for m in membros.values() if m["tem_conta"]} | {eu["id"]}))
@@ -291,7 +289,7 @@ def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, 
     except Exception as exc:  # noqa: BLE001
         raise _erro_banco(exc)
 
-    a_ler = {k: v for k, v in conexoes.items() if v.get("agenda_liberada_em") and (equipe or k == eu["id"])}
+    a_ler = {k: v for k, v in conexoes.items() if v.get("agenda_liberada_em") and (not pessoal or k == eu["id"])}
     calendarios, estados = _ler_calendarios(client, a_ler, de, ate)
 
     def estado(pid: str) -> str:
@@ -319,18 +317,18 @@ def ver(project_id: str, de: Dia, ate: Dia, pessoa: dict = Depends(require_proje
         raise
     except Exception as exc:  # noqa: BLE001
         raise _erro_banco(exc)
-    return _montar_agenda(client, pessoa, [projeto], de, ate, pessoal=False, equipe=True)
+    return _montar_agenda(client, pessoa, [projeto], de, ate, pessoal=False)
 
 
 @router.get("/minha")
-def minha(de: Dia, ate: Dia, equipe: bool = False, pessoa: dict = Depends(require_not_operacional)) -> dict:
-    """Agenda do Meu backlog: a da pessoa, a dos projetos dela e, com `equipe`, a dos colegas deles."""
+def minha(de: Dia, ate: Dia, pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Agenda do Meu backlog: só a da pessoa. Os projetos vêm para marcar compromissos neles."""
     client = get_client()
     try:
         projetos = _meus_projetos(client, pessoa)
     except Exception as exc:  # noqa: BLE001
         raise _erro_banco(exc)
-    return _montar_agenda(client, pessoa, projetos, de, ate, pessoal=True, equipe=equipe)
+    return _montar_agenda(client, pessoa, projetos, de, ate, pessoal=True)
 
 
 # ------------------------------------------------------------------ gravação

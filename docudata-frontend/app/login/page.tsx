@@ -4,13 +4,22 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { login, voltarSeguro } from "../lib/api";
 import AuthBrand from "../components/shell/AuthBrand";
+import BotaoGoogle from "../components/BotaoGoogle";
+
+const RETORNOS: Record<string, string> = {
+  cancelado: "Você cancelou a entrada pelo Google.",
+  outra_conta: "Essa conta não é do CITi. Escolha a que termina em @citi.org.br.",
+  invalido: "O pedido de entrada expirou. Tente de novo.",
+  indisponivel: "A entrada pelo Google ainda não está ativada no servidor. Use seu e-mail e senha.",
+  erro: "Não foi possível entrar pelo Google. Tente de novo.",
+};
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(RETORNOS[params.get("google") ?? ""] ?? "");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -34,14 +43,20 @@ function LoginForm() {
         <AuthBrand title="Entrar" />
 
         <div style={cardStyle}>
+          <BotaoGoogle voltar={voltarSeguro(params.get("voltar"))}>Entrar com o Google do CITi</BotaoGoogle>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "18px 0", fontSize: 12.5, color: "var(--ds-muted)" }}>
+            <span style={{ flex: 1, height: 1, background: "var(--ds-inner-border)" }} />
+            ou com e-mail e senha
+            <span style={{ flex: 1, height: 1, background: "var(--ds-inner-border)" }} />
+          </div>
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
-              <label style={labelStyle}>Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inputStyle} placeholder="voce@citi.org.br" />
+              <label htmlFor="email" style={labelStyle}>Email</label>
+              <input id="email" name="email" autoComplete="username" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inputStyle} placeholder="voce@citi.org.br" />
             </div>
             <div>
-              <label style={labelStyle}>Senha</label>
-              <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required style={inputStyle} />
+              <label htmlFor="senha" style={labelStyle}>Senha</label>
+              <input id="senha" name="senha" autoComplete="current-password" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required style={inputStyle} />
               <div style={{ textAlign: "right", marginTop: 6 }}>
                 <a href="/esqueci-senha" style={{ fontSize: 12, color: "var(--ds-muted)" }}>Esqueci minha senha</a>
               </div>
