@@ -272,6 +272,12 @@ def criar_evento(project_id: str, data: agenda.CompromissoNovo, pessoa: dict = D
     return {"id": ev["id"]}
 
 
+MSG_SERIE = {
+    "dia_inteiro": "Para trocar entre horário e dia inteiro na série toda, crie uma nova série",
+    "dias_fixos": "Esta série tem dias fixos: para mudar o dia de todas, edite no Google Calendar",
+}
+
+
 @router.patch("/projetos/{project_id}/eventos/{evento_id}", dependencies=[Depends(require_project_access)])
 def editar_evento(project_id: str, evento_id: str, data: agenda.CompromissoUpdate, pessoa: dict = Depends(get_current_pessoa)) -> dict:
     conexao = _minha_conexao(get_client(), pessoa)
@@ -282,7 +288,7 @@ def editar_evento(project_id: str, evento_id: str, data: agenda.CompromissoUpdat
         if corpo:
             google.alterar(conexao, (serie or ev)["id"], corpo)
     except agenda.SerieIncompativel as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=MSG_SERIE[exc.motivo])
     except _FALHAS_GOOGLE as exc:
         raise _erro_google(exc)
     return {"id": (serie or ev)["id"]}

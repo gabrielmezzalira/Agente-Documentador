@@ -155,6 +155,10 @@ def corpo_novo(d: CompromissoNovo, project_id: str, meu_email: str, equipe: list
 class SerieIncompativel(ValueError):
     """A mudança pedida quebraria a regra de repetição da série."""
 
+    def __init__(self, motivo: Literal["dia_inteiro", "dias_fixos"]):
+        super().__init__(motivo)
+        self.motivo = motivo
+
 
 def _mover_limite(regra: str, dias: timedelta) -> str:
     return re.sub(r"(?<=UNTIL=)\d{8}", lambda m: f"{datetime.strptime(m[0], '%Y%m%d') + dias:%Y%m%d}", regra)
@@ -176,10 +180,10 @@ def corpo_edicao(d: CompromissoUpdate, ocorrencia: dict, serie: dict | None) -> 
     if serie:
         antes, _, era_inteiro = _periodo(ocorrencia)
         if inteiro != era_inteiro:
-            raise SerieIncompativel("Para trocar entre horário e dia inteiro na série toda, crie uma nova série")
+            raise SerieIncompativel("dia_inteiro")
         regra = " ".join(serie.get("recurrence") or [])
         if inicio.date() != antes.date() and re.search(r"BYDAY|BYMONTHDAY|BYSETPOS", regra):
-            raise SerieIncompativel("Esta série tem dias fixos: para mudar o dia de todas, edite no Google Calendar")
+            raise SerieIncompativel("dias_fixos")
         dias = inicio.date() - antes.date()
         if dias and "UNTIL=" in regra:  # sem isso, a última ocorrência sumiria ou sobraria uma
             corpo["recurrence"] = [_mover_limite(r, dias) for r in serie["recurrence"]]

@@ -256,6 +256,8 @@ def test_serie_de_dias_fixos_nao_muda_de_dia(amb):
     i = _ver(c)["eventos"][0]["id"]
     novo = {"dia_inteiro": False, "escopo": "todas"}
     assert c.patch(f"{URL}/eventos/{i}", json={**novo, "inicio": "2026-12-31T14:30", "fim": "2026-12-31T15:00"}).status_code == 422
+    r = c.patch(f"{URL}/eventos/{i}", json={**novo, "inicio": "2026-12-31T14:30", "fim": "2026-12-31T15:00"})
+    assert "dias fixos" in r.json()["detail"]
     assert c.patch(f"{URL}/eventos/{i}", json={**novo, "inicio": "2026-12-30T16:00", "fim": "2026-12-30T17:00"}).status_code == 200
 
 
