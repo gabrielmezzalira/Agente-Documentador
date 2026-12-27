@@ -3838,3 +3838,95 @@ export async function getCandidatosNovoProjeto(): Promise<{ gerentes: CandidatoG
   if (!res.ok) throw await erroApi(res, "Não foi possível carregar as pessoas do DocuData");
   return res.json();
 }
+
+// Pedido de salas: operacional → gerente do projeto → diretoria (CTO ou COO)
+
+export interface ProjetoSala {
+  id: string;
+  nome: string;
+  subarea: Subarea;
+  gerentes: string[];
+  vai_direto: boolean;
+}
+
+export interface PedidoSala {
+  id: string;
+  projeto_id: string;
+  projeto_nome: string;
+  subarea: Subarea;
+  titulo: string;
+  descricao: string;
+  solicitante: string;
+  meu: boolean;
+  inicio: string;
+  fim: string;
+  alt_inicio: string | null;
+  alt_fim: string | null;
+  urgente: boolean;
+  criado_em: string;
+  status: "aguardando_gerente" | "aguardando_diretoria" | "recusado" | "aprovado";
+  /** Calculado no servidor, só enquanto a etapa espera resposta. */
+  respondo_como: "gerente" | "diretoria" | null;
+  gerente: { nome: string; em: string } | null;
+  diretoria: { nome: string; em: string } | null;
+  recusado_por: "gerente" | "diretoria" | null;
+  motivo_recusa: string | null;
+  sala: string | null;
+  sala_inicio: string | null;
+  sala_fim: string | null;
+  horario: "sugerido" | "alternativo" | "outro" | null;
+  na_agenda: boolean | null;
+}
+
+export interface PainelSalas {
+  hoje: string;
+  antecedencia_dias: number;
+  max_horas: number;
+  projetos: ProjetoSala[];
+  pedidos: PedidoSala[];
+  salas_usadas: string[];
+}
+
+export interface NovoPedidoSala {
+  project_id: string;
+  titulo: string;
+  descricao: string;
+  inicio: string;
+  fim: string;
+  alt_inicio?: string;
+  alt_fim?: string;
+  urgente: boolean;
+}
+
+async function chamarSalas(caminho: string, erroPadrao: string, init?: RequestInit): Promise<Response> {
+  const res = await apiFetch(`${API}/salas${caminho}`, init);
+  if (!res.ok) {
+    const { detail } = (await res.json().catch(() => ({}))) as { detail?: string | { codigo?: string; mensagem?: string } };
+    const mensagem = typeof detail === "string" ? detail : detail?.mensagem ?? erroPadrao;
+    throw Object.assign(new Error(mensagem), { status: res.status, codigo: typeof detail === "object" ? detail?.codigo : undefined });
+  }
+  return res;
+}
+
+export async function getSalas(): Promise<PainelSalas> {
+  return (await chamarSalas("", "Erro ao carregar os pedidos de sala")).json();
+}
+
+export async function pedirSala(pedido: NovoPedidoSala): Promise<PedidoSala> {
+  return (await chamarSalas("/pedidos", "Não foi possível enviar o pedido", comCorpo("POST", pedido))).json();
+}
+
+export async function encaminharPedidoSala(id: string): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/encaminhar`, "Não foi possível encaminhar o pedido", { method: "POST" })).json();
+}
+
+export async function recusarPedidoSala(id: string, motivo: string): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/recusar`, "Não foi possível recusar o pedido", comCorpo("POST", { motivo }))).json();
+}
+
+export async function aprovarPedidoSala(
+  id: string,
+  reserva: { sala: string; inicio: string; fim: string; mesmo_ocupada: boolean },
+): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/aprovar`, "Não foi possível aprovar o pedido", comCorpo("POST", reserva))).json();
+}

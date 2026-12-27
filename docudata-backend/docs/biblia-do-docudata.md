@@ -105,7 +105,7 @@ Entre os quatro cargos de trabalho, cada um alcança tudo o que o anterior alcan
 
 #### CTO, COO e Operações: só acompanham
 
-Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, movem, aprovam, geram, enviam nem apagam. Continuam podendo usar o que é da própria pessoa: Meu backlog, a própria foto, a própria conta Google com compromissos pessoais e a conexão com o Claude. Nenhum deles vê o PTA.
+Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, movem, aprovam, geram, enviam nem apagam. Continuam podendo usar o que é da própria pessoa: Meu backlog, a própria foto, a própria conta Google com compromissos pessoais e a conexão com o Claude. A única decisão que tomam é a do CTO e da COO nos pedidos de sala (tela **Salas**). Nenhum deles vê o PTA.
 
 | Cargo | O que lê |
 |---|---|
@@ -115,7 +115,7 @@ Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, m
 
 **Aba Operações.** Só a COO e o Owner abrem. Nela se coloca uma pessoa em Operações (a partir de uma conta de operacional), se escolhe quais projetos ela acompanha e se devolve a pessoa a operacional, o que apaga os projetos liberados. Quem está no squad de um projeto não entregue precisa sair dele antes. Quem é de Operações, CTO ou COO não entra em squad, ranking, avaliação nem convite de agenda.
 
-**Hierarquia.** Operacional, depois o gerente do projeto, depois o líder, depois o CTO. Só conta como operacional quem está em algum projeto.
+**Hierarquia.** Operacional, depois o gerente do projeto, depois o líder, depois o CTO. Só conta como operacional quem está em algum projeto. O caso do operacional sem projeto não é tratado.
 
 #### Acesso por projeto e vínculo de gerentes
 
@@ -276,6 +276,19 @@ Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Plane
 
 A página tem também a visão **Agenda**, com os compromissos do Google Calendar da própria pessoa. A dos colegas fica na aba Agenda de cada projeto. Ao marcar um compromisso, escolher um projeto convida a equipe dele; sem projeto, ele fica só na agenda da pessoa. As regras de quem vê e de quem edita são as mesmas da aba Agenda dos projetos.
 
+#### Salas
+
+Pedido de sala para um projeto de Tech ou Produto, para todos os cargos menos Operações. O pedido leva título, motivo, dia, início, fim e, se a pessoa quiser, um horário alternativo.
+
+- **Caminho:** o operacional pede ao gerente do projeto, que encaminha ou recusa; depois a CTO ou a COO reserva ou recusa. Gerente daquele projeto, líder e Owner vão direto para a segunda etapa. Projeto sem gerente vinculado: o líder ou o Owner responde a primeira. O Owner também pode responder no lugar da diretoria.
+- **Em cada etapa vale a primeira resposta.** Quem responde depois é avisado de quem já respondeu. Recusar exige motivo.
+- **Antecedência:** 3 dias corridos, em data de Brasília, contando o mais próximo entre o horário sugerido e o alternativo. Com menos, o pedido só segue marcado como **urgente**; sem isso, a pessoa é orientada a falar com a liderança direta (o gerente do projeto, o líder ou a CTO). Mais de 3 horas só gera um aviso.
+- **Reserva:** a diretoria escreve o nome da sala e confirma o horário (o sugerido, o alternativo ou outro). Se a sala já estiver reservada num horário que se cruza, o sistema avisa e só grava com confirmação. Horários encostados não são conflito.
+- **Avisos:** e-mail aos gerentes do projeto quando chega um pedido de operacional; à CTO e à COO quando o pedido chega à diretoria (sem nenhuma conta dessas, aos Owners); a quem pediu na recusa e na aprovação.
+- **Agenda:** na aprovação, se quem pediu conectou a conta Google e permitiu o acesso, a reserva entra só na agenda dessa pessoa. Senão, o e-mail avisa.
+- **Quem vê:** o operacional, os próprios pedidos; o gerente, os próprios e os dos projetos que gerencia; líder, Owner, CTO e COO, todos.
+- **Fora:** PTA, Operações e projetos entregues. Ainda não há cancelamento.
+
 #### Meu perfil
 
 Aberta pelo nome da pessoa no menu, para todos os cargos. Mostra foto, nome, e-mail e cargo, e é onde se conecta ou desconecta a conta Google do CITi. Conectar a conta não mostra os compromissos a ninguém: isso só acontece depois que a pessoa permite o acesso na Agenda.
@@ -347,7 +360,7 @@ Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia,
 - **Marcar:** clique em um horário ou em **+ Compromisso**. O compromisso do projeto entra na agenda do Google de toda a equipe, como convite. Desmarcando essa opção, ele fica só na sua agenda. Dá para repetir, marcar o dia inteiro e criar a chamada do Google Meet.
 - **Mudar:** arraste para remarcar, estique para mudar a duração ou clique para editar e apagar. Cada um só muda o que criou, inclusive a gestão. Se o compromisso se repete, a tela pergunta se vale só para ele ou para todos.
 - **Evento criado no Google:** aparece sozinho na agenda. Para contar como do projeto, quem criou clica nele e em **É deste projeto**, o que convida a equipe.
-- **Pedir sala:** aparece só para o gerente do projeto e ainda está bloqueado.
+- **Pedir sala:** abre o pedido de sala já com o projeto escolhido, para operacional, gerente, líder e Owner (também na agenda de Produto; nunca no PTA). O acompanhamento fica na tela **Salas** (seção 1.5).
 - **Quem entrou depois:** quem criou o compromisso clica nele e em **Convidar quem falta**.
 
 **O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para parar de mostrar a agenda quando quiser.

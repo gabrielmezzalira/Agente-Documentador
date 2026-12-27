@@ -7,6 +7,7 @@ import { agendaApi, getAgenda, getMinhaAgenda, type AgendaEquipe, type AgendaEve
 import { ds } from "../../lib/ds";
 import { Button, ErrorNotice, SegmentedControl } from "../ds";
 import { useSomenteLeitura } from "../AuthGuard";
+import BotaoPedirSala from "../salas/BotaoPedirSala";
 import Calendario from "./Calendario";
 import { CompromissoDetalhe, CompromissoForm, EscolherEscopo } from "./CompromissoModal";
 import ContaGoogle, { useRetornoGoogle } from "./ContaGoogle";
@@ -66,7 +67,7 @@ function Legenda({ rotulo, itens, fora, onMudar }: {
 
 export default function Agenda({ projectId, pedirSala = false, voltar }: {
   projectId?: string;
-  /** Mostra "Pedir sala", ainda bloqueado. Só para o gerente do projeto. */
+  /** Mostra "Pedir sala": projeto de Tech, para quem trabalha nele. */
   pedirSala?: boolean;
   voltar: string;
 }) {
@@ -147,7 +148,7 @@ export default function Agenda({ projectId, pedirSala = false, voltar }: {
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
         {projectId && <SegmentedControl label="Calendários" options={FILTROS} value={filtro} onChange={setFiltro} />}
         {pode && <Button variant="primary" onClick={() => setAberto({ tipo: "novo", periodo: proximaHora() })}>+ Compromisso</Button>}
-        {pedirSala && <Button disabled title="Ainda não está disponível">Pedir sala · em breve</Button>}
+        {pedirSala && projectId && <BotaoPedirSala projectId={projectId} />}
       </div>
 
       {projectId && (

@@ -58,6 +58,7 @@ export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, incl
   if (veLideranca(cargo)) items.push({ href: "/pessoas", label: "Pessoas", icon: "users", group: "Liderança", active: (p) => p.startsWith("/pessoas") });
   if (cargo === "coo" || cargo === "owner") items.push({ href: "/operacoes", label: "Operações", icon: "users", group: "Trabalho", active: (p) => p.startsWith("/operacoes") });
   if (cargo) items.push({ href: "/backlog", label: "Meu backlog", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/backlog") });
+  if (cargo && cargo !== "operacoes") items.push({ href: "/salas", label: "Salas", icon: "door", group: "Trabalho", active: (p) => p.startsWith("/salas") });
   items.push({ href: "/metodologia", label: "Documentos", icon: "book", group: "Sistema", active: (p) => p.startsWith("/metodologia") });
   items.push({ href: "/conexoes-claude", label: "Conexões com o Claude", icon: "plug", group: "Sistema", active: (p) => p.startsWith("/conexoes-claude") });
   if (veLideranca(cargo)) items.push({ href: "/settings", label: "Configurações", icon: "gear", group: "Sistema", active: (p) => p.startsWith("/settings") });
@@ -73,7 +74,7 @@ export function navGroupsFor(items: NavItem[]): { group: NavItem["group"]; items
     const g = ORDEM_GRUPO[a.group] - ORDEM_GRUPO[b.group];
     if (g !== 0) return g;
     if (a.group === "Trabalho") {
-      const ORDEM_TRABALHO = ["/cs", "/cs/carteira", "/acompanhamento", "/operacoes", "/backlog"];
+      const ORDEM_TRABALHO = ["/cs", "/cs/carteira", "/acompanhamento", "/operacoes", "/backlog", "/salas"];
       const ordem = (i: NavItem) => ORDEM_TRABALHO.indexOf(i.href);
       return ordem(a) - ordem(b);
     }
@@ -97,6 +98,7 @@ export const TITULO_DA_TELA: { prefixo: string; titulo: string }[] = [
   { prefixo: "/pessoas", titulo: "Pessoas" },
   { prefixo: "/operacoes", titulo: "Operações" },
   { prefixo: "/backlog", titulo: "Meu backlog" },
+  { prefixo: "/salas", titulo: "Salas" },
   { prefixo: "/metodologia", titulo: "Documentos" },
   { prefixo: "/conexoes-claude", titulo: "Conexões com o Claude" },
   { prefixo: "/perfil", titulo: "Meu perfil" },

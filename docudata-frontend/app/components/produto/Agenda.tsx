@@ -2,6 +2,9 @@
 // Agenda de Produto, semana a semana pelas semanas do contrato (regras 5, 14 e 15).
 // Só cadastro manual nesta versão; o resto (fim de sprint, checkpoint, tasks) sai sozinho.
 import { useState } from "react";
+import { useAuth } from "../AuthGuard";
+import BotaoPedirSala from "../salas/BotaoPedirSala";
+import { ehObservador } from "../../lib/cargos";
 import { produtoApi, type ProdutoItemAgenda, type ProdutoVisao } from "../../lib/api";
 import { Adicionar, CampoEditavel, botao, botaoLink, botaoPrimario, entrada, useEdicao } from "./edicao";
 import { FormEvento, GradeSemana, LegendaAgenda } from "./SemanaAgenda";
@@ -12,6 +15,7 @@ const DIAS_NOME = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"];
 export default function Agenda({ visao }: { visao: ProdutoVisao }) {
   const { pode, projectId, executar } = useEdicao();
   const [editando, setEditando] = useState<ProdutoItemAgenda | null>(null);
+  const cargo = useAuth()?.cargo;
   const semanas = visao.agenda;
   let hoje = 0;
   semanas.forEach((w, i) => { if (w.segunda <= visao.hoje) hoje = i; });
@@ -23,6 +27,11 @@ export default function Agenda({ visao }: { visao: ProdutoVisao }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {cargo && !ehObservador(cargo) && (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <BotaoPedirSala projectId={projectId} />
+        </div>
+      )}
       {!w ? (
         <section style={caixa}>
           <p style={{ margin: 0, fontSize: 13, color: "var(--ds-text-2)" }}>

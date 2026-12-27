@@ -1882,7 +1882,7 @@ export default function ProjectDashboard() {
 
       {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
       {activeTab === "agenda" && project && !visaoProduto && (
-        <Agenda projectId={project.id} pedirSala={cargo === "gerente"} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
+        <Agenda projectId={project.id} pedirSala={project.subarea === "dados" && !somenteLeitura} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
       )}
 
       {/* ABA: TECNOLOGIAS */}
