@@ -1805,7 +1805,7 @@ export default function ProjectDashboard() {
 
       {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
       {activeTab === "agenda" && project && !visaoProduto && (
-        <AgendaTab projectId={project.id} podeGerir={cargo !== "operacional"} />
+        <AgendaTab projectId={project.id} />
       )}
 
       {/* ABA: TECNOLOGIAS */}

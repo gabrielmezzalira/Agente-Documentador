@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 const ler = (p) => readFileSync(new URL(p, import.meta.url), "utf-8");
 const PAGE = ler("../app/[subarea]/projects/[id]/page.tsx");
 const ABA = ler("../app/components/AgendaTab.tsx");
-const PECAS = ler("../app/components/produto/SemanaAgenda.tsx");
+const CONTA = ler("../app/components/agenda/ContaGoogle.tsx");
+const MODAL = ler("../app/components/agenda/CompromissoModal.tsx");
+const SERVIDOR = ler("../../docudata-backend/services/agenda_equipe.py");
 
 test("aba Agenda em Tech e PTA, visível ao operacional e fora de Produto", () => {
   assert.match(PAGE, /OPERACIONAL_TABS = new Set<string>\(\[[^\]]*"agenda"/);
@@ -13,18 +15,25 @@ test("aba Agenda em Tech e PTA, visível ao operacional e fora de Produto", () =
   assert.match(PAGE, /activeTab === "agenda" && project && !visaoProduto/);
 });
 
-test("tipos de evento iguais aos do servidor", () => {
-  const front = [...PECAS.match(/TIPOS_EVENTO = \[(.+)\] as const/)[1].matchAll(/\["(\w+)"/g)].map((m) => m[1]);
-  const back = ler("../../docudata-backend/services/produto/eventos.py").match(/TipoEvento = Literal\[([^\]]+)\]/)[1];
-  assert.deepEqual(front, [...back.matchAll(/"(\w+)"/g)].map((m) => m[1]));
+test("os três filtros e os membros marcados um a um", () => {
+  assert.deepEqual([...ABA.matchAll(/value: "(\w+)", label/g)].map((m) => m[1]), ["geral", "projeto", "membros"]);
+  assert.match(ABA, /aria-pressed=\{ativo\} onClick=\{\(\) => alternar\(m\.id\)\}/);
 });
 
-test("a aba usa as rotas próprias e só a gestão edita", () => {
-  assert.doesNotMatch(ABA, /\bfetch\(|produtoApi/);
-  assert.match(ABA, /pode = podeGerir && !!semana\?\.ativo/);
-  assert.match(ABA, /onEditar=\{pode \?/);
+test("repetições iguais às do servidor", () => {
+  const front = [...MODAL.match(/REPETICOES = \[([\s\S]+?)\] as const/)[1].matchAll(/\["(\w+)"/g)].map((m) => m[1]);
+  const back = [...SERVIDOR.match(/_REGRAS = \{([\s\S]+?)\n\}/)[1].matchAll(/"(\w+)": "FREQ/g)].map((m) => m[1]);
+  assert.deepEqual(front, back);
 });
 
-test("Produto e Tech usam as mesmas peças da semana", () => {
-  for (const tela of [ABA, ler("../app/components/produto/Agenda.tsx")]) assert.match(tela, /<GradeSemana /);
+test("o aviso do que os colegas verão vem antes do botão de conectar", () => {
+  const aviso = CONTA.indexOf("título e o horário");
+  assert.ok(aviso > 0 && aviso < CONTA.indexOf("Entendi, conectar"));
+  assert.match(CONTA, /Particular<\/b> no Google aparece só como “Ocupado”/);
+});
+
+test("só quem criou abre o formulário de edição, e links externos não expõem a origem", () => {
+  assert.match(ABA, /aberto\.evento\.pode_editar && \(\s*<CompromissoDetalhe|!aberto\.evento\.pode_editar && \(/);
+  assert.match(MODAL, /target="_blank" rel="noopener noreferrer"/);
+  for (const f of [ABA, CONTA, MODAL]) assert.doesNotMatch(f, /\bfetch\(|dangerouslySetInnerHTML/);
 });

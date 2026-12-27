@@ -1,5 +1,5 @@
 "use client";
-// Peças da agenda semanal, usadas pela agenda de Produto e pela aba Agenda de Tech e PTA.
+// Peças da agenda semanal de Produto.
 import { useState } from "react";
 import type { ProdutoItemAgenda, ProdutoSemanaAgenda } from "../../lib/api";
 import { botao, botaoPrimario, entrada } from "./edicao";
@@ -82,11 +82,10 @@ export function GradeSemana({ dias, hoje, onEditar }: {
   );
 }
 
-/** Cores dos tipos. As tasks só entram na agenda de Produto. */
-export function LegendaAgenda({ comTasks = true }: { comTasks?: boolean }) {
+export function LegendaAgenda() {
   return (
     <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 12, fontSize: 11.5, color: "var(--ds-muted)" }}>
-      {["cliente", "interna", "entrega", "prazo", ...(comTasks ? ["task"] : [])].map((k) => (
+      {["cliente", "interna", "entrega", "prazo", "task"].map((k) => (
         <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
           <span style={{ width: 8, height: 8, borderRadius: 2, background: TIPOS[k][1] }} />{TIPOS[k][0]}
         </span>
