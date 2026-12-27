@@ -3851,9 +3851,10 @@ export interface ProjetoSala {
 
 export interface PedidoSala {
   id: string;
-  projeto_id: string;
-  projeto_nome: string;
-  subarea: Subarea;
+  /** null nos três: pedido sem projeto. */
+  projeto_id: string | null;
+  projeto_nome: string | null;
+  subarea: Subarea | null;
   titulo: string;
   descricao: string;
   solicitante: string;
@@ -3864,7 +3865,9 @@ export interface PedidoSala {
   alt_fim: string | null;
   urgente: boolean;
   criado_em: string;
-  status: "aguardando_gerente" | "aguardando_diretoria" | "recusado" | "aprovado";
+  status: "aguardando_gerente" | "aguardando_diretoria" | "recusado" | "aprovado" | "cancelado";
+  cancelado_em: string | null;
+  posso_cancelar: boolean;
   /** Calculado no servidor, só enquanto a etapa espera resposta. */
   respondo_como: "gerente" | "diretoria" | null;
   gerente: { nome: string; em: string } | null;
@@ -3882,13 +3885,14 @@ export interface PainelSalas {
   hoje: string;
   antecedencia_dias: number;
   max_horas: number;
+  pode_pedir: boolean;
   projetos: ProjetoSala[];
   pedidos: PedidoSala[];
   salas_usadas: string[];
 }
 
 export interface NovoPedidoSala {
-  project_id: string;
+  project_id: string | null;
   titulo: string;
   descricao: string;
   inicio: string;
@@ -3926,7 +3930,11 @@ export async function recusarPedidoSala(id: string, motivo: string): Promise<Ped
 
 export async function aprovarPedidoSala(
   id: string,
-  reserva: { sala: string; inicio: string; fim: string; mesmo_ocupada: boolean },
+  reserva: { sala: string; inicio: string; fim: string },
 ): Promise<PedidoSala> {
   return (await chamarSalas(`/pedidos/${id}/aprovar`, "Não foi possível aprovar o pedido", comCorpo("POST", reserva))).json();
+}
+
+export async function cancelarPedidoSala(id: string): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/cancelar`, "Não foi possível cancelar o pedido", { method: "POST" })).json();
 }

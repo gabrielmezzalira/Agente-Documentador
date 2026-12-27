@@ -54,8 +54,8 @@ export default function PedirSalaModal({ projetoFixo, onEnviado, onClose }: {
   useEffect(() => { getSalas().then(setDados).catch((e) => setErro((e as Error).message)); }, []);
 
   const projetos = dados?.projetos ?? [];
-  const projeto = projetos.find((p) => p.id === (projetoFixo ?? (projetos.length === 1 ? projetos[0].id : escolhido)));
-  const bloqueado = !!dados && (projetoFixo ? !projeto : projetos.length === 0);
+  const projeto = projetos.find((p) => p.id === (projetoFixo ?? escolhido)); // sem escolha: pedido sem projeto
+  const bloqueado = !!dados && (projetoFixo ? !projeto : !dados.pode_pedir);
 
   const inicio = sugerido.dia && sugerido.inicio ? `${sugerido.dia}T${sugerido.inicio}` : "";
   const altInicio = alternativo?.dia && alternativo.inicio ? `${alternativo.dia}T${alternativo.inicio}` : "";
@@ -63,7 +63,7 @@ export default function PedirSalaModal({ projetoFixo, onEnviado, onClose }: {
   const curto = !!dados && !!primeiro && precisaUrgente(dados.hoje, dados.antecedencia_dias, primeiro, altInicio);
   const longo = !!dados && [sugerido, alternativo].some((h) => !!h && completo(h)
     && passaDoMaximo(`${h.dia}T${h.inicio}`, `${h.dia}T${h.fim}`, dados.max_horas));
-  const pronto = !!projeto && !!titulo.trim() && !!descricao.trim() && completo(sugerido)
+  const pronto = !!dados && !bloqueado && !!titulo.trim() && !!descricao.trim() && completo(sugerido)
     && (!alternativo || completo(alternativo)) && (!curto || urgente);
 
   async function enviar() {
@@ -72,7 +72,7 @@ export default function PedirSalaModal({ projetoFixo, onEnviado, onClose }: {
     setErro("");
     try {
       await pedirSala({
-        project_id: projeto.id, titulo: titulo.trim(), descricao: descricao.trim(),
+        project_id: projeto?.id ?? null, titulo: titulo.trim(), descricao: descricao.trim(),
         inicio, fim: `${sugerido.dia}T${sugerido.fim}`,
         ...(alternativo && { alt_inicio: altInicio, alt_fim: `${alternativo.dia}T${alternativo.fim}` }),
         urgente: curto && urgente,
@@ -94,13 +94,16 @@ export default function PedirSalaModal({ projetoFixo, onEnviado, onClose }: {
       }>
       {!dados && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
       {!dados && erro && <ErrorNotice>{erro}</ErrorNotice>}
-      {bloqueado && <p style={{ margin: 0, fontSize: 14, color: ds.text2 }}>Não é possível pedir sala {projetoFixo ? "para este projeto" : "agora"}. Projeto entregue não recebe pedidos.</p>}
+      {bloqueado && <p style={{ margin: 0, fontSize: 14, color: ds.text2 }}>{projetoFixo ? "Não é possível pedir sala para este projeto. Projeto entregue não recebe pedidos." : "O seu cargo não pede sala."}</p>}
       {dados && !bloqueado && (
         <form id={`${id}-form`} onSubmit={(e) => { e.preventDefault(); void enviar(); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {!projetoFixo && (
-            <Field label="Projeto" htmlFor={`${id}-projeto`} required>
-              <Select id={`${id}-projeto`} required value={projeto?.id ?? ""} onChange={(e) => setEscolhido(e.target.value)} style={toque}>
-                <option value="">Escolha o projeto</option>
+            <Field label="Projeto (opcional)" htmlFor={`${id}-projeto`}
+              hint={projeto && !projeto.vai_direto
+                ? `O pedido passa primeiro pela gerência do projeto${projeto.gerentes.length ? ` (${projeto.gerentes.join(" ou ")})` : ""}.`
+                : "O pedido vai direto para a diretoria (CTO ou COO)."}>
+              <Select id={`${id}-projeto`} value={projeto?.id ?? ""} onChange={(e) => setEscolhido(e.target.value)} style={toque}>
+                <option value="">Sem projeto</option>
                 {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
               </Select>
             </Field>
@@ -122,7 +125,7 @@ export default function PedirSalaModal({ projetoFixo, onEnviado, onClose }: {
             <div style={{ ...caixaAviso, display: "flex", flexDirection: "column", gap: 8 }}>
               <span role="status">
                 Salas são pedidas com {dados.antecedencia_dias} dias de antecedência. Se for urgente, marque abaixo e envie. Se não for, fale
-                pessoalmente com a sua liderança direta{projeto ? `: ${liderancaDireta(cargo, projeto.vai_direto, projeto.gerentes)}` : ""}.
+                pessoalmente com a sua liderança direta: {liderancaDireta(cargo, !!projeto?.vai_direto, projeto?.gerentes ?? null)}.
               </span>
               <label style={{ ...toque, display: "flex", alignItems: "center", gap: 10, fontWeight: 600, cursor: "pointer" }}>
                 <input type="checkbox" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0, accentColor: ds.green }} />

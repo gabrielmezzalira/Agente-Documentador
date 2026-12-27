@@ -59,7 +59,7 @@ function CartaoPessoa({ pessoa, projetos, onSalvo, onTirar }: {
             <PessoaComFoto nome={pessoa.nome}><span style={{ fontSize: 15, fontWeight: 600, color: ds.white }}>{pessoa.nome}</span></PessoaComFoto>
             <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.muted, overflowWrap: "anywhere" }}>{pessoa.email}</span>
           </div>
-          <Button variant="ghost" onClick={onTirar} style={toque}>Tirar de Operações</Button>
+          <Button variant="danger" onClick={onTirar} style={{ ...toque, background: ds.redSoft }}>Tirar de Operações</Button>
         </div>
 
         {opcoes.length === 0 && <p style={{ margin: 0, fontSize: 13, color: ds.muted }}>Não há projetos em andamento para liberar.</p>}
@@ -204,7 +204,7 @@ export default function OperacoesPage() {
           }>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: ds.text2 }}>
-              {tirando.nome} volta a ser operacional e deixa de ver os projetos liberados.
+              Quer mesmo tirar {tirando.nome} de Operações? A pessoa volta a ser operacional e deixa de ver os projetos liberados.
             </p>
             {erroRemover && <ErrorNotice>{erroRemover}</ErrorNotice>}
           </div>

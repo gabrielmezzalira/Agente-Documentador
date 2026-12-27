@@ -51,8 +51,8 @@ export default function ResponderSalaModal({ pedido, salasUsadas, onRespondido, 
   }
 
   const aprovavel = !!sala.trim() && !!h.dia && !!h.inicio && h.fim > h.inicio;
-  const aprovar = (mesmoOcupada: boolean) => responder(
-    () => aprovarPedidoSala(pedido.id, { sala: sala.trim(), inicio: `${h.dia}T${h.inicio}`, fim: `${h.dia}T${h.fim}`, mesmo_ocupada: mesmoOcupada }),
+  const aprovar = () => responder(
+    () => aprovarPedidoSala(pedido.id, { sala: sala.trim(), inicio: `${h.dia}T${h.inicio}`, fim: `${h.dia}T${h.fim}` }),
     "Pedido aprovado.",
   );
   const travado = enviando || encerrado;
@@ -60,7 +60,7 @@ export default function ResponderSalaModal({ pedido, salasUsadas, onRespondido, 
     if (travado) return;
     if (recusando) { if (motivo.trim()) void responder(() => recusarPedidoSala(pedido.id, motivo.trim()), "Pedido recusado."); }
     else if (!diretoria) void responder(() => encaminharPedidoSala(pedido.id), "Pedido encaminhado à diretoria.");
-    else if (aprovavel && !ocupada) void aprovar(false);
+    else if (aprovavel) void aprovar();
   };
 
   return (
@@ -70,20 +70,16 @@ export default function ResponderSalaModal({ pedido, salasUsadas, onRespondido, 
           {recusando
             ? <Button key="voltar" variant="ghost" onClick={() => { setRecusando(false); setErro(""); }} disabled={enviando} style={toque}>Voltar</Button>
             : <Button key="recusar" variant="danger" onClick={() => { setRecusando(true); setErro(""); setOcupada(""); }} disabled={enviando} style={{ ...toque, marginRight: "auto" }}>Recusar</Button>}
-          {ocupada
-            ? <Button variant="primary" onClick={() => void aprovar(true)} disabled={travado || !aprovavel} style={toque}>Reservar mesmo assim</Button>
-            : (
-              <Button key={recusando ? "confirmar-recusa" : "confirmar"} variant={recusando ? "danger" : "primary"} type="submit" form={`${id}-form`} style={toque}
-                disabled={travado || (recusando ? !motivo.trim() : diretoria && !aprovavel)}>
-                {enviando ? "Enviando…" : recusando ? "Recusar pedido" : diretoria ? "Aprovar" : "Encaminhar à diretoria"}
-              </Button>
-            )}
+          <Button key={recusando ? "confirmar-recusa" : "confirmar"} variant={recusando ? "danger" : "primary"} type="submit" form={`${id}-form`} style={toque}
+            disabled={travado || (recusando ? !motivo.trim() : diretoria && (!aprovavel || !!ocupada))}>
+            {enviando ? "Enviando…" : recusando ? "Recusar pedido" : diretoria ? "Aprovar" : "Encaminhar à diretoria"}
+          </Button>
         </>
       )}>
       <form id={`${id}-form`} onSubmit={(e) => { e.preventDefault(); confirmar(); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14, color: ds.text2, overflowWrap: "anywhere" }}>
           <strong style={{ color: ds.white }}>{pedido.titulo}</strong>
-          <span>{pedido.projeto_nome} · pedido por {pedido.solicitante}</span>
+          <span>{pedido.projeto_nome ?? "Sem projeto"} · pedido por {pedido.solicitante}</span>
           <span>Sugerido: {horarioPorExtenso(pedido.inicio, pedido.fim)}</span>
           {pedido.alt_inicio && pedido.alt_fim && <span>Alternativo: {horarioPorExtenso(pedido.alt_inicio, pedido.alt_fim)}</span>}
         </div>

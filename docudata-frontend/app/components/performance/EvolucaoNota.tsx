@@ -10,35 +10,30 @@ function fmt(n: number): string {
 
 const nomeSprint = (p: PontoEvolucao) => (p.numero != null ? `Sprint ${p.numero}` : "Sprint sem número");
 
-const ALTURA = 112;
-const y = (nota: number) => 20 + (1 - Math.max(0, Math.min(100, nota)) / 100) * 64;
+const ALTURA_BARRA = 120; // altura de uma nota 100
 
-/** Linha das notas (0 a 100). Coordenadas em % para caber na largura sem encolher o texto. */
+/** Barras das notas (0 a 100), em HTML para caber na largura sem encolher o texto. */
 function Grafico({ pontos }: { pontos: PontoEvolucao[] }) {
-  const x = (i: number) => `${((i + 0.5) / pontos.length) * 100}%`;
   // Com muitas sprints os rótulos se encostariam no celular: pula alguns, sempre com a última à mostra.
   const passo = Math.ceil(pontos.length / 8);
   const rotulado = (i: number) => (pontos.length - 1 - i) % passo === 0;
   const resumo = pontos.map((p) => `${nomeSprint(p)}: ${p.nota != null ? fmt(p.nota) : "sem nota"}`).join("; ");
+  const rotulo = { height: 16, lineHeight: "16px", whiteSpace: "nowrap" } as const;
   return (
-    <svg role="img" aria-label={`Evolução da nota. ${resumo}`} width="100%" height={ALTURA} style={{ display: "block", fontFamily: ds.fontMono }}>
-      {pontos.map((p, i) => {
-        const antes = pontos[i - 1];
-        // Só liga duas sprints seguidas, com nota e na mesma regra.
-        return antes?.nota != null && p.nota != null && !p.regraDiferente
-          ? <line key={`l-${p.sprint_id}`} x1={x(i - 1)} y1={y(antes.nota)} x2={x(i)} y2={y(p.nota)} stroke={ds.green} strokeWidth={2} />
-          : null;
-      })}
+    <div role="img" aria-label={`Evolução da nota. ${resumo}`} style={{ display: "flex", fontFamily: ds.fontMono, fontSize: 11 }}>
       {pontos.map((p, i) => (
-        <g key={p.sprint_id}>
-          {p.nota != null && <circle cx={x(i)} cy={y(p.nota)} r={3.5} fill={ds.green} />}
-          {rotulado(i) && <text x={x(i)} y={p.nota != null ? y(p.nota) - 8 : 56} textAnchor="middle" fontSize={11} fill={p.nota != null ? ds.white : ds.dim}>
-            {p.nota != null ? p.nota.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"}
-          </text>}
-          {rotulado(i) && <text x={x(i)} y={ALTURA - 6} textAnchor="middle" fontSize={11} fill={ds.muted}>{p.numero != null ? `S${p.numero}` : "S?"}</text>}
-        </g>
+        <div key={p.sprint_id} style={{ flex: "1 1 0", minWidth: 0, maxWidth: 80, display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <div style={{ alignSelf: "stretch", height: ALTURA_BARRA + 20, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: 4, borderBottom: `1px solid ${ds.borderStrong}` }}>
+            <span style={{ ...rotulo, color: p.nota != null ? ds.white : ds.dim }}>
+              {rotulado(i) && (p.nota != null ? p.nota.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—")}
+            </span>
+            {/* Altura mínima: a nota 0 aparece como um filete, diferente de "sem nota", que não tem barra. */}
+            {p.nota != null && <span style={{ width: "70%", maxWidth: 40, height: Math.max(3, (Math.min(100, p.nota) / 100) * ALTURA_BARRA), background: ds.greenFill, borderRadius: "4px 4px 0 0" }} />}
+          </div>
+          <span style={{ ...rotulo, marginTop: 4, color: ds.muted }}>{rotulado(i) && (p.numero != null ? `S${p.numero}` : "S?")}</span>
+        </div>
       ))}
-    </svg>
+    </div>
   );
 }
 

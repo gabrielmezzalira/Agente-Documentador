@@ -70,3 +70,9 @@ test("Pessoas: busca por nome e cargos novos; agenda cita CTO e COO", () => {
   for (const s of ['valor: "cto"', 'valor: "coo"', 'valor: "operacoes"']) assert.ok(p.includes(s), s);
   assert.ok(ler("components/agenda/ContaGoogle.tsx").includes("líderes, CTO, COO e owners"));
 });
+
+test("tirar de Operações: botão em vermelho e pergunta antes de tirar", () => {
+  const pagina = readFileSync(new URL("../app/operacoes/page.tsx", import.meta.url), "utf8");
+  assert.match(pagina, /variant="danger" onClick=\{onTirar\}[^>]*background: ds\.redSoft/);
+  assert.ok(pagina.includes("Quer mesmo tirar {tirando.nome} de Operações?"));
+});

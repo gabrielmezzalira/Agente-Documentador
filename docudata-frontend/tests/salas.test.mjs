@@ -26,6 +26,7 @@ test("com quem falar segue a hierarquia", () => {
   assert.equal(s.liderancaDireta("gerente", true, ["Gil"]), "líder");
   assert.equal(s.liderancaDireta("lider", true, []), "CTO");
   assert.equal(s.liderancaDireta("operacional", false, []), "líder");
+  for (const cargo of ["operacional", "gerente", "lider", "owner"]) assert.equal(s.liderancaDireta(cargo, false, null), "CTO ou COO");
 });
 
 test("horário por extenso não muda com o fuso de quem lê", () => {
@@ -64,9 +65,20 @@ test("menu: Salas depois de Meu backlog, para todos menos Operações", () => {
 test("tela e modais: quem responde vem do servidor, conflito de sala e erros à vista", () => {
   const pagina = ler("salas/page.tsx"), resposta = ler("components/salas/ResponderSalaModal.tsx"), pedido = ler("components/salas/PedirSalaModal.tsx");
   for (const t of ["Para responder", "Meus pedidos", "Outros pedidos", "Horário já passou", "Urgente", 'href="/perfil"']) assert.ok(pagina.includes(t), t);
-  for (const t of ["sala_ocupada", "Reservar mesmo assim", "Usar o alternativo", "<datalist", "onDesatualizado()"]) assert.ok(resposta.includes(t), t);
+  for (const t of ["sala_ocupada", "Usar o alternativo", "<datalist", "onDesatualizado()"]) assert.ok(resposta.includes(t), t);
   for (const t of ["É urgente", "liderancaDireta(", "dados.hoje", "<ErrorNotice"]) assert.ok(pedido.includes(t), t);
   for (const f of [pagina, resposta, pedido]) assert.doesNotMatch(f, /#[0-9a-fA-F]{3,6}\b|\bfetch\(|dangerouslySetInnerHTML/);
   const api = ler("lib/api.ts");
-  for (const t of ["`${API}/salas${caminho}`", "/encaminhar", "/recusar", "/aprovar", "mesmo_ocupada", "salas_usadas", "respondo_como"]) assert.ok(api.includes(t), t);
+  for (const t of ["`${API}/salas${caminho}`", "/encaminhar", "/recusar", "/aprovar", "/cancelar", "pode_pedir", "posso_cancelar", "salas_usadas", "respondo_como"]) assert.ok(api.includes(t), t);
+  for (const f of [api, resposta]) assert.doesNotMatch(f, /mesmo_ocupada|Reservar mesmo assim/);
+});
+
+test("projeto é opcional e o cancelamento pede confirmação", () => {
+  const pagina = ler("salas/page.tsx"), pedido = ler("components/salas/PedirSalaModal.tsx"), cancelar = ler("components/salas/CancelarSalaModal.tsx");
+  for (const t of ['<option value="">Sem projeto</option>', "project_id: projeto?.id ?? null", "dados.pode_pedir", "vai direto para a diretoria"]) assert.ok(pedido.includes(t), t);
+  for (const t of ["dados?.pode_pedir", "p.posso_cancelar", "<CancelarSalaModal", '"Sem projeto"']) assert.ok(pagina.includes(t), t);
+  for (const t of ["<Modal", "Quer mesmo cancelar", "cancelarPedidoSala(pedido.id)", "será liberada", "onDesatualizado()"]) assert.ok(cancelar.includes(t), t);
+  assert.doesNotMatch(cancelar, /#[0-9a-fA-F]{3,6}\b|\bfetch\(/);
+  assert.equal(s.ETAPAS.cancelado, "Cancelado");
+  assert.equal(s.horarioPassou({ status: "cancelado", inicio: "2027-01-01T10:00", alt_inicio: null }, "2027-01-02T10:00"), false);
 });
