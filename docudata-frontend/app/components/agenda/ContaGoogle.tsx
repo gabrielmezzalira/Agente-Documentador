@@ -38,7 +38,7 @@ export default function ContaGoogle({ conta, onMudou }: { conta: AgendaEquipe["c
   }
   return (
     <Card>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 14, color: ds.text2, lineHeight: 1.6 }}>
+      <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 10, fontSize: 14, color: ds.text2, lineHeight: 1.6 }}>
         <b style={{ color: ds.text, fontSize: 15 }}>
           {conta.estado === "expirada" ? "Sua conexão com o Google expirou" : "Conecte seu Google Calendar"}
         </b>

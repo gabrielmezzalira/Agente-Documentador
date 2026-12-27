@@ -321,9 +321,17 @@ Cada aba é detalhada em seu capítulo. Aqui o foco é a aba Configurações e o
 
 #### Aba Agenda
 
-Existe nos projetos de Tech e PTA e mostra uma semana por vez, de segunda a sexta; sábado e domingo só aparecem quando têm evento. Cada evento tem data, tipo (reunião com o cliente, interna, entrega, prazo ou marco) e título, com hora e detalhe opcionais. Todo o time do projeto vê; só Gerente, Líder e Owner criam, editam e apagam, clicando no evento.
+Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia, semana ou mês. Cada pessoa conecta a própria conta do Google na aba. A equipe são os operacionais ativos e os gerentes do projeto.
 
-Os eventos são cadastrados à mão. As tasks não têm prazo em Tech e PTA e não aparecem aqui. Quando o projeto vem de Produto, os eventos cadastrados lá vêm junto. Produto tem a própria agenda, montada pelas semanas do contrato.
+- **Filtros:** **Geral** mostra o projeto e todos os membros; **Projeto**, só os compromissos do projeto; **Membros**, as pessoas que você marcar, uma ou várias.
+- **Marcar:** clique em um horário ou em **+ Compromisso**. O compromisso do projeto entra na agenda do Google de toda a equipe, como convite. Desmarcando essa opção, ele fica só na sua agenda. Dá para repetir, marcar o dia inteiro e criar a chamada do Google Meet.
+- **Mudar:** arraste para remarcar, estique para mudar a duração ou clique para editar e apagar. Cada um só muda o que criou, inclusive a gestão. Se o compromisso se repete, a tela pergunta se vale só para ele ou para todos.
+- **Evento criado no Google:** aparece sozinho na agenda. Para contar como do projeto, quem criou clica nele e em **É deste projeto**, o que convida a equipe.
+- **Quem entrou depois:** quem criou o compromisso clica nele e em **Convidar quem falta**.
+
+**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para desconectar a conta quando quiser.
+
+As tasks não têm prazo em Tech e PTA e não aparecem aqui. Quando o projeto vem de Produto, os eventos cadastrados lá aparecem só para leitura. Produto tem a própria agenda, montada pelas semanas do contrato.
 
 #### Aba Onboarding
 

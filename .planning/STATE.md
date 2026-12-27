@@ -15,4 +15,5 @@ Nenhuma feature-flow em progresso no momento. Próxima etapa: agenda no Meu back
 | 261226-o7p | Checklist nos itens do Meu backlog | 2026-12-26 | 5cd0aba | [261226-o7p-checklist-nos-itens-do-meu-backlog](./quick/261226-o7p-checklist-nos-itens-do-meu-backlog/) |
 | 261226-onb | Aba Onboarding com os links que vêm de Produto | 2026-12-26 | ver `feat/onboarding-links` | [261226-onb-aba-onboarding](./quick/261226-onb-aba-onboarding/) |
 | 261226-agd | Aba Agenda em Tech e PTA | 2026-12-26 | ver `feat/agenda-tech-pta` | [261226-agd-agenda-tech-pta](./quick/261226-agd-agenda-tech-pta/) |
+| 261226-gcal | Agenda espelha o Google Calendar da equipe | 2026-12-26 | ver `feat/agenda-google-calendar` | [261226-gcal-agenda-google](./quick/261226-gcal-agenda-google/) |
 | — | Aba Links, Documentação Inicial e Passagem de Projeto | 2026-12-26 | 960f837 | [docs/develop.md](../docs/develop.md) |

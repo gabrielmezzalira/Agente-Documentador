@@ -26,12 +26,13 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v34**.
+As migrações vão em ordem crescente. A próxima livre é a **v35**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
 | v32 | Coluna `backlog_pessoal.checklist` (`jsonb`, obrigatória, padrão `[]`) | v18 | Backlog funciona; salvar checklist responde 503 | Remove a coluna e apaga os checklists salvos | aplicada em 2026-12-26 | **pendente** |
 | v33 | Amplia os tipos aceitos em `produto_links` (`prd`, `discovery`, `claude`) | v30 | Aba Onboarding abre e os tipos antigos funcionam; salvar um tipo novo responde 503 | Apaga os links dos três tipos novos e volta a regra antiga | aplicada em 2026-12-26 | **pendente** |
+| v34 | Tabela `google_agenda_conexoes` (conexão de cada pessoa com o Google Calendar) | tabela `pessoa` | Aba Agenda abre sem o Google; conectar responde 503 | Apaga as conexões; todos conectam de novo. Nada muda no Google | aplicada em 2026-12-26 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -117,50 +118,66 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
 - **Quando remover:** ao sair uma versão acima da 13.0.0 com a correção, atualizar o `requirements.txt`,
   tirar o `--ignore-vuln` de `.github/workflows/ci.yml` e apagar o teste.
 
-### Aba Agenda em Tech e PTA (2026-12-26)
+### Aba Agenda em Tech e PTA, com Google Calendar (2026-12-26)
 
-- **Branch:** `feat/agenda-tech-pta`. **Migração:** nenhuma nova; usa a tabela `produto_eventos`, da v30.
-- **O que faz:** projetos de Tech e PTA ganham a aba Agenda, uma semana por vez, com eventos criados à mão.
-  Sábado e domingo só aparecem quando têm evento.
-- **Acesso:** todo o time do projeto vê; só a gestão cria, edita e apaga.
-- **Produto para Tech:** os eventos são do projeto, então seguem com ele ao mudar de subárea. Checkpoint,
-  recesso, fim de sprint e tasks continuam só na agenda de Produto.
-- **Datas do contrato:** não são necessárias, ao contrário da agenda de Produto.
-- **Sem a v30:** a aba abre vazia, com aviso, e gravar responde 503.
-- **API:** `GET /agenda/projetos/{id}?dia=AAAA-MM-DD` (a semana que contém o dia; sem ele, a atual),
-  `POST /agenda/projetos/{id}/eventos`, `PATCH` e `DELETE /agenda/eventos/{id}`.
-- **Também muda em Produto:** apagar o título, a data ou o tipo de um evento pela API agora responde 422;
-  antes dava erro 500. Os eventos passam a abrir pelo teclado.
-- **Código:** `docudata-backend/routers/agenda.py`, `docudata-backend/services/produto/eventos.py`,
-  `docudata-frontend/app/components/AgendaTab.tsx` e `components/produto/SemanaAgenda.tsx`.
-- **Detalhes:** `.planning/quick/261226-agd-agenda-tech-pta/`.
+- **Branches:** `feat/agenda-tech-pta` (aba e eventos à mão, substituídos) e `feat/agenda-google-calendar`.
+  **Migração:** v34. **Precisa de configuração no Google:** ver abaixo.
+- **O que faz:** espelha o Google Calendar da equipe do projeto, em dia, semana ou mês. Cada pessoa conecta a
+  própria conta. Atualiza a cada minuto enquanto a aba está aberta.
+- **Filtros:** Geral (projeto e todos os membros), Projeto, e Membros (um ou vários, marcados um a um).
+- **Compromisso do projeto:** vira um evento no Google de quem marcou, com toda a equipe convidada, então aparece
+  na agenda de todos, inclusive de quem não conectou a conta. O Google envia o convite por e-mail.
+- **Recursos:** clicar no horário para criar, arrastar, esticar, repetição, dia inteiro e link do Meet.
+- **Quem marca:** todo o time do projeto. Cada um só edita e apaga o que criou, inclusive a gestão.
+- **Evento criado direto no Google:** entra no filtro Projeto quando o dono clica em "É deste projeto", o que
+  também convida a equipe. Quem entra na equipe depois é chamado em "Convidar quem falta".
+- **Equipe:** operacionais ativos e gerentes do projeto. Líder e owner veem a agenda, mas não são convidados.
+- **Privacidade:** os colegas veem só o título e o horário dos compromissos pessoais. "Particular" aparece como
+  "Ocupado". A tela avisa isso antes de conectar. Os compromissos não são gravados no DocuData.
+- **Chave de acesso:** o refresh token fica criptografado com `DOCUDATA_SECRETS_KEY`. Trocar essa chave obriga
+  todos a conectar de novo.
+- **Eventos de Produto:** quando o projeto muda de subárea, os eventos cadastrados lá aparecem só para leitura. A
+  agenda de Produto não usa o Google e segue como estava.
+- **Limites:** só a agenda principal de cada conta; na série, dá para mudar um compromisso ou todos, não "este e os
+  seguintes".
+- **Dependências novas:** `@fullcalendar/*` 6 (licença MIT), carregado só na aba.
+- **API:** `GET /agenda/projetos/{id}?de=&ate=` (até 45 dias), `POST .../eventos`, `PATCH` e `DELETE
+  .../eventos/{evento}`, `POST .../eventos/{evento}/projeto`; conta em `POST /agenda/google/conectar`,
+  `GET /agenda/google/callback` e `DELETE /agenda/google`.
+- **Código:** `docudata-backend/routers/agenda.py`, `services/agenda_equipe.py` e `services/google_agenda.py`;
+  `docudata-frontend/app/components/AgendaTab.tsx` e `components/agenda/`.
+- **Também muda em Produto:** apagar o título, a data ou o tipo de um evento pela API responde 422, em vez de 500.
+- **Testado até aqui:** com um Google simulado. **Falta testar com contas reais do Google.**
+
+**Configurar o Google (uma vez, por quem administra o Google Cloud do CITi)**
+1. No Google Cloud Console, em um projeto da organização `citi.org.br`, ativar a **Google Calendar API**.
+2. Na tela de consentimento OAuth, escolher o tipo **Interno**. Assim só contas do CITi conectam, sem a
+   verificação do Google.
+3. Criar uma credencial OAuth do tipo **Aplicativo da Web**, com os URIs de redirecionamento
+   `http://localhost:3000/api/agenda/google/callback` e `{endereço do frontend}/api/agenda/google/callback`.
+4. No backend, preencher `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET`, e conferir se
+   `FRONTEND_URL` é o endereço do frontend.
 
 ## Próxima etapa
 
 ### Agenda no Meu backlog
 
-Ainda não começou. Criar a branch a partir da `develop`; se precisar de migração, é a v34.
+Ainda não começou. Criar a branch a partir da `develop`; se precisar de migração, é a v35.
 
 **O que foi pedido**
 - Agenda semanal também no Meu backlog, com a agenda dos projetos da pessoa e a da equipe.
-- Em outra entrega, cada pessoa conecta o próprio Google Calendar e adiciona um evento à sua agenda em um clique.
 
 **Decidido**
 - Tasks de Tech e PTA não terão prazo; a agenda mostra só eventos.
-- Na agenda da equipe, os colegas veem o título dos compromissos pessoais, não só "ocupado".
-- Google Calendar: o evento marcado como "Particular" aparece só como "Ocupado". Antes de conectar a conta,
-  a tela avisa o que os colegas verão.
+- "Equipe" são os colegas dos mesmos projetos.
+- Os compromissos vêm do Google Calendar, com as mesmas regras de privacidade da aba Agenda.
 
 **Em aberto (perguntar antes de implementar)**
-- Se a pessoa também cria compromissos pessoais à mão no Meu backlog. Exigiria tabela nova.
-- Quem conta como "equipe": colegas dos mesmos projetos ou toda a subárea.
+- Se o Meu backlog ainda precisa de agenda, já que a aba do projeto passou a mostrar a da equipe.
 
-**Cuidados**
-- A spec `docs/superpowers/specs/2026-12-08-cronograma-projeto-design.md` trata de um tema próximo, mas
-  não foi implementada. Ela propõe outra tabela (`eventos_projeto`) e deixa PTA de fora, o que
-  contraria este pedido.
-- O acesso ao Google hoje só cobre Docs e Drive, com um token por subárea. O Google Calendar exige
-  autorização por pessoa.
+**Cuidado**
+- A spec `docs/superpowers/specs/2026-12-08-cronograma-projeto-design.md` trata de um tema próximo, mas não foi
+  implementada. Ela propõe outra tabela (`eventos_projeto`) e deixa PTA de fora.
 
 ## Para depois
 
