@@ -29,5 +29,6 @@ test("MetricasTab não mostra mais a coluna Evolução", () => {
 test("performance/page.tsx renderiza uma seção por projeto", () => {
   assert.match(PERFORMANCE_PAGE, /projeto\.projeto_nome/);
   assert.match(PERFORMANCE_PAGE, /projetos\.map/);
-  assert.doesNotMatch(PERFORMANCE_PAGE, /(?<!d)evolucao/i);
+  // A evolução da nota no tempo existe; o que não volta é a dimensão "Evolução".
+  assert.doesNotMatch(PERFORMANCE_PAGE, /key: "evolucao"|op\.evolucao/i);
 });

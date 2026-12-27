@@ -15,6 +15,8 @@ from services.paralelo import em_paralelo
 from services.supabase_paginacao import ler_tudo
 
 SEM_GERENTE = "Sem gerente"
+SUBAREAS_CITI = ["dados", "dev"]  # "todos" no acompanhamento; o PTA nunca entra
+ORDEM_COLUNA = {"em_andamento": 0, "pendente_aprovacao": 1, "planejado": 2, "concluida": 3}
 SPRINTS_NO_MAPA = 6
 JANELA_P85_DIAS = 30
 
@@ -47,6 +49,14 @@ def spi_de(tasks_da_sprint: list[dict]) -> float | None:
         t["pontos"] for t in tasks_da_sprint if t.get("coluna_kanban") == "concluida" and not t.get("extra")
     )
     return round(realizado / previsto, 3)
+
+
+def previsto_da_pessoa(tasks_dela: list[dict], tasks_da_sprint: list[dict]) -> float:
+    """Previsto de uma pessoa, na regra de `progresso_da_sprint`. Ter foto do início é decisão da
+    sprint, não da pessoa: só assim a soma das pessoas fecha com o total do projeto."""
+    if previsto_de(tasks_da_sprint) > 0:
+        return previsto_de(tasks_dela)
+    return sum(t.get("pontos") or 0 for t in tasks_dela if not t.get("extra"))
 
 
 def progresso_da_sprint(tasks_da_sprint: list[dict]) -> dict:
@@ -339,24 +349,19 @@ def _em_lote(ids: list[str], consulta) -> list[dict]:
     return saida
 
 
-def carregar_projetos(client, subarea: str, agora: datetime | None = None,
-                      gerente_email: str | None = None, projeto_id: str | None = None,
-                      visiveis: set[str] | None = None) -> tuple[list[dict], list[dict], dict[str, dict]]:
-    """Lê tudo em lote. Devolve (projetos calculados já filtrados, gerentes da subárea, pessoas por email)."""
-    agora = agora or datetime.now(timezone.utc)
-    corte = agora - timedelta(days=JANELA_P85_DIAS)
-    # Quatro leituras que não dependem uma da outra: em paralelo, vale só a mais lenta.
-    projetos, vinculados, aprend, pessoas = em_paralelo(
-        lambda: ler_tudo(lambda: client.table("projects")
-                         .select("id, name, client, data_inicio, data_fim_contratada, tolerancia_desvio_pontos, gerente_email, is_delivered")
-                         .eq("subarea", subarea).order("id")),
-        lambda: gerentes_por_projeto(client),
-        lambda: ler_tudo(lambda: client.table("task_aprendizado")
-                         .select("task_id, tempo_limpo_s, concluida_em, excluida")
-                         .gte("concluida_em", corte.isoformat()).eq("excluida", False)
-                         .order("task_id").order("concluida_em")),
-        lambda: ler_tudo(lambda: client.table("pessoa").select("id, nome, email").order("id")),
-    )
+def ler_projetos_da_subarea(client, subarea: str) -> list[dict]:
+    def consulta():
+        q = client.table("projects").select(
+            "id, name, client, subarea, data_inicio, data_fim_contratada, tolerancia_desvio_pontos, gerente_email, is_delivered")
+        q = q.in_("subarea", SUBAREAS_CITI) if subarea == "todos" else q.eq("subarea", subarea)
+        return q.order("id")
+
+    return ler_tudo(consulta)
+
+
+def escolher_carteira(projetos: list[dict], vinculados: dict[str, list[dict]], gerente_email: str | None = None,
+                      visiveis: set[str] | None = None, projeto_id: str | None = None) -> tuple[list[dict], list[dict]]:
+    """(carteira antes do filtro de gerente, projetos escolhidos). Grava o gerente do vínculo em cada projeto."""
     # Antes de qualquer conta: KPIs, fila, grupos e lista de gerentes saem só do que a pessoa alcança.
     if visiveis is not None:
         projetos = [p for p in projetos if p["id"] in visiveis]
@@ -369,7 +374,7 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
         lista = vinculados.get(p["id"])
         if lista:
             p["gerente_email"] = lista[0]["email"]
-    todos = projetos
+    carteira = projetos
     if gerente_email:
         alvo = gerente_email.strip().lower()
         projetos = [p for p in projetos
@@ -377,6 +382,26 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
                         else (p.get("gerente_email") or "").strip().lower() == alvo)]
     if projeto_id:
         projetos = [p for p in projetos if p["id"] == projeto_id]
+    return carteira, projetos
+
+
+def carregar_projetos(client, subarea: str, agora: datetime | None = None,
+                      gerente_email: str | None = None, projeto_id: str | None = None,
+                      visiveis: set[str] | None = None) -> tuple[list[dict], list[dict], dict[str, dict]]:
+    """Lê tudo em lote. Devolve (projetos calculados já filtrados, gerentes da subárea, pessoas por email)."""
+    agora = agora or datetime.now(timezone.utc)
+    corte = agora - timedelta(days=JANELA_P85_DIAS)
+    # Quatro leituras que não dependem uma da outra: em paralelo, vale só a mais lenta.
+    projetos, vinculados, aprend, pessoas = em_paralelo(
+        lambda: ler_projetos_da_subarea(client, subarea),
+        lambda: gerentes_por_projeto(client),
+        lambda: ler_tudo(lambda: client.table("task_aprendizado")
+                         .select("task_id, tempo_limpo_s, concluida_em, excluida")
+                         .gte("concluida_em", corte.isoformat()).eq("excluida", False)
+                         .order("task_id").order("concluida_em")),
+        lambda: ler_tudo(lambda: client.table("pessoa").select("id, nome, email").order("id")),
+    )
+    todos, projetos = escolher_carteira(projetos, vinculados, gerente_email, visiveis, projeto_id)
     pids = [p["id"] for p in projetos]
 
     sprints, funcs, tasks = em_paralelo(
@@ -466,6 +491,7 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
         })
         status = status_de(sinais)
         c.update({
+            "subarea": p.get("subarea") or subarea,
             "_gerente_email": p.get("gerente_email"), "_status": status, "_sinais": sinais,
             "_mapa": mapa, "_feat": feat, "_feat_ant": feat_ant, "_spi": spi_atual, "_spi_ant": spi_ant,
             "_motivos": motivos(sinais), "_diagnostico": diagnostico(status, sinais),
@@ -531,7 +557,7 @@ def resumo_do_projeto(i: dict, gerente: str) -> dict:
     prazo × escopo, pendências e a tendência de SPI das sprints anteriores."""
     pct_prazo, pct_escopo = _pct_prazo_escopo(i["prazo_escopo"])
     return {
-        "id": i["id"], "nome": i["nome"], "cliente": i.get("cliente"), "gerente": gerente,
+        "id": i["id"], "nome": i["nome"], "cliente": i.get("cliente"), "subarea": i["subarea"], "gerente": gerente,
         "status": i["_status"], "motivos": i["_motivos"], "diagnostico": i["_diagnostico"],
         "sinais": [{"codigo": s["codigo"], "texto": s["texto"]} for s in i["_sinais"]],
         "sprint_atual": i["sprint_atual"], "proximas_sprints": len(i["proximas_sprints"]),
@@ -613,8 +639,15 @@ def montar_detalhe(client, projeto_id: str, agora: datetime | None = None) -> di
         # Com a sprint aberta o realizado ainda é parcial: comparar com um piso de sprints
         # inteiras pintaria todo mundo de "abaixo" no começo da semana.
         aberta = not sprint_atual_raw.get("avaliacao_completa_em")
+        dela: dict[str, list[dict]] = {}
+        for t in ts_atual:
+            if t.get("operacional_id"):
+                dela.setdefault(t["operacional_id"], []).append(t)
         pessoas = [{"operacional_id": i, "nome": nomes.get(i), "realizado": feito.get(i, 0.0), "piso": limite,
-                    "abaixo": None if limite is None or aberta else feito.get(i, 0.0) < limite} for i in ids]
+                    "abaixo": None if limite is None or aberta else feito.get(i, 0.0) < limite,
+                    "previsto": previsto_da_pessoa(dela.get(i, []), ts_atual), "tasks_total": len(dela.get(i, [])),
+                    "tasks_concluidas": sum(1 for t in dela.get(i, []) if t.get("coluna_kanban") == "concluida")}
+                   for i in ids]
         pessoas.sort(key=lambda p: (p["nome"] or "").casefold())
         time = {"sprint_numero": atual["numero"], "mediana_squad": med_squad, "mediana_subarea": med_sub, "pessoas": pessoas}
 
@@ -646,17 +679,17 @@ def montar_detalhe(client, projeto_id: str, agora: datetime | None = None) -> di
         ops = sorted({t["operacional_id"] for t in linhas if t.get("operacional_id")})
         nomes_ops = {o["id"]: o.get("nome") for o in _em_lote(ops, lambda l: ler_tudo(
             lambda: client.table("operacionais").select("id, nome").in_("id", l).order("id")))}
-        ordem_col = {"em_andamento": 0, "pendente_aprovacao": 1, "planejado": 2, "concluida": 3}
         for t in linhas:
             f = funcs_por_id.get(t.get("funcionalidade_id") or "")
             tasks_out.append({
                 "id": t["id"], "titulo": t.get("titulo"), "coluna": t.get("coluna_kanban") or "planejado",
                 "pontos": t.get("pontos") or 0, "responsavel": nomes_ops.get(t.get("operacional_id")),
+                "operacional_id": t.get("operacional_id"),
                 "funcionalidade": (f.get("id_funcional") or f.get("titulo")) if f else None,
                 "extra": bool(t.get("extra")),
                 "travada": bool(t.get("travado_automatico")) and t.get("coluna_kanban") != "concluida",
             })
-        tasks_out.sort(key=lambda t: (not t["travada"], ordem_col.get(t["coluna"], 9), (t["titulo"] or "").casefold()))
+        tasks_out.sort(key=lambda t: (not t["travada"], ORDEM_COLUNA.get(t["coluna"], 9), (t["titulo"] or "").casefold()))
 
     return {
         "projeto": {"id": c["id"], "nome": c["nome"], "cliente": c["cliente"], "gerente": c["_gerente_nome"]},

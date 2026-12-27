@@ -332,6 +332,16 @@ Pendente, antes da produção:
 - **Hierarquia:** operacional → gerente do projeto → líder → CTO. Só conta como operacional quem está em algum projeto.
 - **Troca de cargo:** vale quando a pessoa recarrega a página (`GET /auth/me` renova a sessão).
 
+### Filtros e operacionais nos dashboards (2026-12-27)
+
+- **Branch:** `feat/dashboards-filtros`. **Migração:** nenhuma.
+- **O que faz:** em Performance, filtros de subárea, projeto, gerente e operacional, evolução da nota por pessoa e visão
+  da nota recolhida. Em Avaliações, filtros de subárea, projeto, sprint, avaliador e operacional, com as sprints
+  anteriores recolhidas. No Acompanhamento, seletor com "Todos" (Tech e Produto, nunca o PTA), aba Por operacional e a
+  aba Time do detalhe com feito de previsto e as tasks de cada pessoa. Nenhum cálculo de nota, SPI, status ou piso mudou.
+- **API:** só campos novos em `GET /performance`, `GET /avaliacoes/historico` e `GET /acompanhamento` (e no detalhe do
+  projeto), mais a rota `GET /acompanhamento/operacionais`, com o mesmo controle de acesso do Acompanhamento.
+
 ## Para depois
 
 ### Pedir sala

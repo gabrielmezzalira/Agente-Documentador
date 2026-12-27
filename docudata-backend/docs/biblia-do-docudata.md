@@ -250,11 +250,11 @@ Reúne as abas de trabalho do projeto (seção 1.6).
 
 #### Acompanhamento
 
-Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Restrito a Líder e Owner. Aceita as subáreas Dados, Dev e PTA.
+Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Aberto a Líder, Owner, CTO, COO e Operações (os três últimos sem o PTA; Operações só com os projetos liberados). O seletor **Todos · Tech · Produto · PTA** abre em Todos (Tech e Produto juntos; o PTA nunca entra), e a aba **Por operacional** mostra o que cada pessoa fez na sprint atual (seção 2.9.4).
 
 #### Avaliações
 
-Mostra as notas da avaliação semanal do gerente, por operacional e por sprint, e filtra por projeto. Permite corrigir uma nota e mantém o histórico das correções. Corrigir uma nota atualiza o ranking. Visível só para Líder e Owner: o gerente continua dando a nota semanal dentro do projeto, mas não vê o histórico nem corrige notas.
+Mostra as notas da avaliação semanal do gerente, por operacional e por sprint. Filtra por CITi ou PTA, por Tech ou Produto, e por projeto, sprint, avaliador e operacional; em cada projeto a sprint mais recente entre as filtradas fica aberta e as anteriores recolhidas. Permite corrigir uma nota e mantém o histórico das correções. Corrigir uma nota atualiza o ranking. Visível para Líder, Owner, CTO e COO; só Líder e Owner corrigem, e CTO e COO não veem o PTA. O gerente continua dando a nota semanal dentro do projeto, mas não vê o histórico nem corrige notas.
 
 #### Classificador
 
@@ -262,7 +262,7 @@ Mostra como o classificador de nível de task se comporta em comparação com o 
 
 #### Performance
 
-Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Uma dimensão sem dado aparece como indisponível e nunca como zero. Restrita a Líder e Owner.
+Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Em CITi dá para ver Todos, Tech ou Produto, e os filtros de projeto, gerente e operacional não mudam a posição de ninguém. Clicar no nome abre a evolução da pessoa no projeto; clicar na nota abre a conta (seção 5.4.4). Uma dimensão sem dado aparece como indisponível e nunca como zero. Visível para Líder, Owner, CTO, COO e Operações: os três últimos sem o PTA, e Operações só com os projetos liberados.
 
 #### Pessoas
 
@@ -880,11 +880,11 @@ A **meta é batida** somente quando **100%** das funcionalidades dela estão ent
 
 ### 2.9 Tela de Acompanhamento
 
-A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento**, é visível só para **líder e owner**, e os demais cargos veem a mensagem "Acesso restrito a Líder e Owner."
+A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento** e é visível para **líder e owner**, além de CTO, COO e Operações, que só leem (sem o PTA; Operações vê apenas os projetos liberados, e todos os números são calculados só sobre eles).
 
 #### 2.9.1 Como a tela é organizada
 
-- **Seletor de subárea** (Dados, Dev e PTA) e **filtro por gerente** no topo ("Todos os gerentes", um gerente específico ou "Sem gerente").
+- **Seletor de subárea** (Todos, Tech, Produto e PTA; abre em Todos, que junta Tech e Produto e mostra a subárea em cada linha; o PTA não aparece para CTO, COO e Operações) e **filtro por gerente** no topo ("Todos os gerentes", um gerente específico ou "Sem gerente").
 - **Duas visões**, alternadas por um seletor: **Projetos** e **Indicadores e metas**.
 
 **Visão Projetos**
@@ -893,6 +893,7 @@ A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de um
 - **Abas de status com contagem**: Todos, Crítico, Atenção, Faltam dados e Saudável (seção 2.9.3).
 - **Uma linha por projeto**, com **Sprint atual** (progresso em pontos e em tasks), **Escopo × prazo** e **Ritmo** (o SPI das sprints fechadas).
 - A tabela **Por gerente**, que resume a carteira de cada gerente; clicar no nome filtra só os projetos dele.
+- A aba **Por operacional** (seção 2.9.4).
 - Clicar num projeto abre o **detalhe**: o que está pendente (cada pendência vem explicada, com quem resolve), o percentual do planejado já concluído, as tasks por coluna do Kanban, as funcionalidades planejadas e as tasks da sprint com responsável. O detalhe tem o botão **Definir meta** e o histórico de mudanças da meta.
 
 **Visão Indicadores e metas**
@@ -959,6 +960,18 @@ Cada sinal vira uma **pendência legível** no detalhe do projeto, que diz o que
 | Críticos e em atenção | Projetos nesses status |
 | Metas batidas | Entre os projetos cuja última sprint fechada tinha meta, quantos a bateram |
 | Funcionalidades aprovadas | Aprovadas divididas pelo total de funcionalidades de todos os projetos do gerente |
+
+#### 2.9.4 Por operacional
+
+Mostra, para cada pessoa, os pontos feitos e previstos na **sprint atual** de cada projeto, as tasks e as travadas. Segue o seletor de subárea, o filtro de gerente e o que o cargo alcança, e tem filtros por projeto e por operacional.
+
+- Aparece quem está ativo no squad, mesmo sem task. Quem saiu só aparece se ainda tiver task na sprint atual ou travada.
+- A mesma pessoa em vários projetos é reunida pelo e-mail; sem e-mail, cada cadastro é uma pessoa.
+- **Previsto por pessoa:** se a sprint tem a foto do início, vale o previsto (2.9.3) só das tasks dela; se não tem, a soma das tasks normais dela. Somando as pessoas e as tasks sem responsável, chega-se ao total do projeto. Task extra não conta em pontos.
+- Task dividida em Produto conta, aqui, só para o responsável da task.
+- Task travada de outra sprint aparece marcada como tal e conta nas travadas, mas não nos pontos nem no total de tasks da sprint.
+
+A aba **Time** do detalhe do projeto usa a mesma regra de previsto e mostra o feito, as tasks concluídas e as tasks de cada pessoa.
 
 ---
 
@@ -2608,6 +2621,11 @@ Uma consequência importante: uma pessoa medida por 3 dimensões fica na mesma t
 
 **A tela de Performance** só aparece para Líder e Owner; as demais pessoas veem "Acesso restrito a Líder e Owner". Cada pessoa é um cartão com a posição, o nome, quatro barras (Entrega, Gerente, Qualidade e Autonomia, com "—" quando indisponível) e a nota final em destaque.
 
+- **Filtros:** CITi ou PTA; em CITi, Todos, Tech ou Produto; e por projeto, gerente e operacional. A posição e o "Maior contribuição" continuam sendo os do ranking completo do projeto naquela sprint, mesmo com o filtro por operacional.
+- **Evolução:** clicar no nome mostra a nota da pessoa sprint a sprint, naquele projeto, com a variação contra a nota anterior. Sprint sem nota aparece como "sem nota", não como zero. Entre sprints calculadas por versões diferentes da régua não há variação ("regra diferente").
+- **Conta:** clicar na nota abre como ela foi calculada.
+- O quadro que explica a **visão da nota** (A ou B) abre recolhido; o botão **Explicar** mostra o texto.
+
 ---
 
 ### 5.5 Avaliação semanal do gerente
@@ -2636,7 +2654,7 @@ Peso de cada pergunta no score de um projeto padrão: 40% dividido por 5, ou 8% 
 
 **Janela de correção de 48 horas:** ao criar a avaliação, o sistema dá 48 horas para reenviar o questionário. Depois disso, o reenvio é recusado com a mensagem de que a janela de edição de 48h já encerrou. O prazo conta da **criação**, não da última edição.
 
-**Correção posterior e histórico de edições:** a tela de Avaliações (acesso de Líder e Owner; o gerente só dá a nota semanal e não vê o histórico nem corrige) lista todas as avaliações, com projeto, sprint, avaliador, as seis notas, a média vezes 20 e um resumo das edições. Há filtros por projeto e por sprint.
+**Correção posterior e histórico de edições:** a tela de Avaliações (acesso de Líder e Owner, e de CTO e COO só para leitura; o gerente só dá a nota semanal e não vê o histórico nem corrige) lista todas as avaliações, com projeto, sprint, avaliador, as seis notas, a média vezes 20 e um resumo das edições. Há filtros por CITi ou PTA, por Tech ou Produto, e por projeto, sprint, avaliador e operacional. Em cada projeto a sprint mais recente entre as filtradas fica aberta e as outras recolhidas.
 
 - A correção feita por essa tela **não tem prazo de 48h**: serve para corrigir uma nota dada errado a qualquer tempo.
 - Exige um **motivo** preenchido, é recusada se nenhuma nota mudou e mantém o avaliador original.

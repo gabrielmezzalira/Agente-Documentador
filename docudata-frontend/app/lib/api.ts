@@ -895,6 +895,10 @@ export interface AvaliacaoHistoricoItem {
   projeto_id: string | null;
   projeto_nome: string;
   modo_trabalho: "ATRIBUICAO" | "PULL";
+  subarea: string | null;
+  avaliador_id: string | null;
+  /** A mesma pessoa em projetos diferentes (e-mail normalizado; sem e-mail, o operacional_id). */
+  operacional_chave: string;
   avaliador_nome: string;
   resposta_1: number;
   resposta_2: number;
@@ -2662,6 +2666,8 @@ export interface PerformanceSprint {
 export interface PerformanceProjeto {
   projeto_id: string;
   projeto_nome: string;
+  subarea: string | null;
+  gerentes: { nome: string; email: string }[];
   /** Sprints fechadas, da mais recente para a mais antiga; nota isolada de cada uma. */
   sprints: PerformanceSprint[];
 }
@@ -3015,6 +3021,7 @@ export interface AcompTendencia { numero: number; spi: number | null; parcial: b
 export interface AcompProjetoStatus {
   id: string;
   nome: string | null;
+  subarea: Subarea;
   cliente: string | null;
   gerente: string | null;
   status: AcompStatus;
@@ -3052,6 +3059,7 @@ export interface AcompTaskSprint {
   coluna: "planejado" | "em_andamento" | "pendente_aprovacao" | "concluida" | string;
   pontos: number;
   responsavel: string | null;
+  operacional_id: string | null;
   funcionalidade: string | null;
   extra: boolean;
   travada: boolean;
@@ -3095,7 +3103,7 @@ export interface AcompDetalheResponse {
     sprint_numero: number | null;
     mediana_squad: number | null;
     mediana_subarea: number | null;
-    pessoas: { operacional_id: string; nome: string | null; realizado: number; piso: number | null; abaixo: boolean | null }[];
+    pessoas: { operacional_id: string; nome: string | null; realizado: number; previsto: number; tasks_total: number; tasks_concluidas: number; piso: number | null; abaixo: boolean | null }[];
   };
 }
 export interface MetaSprint { sprint_id: string; funcionalidade_ids: string[] }
@@ -3113,8 +3121,43 @@ async function erroDoBackend(res: Response, padrao: string): Promise<Error> {
   return new Error(typeof detail === "string" ? detail : padrao);
 }
 
+/** "todos" = Tech e Produto; PTA nunca entra. */
+export type AcompSubarea = Subarea | "todos";
+
+export interface AcompPessoaTask {
+  id: string;
+  titulo: string | null;
+  coluna: AcompTaskSprint["coluna"];
+  pontos: number;
+  extra: boolean;
+  travada: boolean;
+  fora_da_sprint: boolean;
+}
+export interface AcompPessoaProjeto {
+  projeto_id: string;
+  nome: string | null;
+  subarea: Subarea;
+  sprint_numero: number | null;
+  pts_previstos: number;
+  pts_concluidos: number;
+  tasks_total: number;
+  tasks_concluidas: number;
+  travadas: number;
+  tasks: AcompPessoaTask[];
+}
+export interface AcompPessoa { chave: string; nome: string; projetos: AcompPessoaProjeto[] }
+export interface AcompOperacionaisResponse { subarea: string; pessoas: AcompPessoa[] }
+
+export async function getAcompanhamentoOperacionais(subarea: AcompSubarea, gerenteEmail?: string): Promise<AcompOperacionaisResponse> {
+  const q = new URLSearchParams({ subarea });
+  if (gerenteEmail) q.set("gerente_email", gerenteEmail);
+  const res = await apiFetch(`${API}/acompanhamento/operacionais?${q.toString()}`);
+  if (!res.ok) throw await erroDoBackend(res, "Erro ao buscar os operacionais");
+  return res.json();
+}
+
 /** `gerenteEmail`: e-mail do gerente, ou "sem" para projetos sem gerente. */
-export async function getAcompanhamento(subarea: Subarea, gerenteEmail?: string): Promise<AcompanhamentoResponse> {
+export async function getAcompanhamento(subarea: AcompSubarea, gerenteEmail?: string): Promise<AcompanhamentoResponse> {
   const q = new URLSearchParams({ subarea });
   if (gerenteEmail) q.set("gerente_email", gerenteEmail);
   const res = await apiFetch(`${API}/acompanhamento?${q.toString()}`);

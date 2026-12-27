@@ -4,7 +4,9 @@ from models.schemas import PerformanceResponse
 from services.acesso import OBSERVADORES, exigir_acesso_observador, visiveis_do_observador
 from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa, require_lideranca_ou_operacoes
-from services.performance import JANELAS, calcular_por_sprint, listar_pessoas_ativas_por_projeto
+from services.performance import (
+    JANELAS, calcular_por_sprint, gerentes_dos_projetos, listar_pessoas_ativas_por_projeto,
+)
 from services.performance_historico import listar_historico
 from services.supabase_client import get_client
 
@@ -31,6 +33,7 @@ def performance(
         raise HTTPException(status_code=500, detail="pesos_arquetipo não configurado")
 
     projetos_resultado = []
+    emails_antigos: dict[str, str | None] = {}
     for projeto_id, info in listar_pessoas_ativas_por_projeto(client, escopo).items():
         if visiveis is not None and projeto_id not in visiveis:
             continue
@@ -57,12 +60,18 @@ def performance(
             for sid, pessoas in por_sprint.items()
         ]
         sprints.sort(key=lambda s: s["numero"] or 0, reverse=True)
+        emails_antigos[projeto_id] = info["gerente_email"]
         projetos_resultado.append({
             "projeto_id": projeto_id,
             "projeto_nome": info["projeto_nome"],
+            "subarea": info["subarea"],
             "sprints": sprints,
         })
 
+    if projetos_resultado:
+        gerentes = gerentes_dos_projetos(client, emails_antigos)
+        for p in projetos_resultado:
+            p["gerentes"] = gerentes[p["projeto_id"]]
     projetos_resultado.sort(key=lambda p: p["projeto_nome"])
     return {"projetos": projetos_resultado}
 

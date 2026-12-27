@@ -7,6 +7,7 @@ services/pontuacao.py::calcular_spi_operacional. Uma pessoa pode ter mais de
 uma linha `operacionais` (uma por projeto) — agrupadas aqui por e-mail.
 """
 
+from services.acesso import gerentes_por_projeto
 from services.pontuacao import PESO_VOLUME_ENTREGA, atualizar_entrega_das_sprints, ultima_sprint_por_projeto
 from services.regua_performance import (
     REGUA_PADRAO,
@@ -17,6 +18,7 @@ from services.regua_performance import (
     tipo_normalizado,
     versao_da_linha,
 )
+from services.supabase_paginacao import ler_tudo
 
 JANELAS = {"sprint": 1, "quinzenal": 2, "mensal": 4}
 
@@ -51,7 +53,8 @@ def listar_pessoas_ativas_por_projeto(client, escopo: str = "citi") -> dict[str,
     if not rows:
         return {}
     projeto_ids = list({r["project_id"] for r in rows})
-    projetos_rows = client.table("projects").select("id, name, subarea").in_("id", projeto_ids).execute().data or []
+    projetos_rows = client.table("projects").select("id, name, subarea, gerente_email").in_("id", projeto_ids).execute().data or []
+    por_id = {p["id"]: p for p in projetos_rows}
     nomes_projeto = {p["id"]: p["name"] for p in projetos_rows}
     e_pta = {p["id"]: p.get("subarea") == "pta" for p in projetos_rows}
     quer_pta = escopo == "pta"
@@ -62,15 +65,34 @@ def listar_pessoas_ativas_por_projeto(client, escopo: str = "citi") -> dict[str,
     por_projeto: dict[str, dict] = {}
     for row in rows:
         pid = row["project_id"]
-        projeto = por_projeto.setdefault(pid, {"projeto_nome": nomes_projeto.get(pid, "Projeto"), "pessoas": {}})
+        projeto = por_projeto.setdefault(pid, {
+            "projeto_nome": nomes_projeto.get(pid, "Projeto"), "subarea": por_id.get(pid, {}).get("subarea"),
+            "gerente_email": por_id.get(pid, {}).get("gerente_email"), "pessoas": {},
+        })
         chave = row.get("email") or row["id"]
         pessoa = projeto["pessoas"].setdefault(chave, {"email": chave, "nome": row["nome"], "operacional_ids": []})
         pessoa["operacional_ids"].append(row["id"])
 
-    return {
-        pid: {"projeto_nome": info["projeto_nome"], "pessoas": list(info["pessoas"].values())}
-        for pid, info in por_projeto.items()
-    }
+    return {pid: {**info, "pessoas": list(info["pessoas"].values())} for pid, info in por_projeto.items()}
+
+
+def gerentes_dos_projetos(client, emails_antigos: dict[str, str | None]) -> dict[str, list[dict]]:
+    """projeto_id -> [{nome, email}] dos vinculados; sem vínculo, o `projects.gerente_email` antigo.
+    `emails_antigos`: projeto_id -> esse e-mail."""
+    vinculados = gerentes_por_projeto(client)
+    antigos = {pid: (email or "").strip().lower() for pid, email in emails_antigos.items() if not vinculados.get(pid)}
+    pessoas = {}
+    if any(antigos.values()):
+        linhas = ler_tudo(lambda: client.table("pessoa").select("id, nome, email").order("id"))
+        pessoas = {(p.get("email") or "").strip().lower(): p for p in linhas}
+
+    def antigo(email: str) -> list[dict]:
+        if not email:
+            return []
+        p = pessoas.get(email) or {}
+        return [{"nome": " ".join((p.get("nome") or "").split()) or email, "email": p.get("email") or email}]
+
+    return {pid: vinculados.get(pid) or antigo(antigos[pid]) for pid in emails_antigos}
 
 
 def _sequencia_pessoal(client, operacional_ids: list[str]) -> list[dict]:
