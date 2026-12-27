@@ -61,7 +61,7 @@ export default function Documentos({ visao, projectId, projectName, docs, render
             {!carregando && !(drive.itens ?? []).length && <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: 0 }}>Pasta vazia.</p>}
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {(drive.itens ?? []).map((f, i) => (
-                <li key={f.id} style={{ display: "grid", gridTemplateColumns: "1fr 110px 90px 160px", gap: 10, alignItems: "center", padding: "9px 4px", borderTop: i ? "1px solid var(--ds-border)" : "none", fontSize: 13 }}>
+                <li key={f.id} className="ds-drive-linha" style={{ display: "grid", gridTemplateColumns: "1fr 110px 90px 160px", gap: 10, alignItems: "center", padding: "9px 4px", borderTop: i ? "1px solid var(--ds-border)" : "none", fontSize: 13 }}>
                   {f.pasta
                     ? <button type="button" onClick={() => abrir(f.id)} style={{ textAlign: "left", background: "none", border: 0, padding: 0, color: "var(--ds-text)", cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>📁 {f.nome}</button>
                     : f.link

@@ -1,5 +1,6 @@
 "use client";
 
+import LinhaForm from "./LinhaForm";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ds } from "../lib/ds";
 import { Modal, buttonStyle } from "./ds";
@@ -161,7 +162,7 @@ export default function RetroModal({ open, onClose, projetoId, sprintNumero, onS
               onChange={(e) => setEnrichFileName(e.target.files?.[0]?.name ?? null)} /></label>
             {enrichFileName && <div style={{ fontSize: 12, color: ds.muted, marginTop: 4 }}>Arquivo: {enrichFileName}</div>}
             {error && <div style={{ marginTop: 14, padding: 10, background: ds.redSoft, color: ds.red, borderRadius: 8, fontSize: 13 }}>{error}</div>}
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
               <button type="button" style={ghostBtn} onClick={onClose} disabled={enriching}>Cancelar</button>
               <button type="button" style={ghostBtn} onClick={() => { setError(null); setStep("form"); }} disabled={enriching}>Preencher manualmente</button>
               <button type="button" style={{ ...primaryBtn, opacity: enriching || (!enrichText.trim() && !enrichFileName) ? 0.6 : 1 }}
@@ -238,13 +239,13 @@ export default function RetroModal({ open, onClose, projetoId, sprintNumero, onS
               <p style={{ fontSize: 11, color: ds.muted, margin: "0 0 8px" }}>
                 1=Especif. incompleta · 2=Dep. cliente atrasada · 3=Escopo novo · 4=Estimativa equivocada · 5=Bloqueio técnico · 6=Ausência membro · 7=Outro
               </p>
-              <div style={{ display: "grid", gridTemplateColumns: "3fr 120px auto", gap: 6, marginBottom: 4 }}>
+              <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "3fr 120px auto", gap: 6, marginBottom: 4 }}>
                 {["Causa raiz (nº e nome)", "Impacto", ""].map((h, i) => (
                   <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                 ))}
               </div>
               {causaRaizImpacto.map((row, idx) => (
-                <div key={idx} style={{ display: "grid", gridTemplateColumns: "3fr 120px auto", gap: 6, marginBottom: 6 }}>
+                <LinhaForm key={idx} colunas="3fr 120px auto" rotulos={["Causa raiz (nº e nome)", "Impacto"]}>
                   <input style={inputStyle} value={row.causa_raiz_num} placeholder="Ex: 4: Estimativa equivocada"
                     onChange={(e) => { const n = [...causaRaizImpacto]; n[idx] = { ...n[idx], causa_raiz_num: e.target.value }; setCausaRaizImpacto(n); }} />
                   <select style={{ ...inputStyle, cursor: "pointer" }} value={row.impacto}
@@ -257,7 +258,7 @@ export default function RetroModal({ open, onClose, projetoId, sprintNumero, onS
                   {causaRaizImpacto.length > 1 && (
                     <button type="button" style={ghostBtn} onClick={() => setCausaRaizImpacto(causaRaizImpacto.filter((_, i) => i !== idx))}>−</button>
                   )}
-                </div>
+                </LinhaForm>
               ))}
               <button type="button" style={{ ...ghostBtn, marginTop: 4 }} onClick={() => setCausaRaizImpacto([...causaRaizImpacto, { causa_raiz_num: "", impacto: "" }])}>+ Adicionar causa raiz</button>
             </div>
@@ -265,13 +266,13 @@ export default function RetroModal({ open, onClose, projetoId, sprintNumero, onS
             {/* Ações de Melhoria */}
             <div style={sectionStyle}>
               <div style={sectionTitleStyle}>Ações de Melhoria (máx. 2) <AiBadge field="acoesMelhoria" /></div>
-              <div style={{ display: "grid", gridTemplateColumns: "3fr 2fr 2fr auto", gap: 6, marginBottom: 4 }}>
+              <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "3fr 2fr 2fr auto", gap: 6, marginBottom: 4 }}>
                 {["Ação", "Responsável", "Prazo", ""].map((h, i) => (
                   <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                 ))}
               </div>
               {acoesMelhoria.map((row, idx) => (
-                <div key={idx} style={{ display: "grid", gridTemplateColumns: "3fr 2fr 2fr auto", gap: 6, marginBottom: 6 }}>
+                <LinhaForm key={idx} colunas="3fr 2fr 2fr auto" rotulos={["Ação", "Responsável", "Prazo"]}>
                   <input style={inputStyle} value={row.acao} placeholder="Ex: Revisar estimativas no planning"
                     onChange={(e) => { const n = [...acoesMelhoria]; n[idx] = { ...n[idx], acao: e.target.value }; setAcoesMelhoria(n); }} />
                   <input style={inputStyle} value={row.responsavel} placeholder="Ex: Gabriel"
@@ -281,7 +282,7 @@ export default function RetroModal({ open, onClose, projetoId, sprintNumero, onS
                   {acoesMelhoria.length > 1 && (
                     <button type="button" style={ghostBtn} onClick={() => setAcoesMelhoria(acoesMelhoria.filter((_, i) => i !== idx))}>−</button>
                   )}
-                </div>
+                </LinhaForm>
               ))}
               {acoesMelhoria.length < 2 && (
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }} onClick={() => setAcoesMelhoria([...acoesMelhoria, { acao: "", responsavel: "", prazo: "" }])}>+ Adicionar ação</button>
@@ -324,7 +325,7 @@ export default function RetroModal({ open, onClose, projetoId, sprintNumero, onS
 
             {error && <div style={{ marginTop: 14, padding: 10, background: ds.redSoft, color: ds.red, borderRadius: 8, fontSize: 13 }}>{error}</div>}
 
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
               <button type="button" style={ghostBtn} onClick={() => { setError(null); setStep("input"); }} disabled={submitting}>Voltar</button>
               <button type="button" style={ghostBtn} onClick={onClose} disabled={submitting}>Cancelar</button>
               <button type="button" style={{ ...primaryBtn, opacity: submitting ? 0.6 : 1 }} onClick={handleSubmit} disabled={submitting}>

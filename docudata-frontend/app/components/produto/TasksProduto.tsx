@@ -121,7 +121,7 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
       {vazio[filtro] && !visiveis.length && <p style={{ margin: 0, fontSize: 13, color: "var(--ds-muted)" }}>{vazio[filtro]}</p>}
 
       {vista === "quadro" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(220px, 1fr))", gap: 12, overflowX: "auto" }}>
+        <div className="ds-tasks-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(220px, 1fr))", gap: 12, overflowX: "auto" }}>
           {COLUNAS.map((c) => {
             const ts = visiveis.filter((t) => t.coluna_kanban === c.id);
             return (

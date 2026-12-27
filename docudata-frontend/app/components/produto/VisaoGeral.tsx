@@ -132,7 +132,7 @@ export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; task
         </div>
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 16 }}>
         <section style={caixa} aria-label="Precisa de atenção">
           <p style={rotuloSecao}>Precisa de atenção · {atencao.length} {atencao.length === 1 ? "item" : "itens"}</p>
           {atencao.length === 0 && <p style={{ margin: 0, fontSize: 13, color: "var(--ds-muted)" }}>Nada pedindo atenção agora.</p>}

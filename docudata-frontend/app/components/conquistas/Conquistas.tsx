@@ -54,7 +54,7 @@ export default function Conquistas({ projetos, conquistas }: { projetos: Projeto
   return (
     <>
       <SectionLabel>Troféus e medalhas</SectionLabel>
-      <ul style={{ margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 14 }}>
+      <ul className="ds-conquistas" style={{ margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 14 }}>
         {conquistas.map((c) => <Conquista key={c.id} c={c} />)}
       </ul>
       <SectionLabel>Projetos</SectionLabel>

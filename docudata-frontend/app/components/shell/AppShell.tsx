@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "../../lib/api";
 import ChooserHeader from "./ChooserHeader";
 import Palette from "./Palette";
@@ -25,6 +25,10 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
   const area: AreaSlug = isCsPath(pathname) ? "cs" : subarea;
   const isChooser = pathname === "/";
   const [buscando, setBuscando] = useState(false);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const fecharMenu = useCallback(() => setMenuAberto(false), []);
+
+  useEffect(() => { setMenuAberto(false); }, [pathname]);
 
   useEffect(() => {
     if (daUrl) {
@@ -61,9 +65,9 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
 
   return (
     <div className={styles.root}>
-      <Sidebar pessoa={pessoa} subarea={subarea} area={area} includeProjects />
+      <Sidebar pessoa={pessoa} subarea={subarea} area={area} includeProjects aberta={menuAberto} onFechar={fecharMenu} />
       <div className={styles.main}>
-        <Topbar subarea={subarea} area={area} cargo={pessoa.cargo} onBuscar={() => setBuscando(true)} />
+        <Topbar subarea={subarea} area={area} cargo={pessoa.cargo} onBuscar={() => setBuscando(true)} menuAberto={menuAberto} onMenu={() => setMenuAberto(true)} />
         <main className={styles.content}>{children}</main>
       </div>
       <Palette aberta={buscando} onFechar={() => setBuscando(false)} cargo={pessoa.cargo} subarea={subarea} />

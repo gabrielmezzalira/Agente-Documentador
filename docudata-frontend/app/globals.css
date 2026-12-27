@@ -184,14 +184,16 @@ textarea::placeholder {
 
 /* Grades das abas do projeto viram uma coluna em telas estreitas */
 @media (max-width: 900px) {
-  .ds-func-row { grid-template-columns: 44px minmax(0, 1fr) !important; }
-  .ds-func-row > :nth-child(2) { display: none; }
+  .ds-func-row { grid-template-columns: 44px minmax(0, 1fr) !important; gap: 8px 12px !important; }
+  .ds-func-row > :nth-child(3), .ds-func-row > :nth-child(4) { grid-column: 1 / -1; }
+  .ds-func-acoes { margin-left: -8px; }
+  .ds-func-detalhe { padding: 4px 22px 22px !important; }
 }
 @media (max-width: 1100px) {
-  .ds-painel-grid { grid-template-columns: 1fr !important; }
+  .ds-painel-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 @media (max-width: 900px) {
-  .ds-kanban-grid { grid-template-columns: 1fr !important; }
+  .ds-kanban-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 .ds-task-card { transition: border-color 0.15s, background 0.15s; }
 .ds-task-card:hover { border-color: rgb(var(--ds-accent-rgb) / 0.35) !important; }
@@ -199,14 +201,14 @@ textarea::placeholder {
   .ds-tasks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 @media (max-width: 640px) {
-  .ds-tasks-grid { grid-template-columns: 1fr !important; }
+  .ds-tasks-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 @media (max-width: 860px) {
-  .ds-backlog-grid { grid-template-columns: 1fr !important; }
+  .ds-backlog-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 @media (max-width: 1100px) {
   .ds-doctype-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .ds-doc-row { grid-template-columns: 1fr !important; }
+  .ds-doc-row { grid-template-columns: minmax(0, 1fr) !important; }
   .ds-doc-row > :last-child { justify-content: flex-start !important; }
 }
 /* Botão nativo de arquivo no tema escuro */
@@ -289,3 +291,47 @@ input[type="file"]::file-selector-button:hover { background: rgb(var(--ds-fg-rgb
 .agenda-hora { opacity: 0.75; font-variant-numeric: tabular-nums; }
 .agenda-pessoas { display: inline-flex; gap: 2px; margin-left: 4px; vertical-align: middle; }
 .agenda-pessoas i { width: 14px; height: 14px; border-radius: 50%; color: #fff; font: 700 9px/14px inherit; font-style: normal; text-align: center; font-size: 9px; line-height: 14px; }
+
+/* ===== Celular ===== */
+
+/* Linha de formulário no computador: só a grade; o rótulo fica no cabeçalho da tabela. */
+.ds-linha-campo { display: contents; }
+.ds-linha-campo > span { display: none; }
+
+/* Mover card sem arrastar: só onde não há mouse, ou em tela estreita. */
+.ds-mover { display: none; }
+@media (hover: none), (max-width: 860px) {
+  .ds-mover { display: flex; align-items: center; gap: 6px; }
+}
+
+@media (max-width: 860px) {
+  .ds-duas-colunas { grid-template-columns: minmax(0, 1fr) !important; }
+  .ds-semana { grid-template-columns: minmax(0, 1fr) !important; --altura-dia: 0; }
+}
+
+@media (max-width: 700px) {
+  /* Abaixo de 16px o Safari do iPhone aproxima a tela ao tocar no campo e não volta. */
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+  input, select, textarea { max-width: 100%; min-width: 0; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+
+  /* Tabelas de formulário: um campo por linha, com o rótulo em cima (LinhaForm). */
+  .ds-linha-cabecalho { display: none !important; }
+  .ds-linha-form { grid-template-columns: minmax(0, 1fr) !important; padding-bottom: 12px; border-bottom: 1px solid var(--ds-border); }
+  .ds-linha-campo { display: flex; flex-direction: column; gap: 4px; }
+  .ds-linha-campo > span { display: block; font-size: 12px; font-weight: 600; color: var(--ds-muted); }
+  .ds-linha-form > button { justify-self: end; min-width: 44px; min-height: 36px; }
+  .ds-tres-campos { grid-template-columns: minmax(0, 1fr) !important; }
+  .ds-drive-linha { grid-template-columns: repeat(3, auto) !important; justify-content: start; gap: 4px 12px !important; }
+  .ds-drive-linha > :first-child { grid-column: 1 / -1; overflow-wrap: anywhere; }
+
+  .ds-conquistas { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+
+  /* Agenda: título em cima, botões embaixo, e a grade cabe na tela. */
+  .agenda { padding: 10px; }
+  .agenda .fc { min-width: 0; }
+  .agenda .fc .fc-toolbar { flex-wrap: wrap; gap: 8px; }
+  .agenda .fc .fc-toolbar-chunk:nth-child(2) { order: -1; width: 100%; }
+  .agenda .fc .fc-toolbar-title { font-size: 16px; }
+  .agenda .fc .fc-button { min-height: 40px; }
+}

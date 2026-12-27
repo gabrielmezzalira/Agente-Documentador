@@ -51,7 +51,7 @@ export default function Drawer({ title, onClose, header, tabs, footer, children,
           {tabs && <div style={{ marginTop: 14, marginBottom: -1 }}>{tabs}</div>}
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "20px 24px 32px" }}>{children}</div>
-        {footer && <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "14px 24px", borderTop: `1px solid ${ds.border}`, background: "rgb(var(--ds-fg-rgb) / 0.03)" }}>{footer}</div>}
+        {footer && <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, padding: "14px 24px", borderTop: `1px solid ${ds.border}`, background: "rgb(var(--ds-fg-rgb) / 0.03)" }}>{footer}</div>}
       </aside>
     </div>
   );

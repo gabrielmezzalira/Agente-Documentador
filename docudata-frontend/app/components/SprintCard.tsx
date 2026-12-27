@@ -428,7 +428,7 @@ export default function SprintCard({
             Previsto {sprint.previsto} pts
             {sprint.surgiu_na_sprint > 0 && ` · ${sprint.planejado_no_inicio} planejados + ${sprint.surgiu_na_sprint} surgiram na sprint`}
           </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
             {plannings > 0 && isCurrent && (
               <Button
                 variant="secondary"
