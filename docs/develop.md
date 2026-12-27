@@ -390,40 +390,6 @@ Pendente, antes da produção:
 
 ## Para depois
 
-### Agente que reserva as salas no Google Calendar
-
-Pedido em 2026-12-27. **Só documentado; não implementar antes de o usuário pedir.** É a próxima etapa das salas para os
-perfis de CTO e COO.
-
-**Hoje:** as salas da empresa têm agenda própria no Google Calendar, e só as contas da CTO e da COO conseguem reservá-las.
-Pessoas de fora do CITi também reservam essas salas, então o DocuData não conhece todos os horários ocupados. A
-reserva feita no DocuData ainda não chega à agenda da sala.
-
-**O que o agente faz:** usa a conta de uma das duas, vê os horários livres de cada sala e reserva sozinho.
-
-**Regras já ditas pelo usuário**
-- **Sala livre no horário todo:** reserva.
-- **Outra reunião começa antes do fim:** reserva até um pouco antes dela. Pedido das 15h às 17h30, com reunião às 17h20:
-  reserva até 17h20 ou 17h10.
-- **Reunião no meio:** divide entre salas, ou reserva só uma parte. Pedido das 13h às 17h, com reunião das 15h às 16h:
-  13h às 15h nessa sala e 15h às 17h em outra, ou só 13h às 15h.
-- Outras regras ainda serão definidas.
-
-**Viabilidade (documentação do Google consultada em 2026-12-27):** viável, se a conta delas tiver o acesso abaixo.
-- A consulta de livre/ocupado (`freebusy.query`) devolve só os intervalos ocupados, sem os detalhes das reuniões.
-- A forma documentada de reservar é convidar a sala para o evento: ela aceita ou recusa conforme a disponibilidade e as
-  permissões de quem convida. O DocuData precisa conferir a resposta da sala antes de dizer que reservou.
-- Se a sala for uma agenda comum compartilhada, é preciso permissão de edição (`writer`) nela.
-- A permissão atual do DocuData (`calendar.events.owned`) não basta: só cobre agendas da própria pessoa. A CTO e a COO teriam
-  de autorizar de novo, com acesso a eventos, a livre/ocupado e à lista de agendas.
-- Achar o encaixe é regra fixa, sem necessidade de IA. IA só faria sentido para entender pedidos em texto livre.
-
-**Falta saber**
-- Como elas reservam hoje: escolhem a sala no campo "Salas" do evento ou abrem uma agenda com o nome da sala.
-- Se a agenda da sala é do CITi ou de outra organização, que pode limitar o acesso de aplicativos.
-- Se a CTO ou a COO confirma antes, quantos minutos de folga deixar, a ordem de preferência das salas e se a pessoa aceita
-  horário menor ou troca de sala.
-
 ### Gerar a Documentação Inicial com IA
 
 Está pronta no servidor e bloqueada. Na tela, a opção aparece sem poder ser escolhida; a API responde 403.
