@@ -12,6 +12,7 @@ import {
 } from "../../lib/api";
 import Modal from "../ds/Modal";
 import { botao, botaoPrimario, entrada, useEdicao } from "./edicao";
+import { useSomenteLeitura } from "../AuthGuard";
 import { APreencher, Etiqueta, caixa, dividir, dm } from "./ui";
 
 const QuadroDocuData = dynamic(() => import("../TasksKanbanTab"), { ssr: false });
@@ -41,6 +42,7 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
   visao: ProdutoVisao; tasks: TaskKanbanResponse[]; operacionais: OperacionalResponse[];
   funcionalidades: FuncionalidadeResponse[]; sprints: SprintWithStatus[]; project: Project; onMudou: () => Promise<void>;
 }) {
+  const somenteLeitura = useSomenteLeitura();
   const [completo, setCompleto] = useState(false);
   const [aberta, setAberta] = useState<TaskKanbanResponse | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todas");
@@ -101,7 +103,7 @@ export default function TasksProduto({ visao, tasks, operacionais, funcionalidad
           ))}
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <button type="button" style={botao} onClick={() => setCompleto(true)}>Criar e editar tasks</button>
+          <button type="button" style={botao} onClick={() => setCompleto(true)}>{somenteLeitura ? "Ver quadro completo" : "Criar e editar tasks"}</button>
           <select aria-label="Sprint" value={sprintSel} onChange={(e) => setSprintSel(e.target.value)}
             style={{ height: 30, borderRadius: 8, background: "var(--ds-surface)", color: "var(--ds-text)", border: "1px solid var(--ds-border)", fontFamily: "inherit", fontSize: 12.5, padding: "0 8px" }}>
             <option value="todas">Todas as sprints</option>
@@ -246,6 +248,7 @@ function EditorTask({ t, x, codigo, hoje, equipe, cor, onFechar }: {
   equipe: OperacionalResponse[]; cor: Map<string, string>; onFechar: () => void;
 }) {
   const { pode, ativo, executar } = useEdicao();
+  const somenteLeitura = useSomenteLeitura();
   const [coluna, setColuna] = useState(t.coluna_kanban);
   const iniciais = x.responsaveis.map((r) => r.operacional_id);
   const [quem, setQuem] = useState<string[]>(iniciais);
@@ -272,6 +275,21 @@ function EditorTask({ t, x, codigo, hoje, equipe, cor, onFechar }: {
     setSalvando(false);
     if (ok) onFechar();
   };
+
+  if (somenteLeitura) {
+    return (
+      <Modal title="Task" onClose={onFechar} width={520}
+        footer={<div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" style={{ ...botao, height: 44 }} onClick={onFechar}>Fechar</button></div>}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13, color: "var(--ds-text-2)" }}>
+          <div style={{ fontSize: 15, color: "var(--ds-text)", fontWeight: 600 }}>{t.titulo}</div>
+          <div>{codigo ? `${codigo} · ` : ""}{t.pontos} pts · {COLUNAS.find((c) => c.id === t.coluna_kanban)?.n}</div>
+          <div>Responsáveis: {x.responsaveis.length ? x.responsaveis.map((r) => `${r.nome.split(" ")[0]} ${r.pontos} pt`).join(", ") : "sem responsável"}</div>
+          <div>Prazo da task: {x.prazo ? dm(x.prazo) : "sem prazo"}</div>
+          <div>Depende do cliente: {x.depende_cliente ? "sim" : "não"}</div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal title="Editar task" onClose={onFechar} width={520}

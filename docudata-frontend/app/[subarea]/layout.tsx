@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import GuardaObservador from "./GuardaObservador";
 
 const SUBAREAS = new Set(["dados", "dev", "pta"]);
 
@@ -14,5 +15,5 @@ export default async function SubareaLayout({
   if (!SUBAREAS.has(subarea)) {
     notFound();
   }
-  return <>{children}</>;
+  return <GuardaObservador>{children}</GuardaObservador>;
 }

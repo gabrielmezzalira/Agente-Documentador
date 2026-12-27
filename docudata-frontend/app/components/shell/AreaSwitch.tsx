@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Cargo } from "../../lib/api";
-import { AREA_CS, SUBAREAS, podeAcessarCs, type AreaSlug } from "./navItems";
+import { AREA_CS, podeAcessarCs, subareasDe, type AreaSlug } from "./navItems";
 import styles from "./shell.module.css";
 
 /**
@@ -23,7 +23,7 @@ export default function AreaSwitch({ area, cargo, className }: { area: AreaSlug;
           {AREA_CS.label}
         </span>
       )}
-      {SUBAREAS.map((s) => (
+      {subareasDe(cargo).map((s) => (
         <Link key={s.slug} href={`/${s.slug}`} aria-pressed={s.slug === area} className={styles.segBtn}>
           {s.label}
         </Link>

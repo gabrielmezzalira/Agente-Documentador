@@ -4,6 +4,7 @@ import { PessoaComFoto } from "../components/Avatar";
 import { useEffect, useId, useState } from "react";
 import { ExplicacaoNota } from "../components/performance/ExplicacaoNota";
 import { useAuth } from "../components/AuthGuard";
+import { ehObservador, veLideranca } from "../lib/cargos";
 import { Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl, Select } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
 import {
@@ -225,7 +226,7 @@ export default function PerformancePage() {
   }
 
   useEffect(() => {
-    if (!auth || (auth.cargo !== "lider" && auth.cargo !== "owner") || !visao) return;
+    if (!auth || !(veLideranca(auth.cargo) || auth.cargo === "operacoes") || !visao) return;
     setDados(null);
     setErro("");
     let ignore = false;
@@ -241,7 +242,10 @@ export default function PerformancePage() {
     };
   }, [auth, escopo, visao]);
 
-  if (auth && auth.cargo !== "lider" && auth.cargo !== "owner") {
+  const somenteLeitura = ehObservador(auth?.cargo);
+  const escopos = somenteLeitura ? ESCOPOS.filter((e) => e.value !== "pta") : ESCOPOS;
+
+  if (auth && !veLideranca(auth.cargo) && auth.cargo !== "operacoes") {
     return <ErrorNotice>Acesso restrito a Líder e Owner.</ErrorNotice>;
   }
 
@@ -250,11 +254,11 @@ export default function PerformancePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Leitura restrita a líderes"
+        eyebrow={somenteLeitura ? "Somente leitura" : "Leitura restrita a líderes"}
         title="Performance"
         subtitle="Nota de cada pessoa em uma sprint, por projeto. Escolha a sprint em cada projeto. Dimensão sem dado fica indisponível e não vira zero."
         actions={
-          <SegmentedControl label="Escopo do ranking" options={ESCOPOS} value={escopo} onChange={setEscopo} />
+          escopos.length > 1 ? <SegmentedControl label="Escopo do ranking" options={escopos} value={escopo} onChange={setEscopo} /> : undefined
         }
       />
 

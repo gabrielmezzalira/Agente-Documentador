@@ -3,6 +3,7 @@
 import type { FuncionalidadeResponse, SprintWithStatus } from "../../lib/api";
 import { ds, innerStyle } from "../../lib/ds";
 import MoverCard from "../MoverCard";
+import { useSomenteLeitura } from "../AuthGuard";
 import { Button, Card, Select } from "../ds";
 
 export type KanbanStatus = "nao_iniciada" | "em_andamento" | "concluida";
@@ -66,6 +67,7 @@ const dashedBox: React.CSSProperties = {
 };
 
 export default function SprintKanbanBoard(p: Props) {
+  const somenteLeitura = useSomenteLeitura();
   const ordenadas = [...p.sprints].sort((a, b) => b.numero - a.numero);
   return (
     <Card>
@@ -102,14 +104,14 @@ export default function SprintKanbanBoard(p: Props) {
                     <span style={{ fontFamily: ds.fontMono, fontSize: 11.5, letterSpacing: "0.14em", textTransform: "uppercase", color: col.color, fontWeight: 600 }}>{col.label}</span>
                     <span style={{ fontFamily: ds.fontMono, fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.06)", color: ds.text2 }}>{itens.length}</span>
                   </div>
-                  {itens.length === 0 && col.status !== "em_andamento" && <div style={dashedBox}>Nenhum item</div>}
+                  {itens.length === 0 && (somenteLeitura || col.status !== "em_andamento") && <div style={dashedBox}>Nenhum item</div>}
                   {itens.map((f) => (
-                    <div key={f.id} draggable onDragStart={() => p.onDragStart(f.id)} onDragEnd={p.onDragEnd} style={{ cursor: "grab", display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div key={f.id} draggable={!somenteLeitura} onDragStart={() => p.onDragStart(f.id)} onDragEnd={p.onDragEnd} style={{ cursor: somenteLeitura ? "default" : "grab", display: "flex", flexDirection: "column", gap: 6 }}>
                       <KanbanItem f={f} count={p.taskCounts.get(f.id)} color={col.color} />
-                      <MoverCard titulo={f.titulo} coluna={col.status} colunas={COLUNAS.map((c) => ({ id: c.status, label: c.label }))} onMover={(s) => p.onMover(f.id, s)} />
+                      {!somenteLeitura && <MoverCard titulo={f.titulo} coluna={col.status} colunas={COLUNAS.map((c) => ({ id: c.status, label: c.label }))} onMover={(s) => p.onMover(f.id, s)} />}
                     </div>
                   ))}
-                  {col.status === "em_andamento" && (
+                  {col.status === "em_andamento" && !somenteLeitura && (
                     p.adding ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         <Select aria-label="Funcionalidade para adicionar à sprint" value={p.addFuncId} onChange={(e) => p.onChangeAddFunc(e.target.value)} style={{ height: 40, fontSize: 13 }}>

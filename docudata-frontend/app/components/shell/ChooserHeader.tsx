@@ -10,7 +10,7 @@ import Brand from "./Brand";
 import ThemeToggle from "./ThemeToggle";
 import { CARGO_LABEL, navItemsFor } from "./navItems";
 
-const ORDEM_CHOOSER = ["/metodologia", "/pessoas", "/performance", "/avaliacoes", "/settings", "/backlog"];
+const ORDEM_CHOOSER = ["/metodologia", "/operacoes", "/pessoas", "/performance", "/avaliacoes", "/settings", "/backlog"];
 
 /** Cabeçalho da escolha de subárea: logo, acessos globais e identificação do usuário. */
 export default function ChooserHeader({ pessoa }: { pessoa: MeResponse }) {

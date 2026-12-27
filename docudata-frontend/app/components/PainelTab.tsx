@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAtualizacaoAutomatica } from "../lib/useAtualizacaoAutomatica";
 import TutorialBanner from "./TutorialBanner";
+import { useAuth } from "./AuthGuard";
 import {
   getPainel,
   listFuncionalidades,
@@ -41,6 +42,8 @@ interface Props {
 }
 
 export default function PainelTab({ projectId, sprints, project, operacionais, onProjectUpdated }: Props) {
+  // Operações vê o painel, mas não as avaliações de quem está no squad.
+  const semAvaliacoes = useAuth()?.cargo === "operacoes";
   const [data, setData] = useState<PainelData | null>(null);
   const [funcionalidades, setFuncionalidades] = useState<FuncionalidadeResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -290,9 +293,9 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
         <TempoPorFaseCard bloco={data.bloco_d} />
       </div>
 
-      <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1.3fr", gap: 16, alignItems: "start" }}>
+      <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: semAvaliacoes ? "1fr" : "1fr 1.3fr", gap: 16, alignItems: "start" }}>
         <ExtratoPontosCard operacionais={operacionais} sprints={sprints} />
-        <ElegibilidadeCard sprints={sprints} />
+        {!semAvaliacoes && <ElegibilidadeCard sprints={sprints} />}
       </div>
     </div>
   );

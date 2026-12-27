@@ -5,6 +5,7 @@ import { cardStyle, ds } from "../../lib/ds";
 import { nomeCurto } from "../../lib/nome";
 import type { AcompanhamentoResponse, AcompMapaSprint, AcompProjetoStatus } from "../../lib/api";
 import { num } from "./visual";
+import { useSomenteLeitura } from "../AuthGuard";
 
 const mono: CSSProperties = { fontFamily: ds.fontMono, fontVariantNumeric: "tabular-nums" };
 const legenda: CSSProperties = { fontSize: 12.5, lineHeight: 1.45, color: ds.muted };
@@ -48,6 +49,7 @@ function Icone({ feito }: { feito: boolean }) {
 }
 
 function MetaAtual({ projetos, onAbrir }: { projetos: AcompProjetoStatus[]; onAbrir: (id: string) => void }) {
+  const somenteLeitura = useSomenteLeitura();
   const comSprint = projetos.filter((p) => p.sprint_atual);
   const ordenados = [...comSprint].sort((a, b) => (a.meta_total > 0 ? 1 : 0) - (b.meta_total > 0 ? 1 : 0) || (a.nome ?? "").localeCompare(b.nome ?? ""));
   if (ordenados.length === 0) return <p style={{ margin: 0, padding: "20px 24px", ...legenda }}>Nenhum projeto com sprint iniciada.</p>;
@@ -67,7 +69,7 @@ function MetaAtual({ projetos, onAbrir }: { projetos: AcompProjetoStatus[]; onAb
               {p.meta_total === 0 ? (
                 <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                   <span style={{ fontSize: 13.5, color: ds.amber }}>Meta não definida</span>
-                  <span style={legenda}>Abra o projeto e use Definir meta</span>
+                  {!somenteLeitura && <span style={legenda}>Abra o projeto e use Definir meta</span>}
                 </span>
               ) : (
                 <span style={{ display: "flex", flexDirection: "column", gap: 7 }}>
@@ -197,6 +199,7 @@ const CSS = `
 
 /** Aba Indicadores do acompanhamento: números da carteira, meta da sprint atual por projeto e histórico de metas. */
 export default function Indicadores({ dados, projetos, onAbrir }: { dados: AcompanhamentoResponse; projetos: AcompProjetoStatus[]; onAbrir: (id: string) => void }) {
+  const somenteLeitura = useSomenteLeitura();
   const k = dados.kpis;
   return (
     <>
@@ -220,7 +223,7 @@ export default function Indicadores({ dados, projetos, onAbrir }: { dados: Acomp
       <section aria-labelledby="ind-meta-atual" style={painel}>
         <div style={{ padding: "20px 24px 14px", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <h2 id="ind-meta-atual" style={{ margin: 0, fontSize: 16, fontWeight: 600, color: ds.white }}>Meta da sprint atual</h2>
-          <span style={legenda}>Sem meta primeiro · clique para abrir o projeto e definir</span>
+          <span style={legenda}>{somenteLeitura ? "Sem meta primeiro · clique para abrir o projeto" : "Sem meta primeiro · clique para abrir o projeto e definir"}</span>
         </div>
         <MetaAtual projetos={projetos} onAbrir={onAbrir} />
       </section>

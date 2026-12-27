@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import { anexarCsDocumento, csDocumentoUrl, removerCsDocumento, type CsCategoria, type CsDocumento } from "../../../lib/api";
 import { ds } from "../../../lib/ds";
 import { dataBr } from "./visaoCs";
+import { useSomenteLeitura } from "../../../components/AuthGuard";
 
 export const TIPOS_TRANSCRICAO: { valor: string; rotulo: string }[] = [
   { valor: "onboarding", rotulo: "Onboarding" },
@@ -36,6 +37,7 @@ function tamanho(bytes: number): string {
 
 /** Linha de um documento: título, tipo, data, baixar e remover (com confirmação na própria linha). */
 function LinhaDocumento({ doc, onRemovido }: { doc: CsDocumento; onRemovido: (id: string) => void }) {
+  const somenteLeitura = useSomenteLeitura();
   const [confirmando, setConfirmando] = useState(false);
   const [removendo, setRemovendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -66,7 +68,7 @@ function LinhaDocumento({ doc, onRemovido }: { doc: CsDocumento; onRemovido: (id
         {erro && <span role="alert" style={{ fontSize: 12.5, color: ds.red }}>{erro}</span>}
       </div>
       <a href={csDocumentoUrl(doc.id)} download style={{ color: ds.green, fontSize: 13, fontWeight: 600 }}>Baixar</a>
-      {confirmando ? (
+      {somenteLeitura ? null : confirmando ? (
         <>
           <button type="button" onClick={remover} disabled={removendo} style={{ ...botao, color: ds.red, borderColor: ds.redLine }}>
             {removendo ? "Removendo…" : "Confirmar remoção"}
@@ -164,6 +166,7 @@ export function SecaoDocumentos({ projectId, categoria, docs, sprints, indisponi
   projectId: string; categoria: CsCategoria; docs: CsDocumento[]; sprints: number[]; indisponivel: boolean;
   vazio: string; rotuloBotao: string; onAnexado: (d: CsDocumento) => void; onRemovido: (id: string) => void;
 }) {
+  const somenteLeitura = useSomenteLeitura();
   const [abrindo, setAbrindo] = useState(false);
   const meus = docs.filter((d) => d.categoria === categoria);
 
@@ -184,7 +187,7 @@ export function SecaoDocumentos({ projectId, categoria, docs, sprints, indisponi
           {meus.map((d) => <LinhaDocumento key={d.id} doc={d} onRemovido={onRemovido} />)}
         </ul>
       )}
-      {abrindo ? (
+      {somenteLeitura ? null : abrindo ? (
         <FormAnexo projectId={projectId} categoria={categoria} sprints={sprints} onAnexado={onAnexado} onFechar={() => setAbrindo(false)} />
       ) : (
         <button type="button" onClick={() => setAbrindo(true)}

@@ -79,7 +79,8 @@ import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, 
 import Icon from "../../../components/shell/Icon";
 import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
-import { PapelNoProjeto, useAuth } from "../../../components/AuthGuard";
+import { PapelNoProjeto, useAuth, useSomenteLeitura } from "../../../components/AuthGuard";
+import { ehObservador, podeGerir } from "../../../lib/cargos";
 import SprintCard from "../../../components/SprintCard";
 import DocTypeCard from "../../../components/DocTypeCard";
 import { DocTypeGeneratePanel } from "../../../components/DocTypeCard";
@@ -157,9 +158,19 @@ const GitHubRepositoryPicker = dynamic(
 type TabId = "sprints" | "onboarding" | "escopo" | "painel" | "tasks" | "agenda" | "metricas" | "tecnologias" | "documentos" | "config"
   | "p_visao" | "p_sprints" | "p_tasks" | "p_agenda" | "p_tecnologias" | "p_documentos" | "p_links";
 const OPERACIONAL_TABS = new Set<string>(["sprints", "onboarding", "tasks", "agenda", "tecnologias", "documentos"]);
+/** Operações: as abas de quem está na equipe, sem Agenda, mais painel, Escopo (o negócio do projeto) e Métricas. */
+const OPERACOES_TABS = new Set<string>([...OPERACIONAL_TABS].filter((a) => a !== "agenda").concat("painel", "escopo", "metricas"));
+const ABAS_PRODUTO_OPERACOES = new Set<string>([...ABAS_PRODUTO_OPERACIONAL].filter((a) => a !== "p_agenda").concat("p_visao", "escopo", "metricas"));
+
+function abaVisivel(id: string, cargo: string, produto = false): boolean {
+  if (cargo === "operacional") return (produto ? ABAS_PRODUTO_OPERACIONAL : OPERACIONAL_TABS).has(id);
+  if (cargo === "operacoes") return (produto ? ABAS_PRODUTO_OPERACOES : OPERACOES_TABS).has(id);
+  return true;
+}
 
 
 function GerentesSection({ projectId }: { projectId: string }) {
+  const somenteLeitura = useSomenteLeitura();
   const [gerentes, setGerentes] = useState<GerenteProjeto[]>([]);
   const [candidatos, setCandidatos] = useState<CandidatoGerente[]>([]);
   const [podeGerir, setPodeGerir] = useState(false);
@@ -179,11 +190,13 @@ function GerentesSection({ projectId }: { projectId: string }) {
         if (msg === "Você não tem acesso a este projeto") return;
         setErroCarga(msg && msg !== "Failed to fetch" ? msg : "Não foi possível carregar os gerentes.");
       });
-    listCandidatosGerente(projectId)
-      .then((c) => { if (ativo) { setCandidatos(c); setPodeGerir(true); } })
-      .catch(() => { if (ativo) setPodeGerir(false); });
+    if (!somenteLeitura) {
+      listCandidatosGerente(projectId)
+        .then((c) => { if (ativo) { setCandidatos(c); setPodeGerir(true); } })
+        .catch(() => { if (ativo) setPodeGerir(false); });
+    }
     return () => { ativo = false; };
-  }, [projectId]);
+  }, [projectId, somenteLeitura]);
 
   const vinculados = new Set(gerentes.map((g) => g.pessoa_id));
   const disponiveis = candidatos.filter((c) => !vinculados.has(c.pessoa_id));
@@ -272,6 +285,7 @@ function OperacionaisSection({
   operacionais: OperacionalResponse[];
   onUpdated: (ops: OperacionalResponse[]) => void;
 }) {
+  const somenteLeitura = useSomenteLeitura();
   const [adding, setAdding] = useState(false);
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -392,7 +406,7 @@ function OperacionaisSection({
     <section style={{ background: "var(--ds-modal-bg)", border: "1px solid var(--ds-inner-border)", borderRadius: 14, padding: "20px 24px", marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <h2 style={{ fontSize: 14, fontWeight: 700, color: "var(--ds-text)", margin: 0 }}>Operacionais</h2>
-        {!adding && (
+        {!adding && !somenteLeitura && (
           <button
             onClick={() => setAdding(true)}
             style={{ background: "none", border: "none", fontSize: 12, color: "var(--ds-muted)", cursor: "pointer", textDecoration: "underline", padding: 0 }}
@@ -420,6 +434,7 @@ function OperacionaisSection({
               ? <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 8 }}>{op.email}</span>
               : <span style={{ fontWeight: 400, color: "var(--ds-amber)", marginLeft: 8 }} title="Sem e-mail, esta pessoa não é reconhecida entre projetos">sem e-mail</span>}
           </span>
+          {somenteLeitura ? FUNCOES_DO_SQUAD.filter((f) => op[f.campo]).map((f) => <Chip key={f.campo} tone="green">{f.label}</Chip>) : (<>
           {FUNCOES_DO_SQUAD.map((f) => (
             <button
               key={f.campo}
@@ -465,6 +480,7 @@ function OperacionaisSection({
           >
             ×
           </button>
+          </>)}
         </div>
       ))}
 
@@ -644,6 +660,7 @@ function ModosTrabalhoSection({
   project: Project;
   onProjectUpdated: (updated: Project) => void;
 }) {
+  const somenteLeitura = useSomenteLeitura();
   const [pisoDestino, setPisoDestino] = useState<string | null>(null);
   const [savingModos, setSavingModos] = useState(false);
   const [modosMsg, setModosMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -742,6 +759,46 @@ function ModosTrabalhoSection({
     } finally {
       setSavingWip(false);
     }
+  }
+
+  const historicoBloco = (
+      <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
+        <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 10px" }}>Histórico de configuração</h3>
+        {loadingHistorico ? (
+          <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Carregando...</p>
+        ) : historico.length === 0 ? (
+          <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Nenhuma troca de modo registrada ainda.</p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {historico.map((h) => (
+              <div key={h.id} style={{ fontSize: 12, color: "var(--ds-text-2)" }}>
+                <strong>{new Date(h.criado_em).toLocaleString("pt-BR")}</strong> — {h.usuario_email} mudou{" "}
+                {CAMPO_HISTORICO[h.campo] ?? h.campo} de{" "}
+                <em>{h.valor_anterior ?? "—"}</em> para <em>{h.valor_novo}</em>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+  );
+
+  if (somenteLeitura) {
+    const wip = modoTrabalho === "PULL" ? 1 : project.wip_config?.por_pessoa;
+    return (
+      <section style={sectionStyle}>
+        <h2 style={sectionTitle}>Modos de Trabalho e de Avaliação</h2>
+        <p style={{ fontSize: 13, color: "var(--ds-text-2)", margin: 0, lineHeight: 1.7 }}>
+          Modo de trabalho: <strong>{modoTrabalho === "PULL" ? "Puxada (pull)" : "Atribuição"}</strong><br />
+          Modo de avaliação da Entrega: <strong>{derivarModoAvaliacaoLabel(modoTrabalho)}</strong><br />
+          {modoAvaliacao === "PONTOS_RELATIVO" && <>Piso mínimo (pontos): <strong>{project.pull_piso_pontos}</strong><br /></>}
+          Limite de WIP por pessoa: <strong>{wip ?? "sem limite"}</strong>
+          {agendamento?.para && agendamento.a_partir_da_sprint ? (
+            <><br />Troca para <strong>{agendamento.para === "PULL" ? "Puxada (pull)" : "Atribuição"}</strong> agendada para o início da Sprint {agendamento.a_partir_da_sprint}.</>
+          ) : null}
+        </p>
+        {historicoBloco}
+      </section>
+    );
   }
 
   return (
@@ -920,24 +977,7 @@ function ModosTrabalhoSection({
         )}
       </div>
 
-      <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.08)" }}>
-        <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ds-text)", margin: "0 0 10px" }}>Histórico de configuração</h3>
-        {loadingHistorico ? (
-          <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Carregando...</p>
-        ) : historico.length === 0 ? (
-          <p style={{ fontSize: 12, color: "var(--ds-muted)" }}>Nenhuma troca de modo registrada ainda.</p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {historico.map((h) => (
-              <div key={h.id} style={{ fontSize: 12, color: "var(--ds-text-2)" }}>
-                <strong>{new Date(h.criado_em).toLocaleString("pt-BR")}</strong> — {h.usuario_email} mudou{" "}
-                {CAMPO_HISTORICO[h.campo] ?? h.campo} de{" "}
-                <em>{h.valor_anterior ?? "—"}</em> para <em>{h.valor_novo}</em>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {historicoBloco}
     </section>
   );
 }
@@ -965,6 +1005,7 @@ export default function ProjectDashboard() {
   const auth = useAuth();
   // Papel NESTE projeto: o gerente só age como gerente onde está vinculado.
   const cargo = project?.meu_papel ?? auth?.cargo ?? "lider";
+  const somenteLeitura = ehObservador(cargo);
   const [descOpen, setDescOpen] = useState(false);
   const [docSubTab, setDocSubTab] = useState<"cross_sprint" | "por_sprint">("por_sprint");
   const [docTypeSel, setDocTypeSel] = useState<DocTypeKey | null>(null);
@@ -1064,7 +1105,7 @@ export default function ProjectDashboard() {
     const solicitada = new URLSearchParams(window.location.search).get("tab") as TabId | null;
     const validas: TabId[] = ["sprints", "onboarding", "escopo", "painel", "tasks", "agenda", "metricas", "tecnologias", "documentos", "config"];
     if (solicitada && validas.includes(solicitada) && !ehAbaProduto(solicitada)) {
-      if (cargo !== "operacional" || OPERACIONAL_TABS.has(solicitada)) setActiveTab(solicitada);
+      if (abaVisivel(solicitada, cargo)) setActiveTab(solicitada);
     }
   }, [cargo]);
 
@@ -1075,7 +1116,7 @@ export default function ProjectDashboard() {
     if (!visaoProduto) return;
     const solicitada = new URLSearchParams(window.location.search).get("tab") ?? "";
     const permitidas = ABAS_PRODUTO.map((a) => a.id as string)
-      .filter((a) => cargo !== "operacional" || ABAS_PRODUTO_OPERACIONAL.has(a));
+      .filter((a) => abaVisivel(a, cargo, true));
     setActiveTab((atual) => {
       if (permitidas.includes(atual)) return atual;
       if (permitidas.includes(solicitada)) return solicitada as TabId;
@@ -1092,6 +1133,7 @@ export default function ProjectDashboard() {
     let active = true;
     setGithubVisible(false);
     if (!comRepositorios) return;
+    if (!abaVisivel("config", cargo)) return; // sem Configurações, o servidor recusa a consulta
     getGitHubCapabilities()
       .then(async (capabilities) => {
         if (
@@ -1124,7 +1166,7 @@ export default function ProjectDashboard() {
       // Backend antigo ou credenciais ausentes mantêm o restante do projeto funcional.
       .catch(() => {});
     return () => { active = false; };
-  }, [id, project?.subarea, comRepositorios]);
+  }, [id, project?.subarea, comRepositorios, cargo]);
 
 
   function refreshSprints() {
@@ -1558,7 +1600,7 @@ export default function ProjectDashboard() {
         onMove={(n) => handleMoveDoc(doc.id, n)}
         onSaveContent={(content) => handleUpdateDocContent(doc.id, content)}
         onRename={(title) => handleRenameDoc(doc.id, title)}
-        podeGerir={cargo !== "operacional"}
+        podeGerir={podeGerir(cargo)}
       />
     );
   }
@@ -1626,7 +1668,7 @@ export default function ProjectDashboard() {
 
       <Tabs
         tabs={visaoProduto
-          ? ABAS_PRODUTO.filter((t) => cargo !== "operacional" || ABAS_PRODUTO_OPERACIONAL.has(t.id)).map((t) => ({ id: t.id, label: t.label }))
+          ? ABAS_PRODUTO.filter((t) => abaVisivel(t.id, cargo, true)).map((t) => ({ id: t.id, label: t.label }))
           : [
           { id: "sprints", label: "Sprints" },
           { id: "onboarding", label: "Onboarding" },
@@ -1639,7 +1681,7 @@ export default function ProjectDashboard() {
           { id: "tecnologias", label: "Tecnologias" },
           { id: "config", label: "Configurações" },
         ]
-          .filter((t) => cargo !== "operacional" || OPERACIONAL_TABS.has(t.id))}
+          .filter((t) => abaVisivel(t.id, cargo))}
         active={activeTab}
         onChange={(t) => setActiveTab(t as TabId)}
       />
@@ -1656,11 +1698,11 @@ export default function ProjectDashboard() {
           docs={docs}
           renderDoc={renderDocRow}
           onDocCriado={(doc) => setDocs((prev) => [doc, ...prev])}
-          podeGerir={cargo !== "operacional"}
+          podeGerir={podeGerir(cargo)}
         />
       )}
 
-      {project && !visaoProduto && cargo !== "operacional" && (
+      {project && !visaoProduto && podeGerir(cargo) && (
         <PendenciasPlanejamento
           project={project}
           funcionalidades={funcionalidades}
@@ -1669,7 +1711,7 @@ export default function ProjectDashboard() {
         />
       )}
 
-      {githubVisible && githubRepositories.every((repo) => !repo.active) && activeTab !== "config" && (
+      {!somenteLeitura && githubVisible && githubRepositories.every((repo) => !repo.active) && activeTab !== "config" && (
         <div style={{
           display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16,
           padding: "13px 16px", margin: "-8px 0 18px", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)",
@@ -1699,18 +1741,22 @@ export default function ProjectDashboard() {
           <TabSectionHead
             title="Sprints"
             count={`${sprints.length} ${sprints.length === 1 ? "sprint" : "sprints"}`}
-            description="Cada sprint tem documentação mínima obrigatória (Planning, Review) e recomendada (Dailys). Clique nos chips para registrar, ou use os botões para gerar docs derivadas."
-            actions={
+            description={somenteLeitura
+              ? "O que foi planejado e registrado em cada sprint."
+              : "Cada sprint tem documentação mínima obrigatória (Planning, Review) e recomendada (Dailys). Clique nos chips para registrar, ou use os botões para gerar docs derivadas."}
+            actions={somenteLeitura ? undefined : (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <DsButton variant="secondary" onClick={handlePlanejarSprint}>Planejar próxima sprint</DsButton>
                 <DsButton variant="primary" onClick={handleCreateSprint}>Iniciar próxima sprint</DsButton>
               </div>
-            }
+            )}
           />
 
           {sprintsIniciadas.length === 0 ? (
             <EmptyState>
-              Nenhuma sprint iniciada. Clique em Iniciar próxima sprint para começar{sprintsPlanejadas.length > 0 ? ", ou inicie uma das sprints planejadas abaixo" : ""}.
+              {somenteLeitura
+                ? "Nenhuma sprint iniciada."
+                : `Nenhuma sprint iniciada. Clique em Iniciar próxima sprint para começar${sprintsPlanejadas.length > 0 ? ", ou inicie uma das sprints planejadas abaixo" : ""}.`}
             </EmptyState>
           ) : (
             sprintsIniciadas.map((s) => (
@@ -1775,7 +1821,7 @@ export default function ProjectDashboard() {
                       <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 12, color: "var(--ds-muted)" }}>
                         {`Previsto ${s.previsto} pts`}
                       </span>
-                      <DsButton
+                      {!somenteLeitura && <DsButton
                         variant="secondary"
                         size="sm"
                         style={{ marginLeft: "auto" }}
@@ -1785,7 +1831,7 @@ export default function ProjectDashboard() {
                         }}
                       >
                         Iniciar sprint
-                      </DsButton>
+                      </DsButton>}
                     </div>
                   ))}
                 </div>
@@ -1830,7 +1876,7 @@ export default function ProjectDashboard() {
           docs={docs}
           renderDoc={renderDocRow}
           onDocCriado={(doc) => setDocs((prev) => [doc, ...prev])}
-          podeGerir={cargo !== "operacional"}
+          podeGerir={podeGerir(cargo)}
         />
       )}
 
@@ -1878,7 +1924,7 @@ export default function ProjectDashboard() {
                 { title: "Copiar e exportar", body: "Todo documento gerado pode ser copiado como markdown (para colar em qualquer ferramenta) ou exportado diretamente para o Google Docs." },
               ]} />
               {docs.filter((d) => d.sprint_number != null).length === 0 ? (
-                <EmptyState>Nenhum documento por sprint ainda. Gere Planning, Review, Repasse ou Retrospectiva na aba Sprints.</EmptyState>
+                <EmptyState>{somenteLeitura ? "Nenhum documento por sprint ainda." : "Nenhum documento por sprint ainda. Gere Planning, Review, Repasse ou Retrospectiva na aba Sprints."}</EmptyState>
               ) : (
                 [...sprints].sort((a, b) => b.numero - a.numero).map((s) => {
                   const sprintDocs = docsBySprint[s.numero] ?? [];
@@ -1907,6 +1953,10 @@ export default function ProjectDashboard() {
                 { title: "Google Docs", body: "Exporte qualquer documento gerado para o Google Docs com um clique. Requer que o projeto tenha uma conta Google configurada." },
               ]} />
               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ds-muted)" }}>Documentos que olham o projeto como um todo.</p>
+              {somenteLeitura && !docs.some((d) => d.sprint_number == null && d.doc_type !== "documentacao_inicial") && (
+                <EmptyState>Nenhum documento do projeto ainda.</EmptyState>
+              )}
+              {!somenteLeitura && (<>
               <DsField label="Observações adicionais · opcional" htmlFor="doc-observacoes">
                 <DsTextarea
                   id="doc-observacoes"
@@ -1960,6 +2010,7 @@ export default function ProjectDashboard() {
                   <div style={markdownContainer}><ReactMarkdown>{generatedDoc.content}</ReactMarkdown></div>
                 </div>
               )}
+              </>)}
 
               {/* Histórico cross-sprint */}
               {(() => {
@@ -1991,13 +2042,13 @@ export default function ProjectDashboard() {
                     Os commits de todos os repositórios conectados alimentam automaticamente o contexto deste projeto.
                   </p>
                 </div>
-                <button onClick={handleStartGitHubConnection} disabled={githubLoading || githubPreparing} className={buttonClass("primary")} style={{ ...btnPrimary, opacity: githubLoading || githubPreparing ? 0.6 : 1 }}>
+                {!somenteLeitura && <button onClick={handleStartGitHubConnection} disabled={githubLoading || githubPreparing} className={buttonClass("primary")} style={{ ...btnPrimary, opacity: githubLoading || githubPreparing ? 0.6 : 1 }}>
                   {githubLoading || githubPreparing
                     ? "Consultando..."
                     : githubRepositories.length > 0
                       ? "Adicionar repositórios"
                       : "Selecionar repositórios"}
-                </button>
+                </button>}
               </div>
 
               {githubError && (
@@ -2009,7 +2060,7 @@ export default function ProjectDashboard() {
               {githubRepositories.length === 0 ? (
                 <div style={{ padding: "18px 0 4px", textAlign: "center" }}>
                   <strong style={{ display: "block", color: "var(--ds-text-2)", fontSize: 14 }}>Nenhum repositório conectado</strong>
-                  <span style={{ color: "var(--ds-muted)", fontSize: 12 }}>Escolha somente os repositórios que fazem parte deste projeto.</span>
+                  <span style={{ color: "var(--ds-muted)", fontSize: 12 }}>{somenteLeitura ? "Este projeto ainda não tem repositórios ligados." : "Escolha somente os repositórios que fazem parte deste projeto."}</span>
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -2023,6 +2074,7 @@ export default function ProjectDashboard() {
                         <span style={{ ...badgeChip, background: repo.active ? "rgb(var(--ds-accent-rgb) / 0.12)" : "rgb(var(--ds-red-rgb) / 0.10)", color: repo.active ? "var(--ds-green)" : "var(--ds-red)" }}>
                           {repo.active ? "✓ Ativo" : repo.permission_status === "disconnected" ? "Desconectado" : "Permissão revogada"}
                         </span>
+                        {!somenteLeitura && (<>
                         {!repo.active && (
                           <button
                             className={buttonClass("danger")} style={{ ...btnDanger, padding: "5px 9px", fontSize: 11, opacity: githubLoading ? 0.6 : 1 }}
@@ -2057,6 +2109,7 @@ export default function ProjectDashboard() {
                             Reautorizar
                           </button>
                         )}
+                        </>)}
                       </div>
                     </div>
                   ))}
@@ -2068,9 +2121,13 @@ export default function ProjectDashboard() {
 
           <section style={sectionStyle}>
             <h2 style={sectionTitle}>Status do projeto</h2>
-            <button onClick={handleToggleDelivered} className={buttonClass(project.is_delivered ? "active" : "secondary")} style={project.is_delivered ? btnDeliveredActive : btnDelivered}>
-              {project.is_delivered ? "✓ Marcado como entregue (desfazer)" : "Marcar como entregue"}
-            </button>
+            {somenteLeitura ? (
+              <Chip tone="green" dot>{project.is_delivered ? "Entregue" : "Em andamento"}</Chip>
+            ) : (
+              <button onClick={handleToggleDelivered} className={buttonClass(project.is_delivered ? "active" : "secondary")} style={project.is_delivered ? btnDeliveredActive : btnDelivered}>
+                {project.is_delivered ? "✓ Marcado como entregue (desfazer)" : "Marcar como entregue"}
+              </button>
+            )}
           </section>
 
           <ModosTrabalhoSection
@@ -2087,6 +2144,7 @@ export default function ProjectDashboard() {
             onUpdated={setOperacionais}
           />
 
+          {!somenteLeitura && (<>
           <section style={{ ...sectionStyle, padding: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
               <div style={{ flex: "1 1 220px" }}>
@@ -2145,6 +2203,7 @@ export default function ProjectDashboard() {
             </p>
             <button onClick={handleDeleteProject} className={buttonClass("danger")} style={btnDanger}>Excluir projeto</button>
           </section>
+          </>)}
         </>
       )}
 

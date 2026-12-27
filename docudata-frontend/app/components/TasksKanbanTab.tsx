@@ -6,7 +6,8 @@ import ReactMarkdown from "react-markdown";
 import TutorialBanner from "./TutorialBanner";
 import PropostasMelhoria from "./PropostasMelhoria";
 import { Button as DsButton, buttonClass, buttonStyle, Select as DsSelect, ErrorNotice, Chip } from "./ds";
-import { useAuth } from "./AuthGuard";
+import { useAuth, useSomenteLeitura } from "./AuthGuard";
+import { ehDiretoria, podeGerir } from "../lib/cargos";
 import { NIVEIS, rotuloNivel } from "../lib/regua";
 import { nomeCurto } from "../lib/nome";
 import { MaterialApoioEditor, MaterialApoioLeitura } from "./MaterialApoio";
@@ -279,7 +280,7 @@ function TaskModal({
   const [imagensPendentes, setImagensPendentes] = useState<File[]>([]);
   const auth = useAuth();
   const ehLider = auth?.cargo === "lider" || auth?.cargo === "owner";
-  const ehGerente = !!auth && auth.cargo !== "operacional";
+  const ehGerente = podeGerir(auth?.cargo);
   const [nivelProprio, setNivelProprio] = useState(false);
   const [nivelGerente, setNivelGerente] = useState("");
   const [opiniao, setOpiniao] = useState("");
@@ -1066,6 +1067,7 @@ function TaskViewModal({
   const [expandido, setExpandido] = useState(false);
   const auth = useAuth();
   const ehLider = auth?.cargo === "lider" || auth?.cargo === "owner";
+  const somenteLeitura = useSomenteLeitura();
   const [checklist, setChecklist] = useState(task.checklist);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -1156,7 +1158,7 @@ function TaskViewModal({
           ) : (
             checklist.map((item, i) => (
               <label key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, cursor: "pointer" }}>
-                <input type="checkbox" checked={item.done} disabled={saving} onChange={() => toggleItem(i)} />
+                <input type="checkbox" checked={item.done} disabled={saving || somenteLeitura} onChange={() => toggleItem(i)} />
                 <span style={{ flex: 1, fontSize: 13, color: item.done ? "var(--ds-muted)" : "var(--ds-text)", textDecoration: item.done ? "line-through" : "none" }}>
                   {item.texto}
                 </span>
@@ -1176,22 +1178,22 @@ function TaskViewModal({
           </div>
         )}
 
-        {onEditar && task.classificacao_status === "em_revisao" && (
+        {(onEditar || somenteLeitura) && task.classificacao_status === "em_revisao" && (
           <p style={{ fontSize: 12.5, color: "var(--ds-amber)", margin: "10px 0 0", lineHeight: 1.5 }}>
             <strong>Em revisão:</strong> {task.motivo_revisao || "motivo não registrado."}
           </p>
         )}
-        {onEditar && task.classificacao_status === "provisoria" && (
+        {(onEditar || somenteLeitura) && task.classificacao_status === "provisoria" && (
           <p style={{ fontSize: 12.5, color: "var(--ds-amber)", margin: "10px 0 0", lineHeight: 1.5 }}>
             <strong>Provisório:</strong> o classificador não respondeu. O sistema tenta de novo a cada 10 minutos.
           </p>
         )}
 
-        {onEditar && ehLider && task.classificacao_status !== "manual" && (
+        {((onEditar && ehLider) || ehDiretoria(auth?.cargo)) && task.classificacao_status !== "manual" && (
           <div style={{ marginTop: 12 }}><PorQueNivel taskId={task.id} /></div>
         )}
 
-        {!onEditar && modoTrabalho === "PULL" && !task.operacional_id && (
+        {!onEditar && !somenteLeitura && modoTrabalho === "PULL" && !task.operacional_id && (
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", marginTop: 12 }}>
             <button
               type="button"
@@ -1208,7 +1210,7 @@ function TaskViewModal({
         {/* Task em Pendente de aprovação só sai via Aprovar/Rejeitar (o backend
             devolve 409 em /devolver) — esconder o botão evita oferecer uma ação
             que só pode dar erro. */}
-        {!onEditar && modoTrabalho === "PULL" && task.coluna_kanban !== "pendente_aprovacao" && task.operacional_id && (meuOperacionalId === task.operacional_id) && (
+        {!onEditar && !somenteLeitura && modoTrabalho === "PULL" && task.coluna_kanban !== "pendente_aprovacao" && task.operacional_id && (meuOperacionalId === task.operacional_id) && (
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", marginTop: 12 }}>
             <button
               type="button"
@@ -1516,6 +1518,9 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
   const [sugestaoTask, setSugestaoTask] = useState("");
 
   const ehOperacional = auth?.cargo === "operacional";
+  const somenteLeitura = useSomenteLeitura();
+  // Quem conduz o quadro: nem o operacional nem quem só observa.
+  const gerencia = !ehOperacional && !somenteLeitura;
   const meuOperacional = ehOperacional
     ? operacionais.find((o) => o.ativo && o.email && auth?.email && o.email.toLowerCase() === auth.email.toLowerCase())
     : undefined;
@@ -1528,6 +1533,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
 
   // Operacional só arrasta a própria task, ou puxa da fila em Pull (task sem dono em Planejado).
   function podeArrastar(t: TaskKanbanResponse): boolean {
+    if (somenteLeitura) return false;
     if (!ehOperacional) return true;
     if (!meuOperacional) return false;
     if (t.operacional_id === meuOperacional.id) return true;
@@ -1641,7 +1647,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
   }
 
   // Backlog (Planejado) em ordem de prioridade: o gerente arrasta dentro da coluna para reordenar.
-  const reordenaBacklog = (t?: TaskKanbanResponse) => !ehOperacional && t?.coluna_kanban === "planejado";
+  const reordenaBacklog = (t?: TaskKanbanResponse) => gerencia && t?.coluna_kanban === "planejado";
 
   async function reordenarBacklog(arrastadaId: string, antesDeId: string | null) {
     const atuais = byColuna("planejado");
@@ -1805,7 +1811,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
           ))}
         </DsSelect>
 
-        {!ehOperacional && (
+        {gerencia && (
           <DsButton variant="primary" onClick={() => setCreateModal({ defaultSprintId: filterSprintId || lastSprint?.id })}>
             + Nova task
           </DsButton>
@@ -1855,7 +1861,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
       )}
 
       {/* Pedidos pendentes — visão do gerente */}
-      {!ehOperacional && solicitacoes.length > 0 && (
+      {gerencia && solicitacoes.length > 0 && (
         <div style={{
           background: "rgb(var(--ds-accent-rgb) / 0.12)", border: "1px solid rgb(var(--ds-accent-rgb) / 0.35)", borderRadius: 10,
           padding: "12px 16px", marginBottom: 14,
@@ -1910,7 +1916,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
       )}
 
       {/* Sugestões do review */}
-      {sugestoes.length > 0 && (
+      {!somenteLeitura && sugestoes.length > 0 && (
         <div style={{
           background: "rgb(var(--ds-amber-rgb) / 0.10)", border: "1px solid rgb(var(--ds-amber-rgb) / 0.30)", borderRadius: 10,
           padding: "12px 16px", marginBottom: 14,
@@ -1979,7 +1985,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                   <span style={{ fontFamily: "'Geist Mono', monospace", fontSize: 11, padding: "1px 8px", borderRadius: 999, background: "rgb(var(--ds-fg-rgb) / 0.06)", color: "var(--ds-text-2)" }}>
                     {colTasks.length}
                   </span>
-                  {!ehOperacional && (
+                  {gerencia && (
                     <button
                       type="button"
                       className="ds-text-btn"
@@ -2067,7 +2073,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
       )}
 
       {editModal !== null && (
-        ehOperacional || !editando ? (
+        !gerencia || !editando ? (
           <TaskViewModal
             task={editModal}
             sprints={sprints}
@@ -2077,7 +2083,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
             onSaved={(t) => { upsertTask(t); setEditModal(t); }}
             modoTrabalho={modoTrabalho}
             meuOperacionalId={meuOperacional?.id ?? null}
-            onEditar={ehOperacional ? undefined : () => setEditando(true)}
+            onEditar={gerencia ? () => setEditando(true) : undefined}
             onReclassified={() => { load(); setEditModal(null); }}
           />
         ) : (

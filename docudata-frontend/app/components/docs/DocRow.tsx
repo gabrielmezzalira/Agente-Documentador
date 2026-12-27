@@ -6,6 +6,7 @@ import { docTypeLabel } from "../../lib/doc_types";
 import { ds, innerStyle } from "../../lib/ds";
 import { Button, Chip, Input, Textarea } from "../ds";
 import DocSheet from "./DocSheet";
+import { useSomenteLeitura } from "../AuthGuard";
 
 interface Props {
   doc: GeneratedDoc;
@@ -30,6 +31,7 @@ const actionBtn = (danger = false): React.CSSProperties => ({
 
 /** Linha de documento gerado (protótipo 08): título, sprint, data e ações. */
 export default function DocRow({ doc, expanded, exporting, exportError, onToggleExpand, onExport, onDelete, onMove, onSaveContent, onRename, podeGerir = true }: Props) {
+  const somenteLeitura = useSomenteLeitura(); // exportar grava no Google Drive do projeto
   const [moving, setMoving] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const [editing, setEditing] = useState(false);
@@ -149,9 +151,11 @@ export default function DocRow({ doc, expanded, exporting, exportError, onToggle
           <button type="button" className="ds-row-link" style={{ ...actionBtn(), opacity: baixando ? 0.6 : 1 }} disabled={baixando} onClick={baixarPdf}>
             {baixando ? "Gerando PDF…" : "Baixar PDF"}
           </button>
-          <button type="button" className="ds-row-link" style={{ ...actionBtn(), opacity: exporting ? 0.6 : 1 }} disabled={exporting} onClick={onExport}>
-            {exporting ? "Exportando…" : "Google Docs"}
-          </button>
+          {!somenteLeitura && (
+            <button type="button" className="ds-row-link" style={{ ...actionBtn(), opacity: exporting ? 0.6 : 1 }} disabled={exporting} onClick={onExport}>
+              {exporting ? "Exportando…" : "Google Docs"}
+            </button>
+          )}
           {podeGerir && (
             <>
               {!fixo && <button type="button" className="ds-row-link" style={actionBtn()} onClick={() => { setNome(titulo); setRenaming(true); setRenameErr(""); }}>Renomear</button>}

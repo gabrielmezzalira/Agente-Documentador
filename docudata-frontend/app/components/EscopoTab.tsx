@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import TutorialBanner from "./TutorialBanner";
-import { useAuth } from "./AuthGuard";
+import { useAuth, useSomenteLeitura } from "./AuthGuard";
+import { podeGerir } from "../lib/cargos";
 import { Button, Card, Chip, EmptyState, ErrorNotice, Field, Input, Select, TabSectionHead, Textarea } from "./ds";
 import { ds, labelStyle, type Tone } from "../lib/ds";
 import {
@@ -84,7 +85,8 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [funcList, setFuncList] = useState<FuncionalidadeResponse[]>(funcionalidades);
   const auth = useAuth();
-  const podeAprovar = !!auth?.cargo && auth.cargo !== "operacional";
+  const podeAprovar = podeGerir(auth?.cargo);
+  const somenteLeitura = useSomenteLeitura();
   const [aprovandoId, setAprovandoId] = useState<string | null>(null);
   const [erroAprov, setErroAprov] = useState("");
 
@@ -306,8 +308,10 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
       <TabSectionHead
         title="Planejamento"
         count={`${funcionalidades.length} ${funcionalidades.length === 1 ? "funcionalidade" : "funcionalidades"}`}
-        description="Lista de funcionalidades do projeto. Importe direto do texto do contrato ou da proposta: a IA extrai e propõe cada item para você confirmar."
-        actions={step === "idle" ? (
+        description={somenteLeitura
+          ? "Lista de funcionalidades do projeto."
+          : "Lista de funcionalidades do projeto. Importe direto do texto do contrato ou da proposta: a IA extrai e propõe cada item para você confirmar."}
+        actions={step === "idle" && !somenteLeitura ? (
           <>
             <Button variant="secondary" onClick={() => { setStep("manual"); setErro(""); setForm(emptyForm); }}>+ Adicionar manualmente</Button>
             <Button variant="primary" onClick={() => setStep("input")}>+ Importar do contrato</Button>
@@ -593,7 +597,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
       {/* Lista existente */}
       {funcList.length === 0 && step === "idle" ? (
         <EmptyState>
-          Nenhuma funcionalidade cadastrada. Clique em + Importar do contrato para extrair as funcionalidades automaticamente.
+          {somenteLeitura ? "Nenhuma funcionalidade cadastrada." : "Nenhuma funcionalidade cadastrada. Clique em + Importar do contrato para extrair as funcionalidades automaticamente."}
         </EmptyState>
       ) : (
         step !== "review" && step !== "loading" && step !== "saving" && funcExibidas.length > 0 && (
@@ -638,6 +642,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                     </span>
                     {!editando ? (
                       <div className="ds-func-acoes" style={{ display: "flex", gap: 2 }}>
+                        {!somenteLeitura && (<>
                         <button type="button" className="ds-text-btn" style={linkBtn} onClick={() => { startEdit(f); setExpanded(f.id); }}>Editar</button>
                         <button
                           type="button"
@@ -647,6 +652,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                         >
                           {deletingId === f.id ? "Excluindo..." : "Excluir"}
                         </button>
+                        </>)}
                         <button
                           type="button"
                           className="ds-text-btn"

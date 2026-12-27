@@ -3,7 +3,9 @@ import { AvatarEditavel } from "../components/Avatar";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
-import { Card, Chip, EmptyState, ErrorNotice, PageHeader, Select } from "../components/ds";
+import { normalizar } from "../components/BuscaPessoa";
+import { veLideranca } from "../lib/cargos";
+import { Card, Chip, EmptyState, ErrorNotice, Input, PageHeader, Select } from "../components/ds";
 import { ds, labelStyle, type Tone } from "../lib/ds";
 import {
   listPessoas,
@@ -17,6 +19,9 @@ const CARGOS: { valor: Cargo; label: string; descricao: string }[] = [
   { valor: "lider", label: "Líder", descricao: "Tudo, incluindo ranking de performance" },
   { valor: "gerente", label: "Gerente", descricao: "Os projetos que gerencia, sem o ranking" },
   { valor: "operacional", label: "Operacional", descricao: "Só os projetos em que está" },
+  { valor: "cto", label: "CTO", descricao: "Vê o que o líder vê, menos PTA, sem alterar nada" },
+  { valor: "coo", label: "COO", descricao: "Vê como o CTO e decide quem está em Operações" },
+  { valor: "operacoes", label: "Operações", descricao: "Só os projetos liberados, sem alterar nada" },
 ];
 
 const CARGO_TOM: Record<Cargo, Tone> = {
@@ -24,6 +29,9 @@ const CARGO_TOM: Record<Cargo, Tone> = {
   lider: "green",
   gerente: "amber",
   operacional: "neutral",
+  cto: "violet",
+  coo: "violet",
+  operacoes: "neutral",
 };
 
 const COLUNAS = "minmax(0,1.4fr) minmax(0,1.6fr) 180px";
@@ -34,8 +42,9 @@ export default function PessoasPage() {
   const [erro, setErro] = useState("");
   const [salvandoId, setSalvandoId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Cargo | null>(null);
+  const [busca, setBusca] = useState("");
 
-  const podeVer = auth ? auth.cargo === "owner" || auth.cargo === "lider" : false;
+  const podeVer = auth ? veLideranca(auth.cargo) : false;
   const podeEditar = auth?.cargo === "owner";
 
   useEffect(() => {
@@ -63,6 +72,8 @@ export default function PessoasPage() {
       setSalvandoId(null);
     }
   }
+
+  const filtradas = (pessoas ?? []).filter((p) => (!filtro || p.cargo === filtro) && normalizar(p.nome).includes(normalizar(busca)));
 
   if (auth && !podeVer) return <ErrorNotice>Acesso restrito a Líder e Owner.</ErrorNotice>;
 
@@ -107,6 +118,12 @@ export default function PessoasPage() {
       {pessoas && pessoas.length === 0 && <EmptyState>Nenhuma pessoa cadastrada ainda.</EmptyState>}
 
       {pessoas && pessoas.length > 0 && (
+        <Input type="search" aria-label="Buscar pessoa pelo nome" placeholder="Buscar pelo nome"
+          value={busca} onChange={(e) => setBusca(e.target.value)} style={{ maxWidth: 360, height: 44 }} />
+      )}
+      {pessoas && pessoas.length > 0 && filtradas.length === 0 && <EmptyState>Ninguém encontrado com essa busca.</EmptyState>}
+
+      {filtradas.length > 0 && (
         <Card style={{ overflowX: "auto" }}>
           <div role="table" style={{ display: "flex", flexDirection: "column", minWidth: 640 }}>
             <div role="row" style={{ display: "grid", gridTemplateColumns: COLUNAS, gap: 12, padding: "10px 16px", borderBottom: `1px solid ${ds.border}` }}>
@@ -114,7 +131,7 @@ export default function PessoasPage() {
               <span role="columnheader" style={labelStyle}>Projetos</span>
               <span role="columnheader" style={labelStyle}>Cargo</span>
             </div>
-            {pessoas.filter((p) => !filtro || p.cargo === filtro).map((p, i) => (
+            {filtradas.map((p, i) => (
               <div key={p.id} role="row" style={{ display: "grid", gridTemplateColumns: COLUNAS, gap: 12, alignItems: "center", padding: "14px 16px", borderTop: i > 0 ? `1px solid ${ds.border}` : "none" }}>
                 <span role="cell" style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                   <AvatarEditavel nome={p.nome} onErro={(m) => alert(m)} />

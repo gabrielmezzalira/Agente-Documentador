@@ -9,6 +9,7 @@ import { ds, labelStyle } from "../../lib/ds";
 import { nomeCurto } from "../../lib/nome";
 import Avatar from "../Avatar";
 import { getDetalheProjeto, getEventosMeta, type AcompDetalheResponse, type AcompTaskSprint, type MetaEvento } from "../../lib/api";
+import { useSomenteLeitura } from "../AuthGuard";
 
 const mono: CSSProperties = { fontFamily: ds.fontMono };
 const apagado: CSSProperties = { fontSize: 13, color: ds.muted };
@@ -228,6 +229,7 @@ export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMe
   const [d, setD] = useState<AcompDetalheResponse | null>(null);
   const [erro, setErro] = useState("");
   const [definindo, setDefinindo] = useState(false);
+  const somenteLeitura = useSomenteLeitura();
   const [versao, setVersao] = useState(0);
   const pedido = useRef(0);
 
@@ -277,10 +279,10 @@ export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMe
             tabs={[{ id: "resumo", label: "Resumo" }, { id: "tasks", label: "Tasks", badge: d.tasks.length || undefined }, { id: "time", label: "Time" }]}
           />
         ) : undefined}
-        footer={d ? (
+        footer={d && (subarea || !somenteLeitura) ? (
           <>
             {subarea && <a href={`/${subarea}/projects/${d.projeto.id}`} className="ds-btn ds-btn-secondary" style={{ display: "inline-flex", alignItems: "center", height: 36, padding: "0 14px", borderRadius: 10, border: `1px solid ${ds.border}`, color: ds.text, fontSize: 13.5, fontWeight: 600, textDecoration: "none" }}>Abrir projeto</a>}
-            <Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>
+            {!somenteLeitura && <Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>}
           </>
         ) : undefined}
       >
@@ -341,7 +343,7 @@ export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMe
 
             <Secao
               titulo={metaTexto ?? "Meta da sprint"}
-              extra={<Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>}
+              extra={somenteLeitura ? undefined : <Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>}
             >
               {!metaTexto || d.meta.funcionalidades.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 14, color: ds.muted }}>Sem meta nesta sprint.</p>

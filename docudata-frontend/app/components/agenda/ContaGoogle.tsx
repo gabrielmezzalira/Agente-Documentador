@@ -47,7 +47,7 @@ function useAcao() {
 function OQueVeem() {
   return (
     <ul style={{ margin: 0, paddingLeft: 20 }}>
-      <li>Quem está nos mesmos projetos que você, os líderes e os owners veem o <b>título e o horário</b> de todos os compromissos da sua agenda principal, inclusive os pessoais.</li>
+      <li>Quem está nos mesmos projetos que você, líderes, CTO, COO e owners veem o <b>título e o horário</b> de todos os compromissos da sua agenda principal, inclusive os pessoais.</li>
       <li>Um compromisso marcado como <b>Particular</b> no Google aparece só como “Ocupado”.</li>
       <li>Nos compromissos do projeto, a equipe também vê descrição, local, convidados e link da chamada.</li>
       <li>O DocuData não guarda seus compromissos, e você pode retirar o acesso quando quiser.</li>
@@ -124,7 +124,7 @@ export function ContaGooglePerfil({ configurado, conta, onMudou }: { configurado
               {conta.estado === "expirada" ? "A conexão expirou. Conecte de novo para a agenda voltar a funcionar."
                 : conta.estado === "sem_conexao" ? "Conecte para usar o Google Calendar na Agenda dos projetos. Ninguém vê seus compromissos até você permitir lá."
                 : conta.estado === "sem_permissao" ? "Ninguém vê seus compromissos ainda. Para mostrar à equipe, abra a Agenda de um projeto e permita o acesso."
-                : "Sua agenda aparece para quem está nos mesmos projetos, para os líderes e para os owners."}
+                : "Sua agenda aparece para quem está nos mesmos projetos, para líderes, CTO, COO e owners."}
             </span>
             {erro && <ErrorNotice>{erro}</ErrorNotice>}
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>

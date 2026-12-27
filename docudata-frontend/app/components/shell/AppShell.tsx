@@ -8,6 +8,7 @@ import Palette from "./Palette";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { SUBAREAS, isCsPath, subareaFromPath, type AreaSlug, type SubareaSlug } from "./navItems";
+import { ehObservador } from "../../lib/cargos";
 import styles from "./shell.module.css";
 
 const CHAVE_SUBAREA = "docudata:subarea";
@@ -21,7 +22,9 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
   const daUrl = subareaFromPath(pathname);
   // Telas sem subárea na URL (Performance, Avaliações…) mantêm a última subárea usada, em vez de cair em Dados.
   const [ultima, setUltima] = useState<SubareaSlug>("dados");
-  const subarea = daUrl ?? ultima;
+  const escolhida = daUrl ?? ultima;
+  // A última subárea usada pode ser a PTA de outra sessão: observadores não a veem.
+  const subarea: SubareaSlug = escolhida === "pta" && ehObservador(pessoa.cargo) ? "dados" : escolhida;
   const area: AreaSlug = isCsPath(pathname) ? "cs" : subarea;
   const isChooser = pathname === "/";
   const [buscando, setBuscando] = useState(false);
