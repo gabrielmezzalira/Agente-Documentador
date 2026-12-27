@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v38**.
+As migrações vão em ordem crescente. A próxima livre é a **v39**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -40,6 +40,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v38**.
 | v35 | Coluna `google_agenda_conexoes.agenda_liberada_em` (permissão para mostrar a agenda à equipe) | v34 | Como sem a v34: a Agenda abre sem o Google | Remove a coluna; cada um precisa permitir de novo | aplicada em 2026-12-26 | **pendente** |
 | v36 | Fecha `backlog_pessoal` para as chaves públicas do Supabase (RLS e `REVOKE`) | v18 | Tudo funciona, mas quem tiver a chave anon lê o backlog de todos | Volta a expor a tabela | aplicada em 2026-12-26 | **pendente** |
 | v37 | Fecha todas as tabelas e views para as chaves públicas do Supabase, inclusive as que forem criadas depois | v36 | Tudo funciona, mas quem tiver a chave anon lê e altera quase tudo | Reabre tabela por tabela | aplicada em 2026-12-26 | **pendente** |
+| v38 | Colunas `tech_lead` e `builder_experiente` em `operacionais` | — | O perfil funciona sem essas duas medalhas; marcar a função no squad responde 503 | Remove as colunas e apaga as marcações | aplicada em 2026-12-27 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -254,6 +255,26 @@ Pendente, antes da produção:
   nascerem fechadas. O backend usa a service_role e não é afetado.
 - **Antes da produção:** conferir se algum outro sistema lê o banco direto, com a chave anon. Se houver, ele para.
 - **Tabela nova:** ligar a RLS na migração que a cria. O teste `test_schema_rls.py` cobra isso.
+
+### Troféus, medalhas e projetos no Meu perfil (2026-12-27)
+
+- **Branch:** `feat/perfil-conquistas`. **Migração:** v38. Usa também `projeto_encaminhamentos`, da v8.
+- **O que faz:** Meu perfil mostra os projetos da pessoa, com papel e situação, e 11 conquistas em 18 peças. A aba
+  Certificados aparece bloqueada, "em breve".
+- **Quem vê:** só quem conectou a conta Google do CITi, e cada um só o próprio perfil. Conexão expirada continua valendo.
+- **Regras e desenhos:** cada peça está em [`TROFEUS-E-MEDALHAS.md`](../TROFEUS-E-MEDALHAS.md). Os SVGs entram em
+  `docudata-frontend/public/conquistas/`; enquanto um não existe, a tela mostra um provisório.
+- **Calculadas, não gravadas:** desfazer uma entrega ou reabrir uma avaliação corrige as conquistas.
+- **PTA** não conta. Quem saiu antes do fim ganha o troféu do projeto.
+- **Tech lead e builder experiente:** a gestão marca em Configurações do projeto, na lista de operacionais.
+- **Top performance:** maior nota do squad (visão A) a cada duas sprints fechadas do projeto, na ordem: 1ª e 2ª, 3ª e
+  4ª. Exige duas pessoas com nota; empate premia todos. Só a quantidade de vezes sai do servidor.
+- **Mudança de área:** passar o projeto entre Produto e Tech agora guarda a data, a origem e quem mudou. Quem estava no
+  projeto antes e depois conta nas duas áreas.
+- **Limites:** passagens anteriores a esta entrega não têm registro. Projeto excluído e gerente desvinculado somem do
+  perfil, porque o vínculo é apagado do banco.
+- **API:** `GET /perfil/conquistas`; `PATCH /operacionais/{id}` aceita `tech_lead` e `builder_experiente`.
+- **Código:** `docudata-backend/services/conquistas.py`, `docudata-frontend/app/components/conquistas/`.
 
 ## Para depois
 

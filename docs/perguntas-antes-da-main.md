@@ -30,7 +30,7 @@ Resposta: _sem resposta_
 Se for a chave pública, o DocuData inteiro para ao aplicar a v37.
 Resposta: _sem resposta_
 
-**4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v37?**
+**4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v38?**
 Elas são rodadas à mão, em ordem, antes de publicar o código.
 Resposta: _sem resposta_
 
@@ -96,6 +96,12 @@ Resposta: _sem resposta_
 **16. Você aceita a exceção do `pillow` na auditoria do CI?**
 O CI ignora só a CVE-2026-137940, que não tem versão corrigida. O nosso código não usa a parte afetada, e um teste
 garante isso. Também entra uma dependência nova no frontend: `@fullcalendar/*` 6 (licença MIT).
+Resposta: _sem resposta_
+
+**19. Você aprova as conquistas do Meu perfil, em especial a Top performance?**
+A metodologia (seção 2) diz que a posição no ranking nunca é divulgada. A medalha conta à própria pessoa quantas vezes
+ela teve a maior nota do squad, sem mostrar a nota nem o resultado dos colegas. Segundo o time, isso já era dito a ela
+de boca em boca. Se aprovar, decidir também se a metodologia deve ser atualizada.
 Resposta: _sem resposta_
 
 ## Publicação

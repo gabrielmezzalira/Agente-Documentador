@@ -1864,6 +1864,8 @@ export interface OperacionalResponse {
   github_login?: string | null;
   github_email?: string | null;
   created_at: string;
+  tech_lead?: boolean;
+  builder_experiente?: boolean;
 }
 
 export async function listOperacionais(projectId: string): Promise<OperacionalResponse[]> {
@@ -1894,14 +1896,21 @@ export async function createOperacional(data: {
 
 export async function updateOperacional(
   id: string,
-  data: { nome?: string; email?: string; papel?: string; ativo?: boolean; github_login?: string; github_email?: string }
+  data: {
+    nome?: string; email?: string; papel?: string; ativo?: boolean; github_login?: string; github_email?: string;
+    tech_lead?: boolean; builder_experiente?: boolean;
+  }
 ): Promise<OperacionalResponse> {
   const res = await apiFetch(`${API}/operacionais/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error("Erro ao atualizar operacional");
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const detail = (err as { detail?: unknown }).detail;
+    throw new Error(typeof detail === "string" ? detail : "Erro ao atualizar operacional");
+  }
   return res.json();
 }
 
@@ -3551,6 +3560,32 @@ export async function getMinhaAgenda(de: string, ate: string): Promise<AgendaEqu
 export async function getContaGoogle(): Promise<{ configurado: boolean; conta: ContaGoogle }> {
   const res = await apiFetch(`${API}/agenda/google`);
   if (!res.ok) throw new Error("Não foi possível carregar a conta do Google");
+  return res.json();
+}
+
+export interface ProjetoDoPerfil {
+  id: string;
+  nome: string;
+  area: "tech" | "produto";
+  papeis: string[];
+  finalizado: boolean;
+  /** Já não está no squad. */
+  saiu: boolean;
+}
+
+export interface ConquistaDoPerfil {
+  id: string;
+  total: number;
+  niveis: number[];
+  /** Maior nível alcançado; `null` se ainda não ganhou. */
+  nivel: number | null;
+  proximo: number | null;
+}
+
+/** Projetos e conquistas da pessoa logada. `liberado` é falso sem a conta Google do CITi conectada. */
+export async function getMinhasConquistas(): Promise<{ liberado: boolean; projetos: ProjetoDoPerfil[]; conquistas: ConquistaDoPerfil[] }> {
+  const res = await apiFetch(`${API}/perfil/conquistas`);
+  if (!res.ok) throw new Error("Não foi possível carregar suas conquistas");
   return res.json();
 }
 

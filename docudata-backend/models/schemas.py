@@ -522,6 +522,8 @@ class OperacionalUpdate(BaseModel):
     ativo: Optional[bool] = None
     github_login: Optional[str] = None
     github_email: Optional[str] = None
+    tech_lead: Optional[bool] = None
+    builder_experiente: Optional[bool] = None
 
 
 class OperacionalResponse(BaseModel):
@@ -536,6 +538,8 @@ class OperacionalResponse(BaseModel):
     created_at: datetime
     data_entrada: datetime
     data_saida: Optional[datetime] = None
+    tech_lead: bool = False
+    builder_experiente: bool = False
 
 
 # ── Tasks ────────────────────────────────────────────────────────────────────

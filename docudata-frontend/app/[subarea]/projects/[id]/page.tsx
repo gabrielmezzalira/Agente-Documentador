@@ -257,6 +257,12 @@ function GerentesSection({ projectId }: { projectId: string }) {
   );
 }
 
+/** Funções que o gerente marca no squad; viram medalha no Meu perfil. */
+const FUNCOES_DO_SQUAD = [
+  { campo: "tech_lead", label: "Tech lead" },
+  { campo: "builder_experiente", label: "Builder experiente" },
+] as const;
+
 function OperacionaisSection({
   projectId,
   operacionais,
@@ -337,6 +343,15 @@ function OperacionaisSection({
     }
   }
 
+  async function handleFuncao(op: OperacionalResponse, funcao: "tech_lead" | "builder_experiente") {
+    try {
+      const updated = await updateOperacional(op.id, { [funcao]: !op[funcao] });
+      onUpdated(operacionais.map((o) => (o.id === updated.id ? updated : o)));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível marcar a função.");
+    }
+  }
+
   async function handleRenomear(op: OperacionalResponse) {
     const novo = prompt(`Novo nome para "${op.nome}":`, op.nome)?.trim();
     if (!novo || novo === op.nome) return;
@@ -394,7 +409,7 @@ function OperacionaisSection({
       {operacionais.map((op) => (
         <div key={op.id} style={{
           display: "flex", alignItems: "center", gap: 10,
-          padding: "8px 0", borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)",
+          padding: "8px 0", borderBottom: "1px solid rgb(var(--ds-fg-rgb) / 0.08)", flexWrap: "wrap",
           opacity: op.ativo ? 1 : 0.5,
         }}>
           <AvatarEditavel nome={op.nome} onErro={(m) => alert(m)} />
@@ -405,6 +420,22 @@ function OperacionaisSection({
               ? <span style={{ fontWeight: 400, color: "var(--ds-muted)", marginLeft: 8 }}>{op.email}</span>
               : <span style={{ fontWeight: 400, color: "var(--ds-amber)", marginLeft: 8 }} title="Sem e-mail, esta pessoa não é reconhecida entre projetos">sem e-mail</span>}
           </span>
+          {FUNCOES_DO_SQUAD.map((f) => (
+            <button
+              key={f.campo}
+              type="button"
+              aria-pressed={!!op[f.campo]}
+              onClick={() => handleFuncao(op, f.campo)}
+              title={op[f.campo] ? `Desmarcar ${f.label} de ${op.nome}` : `Marcar ${op.nome} como ${f.label}. Aparece como medalha no perfil da pessoa.`}
+              style={{
+                border: `1px solid ${op[f.campo] ? "var(--ds-green-line)" : "var(--ds-inner-border)"}`, borderRadius: 999, padding: "2px 9px",
+                background: op[f.campo] ? "var(--ds-green-soft)" : "none", color: op[f.campo] ? "var(--ds-green)" : "var(--ds-muted)",
+                fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
           <button
             onClick={() => handleRenomear(op)}
             title="Corrigir o nome desta pessoa. A foto é ligada ao nome: depois de renomear, coloque a foto de novo."
