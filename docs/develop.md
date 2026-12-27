@@ -365,7 +365,8 @@ Pendente, antes da produção:
 
 - **Branch:** `feat/salas-ajustes`. **Migração:** v42.
 - **Projeto opcional:** quem pode pedir sala pede sem projeto, mesmo sem estar em nenhum, e o pedido vai direto para CTO ou
-  COO. Com menos de 3 dias, a liderança direta do aviso é "CTO ou COO". Veem o pedido: quem pediu, líder, Owner, CTO e COO.
+  COO. Com menos de 3 dias, a liderança direta do aviso é "CTO ou COO". Decisão do usuário: a opção vale para todos, inclusive
+  quem está em um projeto. Veem o pedido: quem pediu, líder, Owner, CTO e COO.
 - **Uma sala, uma reserva:** o banco impede duas reservas aprovadas da mesma sala em horários que se cruzam; encostar não é
   conflito. Não existe mais "reservar mesmo assim": o segundo pedido continua aguardando, e a diretoria troca a sala ou o
   horário, ou recusa (409 `sala_ocupada`).
@@ -389,10 +390,39 @@ Pendente, antes da produção:
 
 ## Para depois
 
-### Próxima etapa das salas para CTO e COO
+### Agente que reserva as salas no Google Calendar
 
-O usuário vai pedir uma nova implementação só para os perfis de CTO e COO, envolvendo as salas. O conteúdo ainda não foi
-definido. Não implementar antes de ele detalhar.
+Pedido em 2026-12-27. **Só documentado; não implementar antes de o usuário pedir.** É a próxima etapa das salas para os
+perfis de CTO e COO.
+
+**Hoje:** as salas da empresa têm agenda própria no Google Calendar, e só as contas da CTO e da COO conseguem reservá-las.
+Pessoas de fora do CITi também reservam essas salas, então o DocuData não conhece todos os horários ocupados. A
+reserva feita no DocuData ainda não chega à agenda da sala.
+
+**O que o agente faz:** usa a conta de uma das duas, vê os horários livres de cada sala e reserva sozinho.
+
+**Regras já ditas pelo usuário**
+- **Sala livre no horário todo:** reserva.
+- **Outra reunião começa antes do fim:** reserva até um pouco antes dela. Pedido das 15h às 17h30, com reunião às 17h20:
+  reserva até 17h20 ou 17h10.
+- **Reunião no meio:** divide entre salas, ou reserva só uma parte. Pedido das 13h às 17h, com reunião das 15h às 16h:
+  13h às 15h nessa sala e 15h às 17h em outra, ou só 13h às 15h.
+- Outras regras ainda serão definidas.
+
+**Viabilidade (documentação do Google consultada em 2026-12-27):** viável, se a conta delas tiver o acesso abaixo.
+- A consulta de livre/ocupado (`freebusy.query`) devolve só os intervalos ocupados, sem os detalhes das reuniões.
+- A forma documentada de reservar é convidar a sala para o evento: ela aceita ou recusa conforme a disponibilidade e as
+  permissões de quem convida. O DocuData precisa conferir a resposta da sala antes de dizer que reservou.
+- Se a sala for uma agenda comum compartilhada, é preciso permissão de edição (`writer`) nela.
+- A permissão atual do DocuData (`calendar.events.owned`) não basta: só cobre agendas da própria pessoa. A CTO e a COO teriam
+  de autorizar de novo, com acesso a eventos, a livre/ocupado e à lista de agendas.
+- Achar o encaixe é regra fixa, sem necessidade de IA. IA só faria sentido para entender pedidos em texto livre.
+
+**Falta saber**
+- Como elas reservam hoje: escolhem a sala no campo "Salas" do evento ou abrem uma agenda com o nome da sala.
+- Se a agenda da sala é do CITi ou de outra organização, que pode limitar o acesso de aplicativos.
+- Se a CTO ou a COO confirma antes, quantos minutos de folga deixar, a ordem de preferência das salas e se a pessoa aceita
+  horário menor ou troca de sala.
 
 ### Gerar a Documentação Inicial com IA
 
