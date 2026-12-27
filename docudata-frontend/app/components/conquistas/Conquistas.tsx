@@ -5,21 +5,23 @@ import type { ConquistaDoPerfil, ProjetoDoPerfil } from "../../lib/api";
 import { ds } from "../../lib/ds";
 import { Card, Chip, EmptyState, ProgressBar, SectionLabel } from "../ds";
 import Icon, { type IconName } from "../shell/Icon";
-import { apresentar } from "./catalogo";
+import { apresentar, desenhoDe } from "./catalogo";
 
-/** Desenho de `public/conquistas/{arquivo}.svg`; enquanto ele não existe, um provisório. */
-function Desenho({ arquivo, icone, cor, trofeu, ganhou }: { arquivo: string; icone: IconName; cor: string; trofeu: boolean; ganhou: boolean }) {
+interface DesenhoProps { arquivo: string; icone: IconName; cor: string; trofeu: boolean; ganhou?: boolean; tamanho?: number }
+
+/** Desenho de `public/conquistas/{arquivo}.svg`; se a imagem falhar, um provisório. Bloqueada, a mesma peça em cinza. */
+export function Desenho({ arquivo, icone, cor, trofeu, ganhou = true, tamanho = 96 }: DesenhoProps) {
   const [falta, setFalta] = useState(false);
-  const estilo = { width: 96, height: 96, flex: "none", filter: ganhou ? undefined : "grayscale(1)", opacity: ganhou ? 1 : 0.35 } as const;
+  const estilo = { width: tamanho, height: tamanho, flex: "none", filter: ganhou ? undefined : "grayscale(1)", opacity: ganhou ? 1 : 0.35 } as const;
   // eslint-disable-next-line @next/next/no-img-element
-  if (!falta) return <img src={`/conquistas/${arquivo}.svg`} alt="" width={96} height={96} onError={() => setFalta(true)} style={estilo} />;
+  if (!falta) return <img src={`/conquistas/${arquivo}.svg`} alt="" width={tamanho} height={tamanho} onError={() => setFalta(true)} style={estilo} />;
   return (
     <span aria-hidden="true" style={{ ...estilo, display: "grid", placeItems: "center" }}>
       <span style={{
-        width: 80, height: 80, display: "grid", placeItems: "center", color: cor, background: `color-mix(in srgb, ${cor} 16%, transparent)`,
-        border: `3px solid ${cor}`, borderRadius: trofeu ? "16px 16px 40px 40px" : "50%",
+        width: "84%", height: "84%", display: "grid", placeItems: "center", color: cor, background: `color-mix(in srgb, ${cor} 16%, transparent)`,
+        border: `3px solid ${cor}`, borderRadius: trofeu ? "20% 20% 50% 50%" : "50%",
       }}>
-        <Icon name={icone} size={36} />
+        <Icon name={icone} size={Math.round(tamanho * 0.375)} />
       </span>
     </span>
   );
@@ -61,16 +63,18 @@ export default function Conquistas({ projetos, conquistas }: { projetos: Projeto
       {projetos.length === 0 ? <EmptyState>Você ainda não está em nenhum projeto de Tech ou Produto.</EmptyState> : (
         <Card>
           <ul style={{ margin: 0, padding: 0 }}>
-            {projetos.map((p, i) => (
-              <li key={p.id} style={{ listStyle: "none", padding: "14px 18px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", borderTop: i ? `1px solid ${ds.border}` : "none" }}>
+            {projetos.map((p, i) => {
+              const peca = desenhoDe(p.finalizado ? "projeto-finalizado" : "projeto-em-andamento");
+              return <li key={p.id} style={{ listStyle: "none", padding: "14px 18px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", borderTop: i ? `1px solid ${ds.border}` : "none" }}>
+                <Desenho key={peca.arquivo} {...peca} ganhou={p.finalizado || !p.saiu} tamanho={48} />
                 <span style={{ flex: 1, minWidth: 180, display: "flex", flexDirection: "column", gap: 2 }}>
                   <b style={{ fontSize: 14, color: ds.text, overflowWrap: "anywhere" }}>{p.nome}</b>
                   <span style={{ fontSize: 12.5, color: ds.muted }}>{[AREA[p.area], ...p.papeis].join(" · ")}</span>
                 </span>
                 {p.saiu && <Chip>Você saiu do projeto</Chip>}
                 <Chip tone={p.finalizado ? "green" : "neutral"} dot>{p.finalizado ? "Finalizado" : "Em andamento"}</Chip>
-              </li>
-            ))}
+              </li>;
+            })}
           </ul>
         </Card>
       )}

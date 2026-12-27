@@ -30,7 +30,7 @@ Resposta: _sem resposta_
 Se for a chave pública, o DocuData inteiro para ao aplicar a v37.
 Resposta: _sem resposta_
 
-**4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v38?**
+**4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v39?**
 Elas são rodadas à mão, em ordem, antes de publicar o código.
 Resposta: _sem resposta_
 

@@ -130,9 +130,9 @@ Só aparecem para quem ganhou.
 | `top-performance-3.svg` | Top performance · Prata | 3 vezes | prata |
 | `top-performance-10.svg` | Top performance · Ouro | 10 vezes | ouro |
 
-## Depois de desenhar
+## Onde estão os arquivos
 
-Coloque os 18 arquivos em `docudata-frontend/public/conquistas/`, com os nomes acima. Até lá, a tela usa um desenho
-provisório para cada peça que faltar.
+As 18 peças estão em `docudata-frontend/public/conquistas/`, com os nomes acima, e a animação de quando a pessoa ganha,
+em `ganhou/<nome>-ganhou.svg`. Se uma imagem falhar, a tela usa um desenho provisório.
 
 Projetos do PTA não contam para nenhuma peça.

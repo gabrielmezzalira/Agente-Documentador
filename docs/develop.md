@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v39**.
+As migrações vão em ordem crescente. A próxima livre é a **v40**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -41,6 +41,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v39**.
 | v36 | Fecha `backlog_pessoal` para as chaves públicas do Supabase (RLS e `REVOKE`) | v18 | Tudo funciona, mas quem tiver a chave anon lê o backlog de todos | Volta a expor a tabela | aplicada em 2026-12-26 | **pendente** |
 | v37 | Fecha todas as tabelas e views para as chaves públicas do Supabase, inclusive as que forem criadas depois | v36 | Tudo funciona, mas quem tiver a chave anon lê e altera quase tudo | Reabre tabela por tabela | aplicada em 2026-12-26 | **pendente** |
 | v38 | Colunas `tech_lead` e `builder_experiente` em `operacionais` | — | O perfil funciona sem essas duas medalhas; marcar a função no squad responde 503 | Remove as colunas e apaga as marcações | aplicada em 2026-12-27 | **pendente** |
+| v39 | Tabela `conquistas_vistas` e coluna `pessoa.conquistas_iniciadas_em` | — | O perfil funciona, mas nenhum aviso de conquista aparece | Remove a tabela e a coluna; ao refazer, todos recomeçam sem avisos antigos | aplicada em 2026-12-27 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -263,7 +264,7 @@ Pendente, antes da produção:
   Certificados aparece bloqueada, "em breve".
 - **Quem vê:** só quem conectou a conta Google do CITi, e cada um só o próprio perfil. Conexão expirada continua valendo.
 - **Regras e desenhos:** cada peça está em [`TROFEUS-E-MEDALHAS.md`](../TROFEUS-E-MEDALHAS.md). Os SVGs entram em
-  `docudata-frontend/public/conquistas/`; enquanto um não existe, a tela mostra um provisório.
+  `docudata-frontend/public/conquistas/`; se um falhar, a tela mostra um provisório.
 - **Calculadas, não gravadas:** desfazer uma entrega ou reabrir uma avaliação corrige as conquistas.
 - **PTA** não conta. Quem saiu antes do fim ganha o troféu do projeto.
 - **Tech lead e builder experiente:** a gestão marca em Configurações do projeto, na lista de operacionais.
@@ -275,6 +276,25 @@ Pendente, antes da produção:
   perfil, porque o vínculo é apagado do banco.
 - **API:** `GET /perfil/conquistas`; `PATCH /operacionais/{id}` aceita `tech_lead` e `builder_experiente`.
 - **Código:** `docudata-backend/services/conquistas.py`, `docudata-frontend/app/components/conquistas/`.
+
+### Aviso de conquista (2026-12-27)
+
+- **Branch:** `feat/conquistas-animadas`. **Migração:** v39.
+- **O que faz:** os 18 desenhos definitivos entram no Meu perfil (96 px nos cards, 48 px na lista de projetos), e a
+  pessoa vê uma animação quando ganha uma peça, uma de cada vez. Fecha no botão, no Esc ou clicando fora.
+- **Uma única vez por pessoa:** `conquistas_vistas` guarda cada aviso quando ele abre. Projeto em andamento e finalizado
+  contam por projeto; as peças com nível, por nível. Perder e ganhar de novo não repete.
+- **Quem já tinha conquistas:** no primeiro acesso depois da v39, tudo o que a pessoa já tem fica como visto, sem aviso.
+  Vale também sem a conta Google conectada. Conta criada depois da v39 recebe todos os avisos.
+- **Quando aparece:** em qualquer tela. A consulta é feita ao abrir o app, no máximo uma vez por hora em cada navegador,
+  e sempre ao abrir Meu perfil. Espera a pessoa fechar outra janela ou parar de digitar. Com "reduzir movimento" ligado
+  no aparelho, mostra a peça parada.
+- **Simular no local:** com a conta Google conectada, abrir Meu perfil uma vez, apagar as linhas da pessoa em
+  `conquistas_vistas` e recarregar. Os avisos do que ela já tem aparecem de novo.
+- **Limite:** o que a pessoa ganhar entre a v39 e o primeiro acesso dela também fica como visto, sem aviso.
+- **API:** `GET /perfil/conquistas` traz `novas`; `POST /perfil/conquistas/vistas` guarda o que já apareceu.
+- **Código:** `docudata-frontend/app/components/conquistas/AvisoConquista.tsx`; `ganhas` e `novas` em
+  `docudata-backend/services/conquistas.py`.
 
 ### Uso no celular (2026-12-27)
 
