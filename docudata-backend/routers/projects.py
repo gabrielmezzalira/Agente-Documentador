@@ -25,7 +25,7 @@ from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa, require_not_operacional, require_project_access, require_role
 from services.discovery_promocao import promover_validados_do_projeto
 from services.discovery_requisitos import RegraRequisitoErro
-from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, validar_origem
+from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, registrar_mudanca_de_area, validar_origem
 from services.email_service import email_modo_pull_ativado, send_email
 from services.paralelo import em_paralelo
 from services.supabase_client import get_client
@@ -340,6 +340,11 @@ async def update_project_subarea(
         )
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to update project subarea")
+    origem = check.data[0].get("subarea") or "dados"
+    if origem != data.subarea:
+        registrar_mudanca_de_area(
+            client, project_id=project_id, origem=origem, destino=data.subarea, autor_email=pessoa["email"],
+        )
     return _sanitize(response.data[0])
 
 

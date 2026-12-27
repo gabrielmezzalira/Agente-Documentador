@@ -2177,3 +2177,23 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- Rollback, só para a tabela que outro sistema precisar (volta a expô-la):
 -- ALTER TABLE <tabela> DISABLE ROW LEVEL SECURITY;
 -- GRANT SELECT ON <tabela> TO anon;
+
+-- ===== v38 — Tech lead e builder experiente no squad (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase. Aditiva e idempotente; ninguém começa marcado.
+-- O gerente marca a função no squad do projeto, e ela aparece como medalha no perfil da pessoa.
+-- Sem ela, o perfil funciona sem essas duas medalhas, e marcar a função responde 503.
+-- A passagem de Produto para Tech é gravada em `projeto_encaminhamentos`, da v8: conferir se ela existe.
+-- Sem a tabela da v8, a troca de área funciona, mas as medalhas de Tech e Produto não a enxergam.
+--
+-- Preflight (somente leitura): a 1ª deve voltar projeto_encaminhamentos e a 2ª, vazio.
+-- SELECT to_regclass('public.projeto_encaminhamentos');
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'operacionais' AND column_name IN ('tech_lead', 'builder_experiente');
+--
+-- ALTER TABLE operacionais ADD COLUMN IF NOT EXISTS tech_lead boolean NOT NULL DEFAULT false;
+-- ALTER TABLE operacionais ADD COLUMN IF NOT EXISTS builder_experiente boolean NOT NULL DEFAULT false;
+--
+-- Conferir (deve voltar duas linhas):
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'operacionais' AND column_name IN ('tech_lead', 'builder_experiente');
+--
+-- Rollback (apaga as marcações feitas):
+-- ALTER TABLE operacionais DROP COLUMN IF EXISTS tech_lead, DROP COLUMN IF EXISTS builder_experiente;

@@ -11,6 +11,8 @@ from models.schemas import (
 from core.observability import falha_externa
 from services.acesso import exigir_acesso, exigir_acesso_por, projetos_visiveis
 from services.auth import require_not_operacional, require_project_access
+from services.conquistas import COLUNAS_V38
+from services.pontuacao import _coluna_ausente
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/operacionais", tags=["operacionais"])
@@ -221,7 +223,7 @@ def update_operacional(
         raise HTTPException(status_code=404, detail="Operacional not found")
 
     updates: dict = {}
-    for field in ("nome", "email", "papel", "ativo", "github_login", "github_email"):
+    for field in ("nome", "email", "papel", "ativo", "github_login", "github_email", *COLUNAS_V38):
         val = getattr(data, field, None)
         if val is not None:
             updates[field] = val
@@ -240,6 +242,10 @@ def update_operacional(
         msg = str(exc).lower()
         if "unique" in msg or "23505" in msg:
             raise HTTPException(status_code=409, detail="Nome já em uso neste projeto")
+        if _coluna_ausente(exc, COLUNAS_V38):
+            raise HTTPException(
+                status_code=503, detail="Marcar tech lead e builder ainda não está ativado no servidor (migração v38)."
+            )
         raise falha_externa(
             "supabase.operacionais.update", exc, "Não foi possível atualizar o operacional", status_code=500
         )

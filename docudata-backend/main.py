@@ -27,6 +27,7 @@ from routers import projects, ingest, generate, ingestions, search, sprints, spr
 from routers import produto
 from routers import agenda
 from routers import onboarding
+from routers import perfil
 from services.gemini_key import (
     GeminiApiKeyInvalid,
     GeminiApiKeyNotConfigured,
@@ -224,6 +225,7 @@ app.include_router(backlog.router, dependencies=authenticated)
 app.include_router(produto.router, dependencies=authenticated)
 app.include_router(onboarding.router, dependencies=authenticated)
 app.include_router(agenda.router, dependencies=authenticated)
+app.include_router(perfil.router, dependencies=authenticated)
 app.include_router(metricas.router, dependencies=restricted)
 app.include_router(avaliacoes.router, dependencies=restricted)
 app.include_router(pontuacao.router, dependencies=authenticated)

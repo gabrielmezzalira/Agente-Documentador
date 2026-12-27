@@ -1,5 +1,8 @@
 """Encaminhamento (bifurcação) de um projeto de Produto para Dados ou Dev (Spec 11 §6)."""
+import logging
 from typing import Any
+
+_LOG = logging.getLogger("docudata.encaminhamento")
 
 DESTINOS_PERMITIDOS = ("dados", "dev")
 
@@ -15,6 +18,17 @@ def validar_origem(subarea_origem: str) -> None:
     """Só projeto de Produto pode ser encaminhado; a origem vem do banco, nunca do corpo."""
     if subarea_origem != "produto":
         raise EncaminhamentoErro(409, "Só projetos de Produto podem ser encaminhados")
+
+
+def registrar_mudanca_de_area(client: Any, *, project_id: str, origem: str, destino: str, autor_email: str) -> None:
+    """Guarda quando o projeto trocou de área: é o que mostra, no perfil, quem o viveu em Produto e em Tech.
+    Nunca desfaz a troca, que já foi gravada."""
+    try:
+        client.table("projeto_encaminhamentos").insert({
+            "project_id": project_id, "origem": origem, "destino": destino, "autor": autor_email,
+        }).execute()
+    except Exception as exc:  # noqa: BLE001
+        _LOG.warning("falha ao registrar a mudança de área do projeto %s: %s", project_id, type(exc).__name__)
 
 
 def executar_encaminhamento(
