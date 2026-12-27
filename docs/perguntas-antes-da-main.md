@@ -104,6 +104,15 @@ ela teve a maior nota do squad, sem mostrar a nota nem o resultado dos colegas. 
 de boca em boca. Se aprovar, decidir também se a metodologia deve ser atualizada.
 Resposta: _sem resposta_
 
+**20. O gerente deveria ver um ranking geral dos operacionais de Tech e Produto?**
+Hoje ele vê só os números individuais dos operacionais dos próprios projetos; a tela de Performance é de Líder e Owner.
+O time sugere que sim, para o gerente ter uma visão geral dos operacionais, e não para acompanhar os outros projetos:
+saber como está o andamento da subárea, se o ritmo das pessoas está crescendo e se os operacionais dele estão bem
+colocados, e assim orientá-los a melhorar. O PTA fica de fora. Se aprovar, decidir também se ele vê as notas ou só a
+posição, e se a metodologia (seção 2, que diz que a posição no ranking nunca é divulgada) deve ser atualizada.
+**Até a resposta, nada muda: o gerente continua sem ver.**
+Resposta: _sem resposta_
+
 ## Publicação
 
 **17. Quando será publicado, e quem acompanha?**
