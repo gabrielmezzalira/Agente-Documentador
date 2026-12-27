@@ -105,8 +105,8 @@ def _montar_historico(client, avaliacoes: list[dict]) -> list[dict]:
     if not avaliacoes:
         return []
     sprints = _por_id(client, "sprints", "id, numero, project_id, modo_trabalho", [a["sprint_id"] for a in avaliacoes])
-    projetos = _por_id(client, "projects", "id, name, modo_trabalho", [s["project_id"] for s in sprints.values()])
-    operacionais = _por_id(client, "operacionais", "id, nome", [a["operacional_id"] for a in avaliacoes])
+    projetos = _por_id(client, "projects", "id, name, subarea, modo_trabalho", [s["project_id"] for s in sprints.values()])
+    operacionais = _por_id(client, "operacionais", "id, nome, email", [a["operacional_id"] for a in avaliacoes])
     edicoes = (
         client.table("avaliacoes_gerente_edicoes")
         .select("avaliacao_id, editor_id, criado_em")
@@ -132,6 +132,7 @@ def _montar_historico(client, avaliacoes: list[dict]) -> list[dict]:
         sprint = sprints.get(a["sprint_id"], {})
         projeto = projetos.get(sprint.get("project_id"), {})
         ult = ultima.get(a["id"])
+        email = (operacionais.get(a["operacional_id"], {}).get("email") or "").strip().lower()
         itens.append({
             "id": a["id"],
             "operacional_id": a["operacional_id"],
@@ -140,8 +141,12 @@ def _montar_historico(client, avaliacoes: list[dict]) -> list[dict]:
             "sprint_numero": sprint.get("numero"),
             "projeto_id": sprint.get("project_id"),
             "projeto_nome": projeto.get("name", "—"),
+            "subarea": projeto.get("subarea"),
             "modo_trabalho": sprint.get("modo_trabalho") or projeto.get("modo_trabalho") or "ATRIBUICAO",
+            "avaliador_id": a.get("gerente_id"),
             "avaliador_nome": pessoas.get(a["gerente_id"], {}).get("nome", "—"),
+            # A mesma pessoa em projetos diferentes tem um operacional_id em cada um.
+            "operacional_chave": email or a["operacional_id"],
             **{c: a.get(c) for c in _CAMPOS_RESPOSTA},
             "criado_em": a["criado_em"],
             "total_edicoes": total.get(a["id"], 0),

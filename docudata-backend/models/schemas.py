@@ -901,8 +901,11 @@ class AvaliacaoHistoricoItem(BaseModel):
     sprint_numero: Optional[int] = None
     projeto_id: Optional[str] = None
     projeto_nome: str
+    subarea: Optional[str] = None
     modo_trabalho: str
+    avaliador_id: Optional[str] = None
     avaliador_nome: str
+    operacional_chave: str
     resposta_1: int
     resposta_2: int
     resposta_3: int
@@ -1022,9 +1025,16 @@ class PerformanceSprintResponse(BaseModel):
     pessoas: list[PerformanceOperacionalResponse] = []
 
 
+class PerformanceGerenteResponse(BaseModel):
+    nome: str
+    email: str
+
+
 class PerformanceProjetoResponse(BaseModel):
     projeto_id: str
     projeto_nome: str
+    subarea: Optional[str] = None
+    gerentes: list[PerformanceGerenteResponse] = []
     # Sprints fechadas, da mais recente para a mais antiga; cada uma com a nota isolada da sprint.
     sprints: list[PerformanceSprintResponse] = []
 
@@ -1311,6 +1321,7 @@ class AcompProjetoStatus(BaseModel):
     id: str
     nome: Optional[str] = None
     cliente: Optional[str] = None
+    subarea: str
     gerente: Optional[str] = None
     status: str
     motivos: list[str]
@@ -1408,6 +1419,9 @@ class AcompPessoa(BaseModel):
     realizado: float
     piso: Optional[float] = None
     abaixo: Optional[bool] = None
+    previsto: float
+    tasks_total: int
+    tasks_concluidas: int
 
 
 class AcompTime(BaseModel):
@@ -1436,9 +1450,44 @@ class AcompTaskSprint(BaseModel):
     coluna: str
     pontos: float
     responsavel: Optional[str] = None
+    operacional_id: Optional[str] = None
     funcionalidade: Optional[str] = None
     extra: bool = False
     travada: bool = False
+
+
+class AcompPessoaTask(BaseModel):
+    id: str
+    titulo: Optional[str] = None
+    coluna: str
+    pontos: float
+    extra: bool
+    travada: bool
+    fora_da_sprint: bool
+
+
+class AcompPessoaProjeto(BaseModel):
+    projeto_id: str
+    nome: Optional[str] = None
+    subarea: str
+    sprint_numero: Optional[int] = None
+    pts_previstos: float
+    pts_concluidos: float
+    tasks_total: int
+    tasks_concluidas: int
+    travadas: int
+    tasks: list[AcompPessoaTask]
+
+
+class AcompOperacional(BaseModel):
+    chave: str
+    nome: str
+    projetos: list[AcompPessoaProjeto]
+
+
+class AcompOperacionaisResponse(BaseModel):
+    subarea: str
+    pessoas: list[AcompOperacional]
 
 
 class AcompDetalheResponse(BaseModel):
