@@ -1,12 +1,19 @@
 "use client";
 import { PessoaComFoto } from "../components/Avatar";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import FiltroSubarea from "../components/FiltroSubarea";
+import SeletoresFiltro from "../components/SeletoresFiltro";
+import EvolucaoNota from "../components/performance/EvolucaoNota";
 import { ExplicacaoNota } from "../components/performance/ExplicacaoNota";
 import { useAuth } from "../components/AuthGuard";
 import { ehObservador, veLideranca } from "../lib/cargos";
-import { Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl, Select } from "../components/ds";
+import { Button, Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl, Select } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
+import {
+  FACETAS_PERFORMANCE, ajustarSelecao, filtrarPorFacetas, noEscopo, opcoesDaFaceta, ranking,
+  type Area, type FiltroPerformance, type Selecao,
+} from "../lib/filtrosDashboard";
 import {
   getPerformance,
   type EscopoPerformance,
@@ -16,10 +23,7 @@ import {
   type ReguaPerformance,
 } from "../lib/api";
 
-const ESCOPOS: { value: EscopoPerformance; label: string }[] = [
-  { value: "citi", label: "CITi" },
-  { value: "pta", label: "PTA" },
-];
+const SEM_FILTRO: Selecao<FiltroPerformance> = { projeto: "", gerente: "", operacional: "" };
 
 /** As duas visões da nota (services/regua_performance.py). Os pesos da A são os do arquétipo padrão. */
 const VISOES: { value: ReguaPerformance; titulo: string; pesos: string; texto: string }[] = [
@@ -55,18 +59,27 @@ function guardarVisao(v: ReguaPerformance) {
   }
 }
 
-/** Escolha da visão com a diferença entre A e B: os dois cartões são o próprio seletor. */
+/** Escolha da visão. Recolhida, um seletor A/B; aberta, a diferença entre as duas, e os cartões também escolhem. */
 function VisaoNota({ value, onChange }: { value: ReguaPerformance; onChange: (v: ReguaPerformance) => void }) {
+  const [aberta, setAberta] = useState(false);
+  const textoId = useId();
   return (
-    <Card style={{ display: "flex", flexDirection: "column", gap: 14, padding: "20px 24px" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 14, padding: "14px clamp(14px, 4vw, 24px)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <span style={labelStyle}>Visão da nota</span>
+        <div className="ds-filtro-seg">
+          <SegmentedControl label="Visão da nota" options={VISOES.map((v) => ({ value: v.value, label: `Visão ${v.value}` }))} value={value} onChange={onChange} />
+        </div>
+        <Button variant="ghost" aria-expanded={aberta} aria-controls={textoId} onClick={() => setAberta((a) => !a)} style={{ minHeight: 44, marginLeft: "auto" }}>
+          {aberta ? "Recolher" : "Explicar"}
+        </Button>
+      </div>
+      {aberta && <div id={textoId} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <p style={{ margin: 0, fontSize: 14, color: ds.text2, lineHeight: 1.55, maxWidth: 860 }}>
           As duas notas são calculadas da mesma sprint. Trocar aqui só muda o que você vê: nada é gravado e ninguém
           é avaliado de outro jeito.
         </p>
-      </div>
-      <div role="radiogroup" aria-label="Visão da nota" className="ds-perf-visoes" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+      <div role="radiogroup" aria-label="Visão da nota, com explicação" className="ds-perf-visoes" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
         {VISOES.map((v) => {
           const ativo = v.value === value;
           return (
@@ -94,6 +107,7 @@ function VisaoNota({ value, onChange }: { value: ReguaPerformance; onChange: (v:
         Nas duas, Entrega compara os pontos e o número de tasks concluídas com a média do time (tasks extras contam) e
         Qualidade é o retrabalho (tasks reabertas). Sprints fechadas antes da régua nova seguem a conta antiga na visão A.
       </p>
+      </div>}
     </Card>
   );
 }
@@ -125,9 +139,13 @@ function Dimensao({ label, valor }: { label: string; valor: number | null | unde
   );
 }
 
-function PessoaCard({ op, posicao, projetoId, sprintId }: { op: PerformanceOperacional; posicao: number; projetoId: string; sprintId: string }) {
+function PessoaCard({ op, posicao, projeto, sprintId, visao }: {
+  op: PerformanceOperacional; posicao: number; projeto: PerformanceProjeto; sprintId: string; visao: ReguaPerformance;
+}) {
   const primeiro = posicao === 1;
   const [aberto, setAberto] = useState(false);
+  const [verEvolucao, setVerEvolucao] = useState(false);
+  const evolucaoId = useId();
   // Na régua 2 a nota tem menos métricas (sem Autonomia; a visão B também sem Gerente):
   // mostra só as que entraram na conta desta sprint.
   const chaves = op.explicacao?.dimensoes.map((d) => d.key);
@@ -135,27 +153,38 @@ function PessoaCard({ op, posicao, projetoId, sprintId }: { op: PerformanceOpera
   const detalheId = useId();
   return (
     <Card style={primeiro ? { borderColor: ds.greenLine } : undefined}>
-      <button
-        type="button"
-        className="ds-perf-row ds-perf-toggle"
-        aria-expanded={aberto}
-        aria-controls={detalheId}
-        aria-label={`${op.nome}, nota ${fmt(op.score_final)}. ${aberto ? "Esconder" : "Ver"} como a nota foi calculada`}
-        onClick={() => setAberto((v) => !v)}
-        style={{
-          display: "grid", gridTemplateColumns: "52px 250px minmax(0,1fr) 120px", gap: 24, alignItems: "center", padding: "22px 28px",
-          width: "100%", background: "none", border: 0, color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer", borderRadius: "inherit",
-        }}
+      <div
+        className="ds-perf-row"
+        style={{ display: "grid", gridTemplateColumns: "52px 250px minmax(0,1fr) 120px", gap: 24, alignItems: "center", padding: "22px 28px" }}
       >
         <span style={{ fontFamily: ds.fontMono, fontSize: 22, fontWeight: 600, color: primeiro ? ds.green : ds.dim }}>{String(posicao).padStart(2, "0")}</span>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
-          <PessoaComFoto nome={op.nome} size={36}><span style={{ fontSize: 17, fontWeight: 600, color: ds.white }}>{op.nome}</span></PessoaComFoto>
+          <button
+            type="button"
+            aria-expanded={verEvolucao}
+            aria-controls={evolucaoId}
+            aria-label={`${op.nome}. ${verEvolucao ? "Esconder" : "Ver"} evolução`}
+            onClick={() => setVerEvolucao((v) => !v)}
+            style={{ ...botaoLimpo, display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 4, minHeight: 44, maxWidth: "100%", textAlign: "left" }}
+          >
+            <PessoaComFoto nome={op.nome} size={36}>
+              <span style={{ fontSize: 17, fontWeight: 600, color: ds.white, overflowWrap: "anywhere", textDecoration: "underline", textDecorationColor: ds.borderStrong, textUnderlineOffset: 4 }}>{op.nome}</span>
+            </PessoaComFoto>
+            <span style={{ fontSize: 12.5, color: ds.muted }}>{verEvolucao ? "Esconder ▴" : "Ver evolução ▾"}</span>
+          </button>
           {primeiro && <Chip tone="green" dot>Maior contribuição</Chip>}
         </div>
         <div className="ds-perf-dims" style={{ display: "grid", gridTemplateColumns: `repeat(${dimensoes.length}, minmax(0, 1fr))`, gap: 20 }}>
           {dimensoes.map((d) => <Dimensao key={d.key} label={d.label} valor={op[d.key]} />)}
         </div>
-        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+        <button
+          type="button"
+          aria-expanded={aberto}
+          aria-controls={detalheId}
+          aria-label={`${op.nome}, nota ${fmt(op.score_final)}. ${aberto ? "Esconder" : "Ver"} como a nota foi calculada`}
+          onClick={() => setAberto((v) => !v)}
+          style={{ ...botaoLimpo, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, minHeight: 44, minWidth: 44 }}
+        >
           <span
             aria-hidden="true"
             style={{
@@ -168,13 +197,14 @@ function PessoaCard({ op, posicao, projetoId, sprintId }: { op: PerformanceOpera
           <span aria-hidden="true" style={{ fontSize: 12.5, color: ds.muted, whiteSpace: "nowrap" }}>
             {aberto ? "Esconder conta ▴" : "Ver conta ▾"}
           </span>
-        </span>
-      </button>
+        </button>
+      </div>
+      {verEvolucao && <EvolucaoNota id={evolucaoId} projeto={projeto} email={op.email} visao={visao} />}
       {aberto && (
         <ExplicacaoNota
           id={detalheId}
           explicacao={op.explicacao}
-          projetoId={projetoId}
+          projetoId={projeto.projeto_id}
           operacionalIds={op.operacional_ids ?? []}
           sprintId={sprintId}
         />
@@ -183,19 +213,23 @@ function PessoaCard({ op, posicao, projetoId, sprintId }: { op: PerformanceOpera
   );
 }
 
+const botaoLimpo: React.CSSProperties = { background: "none", border: 0, padding: 0, color: "inherit", font: "inherit", cursor: "pointer" };
+
 /** Um projeto: escolhe a sprint e mostra a nota de cada pessoa só naquela sprint. */
-function ProjetoSecao({ projeto }: { projeto: PerformanceProjeto }) {
+function ProjetoSecao({ projeto, operacional, visao }: { projeto: PerformanceProjeto; operacional: string; visao: ReguaPerformance }) {
   const [sprintId, setSprintId] = useState(projeto.sprints[0]?.sprint_id ?? "");
   const seletorId = useId();
   const sprint = projeto.sprints.find((s) => s.sprint_id === sprintId) ?? projeto.sprints[0];
   const lista: PerformanceOperacional[] = sprint?.pessoas ?? [];
+  const visiveis = ranking(lista, operacional);
+  const total = `${lista.length} ${lista.length === 1 ? "pessoa" : "pessoas"}`;
   return (
     <section aria-label={projeto.projeto_nome} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", color: ds.white }}>{projeto.projeto_nome}</h2>
-        <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.muted }}>{lista.length} {lista.length === 1 ? "pessoa" : "pessoas"}</span>
+        <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.muted }}>{operacional ? `${visiveis.length} de ${total}` : total}</span>
         <label htmlFor={seletorId} style={{ ...labelStyle, marginLeft: "auto" }}>Sprint</label>
-        <Select id={seletorId} value={sprint?.sprint_id ?? ""} onChange={(e) => setSprintId(e.target.value)} style={{ width: "auto", minWidth: 150 }}>
+        <Select id={seletorId} className="ds-control ds-perf-sprint" value={sprint?.sprint_id ?? ""} onChange={(e) => setSprintId(e.target.value)} style={{ width: "auto", minWidth: 150 }}>
           {projeto.sprints.map((s, i) => (
             <option key={s.sprint_id} value={s.sprint_id}>
               {s.numero != null ? `Sprint ${s.numero}` : "Sprint sem número"}{i === 0 ? " (mais recente)" : ""}
@@ -205,7 +239,9 @@ function ProjetoSecao({ projeto }: { projeto: PerformanceProjeto }) {
       </div>
       {lista.length === 0
         ? <EmptyState>Nenhum operacional com dado suficiente nesta sprint.</EmptyState>
-        : lista.map((op, i) => <PessoaCard key={op.email} op={op} posicao={i + 1} projetoId={projeto.projeto_id} sprintId={sprint.sprint_id} />)}
+        : visiveis.length === 0
+        ? <EmptyState>Sem nota desta pessoa na sprint escolhida.</EmptyState>
+        : visiveis.map(({ op, posicao }) => <PessoaCard key={op.email} op={op} posicao={posicao} projeto={projeto} sprintId={sprint.sprint_id} visao={visao} />)}
     </section>
   );
 }
@@ -216,6 +252,8 @@ export default function PerformancePage() {
   const [erro, setErro] = useState("");
   const [escopo, setEscopo] = useState<EscopoPerformance>("citi");
   const [visao, setVisao] = useState<ReguaPerformance | null>(null);
+  const [area, setArea] = useState<Area>("todos");
+  const [selecao, setSelecao] = useState(SEM_FILTRO);
 
   // A escolha fica no navegador; até ler, não busca (evita carregar a A e trocar para a B).
   useEffect(() => setVisao(lerVisao()), []);
@@ -243,13 +281,30 @@ export default function PerformancePage() {
   }, [auth, escopo, visao]);
 
   const somenteLeitura = ehObservador(auth?.cargo);
-  const escopos = somenteLeitura ? ESCOPOS.filter((e) => e.value !== "pta") : ESCOPOS;
+  const base = useMemo(() => (dados?.projetos ?? []).filter((p) => escopo === "pta" || noEscopo(p.subarea, escopo, area)), [dados, escopo, area]);
+  // Enquanto carrega não há base para julgar a escolha: ela se mantém.
+  const filtro = useMemo(() => (dados ? ajustarSelecao(base, FACETAS_PERFORMANCE, selecao) : selecao), [dados, base, selecao]);
+  useEffect(() => {
+    if (filtro !== selecao) setSelecao(filtro);
+  }, [filtro, selecao]);
+  const projetos = useMemo(() => filtrarPorFacetas(base, FACETAS_PERFORMANCE, filtro), [base, filtro]);
 
   if (auth && !veLideranca(auth.cargo) && auth.cargo !== "operacoes") {
     return <ErrorNotice>Acesso restrito a Líder e Owner.</ErrorNotice>;
   }
 
-  const projetos = dados?.projetos ?? [];
+  function trocarEscopo(e: EscopoPerformance) {
+    setEscopo(e);
+    setArea("todos");
+    setSelecao(SEM_FILTRO);
+  }
+
+  const seletor = (chave: FiltroPerformance, rotulo: string) => ({
+    rotulo,
+    valor: filtro[chave],
+    opcoes: opcoesDaFaceta(base, FACETAS_PERFORMANCE, filtro, chave),
+    onChange: (valor: string) => setSelecao({ ...filtro, [chave]: valor }),
+  });
 
   return (
     <>
@@ -257,18 +312,18 @@ export default function PerformancePage() {
         eyebrow={somenteLeitura ? "Somente leitura" : "Leitura restrita a líderes"}
         title="Performance"
         subtitle="Nota de cada pessoa em uma sprint, por projeto. Escolha a sprint em cada projeto. Dimensão sem dado fica indisponível e não vira zero."
-        actions={
-          escopos.length > 1 ? <SegmentedControl label="Escopo do ranking" options={escopos} value={escopo} onChange={setEscopo} /> : undefined
-        }
+        actions={<FiltroSubarea escopo={escopo} onEscopo={trocarEscopo} area={area} onArea={setArea} semPta={somenteLeitura} rotuloEscopo="Escopo do ranking" />}
       />
+
+      <SeletoresFiltro seletores={[seletor("projeto", "Projeto"), seletor("gerente", "Gerente"), seletor("operacional", "Operacional")]} />
 
       {visao && <VisaoNota value={visao} onChange={trocarVisao} />}
 
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
       {!dados && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
-      {dados && projetos.length === 0 && <EmptyState>Nenhum projeto com sprint fechada ainda.</EmptyState>}
+      {dados && projetos.length === 0 && <EmptyState>{dados.projetos.length === 0 ? "Nenhum projeto com sprint fechada ainda." : "Nenhum projeto com este filtro."}</EmptyState>}
 
-      {projetos.map((projeto) => <ProjetoSecao key={projeto.projeto_id} projeto={projeto} />)}
+      {visao && projetos.map((projeto) => <ProjetoSecao key={projeto.projeto_id} projeto={projeto} operacional={filtro.operacional} visao={visao} />)}
     </>
   );
 }

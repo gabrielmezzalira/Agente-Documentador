@@ -336,5 +336,29 @@ input[type="file"]::file-selector-button:hover { background: rgb(var(--ds-fg-rgb
   .agenda .fc .fc-button { min-height: 40px; }
 }
 
+/* Filtros dos dashboards */
+.ds-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.ds-filtro-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.ds-aval-rotulo { display: none; }
+
+@media (max-width: 700px) {
+  .ds-filtros { grid-template-columns: minmax(0, 1fr); }
+  div:has(> .ds-filtro-seg), div:has(> div > .ds-filtro-seg) { width: 100%; }
+  .ds-filtro-seg { width: 100%; }
+  .ds-perf-sprint { height: 44px !important; }
+  .ds-filtro-seg > [role="radiogroup"] { width: 100%; }
+  .ds-filtro-seg [role="radio"] { flex: 1; height: 44px !important; justify-content: center; }
+
+  /* Avaliações: cada linha vira um bloco, sem rolagem lateral. */
+  .ds-aval-tabela { min-width: 0 !important; }
+  .ds-aval-cabecalho { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ds-aval-linha { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 8px 4px !important; }
+  .ds-aval-larga { grid-column: 1 / -1; }
+  .ds-aval-larga[data-rotulo]::before { content: attr(data-rotulo); font-weight: 400; font-size: 12px; }
+  .ds-aval-rotulo { display: block; font-size: 11px; color: var(--ds-muted); }
+  .ds-aval-acoes { justify-content: flex-start !important; }
+  .ds-aval-acoes button { min-height: 44px; min-width: 44px; }
+}
+
 /* Busca da tela de Operações: alvo de toque de 44 px */
 .ds-op-busca input { height: 44px !important; }
