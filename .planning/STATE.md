@@ -14,6 +14,7 @@ Nenhuma feature-flow em progresso no momento. Próxima etapa: agenda no Meu back
 |---|-------------|------|--------|-----------|
 | 261226-o7p | Checklist nos itens do Meu backlog | 2026-12-26 | 5cd0aba | [261226-o7p-checklist-nos-itens-do-meu-backlog](./quick/261226-o7p-checklist-nos-itens-do-meu-backlog/) |
 | 261226-onb | Aba Onboarding com os links que vêm de Produto | 2026-12-26 | ver `feat/onboarding-links` | [261226-onb-aba-onboarding](./quick/261226-onb-aba-onboarding/) |
+| 261226-pgm | Perguntas para Gabriel antes da main | 2026-12-26 | ver `docs/perguntas-antes-da-main` | [261226-pgm-perguntas-antes-da-main](./quick/261226-pgm-perguntas-antes-da-main/) |
 | 261226-rls | Tabelas fechadas para as chaves públicas (v37) | 2026-12-26 | ver `feat/fechar-tabelas` | [261226-rls-fechar-tabelas](./quick/261226-rls-fechar-tabelas/) |
 | 261226-bop | Meu backlog para o operacional | 2026-12-26 | ver `feat/backlog-operacional` | [261226-bop-backlog-operacional](./quick/261226-bop-backlog-operacional/) |
 | 261226-ajt | Ajustes da agenda, login pelo Google e segurança | 2026-12-26 | ver `feat/agenda-ajustes` | [261226-ajt-agenda-login-google](./quick/261226-ajt-agenda-login-google/) |

@@ -7,10 +7,10 @@
 | Variável | Uso |
 |---|---|
 | `DOCUDATA_APP_SECRET` | Segredo compartilhado apenas por hooks e automações servidor-a-servidor. |
-| `DOCUDATA_SECRETS_KEY` | Chave Fernet que criptografa a chave Gemini global. |
+| `DOCUDATA_SECRETS_KEY` | Chave Fernet que criptografa a chave Gemini global e o acesso de cada pessoa ao Google Calendar. Trocá-la obriga a cadastrar a chave Gemini e reconectar as contas. |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` | Acesso servidor ao Supabase. |
 | `ALLOWED_ORIGINS` | Origens permitidas e URL usada no retorno do GitHub. |
-| `FRONTEND_URL` | Origem principal do frontend para CORS com cookies. |
+| `FRONTEND_URL` | Origem principal do frontend para CORS com cookies e base dos endereços de retorno do Google. |
 | `JWT_SECRET` | Assinatura das sessões de usuário. |
 | `RESEND_API_KEY` / `RESEND_FROM` | Envio dos lembretes por email. |
 | `MAX_UPLOAD_MB` / `RATE_LIMIT_PER_MINUTE` | Limites de upload e chamadas pagas. |
@@ -24,6 +24,8 @@
 | `GDOCS_TEMPLATE_ID*` | Templates de Dados e overrides opcionais com sufixo `_DEV`. |
 | `GDRIVE_FOLDER_ID` / `GDRIVE_FOLDER_ID_DEV` | Pastas raiz de Dados e Dev. |
 | `GOOGLE_REFRESH_TOKEN_PRODUTO` | Identidade Drive de Produto. Sem ela o export de Produto falha com erro claro; nunca usa a de Dados ou de Dev. |
+| `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | Cliente OAuth do login pelo Google, do cadastro e da Agenda. Sem eles, ninguém cria conta. Retornos: `{FRONTEND_URL}/api/auth/google/callback` e `{FRONTEND_URL}/api/agenda/google/callback`. |
+| `GOOGLE_CALENDAR_DOMINIO` | Domínio das contas aceitas (padrão `citi.org.br`). |
 | `GDRIVE_FOLDER_ID_PRODUTO` | Pasta raiz de Produto. Sem ela o export de Produto falha com erro claro; nunca usa a pasta de Dados ou de Dev. |
 | `GDOCS_TEMPLATE_ID_PRODUTO` | Template de Produto (opcional; sem ele reaproveita o de Dados). |
 | `DOCUDATA_DISCOVERY_KEY` | Chave de serviço do Agente; obrigatória só para a integração de Discovery. |

@@ -3,6 +3,10 @@
 A `main` é o deploy (Railway e Vercel) e só recebe código com o aval de Gabriel.
 A `develop` junta e testa as entregas antes disso.
 
+> **IMPORTANTE:** antes do merge na `main`, Gabriel precisa responder a **todas** as perguntas de
+> [`perguntas-antes-da-main.md`](perguntas-antes-da-main.md). Uma sem resposta impede o merge.
+> Toda entrega nova que depender de uma decisão dele acrescenta a pergunta lá.
+
 **Próxima etapa:** a definir. O **Pedir sala** ficou para depois (ver "Para depois").
 
 ## Fluxo de cada entrega
@@ -150,7 +154,7 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
 - **Código:** `docudata-backend/routers/agenda.py`, `services/agenda_equipe.py` e `services/google_agenda.py`;
   `docudata-frontend/app/components/agenda/`.
 - **Também muda em Produto:** apagar o título, a data ou o tipo de um evento pela API responde 422, em vez de 500.
-- **Testado até aqui:** com um Google simulado. **Falta testar com contas reais do Google.**
+- **Testado:** com um Google simulado e, no ambiente local, pelo usuário com conta real.
 
 **Configurar o Google (uma vez, por alguém com conta do CITi)**
 1. No [Google Cloud Console](https://console.cloud.google.com), criar ou abrir um projeto da organização
@@ -227,8 +231,8 @@ convites são de verdade.
 Pendente, antes da produção:
 
 - **Contas antigas:** foram criadas sem confirmar o e-mail. Um Owner deve conferir a lista em **Pessoas**.
-- **`DOCUDATA_SECRETS_KEY`:** usar na produção uma chave própria, diferente da local. Quem tiver a chave e o banco lê
-  as agendas. Trocá-la obriga todos a reconectar.
+- **`DOCUDATA_SECRETS_KEY`:** a da produção precisa ser própria, diferente da local. Quem tiver a chave e o banco lê
+  as agendas. Se já for própria, não trocar: ela também protege a chave Gemini, que teria de ser cadastrada de novo.
 - **Senha:** o mínimo é de 6 caracteres, e redefini-la não encerra sessões abertas, que duram até 8 horas.
 - **Tabelas abertas às chaves públicas:** resolvido no código pela v37; falta aplicar na produção.
 - **CSP:** ainda só registra violações, sem bloquear.
@@ -255,14 +259,29 @@ Pendente, antes da produção:
 
 ### Pedir sala
 
-O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. Regra definida em 2026-12-26:
+O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. **Só documentado; não implementar antes de o usuário pedir.** Regra definida em
+2026-12-26:
 
-1. O operacional pode pedir uma sala.
-2. O pedido vai para o gerente daquele projeto, que aceita ou recusa.
-3. Se o gerente aceitar, o pedido passa para outra pessoa, ainda a informar.
+1. O operacional pede uma sala, e o pedido vai para o gerente daquele projeto.
+2. O gerente recebe um e-mail avisando que chegou um pedido de sala, com o nome do operacional.
+3. O gerente aceita ou recusa. Se o projeto tiver mais de um, basta um aceitar.
+4. Aceito, o pedido passa para outra pessoa, ainda a informar.
+5. Se quem pede é o próprio gerente, o pedido vai direto para essa outra pessoa.
 
-Ao implementar, o botão passa a aparecer também para o operacional. Falta o usuário explicar o restante: quem é essa
-pessoa, o que ela faz com o pedido e como fica o pedido feito pelo próprio gerente.
+Cada pedido tem:
+- **motivo:** título e descrição;
+- **horário sugerido;**
+- **horário alternativo**, para o caso de o sugerido não estar livre.
+
+**Limite:** normalmente, no máximo 3 horas por sala.
+
+Falta definir:
+- quem é a outra pessoa e se ela aprova o pedido ou só reserva a sala;
+- se as 3 horas são um bloqueio ou só um aviso, já que é "normalmente";
+- se todos os gerentes do projeto recebem o e-mail e o que acontece se um recusar e outro aceitar;
+- se quem pediu é avisado da resposta, e como.
+
+Ao implementar, o botão passa a aparecer também para o operacional.
 
 ### Gerar a Documentação Inicial com IA
 
