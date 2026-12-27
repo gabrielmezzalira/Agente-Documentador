@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const ler = (p) => readFileSync(new URL(p, import.meta.url), "utf-8");
 const PAGE = ler("../app/[subarea]/projects/[id]/page.tsx");
-const ABA = ler("../app/components/AgendaTab.tsx");
+const ABA = ler("../app/components/agenda/Agenda.tsx");
 const CONTA = ler("../app/components/agenda/ContaGoogle.tsx");
 const MODAL = ler("../app/components/agenda/CompromissoModal.tsx");
 const SERVIDOR = ler("../../docudata-backend/services/agenda_equipe.py");
@@ -16,8 +16,17 @@ test("aba Agenda em Tech e PTA, visível ao operacional e fora de Produto", () =
 });
 
 test("os três filtros e os membros marcados um a um", () => {
-  assert.deepEqual([...ABA.matchAll(/value: "(\w+)", label/g)].map((m) => m[1]), ["geral", "projeto", "membros"]);
-  assert.match(ABA, /aria-pressed=\{ativo\} onClick=\{\(\) => alternar\(m\.id\)\}/);
+  const filtros = (nome) => [...ABA.match(new RegExp(`${nome}[^=]*= \\[([\\s\\S]+?)\\n\\];`))[1].matchAll(/value: "(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(filtros("DO_PROJETO"), ["geral", "projetos", "membros"]);
+  assert.deepEqual(filtros("DO_BACKLOG"), ["minha", "projetos", "membros", "geral"]);
+  assert.match(ABA, /aria-pressed=\{ativo\} onClick=\{\(\) => alternar\(i\.id\)\}/);
+});
+
+test("Meu backlog tem quadro e agenda, e não lê os colegas sem precisar", () => {
+  const backlog = ler("../app/backlog/page.tsx");
+  assert.match(backlog, /aba === "agenda" && liberado && <Agenda voltar="\/backlog\?aba=agenda" \/>/);
+  assert.match(ABA, /comEquipe = useRef\(!!projectId\)/);
+  assert.match(ABA, /getMinhaAgenda\(\.\.\.periodo\.current, comEquipe\.current\)/);
 });
 
 test("repetições iguais às do servidor", () => {

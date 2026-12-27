@@ -3,7 +3,7 @@
 A `main` é o deploy (Railway e Vercel) e só recebe código com o aval de Gabriel.
 A `develop` junta e testa as entregas antes disso.
 
-**Próxima etapa:** agenda no Meu backlog. O ponto de partida está em [Agenda no Meu backlog](#agenda-no-meu-backlog).
+**Próxima etapa:** a definir. A agenda está completa e espera o teste com contas reais do Google.
 
 ## Fluxo de cada entrega
 
@@ -142,10 +142,10 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
   seguintes".
 - **Dependências novas:** `@fullcalendar/*` 6 (licença MIT), carregado só na aba.
 - **API:** `GET /agenda/projetos/{id}?de=&ate=` (até 45 dias), `POST .../eventos`, `PATCH` e `DELETE
-  .../eventos/{evento}`, `POST .../eventos/{evento}/projeto`; conta em `POST /agenda/google/conectar`,
+  /agenda/eventos/{evento}`, `POST .../eventos/{evento}/projeto`; conta em `POST /agenda/google/conectar`,
   `GET /agenda/google/callback` e `DELETE /agenda/google`.
 - **Código:** `docudata-backend/routers/agenda.py`, `services/agenda_equipe.py` e `services/google_agenda.py`;
-  `docudata-frontend/app/components/AgendaTab.tsx` e `components/agenda/`.
+  `docudata-frontend/app/components/agenda/`.
 - **Também muda em Produto:** apagar o título, a data ou o tipo de um evento pela API responde 422, em vez de 500.
 - **Testado até aqui:** com um Google simulado. **Falta testar com contas reais do Google.**
 
@@ -158,26 +158,20 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
 4. No backend, preencher `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET`, e conferir se
    `FRONTEND_URL` é o endereço do frontend.
 
-## Próxima etapa
+### Agenda no Meu backlog (2026-12-26)
 
-### Agenda no Meu backlog
-
-Ainda não começou. Criar a branch a partir da `develop`; se precisar de migração, é a v35.
-
-**O que foi pedido**
-- Agenda semanal também no Meu backlog, com a agenda dos projetos da pessoa e a da equipe.
-
-**Decidido**
-- Tasks de Tech e PTA não terão prazo; a agenda mostra só eventos.
-- "Equipe" são os colegas dos mesmos projetos.
-- Os compromissos vêm do Google Calendar, com as mesmas regras de privacidade da aba Agenda.
-
-**Em aberto (perguntar antes de implementar)**
-- Se o Meu backlog ainda precisa de agenda, já que a aba do projeto passou a mostrar a da equipe.
-
-**Cuidado**
-- A spec `docs/superpowers/specs/2026-12-08-cronograma-projeto-design.md` trata de um tema próximo, mas não foi
-  implementada. Ela propõe outra tabela (`eventos_projeto`) e deixa PTA de fora.
+- **Branch:** `feat/agenda-meu-backlog`. **Migração:** nenhuma nova; usa a v34 e a mesma configuração do Google.
+- **O que faz:** o Meu backlog ganha a visão **Agenda**, ao lado do **Quadro**. Junta os compromissos de todos os
+  projetos em que a pessoa é gerente ou está na equipe. Projetos entregues ficam de fora.
+- **Quem vê:** Gerente, Líder e Owner, como o resto do Meu backlog. Líder e Owner só veem ali os projetos em que
+  trabalham; sem nenhum, a agenda mostra só a deles.
+- **Filtros:** Minha agenda (padrão), Meus projetos, Equipe (colegas desses projetos) e Geral. Projetos e colegas
+  podem ser marcados um a um. O calendário dos colegas só é lido quando o filtro precisa dele.
+- **Marcar:** escolhendo um projeto, convida a equipe dele; sem projeto, fica só na agenda da pessoa.
+- **Projetos de Produto:** os eventos cadastrados lá aparecem só para leitura, e não dá para marcar neles por aqui.
+- **API:** `GET /agenda/minha?de=&ate=&equipe=` e `POST /agenda/eventos` (compromisso pessoal). Editar e apagar
+  passaram a `PATCH` e `DELETE /agenda/eventos/{evento}`, sem o projeto no endereço.
+- **Código:** a tela é a mesma da aba do projeto, em `docudata-frontend/app/components/agenda/Agenda.tsx`.
 
 ## Para depois
 

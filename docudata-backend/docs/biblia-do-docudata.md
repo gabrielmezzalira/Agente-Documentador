@@ -260,6 +260,8 @@ Só o Owner altera cargos, e cada alteração fica registrada em um histórico d
 
 Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Planejado**, **Andamento** e **Concluído**. Cada item tem título, notas, prioridade (alta, média ou baixa) e, se a pessoa quiser, um checklist de até 50 passos. Os passos são marcados direto no card, que mostra o progresso, e um checklist incompleto não impede concluir o item. Dá para arrastar os cards entre as colunas e para cima ou para baixo dentro de uma coluna, e a ordem fica guardada. Disponível para Gerente, Líder e Owner, e **estritamente pessoal**: cada pessoa só enxerga e altera os próprios itens, nem outro Owner vê a lista alheia.
 
+A página tem também a visão **Agenda**, que reúne os compromissos do Google Calendar de todos os projetos em andamento em que a pessoa trabalha. Os filtros são **Minha agenda**, **Meus projetos**, **Equipe** (os colegas desses projetos) e **Geral**. Ao marcar um compromisso, escolher um projeto convida a equipe dele; sem projeto, ele fica só na agenda da pessoa. As regras de quem vê e de quem edita são as mesmas da aba Agenda dos projetos.
+
 #### Fotos de perfil
 
 Cada pessoa pode ter uma foto, que aparece ao lado do nome em squads, avaliações, performance, equipe do projeto e no menu. Clicar na foto a amplia. Cada um troca a própria foto; Gerente, Líder e Owner trocam a de qualquer pessoa. A foto é recortada em quadrado e reduzida automaticamente, e a mesma pessoa usa a mesma foto em todos os projetos.

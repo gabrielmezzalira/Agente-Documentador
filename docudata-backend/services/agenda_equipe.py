@@ -1,4 +1,4 @@
-"""Agenda da equipe de um projeto: junta os calendários dos membros e monta os eventos.
+"""Agenda da equipe de um ou mais projetos: junta os calendários dos membros e monta os eventos.
 
 O compromisso do projeto é um evento comum do Google, com a equipe convidada e a marca
 `docudata_projeto`, que acompanha a cópia de cada convidado. O mesmo evento aparece no
@@ -53,7 +53,6 @@ class CompromissoNovo(BaseModel):
     dia_inteiro: bool = False
     descricao: Optional[str] = Field(default=None, max_length=4000)
     meet: bool = False
-    do_projeto: bool = True
     repeticao: Optional[Literal["diaria", "dias_uteis", "semanal", "quinzenal", "mensal"]] = None
     repetir_ate: Optional[date] = None
 
@@ -130,7 +129,8 @@ def _meet() -> dict:
     return {"createRequest": {"requestId": uuid.uuid4().hex, "conferenceSolutionKey": {"type": "hangoutsMeet"}}}
 
 
-def corpo_novo(d: CompromissoNovo, project_id: str, meu_email: str, equipe: list[str]) -> dict:
+def corpo_novo(d: CompromissoNovo, project_id: str | None, meu_email: str, equipe: list[str]) -> dict:
+    """Sem projeto, é um compromisso só da pessoa."""
     periodo = _periodo_google(d.inicio, d.fim, d.dia_inteiro)
     corpo = {"summary": d.titulo, **{k: {c: v for c, v in p.items() if v} for k, p in periodo.items()}}
     if d.descricao:
@@ -145,7 +145,7 @@ def corpo_novo(d: CompromissoNovo, project_id: str, meu_email: str, equipe: list
             limite = datetime.combine(d.repetir_ate, time(23, 59, 59), FUSO).astimezone(timezone.utc)
             regra += f";UNTIL={limite:%Y%m%dT%H%M%SZ}"
         corpo["recurrence"] = ["RRULE:" + regra]
-    if d.do_projeto:
+    if project_id:
         corpo["extendedProperties"] = {"shared": {MARCA: project_id}}
         corpo["attendees"] = [{"email": meu_email, "responseStatus": "accepted"},
                               *({"email": e} for e in equipe if e != meu_email)]
@@ -226,15 +226,16 @@ def _recusou(ev: dict) -> bool:
     return any(c.get("self") and c.get("responseStatus") == "declined" for c in ev.get("attendees") or [])
 
 
-def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], project_id: str, equipe: list[str]) -> list[dict]:
-    """`calendarios`: pessoa -> eventos dela. `eu` pode não ser da equipe (líder, owner): aí só entram,
-    da agenda dele, os compromissos deste projeto."""
+def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], equipes: dict[str, list[str]]) -> list[dict]:
+    """`calendarios`: pessoa -> eventos dela. `equipes`: projeto -> e-mails de convite; compromisso de
+    projeto fora daqui conta como pessoal. `eu` pode não ser da equipe (líder, owner): aí só entram,
+    da agenda dele, os compromissos desses projetos."""
     grupos: dict[str, dict] = {}
     for pessoa, eventos in calendarios.items():
         for ev in eventos:
             if ev.get("status") == "cancelled" or not ev.get("start") or not ev.get("end") or _recusou(ev):
                 continue
-            if pessoa not in membros and projeto_do(ev) != project_id:
+            if pessoa not in membros and projeto_do(ev) not in equipes:
                 continue
             repeticao = ev.get("originalStartTime") or {}
             chave = f"{ev.get('iCalUID') or ev['id']}|{repeticao.get('dateTime') or repeticao.get('date') or ''}"
@@ -249,10 +250,10 @@ def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], proje
     for chave, g in grupos.items():
         meu = g["meu"]
         ev = meu or g["copias"][0]
-        do_projeto = any(projeto_do(c) == project_id for c in g["copias"])
+        projeto = next((p for p in map(projeto_do, g["copias"]) if p in equipes), None)
         particular = any(c.get("visibility") in ("private", "confidential") for c in g["copias"])
         ocupado = particular and not meu
-        detalhes = bool(meu) or (do_projeto and not particular)
+        detalhes = bool(meu) or (projeto is not None and not particular)
         dono = bool(meu) and sou_dono(meu)
         inicio, fim, inteiro = _periodo(ev)
         convidados = [
@@ -265,14 +266,14 @@ def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], proje
             "id": meu["id"] if dono else None,
             "titulo": OCUPADO if ocupado else (ev.get("summary") or SEM_TITULO),
             "inicio": inicio.isoformat(timespec="minutes"), "fim": fim.isoformat(timespec="minutes"),
-            "dia_inteiro": inteiro, "ocupado": ocupado, "do_projeto": do_projeto, "membros": g["membros"],
+            "dia_inteiro": inteiro, "ocupado": ocupado, "projeto": projeto, "membros": g["membros"],
             "recorrente": bool(ev.get("recurringEventId")), "pode_editar": dono, "origem": "google",
             "descricao": _texto(ev.get("description")) if detalhes else None,
             "local": ev.get("location") if detalhes else None,
             "meet": ev.get("hangoutLink") if detalhes else None,
             "link": ev.get("htmlLink") if meu else None,
             "convidados": convidados,
-            "faltam_convites": len([e for e in equipe if e not in presentes]) if dono and do_projeto else 0,
+            "faltam_convites": len([e for e in equipes[projeto] if e not in presentes]) if dono and projeto else 0,
         })
     return sorted(saida, key=lambda e: (e["inicio"], e["titulo"]))
 
@@ -285,7 +286,7 @@ def evento_de_produto(e: dict) -> dict:
     return {
         "chave": f"docudata-{e['id']}", "id": None, "titulo": e["titulo"],
         "inicio": inicio.isoformat(timespec="minutes"), "fim": fim.isoformat(timespec="minutes"),
-        "dia_inteiro": not hora, "ocupado": False, "do_projeto": True, "membros": [], "recorrente": False,
+        "dia_inteiro": not hora, "ocupado": False, "projeto": e["project_id"], "membros": [], "recorrente": False,
         "pode_editar": False, "origem": "docudata", "descricao": e.get("detalhe") or None, "local": None,
         "meet": None, "link": None, "convidados": [], "faltam_convites": 0,
     }

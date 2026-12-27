@@ -1,6 +1,6 @@
-"""Aba Agenda de Tech e PTA: espelho do Google Calendar da equipe do projeto.
+"""Aba Agenda de Tech e PTA e agenda do Meu backlog: espelho do Google Calendar da equipe.
 
-Cada pessoa conecta a própria conta. Ler exige acesso ao projeto; gravar é sempre na agenda
+Cada pessoa conecta a própria conta. Ler a agenda de um projeto exige acesso a ele; gravar é sempre na agenda
 de quem está logado, e só no que ela criou. Os eventos cadastrados em Produto aparecem junto,
 só para leitura.
 """
@@ -19,7 +19,8 @@ from pydantic import BaseModel, Field, field_validator
 from core.observability import falha_externa, registrar_falha_externa
 from services import agenda_equipe as agenda
 from services import google_agenda as google
-from services.auth import get_current_pessoa, require_project_access
+from services.acesso import _ids_vinculados_gerente
+from services.auth import get_current_pessoa, require_not_operacional, require_project_access
 from services.produto.dados import MARCAS_TABELA_AUSENTE, tabela_ausente
 from services.supabase_client import get_client
 
@@ -62,13 +63,13 @@ _FALHAS_GOOGLE = (google.NaoConfigurado, google.ConexaoExpirada, google.ErroGoog
 
 # ------------------------------------------------------------------ equipe
 
-def _equipe(client, project_id: str) -> list[dict]:
-    """Operacionais ativos e gerentes do projeto, uma linha por pessoa."""
-    if not client.table("projects").select("id").eq("id", project_id).limit(1).execute().data:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado")
-    operacionais = client.table("operacionais").select("id, nome, email").eq("project_id", project_id).eq("ativo", True).execute().data or []
+def _equipes(client, ids: list[str]) -> dict[str, list[dict]]:
+    """Projeto -> operacionais ativos e gerentes dele, uma linha por pessoa."""
+    if not ids:
+        return {}
+    operacionais = client.table("operacionais").select("id, project_id, nome, email").in_("project_id", ids).eq("ativo", True).execute().data or []
     try:
-        gerentes = [g["pessoa_id"] for g in client.table("projeto_gerentes").select("pessoa_id").eq("project_id", project_id).execute().data or []]
+        gerentes = client.table("projeto_gerentes").select("project_id, pessoa_id").in_("project_id", ids).execute().data or []
     except Exception as exc:  # noqa: BLE001
         if not any(m in str(exc) for m in MARCAS_TABELA_AUSENTE):  # sem a v16 não há vínculo de gerente
             raise
@@ -76,16 +77,37 @@ def _equipe(client, project_id: str) -> list[dict]:
     emails = {e for o in operacionais if o.get("email") for e in (o["email"].strip(), o["email"].strip().lower())}
     contas = client.table("pessoa").select("id, nome, email").in_("email", sorted(emails)).execute().data or [] if emails else []
     por_email = {c["email"].lower(): c for c in contas}
-    membros: dict[str, dict] = {}
-    if gerentes:
-        for p in client.table("pessoa").select("id, nome, email").in_("id", gerentes).execute().data or []:
-            membros[p["id"]] = {"id": p["id"], "nome": p["nome"], "email": p["email"].lower(), "tem_conta": True}
+    ids_gerentes = sorted({g["pessoa_id"] for g in gerentes})
+    por_id = {p["id"]: p for p in client.table("pessoa").select("id, nome, email").in_("id", ids_gerentes).execute().data or []} if ids_gerentes else {}
+    membros: dict[str, dict[str, dict]] = {i: {} for i in ids}
+    for g in gerentes:
+        if p := por_id.get(g["pessoa_id"]):
+            membros[g["project_id"]][p["id"]] = {"id": p["id"], "nome": p["nome"], "email": p["email"].lower(), "tem_conta": True}
     for o in operacionais:
         email = (o.get("email") or "").strip().lower()
         conta = por_email.get(email)
         chave = conta["id"] if conta else o["id"]
-        membros.setdefault(chave, {"id": chave, "nome": o["nome"], "email": email or None, "tem_conta": bool(conta)})
-    return sorted(membros.values(), key=lambda m: m["nome"].lower())
+        membros[o["project_id"]].setdefault(chave, {"id": chave, "nome": o["nome"], "email": email or None, "tem_conta": bool(conta)})
+    return {i: sorted(m.values(), key=lambda x: x["nome"].lower()) for i, m in membros.items()}
+
+
+def _projeto(client, project_id: str) -> dict:
+    linhas = client.table("projects").select("id, name, subarea").eq("id", project_id).limit(1).execute().data
+    if not linhas:
+        raise HTTPException(status_code=404, detail="Projeto não encontrado")
+    return linhas[0]
+
+
+def _meus_projetos(client, pessoa: dict) -> list[dict]:
+    """Projetos não entregues em que a pessoa trabalha, como gerente ou na equipe. Para líder e owner,
+    ver todos os projetos não é participar deles."""
+    ids = set(_ids_vinculados_gerente(client, pessoa["id"]) or ())
+    emails = sorted({pessoa["email"], pessoa["email"].lower()})
+    ids |= {o["project_id"] for o in client.table("operacionais").select("project_id").in_("email", emails).eq("ativo", True).execute().data or []}
+    if not ids:
+        return []
+    linhas = client.table("projects").select("id, name, subarea, is_delivered").in_("id", sorted(ids)).execute().data or []
+    return sorted((p for p in linhas if not p.get("is_delivered")), key=lambda p: p["name"].lower())
 
 
 def _emails_de_convite(membros: list[dict], conexoes: dict[str, dict]) -> list[str]:
@@ -156,10 +178,12 @@ def desconectar(pessoa: dict = Depends(get_current_pessoa)) -> None:
 
 # ------------------------------------------------------------------ leitura
 
-def _eventos_de_produto(client, project_id: str, de: date, ate: date) -> list[dict]:
+def _eventos_de_produto(client, ids: list[str], de: date, ate: date) -> list[dict]:
+    if not ids:
+        return []
     try:
         linhas = (
-            client.table("produto_eventos").select("id, data, hora, titulo, detalhe").eq("project_id", project_id)
+            client.table("produto_eventos").select("id, project_id, data, hora, titulo, detalhe").in_("project_id", ids)
             .gte("data", de.isoformat()).lte("data", ate.isoformat()).execute().data or []
         )
     except Exception as exc:  # noqa: BLE001
@@ -169,60 +193,98 @@ def _eventos_de_produto(client, project_id: str, de: date, ate: date) -> list[di
     return [agenda.evento_de_produto(e) for e in linhas]
 
 
-@router.get("/projetos/{project_id}")
-def ver(project_id: str, de: Dia, ate: Dia, pessoa: dict = Depends(require_project_access)) -> dict:
+def _ler_calendarios(client, conexoes: dict[str, dict], de: date, ate: date) -> tuple[dict[str, list[dict]], dict[str, str]]:
+    """Eventos e estado da conexão de cada pessoa. Um calendário com problema não derruba os
+    outros: a tela diz de quem é."""
+    calendarios, estados = {}, {}
+    if not conexoes:
+        return calendarios, estados
+    limites = agenda.limites(de, ate)
+
+    def ler(item: tuple[str, dict]):
+        try:
+            return item[0], google.listar(item[1], *limites)
+        except _FALHAS_GOOGLE as exc:
+            return item[0], exc
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        for pid, r in executor.map(ler, conexoes.items()):
+            if isinstance(r, list):
+                calendarios[pid], estados[pid] = r, "conectado"
+            elif isinstance(r, google.ConexaoExpirada):
+                estados[pid] = "expirada"
+                if not conexoes[pid].get("expirada_em"):
+                    google.marcar_expirada(client, pid)
+            else:
+                registrar_falha_externa("google.agenda.listar", r, 200)
+                estados[pid] = "indisponivel"
+    return calendarios, estados
+
+
+def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, *, pessoal: bool, equipe: bool) -> dict:
+    """`pessoal`: a agenda inteira de quem pede entra, mesmo fora das equipes (Meu backlog).
+    Sem `equipe`, só o calendário de quem pede é lido no Google."""
     if not 0 <= (ate - de).days <= MAX_DIAS:
         raise HTTPException(status_code=422, detail=f"Peça de 1 a {MAX_DIAS} dias")
-    client, eu = get_client(), pessoa["id"]
-    configurado, conexoes = google.configurado(), {}
+    configurado, conexoes, ids = google.configurado(), {}, [p["id"] for p in projetos]
     try:
-        membros = _equipe(client, project_id)
-        eventos = _eventos_de_produto(client, project_id, de, ate)
+        equipes = _equipes(client, ids)
+        membros = {m["id"]: m for lista in equipes.values() for m in lista}
+        if pessoal and eu["id"] not in membros:
+            conta = client.table("pessoa").select("nome").eq("id", eu["id"]).limit(1).execute().data
+            membros[eu["id"]] = {"id": eu["id"], "nome": conta[0]["nome"] if conta else eu["email"], "email": eu["email"], "tem_conta": True}
+        eventos = _eventos_de_produto(client, ids, de, ate)
         if configurado:
             try:
-                conexoes = google.conexoes(client, sorted({m["id"] for m in membros if m["tem_conta"]} | {eu}))
+                conexoes = google.conexoes(client, sorted({m["id"] for m in membros.values() if m["tem_conta"]} | {eu["id"]}))
             except Exception as exc:  # noqa: BLE001
                 if not _sem_v34(exc):
                     raise
                 configurado = False
+    except Exception as exc:  # noqa: BLE001
+        raise _erro_banco(exc)
+
+    a_ler = conexoes if equipe else {k: v for k, v in conexoes.items() if k == eu["id"]}
+    calendarios, estados = _ler_calendarios(client, a_ler, de, ate)
+
+    def estado(pid: str) -> str:
+        nao_lida = "expirada" if (conexoes.get(pid) or {}).get("expirada_em") else "conectado"
+        return estados.get(pid) or (nao_lida if pid in conexoes else "sem_conexao")
+
+    convites = {pid: _emails_de_convite(lista, conexoes) for pid, lista in equipes.items()}
+    eventos += agenda.montar(calendarios, eu["id"], set(membros), convites)
+    return {
+        "configurado": configurado,
+        "conta": {"estado": estado(eu["id"]), "email": (conexoes.get(eu["id"]) or {}).get("google_email")},
+        # Produto (`dev`) tem agenda própria, que não usa o Google: nela não se marca por aqui.
+        "projetos": [{"id": p["id"], "nome": p["name"], "marca_no_google": p.get("subarea") != "dev"} for p in projetos],
+        "membros": [{"id": m["id"], "nome": m["nome"], "eu": m["id"] == eu["id"], "estado": estado(m["id"]),
+                     "recebe_convite": bool(m["email"])} for m in sorted(membros.values(), key=lambda m: m["nome"].lower())],
+        "eventos": eventos,
+    }
+
+
+@router.get("/projetos/{project_id}")
+def ver(project_id: str, de: Dia, ate: Dia, pessoa: dict = Depends(require_project_access)) -> dict:
+    client = get_client()
+    try:
+        projeto = _projeto(client, project_id)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
         raise _erro_banco(exc)
+    return _montar_agenda(client, pessoa, [projeto], de, ate, pessoal=False, equipe=True)
 
-    estados = {m["id"]: "sem_conexao" for m in membros} | {eu: "sem_conexao"}
-    calendarios: dict[str, list[dict]] = {}
-    if conexoes:
-        limites = agenda.limites(de, ate)
 
-        def ler(item: tuple[str, dict]):
-            try:
-                return item[0], google.listar(item[1], *limites)
-            except _FALHAS_GOOGLE as exc:
-                return item[0], exc
-
-        # Um calendário com problema não derruba os outros: a tela diz de quem é.
-        with ThreadPoolExecutor(max_workers=8) as executor:
-            for pid, r in executor.map(ler, conexoes.items()):
-                if isinstance(r, list):
-                    calendarios[pid], estados[pid] = r, "conectado"
-                elif isinstance(r, google.ConexaoExpirada):
-                    estados[pid] = "expirada"
-                    if not conexoes[pid].get("expirada_em"):
-                        google.marcar_expirada(client, pid)
-                else:
-                    registrar_falha_externa("google.agenda.listar", r, 200)
-                    estados[pid] = "indisponivel"
-
-    ids = {m["id"] for m in membros}
-    eventos += agenda.montar(calendarios, eu, ids, project_id, _emails_de_convite(membros, conexoes))
-    return {
-        "configurado": configurado,
-        "conta": {"estado": estados[eu], "email": (conexoes.get(eu) or {}).get("google_email")},
-        "membros": [{"id": m["id"], "nome": m["nome"], "eu": m["id"] == eu, "estado": estados[m["id"]],
-                     "recebe_convite": bool(m["email"])} for m in membros],
-        "eventos": eventos,
-    }
+@router.get("/minha")
+def minha(de: Dia, ate: Dia, equipe: bool = False, pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Agenda do Meu backlog: a da pessoa, a dos projetos dela e, com `equipe`, a dos colegas deles."""
+    client = get_client()
+    try:
+        projetos = _meus_projetos(client, pessoa)
+    except Exception as exc:  # noqa: BLE001
+        raise _erro_banco(exc)
+    return _montar_agenda(client, pessoa, projetos, de, ate, pessoal=True, equipe=equipe)
 
 
 # ------------------------------------------------------------------ gravação
@@ -238,7 +300,8 @@ def _minha_conexao(client, pessoa: dict) -> dict:
 
 
 def _convites(client, project_id: str) -> list[str]:
-    membros = _equipe(client, project_id)
+    _projeto(client, project_id)
+    membros = _equipes(client, [project_id])[project_id]
     return _emails_de_convite(membros, google.conexoes(client, [m["id"] for m in membros if m["tem_conta"]]))
 
 
@@ -255,21 +318,31 @@ def _serie(conexao: dict, ev: dict) -> dict | None:
     return google.buscar(conexao, ev["recurringEventId"]) if ev.get("recurringEventId") else None
 
 
-@router.post("/projetos/{project_id}/eventos", status_code=201)
-def criar_evento(project_id: str, data: agenda.CompromissoNovo, pessoa: dict = Depends(require_project_access)) -> dict:
-    client = get_client()
-    conexao = _minha_conexao(client, pessoa)
-    try:
-        equipe = _convites(client, project_id) if data.do_projeto else []
-    except HTTPException:
-        raise
-    except Exception as exc:  # noqa: BLE001
-        raise _erro_banco(exc)
+def _criar(conexao: dict, data: agenda.CompromissoNovo, project_id: str | None, equipe: list[str]) -> dict:
     try:
         ev = google.criar(conexao, agenda.corpo_novo(data, project_id, conexao["google_email"], equipe))
     except _FALHAS_GOOGLE as exc:
         raise _erro_google(exc)
     return {"id": ev["id"]}
+
+
+@router.post("/eventos", status_code=201)
+def criar_pessoal(data: agenda.CompromissoNovo, pessoa: dict = Depends(get_current_pessoa)) -> dict:
+    """Compromisso só na agenda de quem marcou, sem convidados."""
+    return _criar(_minha_conexao(get_client(), pessoa), data, None, [])
+
+
+@router.post("/projetos/{project_id}/eventos", status_code=201)
+def criar_do_projeto(project_id: str, data: agenda.CompromissoNovo, pessoa: dict = Depends(require_project_access)) -> dict:
+    client = get_client()
+    conexao = _minha_conexao(client, pessoa)
+    try:
+        equipe = _convites(client, project_id)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _erro_banco(exc)
+    return _criar(conexao, data, project_id, equipe)
 
 
 MSG_SERIE = {
@@ -278,8 +351,9 @@ MSG_SERIE = {
 }
 
 
-@router.patch("/projetos/{project_id}/eventos/{evento_id}", dependencies=[Depends(require_project_access)])
-def editar_evento(project_id: str, evento_id: str, data: agenda.CompromissoUpdate, pessoa: dict = Depends(get_current_pessoa)) -> dict:
+# Editar e apagar não dependem do projeto: o evento é da agenda de quem está logado.
+@router.patch("/eventos/{evento_id}")
+def editar_evento(evento_id: str, data: agenda.CompromissoUpdate, pessoa: dict = Depends(get_current_pessoa)) -> dict:
     conexao = _minha_conexao(get_client(), pessoa)
     try:
         ev = _meu_evento(conexao, evento_id)
@@ -294,8 +368,8 @@ def editar_evento(project_id: str, evento_id: str, data: agenda.CompromissoUpdat
     return {"id": (serie or ev)["id"]}
 
 
-@router.delete("/projetos/{project_id}/eventos/{evento_id}", status_code=204, dependencies=[Depends(require_project_access)])
-def apagar_evento(project_id: str, evento_id: str, escopo: agenda.Escopo = "esta", pessoa: dict = Depends(get_current_pessoa)) -> None:
+@router.delete("/eventos/{evento_id}", status_code=204)
+def apagar_evento(evento_id: str, escopo: agenda.Escopo = "esta", pessoa: dict = Depends(get_current_pessoa)) -> None:
     conexao = _minha_conexao(get_client(), pessoa)
     try:
         ev = _meu_evento(conexao, evento_id)

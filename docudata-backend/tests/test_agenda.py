@@ -12,6 +12,8 @@ from tests.test_produto_visao import PID, TECH, FakeSemV30, _tabelas
 
 EU, ANA, BIA = "pessoa@citi.org.br", "ana@citi.org.br", "bia@citi.org.br"
 URL = f"/agenda/projetos/{TECH}"
+EV = "/agenda/eventos"
+MINHA = "/agenda/minha"
 SEMANA = "?de=2026-12-28&ate=2027-01-03"
 NOVO = {"titulo": "Review", "inicio": "2026-12-30T14:30", "fim": "2026-12-30T15:00"}
 
@@ -80,15 +82,15 @@ def test_compromisso_do_projeto_convida_a_equipe_e_aparece_uma_vez(amb):
     assert [a["email"] for a in corpo["attendees"]] == [EU, ANA, BIA]  # quem saiu da equipe não é convidado
     assert corpo["start"] == {"dateTime": "2026-12-30T14:30:00", "timeZone": "America/Sao_Paulo"}
     e = _um(c)
-    assert (e["titulo"], e["inicio"], e["fim"], e["do_projeto"], e["pode_editar"]) == ("Review", "2026-12-30T14:30", "2026-12-30T15:00", True, True)
+    assert (e["titulo"], e["inicio"], e["fim"], e["projeto"], e["pode_editar"]) == ("Review", "2026-12-30T14:30", "2026-12-30T15:00", TECH, True)
     assert sorted(e["membros"]) == ["p-ana", "pessoa-teste"] and e["meet"] and e["descricao"] == "Pauta"
 
 
 def test_compromisso_pessoal_nao_convida_ninguem(amb):
     c = amb.cliente()
-    c.post(f"{URL}/eventos", json={**NOVO, "do_projeto": False})
-    assert "attendees" not in amb.agenda.chamadas[-1][4]
-    assert (_um(c)["do_projeto"], _um(c)["membros"]) == (False, ["pessoa-teste"])
+    assert c.post(EV, json=NOVO).status_code == 201
+    assert not {"attendees", "extendedProperties"} & set(amb.agenda.chamadas[-1][4])
+    assert (_um(c)["projeto"], _um(c)["membros"]) == (None, ["pessoa-teste"])
 
 
 def test_convite_vai_para_a_conta_conectada(amb):
@@ -198,13 +200,13 @@ def test_editar_e_apagar_o_proprio(amb):
     c = amb.cliente()
     c.post(f"{URL}/eventos", json=NOVO)
     i = _um(c)["id"]
-    assert c.patch(f"{URL}/eventos/{i}", json={"titulo": "Nova", "inicio": "2026-12-31T09:00", "fim": "2026-12-31T10:00", "dia_inteiro": False}).status_code == 200
+    assert c.patch(f"{EV}/{i}", json={"titulo": "Nova", "inicio": "2026-12-31T09:00", "fim": "2026-12-31T10:00", "dia_inteiro": False}).status_code == 200
     e = _um(c)
-    assert (e["titulo"], e["inicio"], e["do_projeto"], len(e["membros"])) == ("Nova", "2026-12-31T09:00", True, 2)
-    assert c.patch(f"{URL}/eventos/{i}", json={"meet": True}).status_code == 200 and _um(c)["meet"]
-    assert c.patch(f"{URL}/eventos/{i}", json={"meet": False}).status_code == 200 and not _um(c)["meet"]
-    assert c.delete(f"{URL}/eventos/{i}").status_code == 204
-    assert _ver(c)["eventos"] == [] and c.delete(f"{URL}/eventos/{i}").status_code == 404
+    assert (e["titulo"], e["inicio"], e["projeto"], len(e["membros"])) == ("Nova", "2026-12-31T09:00", TECH, 2)
+    assert c.patch(f"{EV}/{i}", json={"meet": True}).status_code == 200 and _um(c)["meet"]
+    assert c.patch(f"{EV}/{i}", json={"meet": False}).status_code == 200 and not _um(c)["meet"]
+    assert c.delete(f"{EV}/{i}").status_code == 204
+    assert _ver(c)["eventos"] == [] and c.delete(f"{EV}/{i}").status_code == 404
 
 
 @pytest.mark.parametrize("cargo", ["operacional", "gerente", "owner"])
@@ -213,8 +215,8 @@ def test_ninguem_mexe_no_que_outro_criou(amb, cargo):
     so_dela = amb.agenda.por(ANA, **_g("2026-12-29"))
     c = amb.cliente(cargo)
     for i, status in ((ev["id"], 403), (so_dela["id"], 404)):
-        assert c.patch(f"{URL}/eventos/{i}", json={"titulo": "x"}).status_code == status
-        assert c.delete(f"{URL}/eventos/{i}").status_code == status
+        assert c.patch(f"{EV}/{i}", json={"titulo": "x"}).status_code == status
+        assert c.delete(f"{EV}/{i}").status_code == status
         assert c.post(f"{URL}/eventos/{i}/projeto").status_code == status
     assert not [x for x in amb.agenda.chamadas if x[1] != "GET"]
 
@@ -222,7 +224,7 @@ def test_ninguem_mexe_no_que_outro_criou(amb, cargo):
 @pytest.mark.parametrize("corpo", [{"titulo": None}, {"inicio": "2026-12-30T10:00"}, {"titulo": " "},
                                    {"inicio": "2026-12-30T10:00", "fim": "2026-12-30T09:00", "dia_inteiro": False}, {"escopo": "seguintes"}])
 def test_edicao_invalida(amb, corpo):
-    assert amb.cliente().patch(f"{URL}/eventos/ev1", json=corpo).status_code == 422
+    assert amb.cliente().patch(f"{EV}/ev1", json=corpo).status_code == 422
 
 
 def test_serie_mudar_uma_ou_todas(amb):
@@ -233,20 +235,20 @@ def test_serie_mudar_uma_ou_todas(amb):
     assert [e["inicio"][:10] for e in ocorr] == ["2026-12-30", "2027-01-06", "2027-01-13", "2027-01-20"] and ocorr[0]["recorrente"]
     segunda = ocorr[1]["id"]
     # só esta
-    assert c.patch(f"{URL}/eventos/{segunda}", json={"titulo": "Especial"}).status_code == 200
+    assert c.patch(f"{EV}/{segunda}", json={"titulo": "Especial"}).status_code == 200
     assert [e["titulo"] for e in _ver(c, mes)["eventos"]] == ["Review", "Especial", "Review", "Review"]
     # todas: um dia e uma hora depois, a partir da terceira ocorrência
     terceira = ocorr[2]["id"]
-    r = c.patch(f"{URL}/eventos/{terceira}", json={"inicio": "2027-01-14T15:30", "fim": "2027-01-14T16:30", "dia_inteiro": False, "escopo": "todas"})
+    r = c.patch(f"{EV}/{terceira}", json={"inicio": "2027-01-14T15:30", "fim": "2027-01-14T16:30", "dia_inteiro": False, "escopo": "todas"})
     assert r.status_code == 200
     assert amb.agenda.eventos["ev1"]["start"]["dateTime"].startswith("2026-12-31T15:30")
     assert amb.agenda.eventos["ev1"]["end"]["dateTime"].startswith("2026-12-31T16:30")
     # apagar uma e depois todas
     primeira = _ver(c, mes)["eventos"][0]["id"]
-    assert c.delete(f"{URL}/eventos/{primeira}").status_code == 204
+    assert c.delete(f"{EV}/{primeira}").status_code == 204
     assert [e["inicio"][:10] for e in _ver(c, mes)["eventos"]] == ["2027-01-07", "2027-01-14", "2027-01-21"]
     resto = _ver(c, mes)["eventos"][0]["id"]
-    assert c.delete(f"{URL}/eventos/{resto}?escopo=todas").status_code == 204
+    assert c.delete(f"{EV}/{resto}?escopo=todas").status_code == 204
     assert _ver(c, mes)["eventos"] == []
 
 
@@ -255,10 +257,10 @@ def test_serie_de_dias_fixos_nao_muda_de_dia(amb):
     c.post(f"{URL}/eventos", json={**NOVO, "repeticao": "dias_uteis", "repetir_ate": "2027-01-08"})
     i = _ver(c)["eventos"][0]["id"]
     novo = {"dia_inteiro": False, "escopo": "todas"}
-    assert c.patch(f"{URL}/eventos/{i}", json={**novo, "inicio": "2026-12-31T14:30", "fim": "2026-12-31T15:00"}).status_code == 422
-    r = c.patch(f"{URL}/eventos/{i}", json={**novo, "inicio": "2026-12-31T14:30", "fim": "2026-12-31T15:00"})
+    assert c.patch(f"{EV}/{i}", json={**novo, "inicio": "2026-12-31T14:30", "fim": "2026-12-31T15:00"}).status_code == 422
+    r = c.patch(f"{EV}/{i}", json={**novo, "inicio": "2026-12-31T14:30", "fim": "2026-12-31T15:00"})
     assert "dias fixos" in r.json()["detail"]
-    assert c.patch(f"{URL}/eventos/{i}", json={**novo, "inicio": "2026-12-30T16:00", "fim": "2026-12-30T17:00"}).status_code == 200
+    assert c.patch(f"{EV}/{i}", json={**novo, "inicio": "2026-12-30T16:00", "fim": "2026-12-30T17:00"}).status_code == 200
 
 
 # ------------------------------------------------------------------ "é deste projeto"
@@ -266,11 +268,11 @@ def test_serie_de_dias_fixos_nao_muda_de_dia(amb):
 def test_marcar_evento_do_google_convida_quem_falta_e_mantem_os_demais(amb):
     ev = amb.agenda.por(EU, summary="Daily", attendees=[{"email": "cliente@x.com", "responseStatus": "accepted"}, {"email": ANA}], **_g("2026-12-29"))
     c = amb.cliente()
-    assert _um(c)["do_projeto"] is False
+    assert _um(c)["projeto"] is None
     assert c.post(f"{URL}/eventos/{ev['id']}/projeto").status_code == 200
     assert [(a["email"], a.get("responseStatus")) for a in amb.agenda.eventos[ev["id"]]["attendees"]] == [
         ("cliente@x.com", "accepted"), (ANA, "needsAction"), (EU, "accepted"), (BIA, None)]
-    assert (_um(c)["do_projeto"], _um(c)["faltam_convites"]) == (True, 0)
+    assert (_um(c)["projeto"], _um(c)["faltam_convites"]) == (TECH, 0)
     amb.banco.tables["operacionais"].append({"id": "op-d", "project_id": TECH, "nome": "Duda", "email": "duda@citi.org.br", "ativo": True})
     assert _um(c)["faltam_convites"] == 1
 
@@ -278,8 +280,76 @@ def test_marcar_evento_do_google_convida_quem_falta_e_mantem_os_demais(amb):
 def test_evento_de_outro_projeto_nao_troca_de_dono(amb):
     ev = amb.agenda.por(EU, extendedProperties={"shared": {"docudata_projeto": "outro"}}, **_g("2026-12-29"))
     c = amb.cliente()
-    assert _um(c)["do_projeto"] is False
+    assert _um(c)["projeto"] is None
     assert c.post(f"{URL}/eventos/{ev['id']}/projeto").status_code == 409
+
+
+# ------------------------------------------------------------------ Meu backlog
+
+def _minha(c, extra=""):
+    r = c.get(MINHA + SEMANA + extra)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.fixture
+def dois(amb):
+    """Gerencio Discovery (Produto), com a Duda, e sou da equipe de Tech. Há um projeto entregue e um alheio."""
+    t = amb.banco.tables
+    t["projects"] += [{"id": "p-fim", "name": "Entregue", "subarea": "dados", "is_delivered": True},
+                      {"id": "p-alheio", "name": "Alheio", "subarea": "dados"}]
+    t["projeto_gerentes"] += [{"project_id": p, "pessoa_id": "pessoa-teste"} for p in (PID, "p-fim")]
+    t["operacionais"] = [o for o in t["operacionais"] if o["project_id"] == TECH] + [
+        {"id": f"op-{n}", "project_id": p, "nome": n, "email": f"{n.lower()}@citi.org.br", "ativo": True}
+        for n, p in [("Duda", PID), ("Zeca", "p-alheio"), ("Fabi", "p-fim")]]
+    for n in ("duda", "zeca", "fabi"):
+        t["pessoa"].append({"id": f"p-{n}", "nome": n.title(), "email": f"{n}@citi.org.br"})
+        t[google.TABELA].append({"pessoa_id": f"p-{n}", "google_email": f"{n}@citi.org.br", "token_cifrado": "t", "expirada_em": None})
+        amb.agenda.por(f"{n}@citi.org.br", summary=f"De {n}", **_g("2026-12-29"))
+    t["produto_eventos"].append({"id": "e9", "project_id": PID, "data": "2026-12-29", "hora": None, "tipo": "cliente", "titulo": "Entrevista", "detalhe": None})
+    amb.agenda.por(ANA, summary="Da Ana", **_g("2026-12-29"))
+    amb.agenda.por(EU, summary="Meu", **_g("2026-12-29"))
+    return amb
+
+
+def test_minha_agenda_junta_os_meus_projetos_e_so_le_os_colegas_quando_pedido(dois):
+    c = dois.cliente("gerente")
+    v = _minha(c)
+    assert {x[0] for x in dois.agenda.chamadas} == {EU}
+    assert sorted(e["titulo"] for e in v["eventos"]) == ["Entrevista", "Meu"]
+    assert [(p["nome"], p["marca_no_google"]) for p in v["projetos"]] == [("Discovery", False), ("Tech", True)]
+    v = _minha(c, "&equipe=true")
+    assert sorted(e["titulo"] for e in v["eventos"]) == ["Da Ana", "De duda", "Entrevista", "Meu"]
+    assert sorted(m["nome"] for m in v["membros"]) == ["Ana", "Bia", "Caio", "Duda", "Eu"]
+
+
+def test_minha_agenda_diz_o_projeto_e_quem_falta_em_cada_um(dois):
+    c = dois.cliente("gerente")
+    c.post(f"{URL}/eventos", json=NOVO)
+    alheio = dois.agenda.por(ANA, summary="Outro", extendedProperties={"shared": {"docudata_projeto": "p-alheio"}},
+                             description="Sigiloso", **_g("2026-12-30"))
+    assert alheio
+    por = {e["titulo"]: e for e in _minha(c, "&equipe=true")["eventos"]}
+    assert (por["Review"]["projeto"], por["Review"]["faltam_convites"]) == (TECH, 0)
+    assert (por["Outro"]["projeto"], por["Outro"]["descricao"]) == (None, None)
+    assert (por["Entrevista"]["projeto"], por["Meu"]["projeto"]) == (PID, None)
+
+
+def test_minha_agenda_do_lider_sem_projeto_e_so_a_dele(dois):
+    dois.banco.tables["projeto_gerentes"] = []
+    dois.banco.tables["operacionais"] = [o for o in dois.banco.tables["operacionais"] if o["nome"] != "Eu"]
+    v = _minha(dois.cliente("lider"), "&equipe=true")
+    assert ([e["titulo"] for e in v["eventos"]], v["projetos"], [m["eu"] for m in v["membros"]]) == (["Meu"], [], [True])
+    assert v["conta"]["estado"] == "conectado"
+
+
+def test_minha_agenda_segue_o_acesso_do_backlog(amb):
+    assert amb.cliente().get(MINHA + SEMANA).status_code == 403
+    assert amb.cliente("gerente").get(MINHA + "?de=2026-12-28&ate=2027-03-28").status_code == 422
+    app_sem_login = TestClient(app)
+    assert app_sem_login.get(MINHA + SEMANA).status_code == 401
+    for metodo, url in (("POST", EV), ("PATCH", f"{EV}/ev1"), ("DELETE", f"{EV}/ev1")):
+        assert app_sem_login.request(metodo, url, json=NOVO).status_code == 401
 
 
 # ------------------------------------------------------------------ acesso e servidor
@@ -288,8 +358,7 @@ def test_projeto_sem_acesso(amb):
     c = amb.cliente()
     assert c.get(f"/agenda/projetos/{PID}{SEMANA}").status_code == 403
     assert c.post(f"/agenda/projetos/{PID}/eventos", json=NOVO).status_code == 403
-    for metodo, resto in (("PATCH", ""), ("DELETE", ""), ("POST", "/projeto")):
-        assert c.request(metodo, f"/agenda/projetos/{PID}/eventos/ev1{resto}", json={"titulo": "x"} if metodo == "PATCH" else None).status_code == 403
+    assert c.post(f"/agenda/projetos/{PID}/eventos/ev1/projeto").status_code == 403
     assert not amb.agenda.chamadas and TestClient(app).get(URL + SEMANA).status_code == 401
 
 
