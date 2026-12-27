@@ -3478,7 +3478,8 @@ export const onboardingApi = {
 // Agenda (aba de Tech e PTA e Meu backlog): espelho do Google Calendar da equipe.
 // ---------------------------------------------------------------------------
 
-export type EstadoAgenda = "conectado" | "sem_conexao" | "expirada" | "indisponivel";
+/** sem_permissao: conectou a conta, mas ainda não deixou mostrar a agenda. */
+export type EstadoAgenda = "conectado" | "sem_permissao" | "sem_conexao" | "expirada" | "indisponivel";
 
 export interface AgendaMembro {
   id: string; nome: string; eu: boolean; estado: EstadoAgenda;
@@ -3508,10 +3509,12 @@ export interface AgendaProjeto {
   marca_no_google: boolean;
 }
 
+export interface ContaGoogle { estado: EstadoAgenda; email: string | null }
+
 export interface AgendaEquipe {
-  /** false: faltam as credenciais do Google ou a migração v34. */
+  /** false: faltam as credenciais do Google ou as migrações v34 e v35. */
   configurado: boolean;
-  conta: { estado: EstadoAgenda; email: string | null };
+  conta: ContaGoogle;
   projetos: AgendaProjeto[];
   membros: AgendaMembro[];
   eventos: AgendaEvento[];
@@ -3538,11 +3541,21 @@ export async function getMinhaAgenda(de: string, ate: string, equipe: boolean): 
   return res.json();
 }
 
+/** Conta do Google conectada, para o Perfil. */
+export async function getContaGoogle(): Promise<{ configurado: boolean; conta: ContaGoogle }> {
+  const res = await apiFetch(`${API}/agenda/google`);
+  if (!res.ok) throw new Error("Não foi possível carregar a conta do Google");
+  return res.json();
+}
+
 const projetoDaAgenda = (projectId: string) => `/projetos/${encodeURIComponent(projectId)}/eventos`;
 
 export const agendaApi = {
   /** Endereço do Google em que a pessoa autoriza o acesso. */
-  conectar: (voltar: string) => produtoEnviar<{ url: string }>("/google/conectar", "POST", { voltar }, "/agenda"),
+  conectar: (voltar: string, liberar: boolean) =>
+    produtoEnviar<{ url: string }>("/google/conectar", "POST", { voltar, liberar }, "/agenda"),
+  permitir: () => produtoEnviar("/google/permissao", "POST", undefined, "/agenda"),
+  retirarPermissao: () => produtoEnviar("/google/permissao", "DELETE", undefined, "/agenda"),
   desconectar: () => produtoEnviar("/google", "DELETE", undefined, "/agenda"),
   /** Com projeto, convida a equipe dele; sem, fica só na agenda da pessoa. */
   criar: (projectId: string | null, evento: AgendaNovo) =>

@@ -38,6 +38,10 @@ class ConexaoExpirada(Exception):
     """A pessoa revogou o acesso, ou o Google o encerrou: precisa conectar de novo."""
 
 
+class ContaDeFora(Exception):
+    """A conta escolhida no Google não é do CITi."""
+
+
 class ErroGoogle(Exception):
     def __init__(self, status: int, motivo: str = ""):
         super().__init__(f"Google Calendar respondeu {status} {motivo}".strip())
@@ -68,19 +72,25 @@ def _fernet() -> Fernet:
         raise NaoConfigurado from exc
 
 
+def _dominio() -> str:
+    return (os.environ.get("GOOGLE_CALENDAR_DOMINIO", "").strip() or "citi.org.br").lower()
+
+
 def _redirecionamento() -> str:
     return os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/") + "/api/agenda/google/callback"
 
 
 # ------------------------------------------------------------------ conexão da conta
 
-def url_de_autorizacao(pessoa: dict, voltar: str) -> str:
+def url_de_autorizacao(pessoa: dict, voltar: str, liberar: bool) -> str:
+    """`liberar`: a pessoa já leu o aviso e permite mostrar a agenda aos colegas."""
     cid, _ = _credenciais()
-    estado = _fernet().encrypt(json.dumps({"uso": "agenda", "pessoa": pessoa["id"], "voltar": voltar}).encode()).decode()
+    estado = _fernet().encrypt(json.dumps({"uso": "agenda", "pessoa": pessoa["id"], "voltar": voltar, "liberar": liberar}).encode()).decode()
+    do_citi = pessoa["email"].lower().endswith(f"@{_dominio()}")
     return AUTORIZAR + "?" + urlencode({
         "client_id": cid, "redirect_uri": _redirecionamento(), "response_type": "code",
-        "scope": f"openid email {ESCOPO_AGENDA}", "access_type": "offline", "prompt": "consent",
-        "login_hint": pessoa["email"], "state": estado,
+        "scope": f"openid email {ESCOPO_AGENDA}", "access_type": "offline", "prompt": "consent" if do_citi else "select_account consent",
+        "hd": _dominio(), "state": estado, **({"login_hint": pessoa["email"]} if do_citi else {}),
     })
 
 
@@ -108,25 +118,37 @@ def trocar_codigo(codigo: str) -> tuple[str, str] | None:
     p = httpx.get(PERFIL, timeout=_ESPERA, headers={"Authorization": f"Bearer {d['access_token']}"})
     if p.status_code != 200 or not p.json().get("email") or not p.json().get("email_verified"):
         raise ErroGoogle(p.status_code, "perfil sem e-mail")
-    return p.json()["email"].lower(), _fernet().encrypt(d["refresh_token"].encode()).decode()
+    email = p.json()["email"].lower()
+    if not email.endswith(f"@{_dominio()}"):  # o `hd` do pedido só sugere: quem garante é esta checagem
+        raise ContaDeFora
+    return email, _fernet().encrypt(d["refresh_token"].encode()).decode()
 
 
-def salvar(client, pessoa_id: str, email: str, token_cifrado: str) -> None:
+def salvar(client, pessoa_id: str, email: str, token_cifrado: str, liberar: bool) -> None:
+    """Reconectar a mesma conta mantém a permissão dada; trocar de conta pede de novo."""
+    antes, agora = conexoes(client, [pessoa_id]).get(pessoa_id) or {}, datetime.now(timezone.utc).isoformat()
+    mantida = antes.get("agenda_liberada_em") if antes.get("google_email") == email else None
     client.table(TABELA).upsert({
         "pessoa_id": pessoa_id, "google_email": email, "token_cifrado": token_cifrado,
-        "conectado_em": datetime.now(timezone.utc).isoformat(), "expirada_em": None,
+        "conectado_em": agora, "expirada_em": None, "agenda_liberada_em": agora if liberar else mantida,
     }, on_conflict="pessoa_id").execute()
 
 
 def conexoes(client, pessoa_ids: list[str]) -> dict[str, dict]:
     if not pessoa_ids:
         return {}
-    r = client.table(TABELA).select("pessoa_id, google_email, token_cifrado, expirada_em").in_("pessoa_id", pessoa_ids).execute()
+    r = client.table(TABELA).select("pessoa_id, google_email, token_cifrado, expirada_em, agenda_liberada_em").in_("pessoa_id", pessoa_ids).execute()
     return {c["pessoa_id"]: c for c in r.data or []}
 
 
 def marcar_expirada(client, pessoa_id: str) -> None:
     client.table(TABELA).update({"expirada_em": datetime.now(timezone.utc).isoformat()}).eq("pessoa_id", pessoa_id).execute()
+
+
+def liberar(client, pessoa_id: str, sim: bool) -> None:
+    """Mostra ou deixa de mostrar a agenda da pessoa no DocuData."""
+    quando = datetime.now(timezone.utc).isoformat() if sim else None
+    client.table(TABELA).update({"agenda_liberada_em": quando}).eq("pessoa_id", pessoa_id).execute()
 
 
 def desconectar(client, pessoa_id: str) -> None:

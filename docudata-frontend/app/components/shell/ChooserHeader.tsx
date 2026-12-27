@@ -44,7 +44,7 @@ export default function ChooserHeader({ pessoa }: { pessoa: MeResponse }) {
       <ThemeToggle />
       <div style={{ ...cardStyle, boxShadow: "none", borderRadius: 999, display: "flex", alignItems: "center", gap: 10, padding: "6px 6px 6px 14px" }}>
         <Avatar nome={pessoa.nome} size={26} />
-        <span style={{ fontSize: 13.5, color: ds.text, fontWeight: 600 }}>{pessoa.nome}</span>
+        <Link href="/perfil" title="Abrir meu perfil" style={{ fontSize: 13.5, color: ds.text, fontWeight: 600 }}>{pessoa.nome}</Link>
         <Chip tone="green">{CARGO_LABEL[pessoa.cargo] ?? pessoa.cargo}</Chip>
         <button
           type="button"

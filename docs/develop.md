@@ -26,13 +26,14 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v35**.
+As migrações vão em ordem crescente. A próxima livre é a **v36**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
 | v32 | Coluna `backlog_pessoal.checklist` (`jsonb`, obrigatória, padrão `[]`) | v18 | Backlog funciona; salvar checklist responde 503 | Remove a coluna e apaga os checklists salvos | aplicada em 2026-12-26 | **pendente** |
 | v33 | Amplia os tipos aceitos em `produto_links` (`prd`, `discovery`, `claude`) | v30 | Aba Onboarding abre e os tipos antigos funcionam; salvar um tipo novo responde 503 | Apaga os links dos três tipos novos e volta a regra antiga | aplicada em 2026-12-26 | **pendente** |
 | v34 | Tabela `google_agenda_conexoes` (conexão de cada pessoa com o Google Calendar) | tabela `pessoa` | Aba Agenda abre sem o Google; conectar responde 503 | Apaga as conexões; todos conectam de novo. Nada muda no Google | aplicada em 2026-12-26 | **pendente** |
+| v35 | Coluna `google_agenda_conexoes.agenda_liberada_em` (permissão para mostrar a agenda à equipe) | v34 | Como sem a v34: a Agenda abre sem o Google | Remove a coluna; cada um precisa permitir de novo | aplicada em 2026-12-26 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -143,20 +144,39 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
 - **Dependências novas:** `@fullcalendar/*` 6 (licença MIT), carregado só na aba.
 - **API:** `GET /agenda/projetos/{id}?de=&ate=` (até 45 dias), `POST .../eventos`, `PATCH` e `DELETE
   /agenda/eventos/{evento}`, `POST .../eventos/{evento}/projeto`; conta em `POST /agenda/google/conectar`,
-  `GET /agenda/google/callback` e `DELETE /agenda/google`.
+  `GET /agenda/google/callback`, `GET` e `DELETE /agenda/google`, `POST` e `DELETE /agenda/google/permissao`.
 - **Código:** `docudata-backend/routers/agenda.py`, `services/agenda_equipe.py` e `services/google_agenda.py`;
   `docudata-frontend/app/components/agenda/`.
 - **Também muda em Produto:** apagar o título, a data ou o tipo de um evento pela API responde 422, em vez de 500.
 - **Testado até aqui:** com um Google simulado. **Falta testar com contas reais do Google.**
 
-**Configurar o Google (uma vez, por quem administra o Google Cloud do CITi)**
-1. No Google Cloud Console, em um projeto da organização `citi.org.br`, ativar a **Google Calendar API**.
-2. Na tela de consentimento OAuth, escolher o tipo **Interno**. Assim só contas do CITi conectam, sem a
-   verificação do Google.
-3. Criar uma credencial OAuth do tipo **Aplicativo da Web**, com os URIs de redirecionamento
+**Configurar o Google (uma vez, por alguém com conta do CITi)**
+1. No [Google Cloud Console](https://console.cloud.google.com), criar ou abrir um projeto da organização
+   `citi.org.br` e ativar a **Google Calendar API**.
+2. Em **Google Auth Platform**, preencher os dados do app e, em **Público-alvo**, escolher **Interno**. Assim só
+   contas do CITi conectam, sem a verificação do Google.
+3. Em **Clientes**, criar um do tipo **Aplicativo da Web**, com os URIs de redirecionamento autorizados
    `http://localhost:3000/api/agenda/google/callback` e `{endereço do frontend}/api/agenda/google/callback`.
-4. No backend, preencher `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET`, e conferir se
-   `FRONTEND_URL` é o endereço do frontend.
+4. No `.env` do backend, preencher `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET`, e conferir se
+   `FRONTEND_URL` é o endereço do frontend. Reiniciar o backend.
+
+Se a opção Interno não aparecer, o projeto não está na organização. Dá para testar com **Externo** em modo de
+teste, incluindo cada conta em **Usuários de teste**; nesse modo a conexão expira em 7 dias.
+
+**Testar com contas reais no ambiente local:** as contas do banco local têm e-mail `@teste.local`, que não existe.
+Conectar a conta real das duas pessoas antes de marcar algo no projeto, para o convite ir ao e-mail certo. Os
+convites são de verdade.
+
+### Conta Google no perfil (2026-12-26)
+
+- **Branch:** `feat/conta-google-no-perfil`. **Migração:** v35.
+- **Meu perfil** (`/perfil`): página nova, aberta pelo nome no menu. Mostra os dados da pessoa e conecta a conta
+  Google do CITi. Conectar ali não mostra nada aos colegas.
+- **Na Agenda:** quem já conectou clica em "Permitir acesso"; quem não conectou conecta ali, e isso já permite. O
+  aviso do que os colegas verão vem antes das duas opções.
+- **Retirar:** "Parar de mostrar minha agenda" mantém a conta conectada; "Desconectar", no perfil, apaga a conexão.
+- **Só contas do CITi:** o servidor recusa e-mails fora de `GOOGLE_CALENDAR_DOMINIO` (padrão `citi.org.br`).
+- **Trocar de conta** pede a permissão de novo; reconectar a mesma mantém.
 
 ### Agenda no Meu backlog (2026-12-26)
 
