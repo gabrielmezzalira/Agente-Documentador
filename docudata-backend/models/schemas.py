@@ -1505,3 +1505,26 @@ class AcompDetalheResponse(BaseModel):
     planejadas_fora_da_meta: list[AcompForaDaMeta]
     sprints: list[AcompSprintLinha]
     time: AcompTime
+
+
+class PedidoSalaNovo(BaseModel):
+    """Horários de Brasília, sem fuso. As regras são conferidas na rota, para o erro ser um texto."""
+    project_id: str = Field(..., min_length=1)
+    titulo: str = Field(..., max_length=200)
+    descricao: str = Field(..., max_length=4000)
+    inicio: datetime
+    fim: datetime
+    alt_inicio: Optional[datetime] = None
+    alt_fim: Optional[datetime] = None
+    urgente: bool = False
+
+
+class PedidoSalaRecusa(BaseModel):
+    motivo: str = Field(..., max_length=1000)
+
+
+class PedidoSalaAprovacao(BaseModel):
+    sala: str = Field(..., max_length=100)
+    inicio: datetime
+    fim: datetime
+    mesmo_ocupada: bool = False

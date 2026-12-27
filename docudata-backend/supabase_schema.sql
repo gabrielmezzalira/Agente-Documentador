@@ -2265,3 +2265,61 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE pessoa ADD CONSTRAINT pessoa_cargo_check CHECK (cargo IN ('owner','lider','gerente','operacional'));
 -- DROP TABLE IF EXISTS operacoes_projetos;
 -- COMMIT;
+
+-- ===== v41 — Pedido de salas (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente.
+-- Cada linha é um pedido de sala de um projeto de Tech ou Produto: gerente do projeto, depois CTO ou COO.
+-- Os horários são `timestamp` sem fuso, em horário de Brasília.
+-- Sem ela, o que existe hoje funciona; a tela Salas responde 503.
+--
+-- Preflight (somente leitura): deve voltar nulo.
+-- SELECT to_regclass('public.pedidos_sala');
+--
+-- BEGIN;
+-- CREATE TABLE IF NOT EXISTS pedidos_sala (
+--     id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id      uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     solicitante_id  uuid        NOT NULL REFERENCES pessoa(id) ON DELETE CASCADE,
+--     titulo          text        NOT NULL,
+--     descricao       text        NOT NULL,
+--     inicio          timestamp   NOT NULL,
+--     fim             timestamp   NOT NULL,
+--     alt_inicio      timestamp,
+--     alt_fim         timestamp,
+--     urgente         boolean     NOT NULL DEFAULT false,
+--     status          text        NOT NULL
+--                     CHECK (status IN ('aguardando_gerente','aguardando_diretoria','recusado','aprovado')),
+--     gerente_id      uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     gerente_em      timestamptz,
+--     diretoria_id    uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     diretoria_em    timestamptz,
+--     motivo_recusa   text,
+--     sala            text,
+--     sala_inicio     timestamp,
+--     sala_fim        timestamp,
+--     na_agenda       boolean,
+--     criado_em       timestamptz NOT NULL DEFAULT now(),
+--     CONSTRAINT pedidos_sala_periodo_check CHECK (fim > inicio),
+--     CONSTRAINT pedidos_sala_alternativo_check CHECK (
+--         (alt_inicio IS NULL AND alt_fim IS NULL)
+--         OR (alt_inicio IS NOT NULL AND alt_fim IS NOT NULL AND alt_fim > alt_inicio)),
+--     CONSTRAINT pedidos_sala_reserva_check CHECK (
+--         (sala_inicio IS NULL AND sala_fim IS NULL)
+--         OR (sala_inicio IS NOT NULL AND sala_fim IS NOT NULL AND sala_fim > sala_inicio)),
+--     CONSTRAINT pedidos_sala_aprovado_check CHECK (
+--         status <> 'aprovado' OR (sala IS NOT NULL AND sala_inicio IS NOT NULL AND sala_fim IS NOT NULL)),
+--     CONSTRAINT pedidos_sala_recusado_check CHECK (status <> 'recusado' OR motivo_recusa IS NOT NULL)
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_pedidos_sala_status ON pedidos_sala (status);
+-- CREATE INDEX IF NOT EXISTS idx_pedidos_sala_projeto ON pedidos_sala (project_id);
+-- CREATE INDEX IF NOT EXISTS idx_pedidos_sala_solicitante ON pedidos_sala (solicitante_id);
+-- ALTER TABLE pedidos_sala ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE pedidos_sala FROM PUBLIC, anon, authenticated;
+-- COMMIT;
+--
+-- Conferir (a tabela vazia e a RLS ligada):
+-- SELECT count(*) FROM pedidos_sala;
+-- SELECT relrowsecurity FROM pg_class WHERE oid = 'public.pedidos_sala'::regclass;
+--
+-- Rollback. ATENÇÃO: apaga todos os pedidos e reservas registrados. Os compromissos já criados no Google ficam.
+-- DROP TABLE IF EXISTS pedidos_sala;
