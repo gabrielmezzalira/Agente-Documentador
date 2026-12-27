@@ -64,7 +64,7 @@ export default function Calendario({ eventos, pode, pessoasDe, projetoDe, corDe,
         headerToolbar={{ left: "prev,today,next", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
         buttonText={{ today: "Hoje", day: "Dia", week: "Semana", month: "Mês" }} allDayText="Dia inteiro"
         height={720} scrollTime="08:00:00" nowIndicator dayMaxEvents={3} navLinks slotDuration="00:30:00" snapDuration="00:15:00"
-        defaultTimedEventDuration="01:00" forceEventDuration eventInteractive displayEventEnd={false}
+        defaultTimedEventDuration="01:00" forceEventDuration eventInteractive displayEventEnd={false} slotEventOverlap={false}
         slotLabelFormat={{ hour: "2-digit", minute: "2-digit" }} eventTimeFormat={{ hour: "2-digit", minute: "2-digit" }}
         events={itens} eventContent={Conteudo}
         selectable={pode} selectMirror select={(s) => {
