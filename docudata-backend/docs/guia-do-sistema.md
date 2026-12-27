@@ -51,12 +51,16 @@ Nenhum dos três cargos que só acompanham vê o PTA.
   tecnologia já foi usada.
 - **Acompanhamento** (Líder): os projetos agrupados por gerente, com a meta da
   sprint, o que foi planejado, prazo contra escopo e saúde. É aqui que o líder
-  define a meta de cada sprint.
+  define a meta de cada sprint. O seletor Todos · Tech · Produto · PTA abre em
+  Todos (sem o PTA), e a aba Por operacional mostra o que cada pessoa fez na
+  sprint atual.
 - **Avaliações**: as notas da avaliação semanal, com correção e histórico.
+  Filtra por subárea, projeto, sprint, avaliador e operacional.
 - **Classificador** (Líder): mostra o quanto o nível sugerido para as tasks
   bateu com o tempo real que elas levaram.
 - **Performance** (Líder): a contribuição de cada pessoa por projeto, em
-  janelas de sprint, quinzena ou mês.
+  uma sprint de cada vez. Filtra por subárea, projeto, gerente e
+  operacional; o nome abre a evolução da pessoa e a nota abre a conta.
 - **Pessoas** (Líder e Owner): quem tem acesso ao sistema e em quais projetos.
 - **Operações** (COO e Owner): quem é de Operações e quais projetos cada pessoa acompanha.
 - **Documentos**: este guia e os demais documentos do sistema.
