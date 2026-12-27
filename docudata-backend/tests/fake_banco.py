@@ -14,8 +14,10 @@ class _Query:
         self.filtros, self.op, self.dados = [], "select", None
         self.corte = None
         self.opcoes = {}
+        self.colunas = []
 
-    def select(self, *_a, **_k):
+    def select(self, *a, **_k):
+        self.colunas = [c.strip() for c in ",".join(map(str, a)).split(",")]
         return self
 
     def insert(self, dados):
@@ -73,6 +75,9 @@ class _Query:
     def execute(self):
         if self.tabela in self.banco.ausentes:
             raise Exception(f"PGRST205: Could not find the table 'public.{self.tabela}'")
+        for c in self.colunas:  # coluna de uma migração que ainda não rodou
+            if f"{self.tabela}.{c}" in self.banco.ausentes:
+                raise Exception(f"42703: column {self.tabela}.{c} does not exist")
         linhas = self.banco.tabelas.setdefault(self.tabela, [])
         if self.op in ("insert", "upsert"):
             novas = self.dados if isinstance(self.dados, list) else [self.dados]

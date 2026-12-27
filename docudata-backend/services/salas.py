@@ -1,4 +1,4 @@
-"""Pedido de salas (migração v41): quem pede, quem vê, quem responde e o formato das respostas.
+"""Pedido de salas (migrações v41 e v42): quem pede, quem vê, quem responde e o formato das respostas.
 
 Os horários são de Brasília e sem fuso. PTA fica de fora de tudo, porque a diretoria não o vê.
 """
@@ -22,6 +22,7 @@ AGUARDA_GERENTE = "aguardando_gerente"
 AGUARDA_DIRETORIA = "aguardando_diretoria"
 RECUSADO = "recusado"
 APROVADO = "aprovado"
+CANCELADO = "cancelado"
 EM_ABERTO = (AGUARDA_GERENTE, AGUARDA_DIRETORIA)
 
 VEEM_TUDO = ("lider", "owner", "cto", "coo")
@@ -30,7 +31,7 @@ PODEM_GERENCIAR = ("gerente", "lider", "owner")
 # Cargos que pedem sala; CTO, COO e Operações não pedem.
 PEDEM = ("operacional", "gerente", "lider", "owner")
 
-SEM_V41 = "O pedido de salas ainda não está ativado no servidor (migração v41)."
+SEM_V41 = "O pedido de salas ainda não está ativado no servidor (migrações v41 e v42)."
 SEM_SALAS = "Seu perfil não usa o pedido de salas."
 NAO_ENCONTRADO = "Pedido não encontrado"
 
@@ -46,10 +47,10 @@ def agora() -> datetime:
 
 def exigir_v41(client) -> None:
     try:
-        client.table(TABELA).select("id").limit(1).execute()
+        client.table(TABELA).select("sala_chave").limit(1).execute()  # coluna da v42
     except Exception as exc:
         texto = str(exc)
-        if TABELA in texto and any(m in texto for m in ("PGRST205", "42P01", "does not exist")):
+        if TABELA in texto and any(m in texto for m in ("PGRST205", "42P01", "42703", "does not exist")):
             raise HTTPException(status_code=503, detail=SEM_V41)
         raise
 
@@ -149,7 +150,9 @@ class Contexto:
             return True
         return cargo in PODEM_GERENCIAR and any(p["id"] == self.pessoa["id"] for p in self.gerentes.get(project_id, []))
 
-    def responde_primeira_etapa(self, project_id: str) -> bool:
+    def responde_primeira_etapa(self, project_id: str | None) -> bool:
+        if not project_id:  # sem projeto, o pedido nasce na diretoria
+            return False
         if self.gerencia(project_id):
             return True
         return not self.gerentes.get(project_id) and self.pessoa["cargo"] in ("lider", "owner")
@@ -161,11 +164,20 @@ class Contexto:
         return cargo == "gerente" and (self.meus_vinculos is None or project_id in self.meus_vinculos)
 
     def pode_ver(self, pedido: dict) -> bool:
-        if not self.projeto_valido(pedido["project_id"]):
+        projeto = pedido.get("project_id")
+        if projeto and not self.projeto_valido(projeto):
             return False
         if self.pessoa["cargo"] in VEEM_TUDO or pedido["solicitante_id"] == self.pessoa["id"]:
             return True
-        return self.pessoa["cargo"] == "gerente" and self.gerencia(pedido["project_id"])
+        return bool(projeto) and self.pessoa["cargo"] == "gerente" and self.gerencia(projeto)
+
+    def posso_cancelar(self, pedido: dict) -> bool:
+        """Só quem pediu: em aberto, ou aprovado cujo horário reservado ainda não começou."""
+        if pedido["solicitante_id"] != self.pessoa["id"] or self.pessoa["cargo"] not in PEDEM:
+            return False
+        if pedido["status"] == APROVADO:
+            return momento(pedido.get("sala_inicio")) > agora()
+        return pedido["status"] in EM_ABERTO
 
     def respondo_como(self, pedido: dict) -> str | None:
         if pedido["status"] == AGUARDA_GERENTE and self.responde_primeira_etapa(pedido["project_id"]):
@@ -210,6 +222,7 @@ class Contexto:
             "sala": pedido.get("sala"),
             "sala_inicio": texto_hora(pedido.get("sala_inicio")), "sala_fim": texto_hora(pedido.get("sala_fim")),
             "horario": qual_horario(pedido), "na_agenda": pedido.get("na_agenda"),
+            "cancelado_em": com_fuso(pedido.get("cancelado_em")), "posso_cancelar": self.posso_cancelar(pedido),
         }
 
 
@@ -232,6 +245,8 @@ def qual_horario(pedido: dict) -> str | None:
 
 def ja_respondido(ctx: Contexto, pedido: dict) -> HTTPException:
     status = pedido["status"]
+    if status == CANCELADO:
+        return HTTPException(status_code=409, detail="Este pedido foi cancelado por quem pediu.")
     if status == AGUARDA_DIRETORIA and not pedido.get("gerente_em"):  # pulou a etapa do gerente
         return HTTPException(status_code=409, detail="Este pedido já está com a diretoria.")
     etapa = "diretoria" if pedido.get("diretoria_em") else "gerente"
@@ -245,7 +260,8 @@ def na_janela(pedido: dict, quando_agora: datetime) -> bool:
     """Todo pedido em aberto; o respondido, por 90 dias ou enquanto o horário não passou."""
     if pedido["status"] in EM_ABERTO:
         return True
-    respondido = instante_em_brasilia(pedido.get("diretoria_em") or pedido.get("gerente_em"))
+    respondido = instante_em_brasilia(
+        pedido.get("cancelado_em") or pedido.get("diretoria_em") or pedido.get("gerente_em"))
     if respondido and respondido > quando_agora - timedelta(days=JANELA_DIAS):
         return True
     if pedido["status"] == APROVADO:
@@ -291,3 +307,14 @@ def emails_dos_gerentes(ctx: Contexto, project_id: str) -> list[str]:
 
 def emails_da_diretoria(client) -> list[str]:
     return _emails_do_cargo(client, ("cto", "coo")) or _emails_do_cargo(client, ("owner",))
+
+
+def emails_de(ctx: Contexto, *pessoa_ids: str | None) -> list[str]:
+    """E-mails de pessoas já carregadas no contexto."""
+    return [e for i in pessoa_ids if (e := ctx.pessoas.get(i, {}).get("email"))]
+
+
+def sem_quem_pediu(ctx: Contexto, pedido: dict, emails: list[str]) -> list[str]:
+    """Uma mensagem por endereço, nunca para quem pediu."""
+    fora = {e.lower() for e in emails_de(ctx, pedido["solicitante_id"])}
+    return list({e.lower(): e for e in emails if e.lower() not in fora}.values())

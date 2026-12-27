@@ -1,8 +1,9 @@
-"""Pedido de salas (v41): caminho operacional -> gerente -> diretoria, e-mails e Google Calendar."""
+"""Pedido de salas (v41 e v42): caminho operacional -> gerente -> diretoria, e-mails e Google Calendar."""
 from datetime import date, datetime, timezone
 
 import httpx
 import pytest
+from postgrest.exceptions import APIError
 
 from tests.fake_banco import Banco, cliente, ligar
 import routers.salas as rota
@@ -91,13 +92,17 @@ def aceite(**extra):
 
 def na_diretoria(pid="ana", **extra) -> str:
     pedido_id = novo(pid, **extra)
-    if pid == "ana":
+    if pid == "ana" and extra.get("project_id", "tech"):
         assert responder("gil", pedido_id, "encaminhar").status_code == 200
     return pedido_id
 
 
 def para(mundo):
     return sorted(e[0].split("@")[0] for e in mundo.enviados)
+
+
+def enviado_para(mundo, pid):
+    return [e[2] for e in mundo.enviados if e[0].startswith(f"{pid}@")][-1]
 
 
 # ------------------------------------------------------------------ caminho
@@ -118,7 +123,8 @@ def test_caminho_completo(mundo):
     fim = responder("julia", pedido["id"], "aprovar", **aceite(sala="  Sala   Aquário ")).json()
     assert (fim["status"], fim["sala"], fim["horario"]) == ("aprovado", "Sala Aquário", "sugerido")
     assert fim["diretoria"]["nome"] == "Júlia" and fim["na_agenda"] is None
-    assert para(mundo) == ["ana"] and "Não foi possível colocar a reserva" in mundo.enviados[0][2]
+    assert para(mundo) == ["ana", "gil", "julia"]
+    assert "Não foi possível colocar a reserva" in enviado_para(mundo, "ana")
     assert mundo.tabelas["pedidos_sala"][0]["na_agenda"] is False
     assert [a["rota"].rsplit("/", 1)[1] for a in mundo.tabelas["audit_log"]] == ["encaminhar", "aprovar"]
 
@@ -207,8 +213,9 @@ def test_recusa_exige_motivo_e_avisa_quem_pediu(mundo, quem, etapa):
     pedido = responder(quem, pedido_id, "recusar", motivo="Sala em obra").json()
     assert (pedido["status"], pedido["recusado_por"], pedido["motivo_recusa"]) == ("recusado", etapa, "Sala em obra")
     assert pedido["horario"] is None
-    assert para(mundo) == ["ana"] and "Sala em obra" in mundo.enviados[0][2]
-    assert next(p for p in PESSOAS if p["id"] == quem)["nome"] in mundo.enviados[0][2]
+    assert para(mundo) == (["ana"] if etapa == "gerente" else ["ana", "gil", "julia"])
+    for _, _, html in mundo.enviados:
+        assert "Sala em obra" in html and next(p for p in PESSOAS if p["id"] == quem)["nome"] in html
 
 
 # ------------------------------------------------------------------ antecedência e horários
@@ -286,11 +293,12 @@ def test_quem_responde_cada_rota(mundo):
         "aprovar": {"operacional": 403, "gerente": 403, "lider": 403, "owner": 200,
                     "cto": 200, "coo": 200, "operacoes": 403},
     }
-    dados = {"encaminhar": {}, "recusar": {"motivo": "x"}, "aprovar": aceite(mesmo_ocupada=True)}
+    dados = {"encaminhar": {}, "recusar": {"motivo": "x"}, "aprovar": aceite()}
     for acao, tabela in esperado.items():
         for cargo in CARGOS:
             pedido_id = novo() if acao == "encaminhar" else na_diretoria()
-            status = responder(ids[cargo], pedido_id, acao, **dados[acao]).status_code
+            extra = {"sala": f"Sala {cargo}"} if acao == "aprovar" else {}  # uma sala por reserva
+            status = responder(ids[cargo], pedido_id, acao, **{**dados[acao], **extra}).status_code
             assert status == tabela[cargo], (acao, cargo)
 
 
@@ -336,7 +344,7 @@ def test_horario_aceito_e_salas_usadas(mundo):
     for inicio, fim, horario in casos:
         pedido = responder("julia", na_diretoria(**alt), "aprovar", sala="Aquário", inicio=inicio, fim=fim).json()
         assert pedido["horario"] == horario
-    assert "diferente dos que você sugeriu" in mundo.enviados[-1][2]
+    assert "diferente dos que você sugeriu" in enviado_para(mundo, "ana")
     assert como("julia").get("/salas").json()["salas_usadas"] == ["Aquário"]
     assert como("dono").get("/salas").json()["salas_usadas"] == ["Aquário"]
     for pid in ("ana", "gil", "lia"):
@@ -359,7 +367,11 @@ def test_sala_ocupada(mundo, inicio, fim, ocupada):
     detalhe = resposta.json()["detail"]
     assert detalhe["codigo"] == "sala_ocupada"
     assert "Ana em 05/03/2026, das 14:00 às 15:00" in detalhe["mensagem"]
-    assert responder("marcela", pedido_id, "aprovar", **dados, mesmo_ocupada=True).status_code == 200
+    assert detalhe["mensagem"].endswith("Escolha outra sala ou outro horário.")
+    # não existe mais "reservar mesmo assim"
+    assert responder("marcela", pedido_id, "aprovar", **dados, mesmo_ocupada=True).status_code == 409
+    assert mundo.tabelas["pedidos_sala"][1]["status"] == "aguardando_diretoria"
+    assert responder("marcela", pedido_id, "aprovar", **{**dados, "sala": "Outra"}).status_code == 200
 
 
 def test_horarios_encostados_passam(mundo):
@@ -418,7 +430,8 @@ def test_aceite_marca_so_na_agenda_de_quem_pediu(mundo, monkeypatch):
                         "start": {"dateTime": f"{QUINTA}T14:00:00", "timeZone": "America/Sao_Paulo"},
                         "end": {"dateTime": f"{QUINTA}T15:00:00", "timeZone": "America/Sao_Paulo"}}]
     assert mundo.tabelas["pedidos_sala"][0]["na_agenda"] is True
-    assert "já está na sua agenda" in mundo.enviados[-1][2]
+    assert mundo.tabelas["pedidos_sala"][0]["evento_id"] == "e"
+    assert "já está na sua agenda" in enviado_para(mundo, "ana")
 
 
 @pytest.mark.parametrize("conexao", [None, {**CONEXAO, "agenda_liberada_em": None}, {**CONEXAO, "expirada_em": "2026"}])
@@ -426,7 +439,7 @@ def test_sem_conta_pede_para_conectar(mundo, monkeypatch, conexao):
     _google(monkeypatch, conexao, lambda *_: pytest.fail("não podia criar"))
     responder("julia", na_diretoria(), "aprovar", **aceite())
     assert mundo.tabelas["pedidos_sala"][0]["na_agenda"] is False
-    assert "conecte sua conta do Google" in mundo.enviados[-1][2]
+    assert "conecte sua conta do Google" in enviado_para(mundo, "ana")
 
 
 @pytest.mark.parametrize("erro", [httpx.ConnectError("x"), rota.google.ErroGoogle(500), Exception("PGRST205")])
@@ -437,7 +450,7 @@ def test_falha_do_google_fica_coerente(mundo, monkeypatch, erro):
     _google(monkeypatch, CONEXAO, quebra)
     assert responder("julia", na_diretoria(), "aprovar", **aceite()).status_code == 200
     assert mundo.tabelas["pedidos_sala"][0]["na_agenda"] is False
-    assert "Não foi possível colocar a reserva" in mundo.enviados[-1][2]
+    assert "Não foi possível colocar a reserva" in enviado_para(mundo, "ana")
 
 
 # ------------------------------------------------------------------ listagem e v41
@@ -469,8 +482,262 @@ def test_sem_a_tabela_responde_503(monkeypatch, acesso_original):
     ligar(monkeypatch, b)
     pid = "00000000-0000-0000-0000-000000000000"
     respostas = [como("ana").get("/salas"), pedir(), responder("gil", pid, "encaminhar"),
-                 responder("gil", pid, "recusar", motivo="x"), responder("julia", pid, "aprovar", **aceite())]
+                 responder("gil", pid, "recusar", motivo="x"), responder("julia", pid, "aprovar", **aceite()),
+                 responder("ana", pid, "cancelar")]
     for resposta in respostas:
         assert (resposta.status_code, resposta.json()["detail"]) == (503, salas.SEM_V41)
     assert como("ana").get("/auth/me").status_code == 200
     assert b.escritas == []
+
+
+def test_com_a_v41_mas_sem_a_v42_responde_503(mundo):
+    mundo.ausentes = {"pedidos_sala.sala_chave"}
+    resposta = como("ana").get("/salas")
+    assert (resposta.status_code, resposta.json()["detail"]) == (503, salas.SEM_V41)
+    assert "v42" in salas.SEM_V41 and mundo.escritas == []
+
+
+# ------------------------------------------------------------------ pedido sem projeto
+
+def sem_projeto(pid="ana", **extra):
+    return pedir(pid, project_id=None, **extra)
+
+
+@pytest.mark.parametrize("pid", ["ana", "gil", "lia", "dono"])
+def test_sem_projeto_vai_direto_para_a_diretoria(mundo, pid):
+    pedido = sem_projeto(pid).json()
+    assert (pedido["status"], pedido["projeto_id"], pedido["projeto_nome"], pedido["subarea"]) == (
+        "aguardando_diretoria", None, None, None)
+    assert para(mundo) == ["julia", "marcela"] and "sem projeto" in mundo.enviados[0][2]
+    assert responder("gil", pedido["id"], "encaminhar").status_code in (403, 404)
+    assert responder("julia", pedido["id"], "aprovar", **aceite()).status_code == 200
+
+
+def test_quem_nao_esta_em_projeto_pede_sem_projeto(mundo):
+    mundo.tabelas["operacionais"] = []
+    dados = como("ana").get("/salas").json()
+    assert dados["pode_pedir"] is True and dados["projetos"] == []
+    corpo_ = corpo()
+    del corpo_["project_id"]
+    assert como("ana").post("/salas/pedidos", json=corpo_).status_code == 201
+    assert como("julia").get("/salas").json()["pode_pedir"] is False
+
+
+@pytest.mark.parametrize("pid", ["julia", "marcela", "ops"])
+def test_sem_projeto_nao_libera_quem_nao_pede(mundo, pid):
+    assert sem_projeto(pid).status_code == 403
+
+
+@pytest.mark.parametrize("pid", ["ana", "gil", "lia", "dono"])
+def test_sem_projeto_com_pouca_antecedencia(mundo, pid):
+    resposta = sem_projeto(pid, inicio=f"{QUARTA}T14:00", fim=f"{QUARTA}T15:00")
+    assert resposta.status_code == 422 and resposta.json()["detail"].endswith("CTO ou COO.")
+
+
+@pytest.mark.parametrize("sem_vinculos", [False, True])
+def test_quem_ve_o_pedido_sem_projeto(mundo, sem_vinculos):
+    if sem_vinculos:  # antes da v16 todo gerente vale por todos, mas não aqui
+        mundo.ausentes = {"projeto_gerentes"}
+    pedido_id = sem_projeto().json()["id"]
+    for pid in ("ana", "lia", "dono", "julia", "marcela"):
+        assert [p["id"] for p in como(pid).get("/salas").json()["pedidos"]] == [pedido_id], pid
+    for pid in ("gil", "outro", "bia"):
+        assert como(pid).get("/salas").json()["pedidos"] == [], pid
+        assert responder(pid, pedido_id, "recusar", motivo="x").status_code == 404
+
+
+# ------------------------------------------------------------------ uma sala, uma reserva
+
+@pytest.mark.parametrize("outra_visivel", [True, False])
+def test_violacao_do_banco_vira_sala_ocupada(mundo, monkeypatch, outra_visivel):
+    """Os dois aceites passam pela leitura prévia; o banco recusa o segundo."""
+    responder("julia", na_diretoria(), "aprovar", **aceite())
+    pedido_id = na_diretoria()
+    leitura = salas.reserva_em_conflito
+    chamadas = []
+
+    def limpa_na_primeira(*args):
+        chamadas.append(1)
+        return leitura(*args) if outra_visivel and len(chamadas) > 1 else None
+
+    def recusa(*_):
+        raise APIError({"code": "23P01", "message": "conflicting key value", "details": "", "hint": ""})
+
+    monkeypatch.setattr(salas, "reserva_em_conflito", limpa_na_primeira)
+    monkeypatch.setattr(rota, "_gravar", recusa)
+    mundo.enviados.clear()
+    resposta = responder("marcela", pedido_id, "aprovar", **aceite())
+    detalhe = resposta.json()["detail"]
+    assert (resposta.status_code, detalhe["codigo"]) == (409, "sala_ocupada")
+    assert ("Ana em 05/03/2026" in detalhe["mensagem"]) is outra_visivel
+    assert "outra sala ou outro horário" in detalhe["mensagem"] and mundo.enviados == []
+
+
+def test_aceite_grava_a_chave_da_sala(mundo):
+    responder("julia", na_diretoria(), "aprovar", **aceite(sala=" Sala   Aquário "))
+    assert mundo.tabelas["pedidos_sala"][0]["sala_chave"] == "sala aquario"
+
+
+# ------------------------------------------------------------------ cancelamento
+
+def cancelar(pid, pedido_id):
+    return responder(pid, pedido_id, "cancelar")
+
+
+def aprovado(pid="ana", quem="julia", **extra) -> str:
+    pedido_id = na_diretoria(pid, **extra)
+    assert responder(quem, pedido_id, "aprovar", **aceite()).status_code == 200
+    return pedido_id
+
+
+@pytest.mark.parametrize("montar,destinos", [
+    (lambda: novo(), ["gal", "gil"]),
+    (lambda: na_diretoria(), ["gil", "julia", "marcela"]),
+    (lambda: aprovado(), ["gil", "julia"]),
+    (lambda: novo(project_id="sem"), ["dono", "lia"]),
+    (lambda: novo(project_id=None), ["julia", "marcela"]),
+    (lambda: aprovado("dono", "marcela", project_id=None), ["marcela"]),
+    (lambda: aprovado("dono", "dono"), []),
+])
+def test_cancelar_avisa_quem_estava_com_o_pedido(mundo, montar, destinos):
+    pedido_id = montar()
+    pid = mundo.tabelas["pedidos_sala"][0]["solicitante_id"]
+    assert como(pid).get("/salas").json()["pedidos"][0]["posso_cancelar"] is True
+    mundo.enviados.clear()
+    pedido = cancelar(pid, pedido_id).json()
+    assert (pedido["status"], pedido["cancelado_em"], pedido["posso_cancelar"], pedido["horario"]) == (
+        "cancelado", "2026-03-02T09:00-03:00", False, None)
+    assert para(mundo) == destinos
+    assert all("cancelou o pedido" in html and "agenda do Google" not in html for _, _, html in mundo.enviados)
+    assert mundo.tabelas["audit_log"][-1]["rota"].endswith("/cancelar")
+
+
+def test_so_quem_pediu_cancela(mundo):
+    pedido_id = novo()
+    for pid in ("gil", "lia", "dono"):
+        assert como(pid).get("/salas").json()["pedidos"][0]["posso_cancelar"] is False
+        assert cancelar(pid, pedido_id).status_code == 403, pid
+    for pid in ("julia", "marcela"):
+        assert cancelar(pid, pedido_id).json()["detail"] == SO_ACOMPANHA
+    assert cancelar("ops", pedido_id).status_code == 403
+    assert cancelar("bia", pedido_id).status_code == 404  # nem vê
+    assert mundo.tabelas["pedidos_sala"][0]["status"] == "aguardando_gerente"
+
+
+def test_cancelado_e_final_e_libera_a_sala(mundo):
+    pedido_id = aprovado()
+    assert cancelar("ana", pedido_id).status_code == 200
+    assert cancelar("ana", pedido_id).json()["detail"] == "Este pedido já foi cancelado."
+    for pid, acao, dados in (("gil", "encaminhar", {}), ("julia", "aprovar", aceite()),
+                             ("julia", "recusar", {"motivo": "x"}), ("gil", "recusar", {"motivo": "x"})):
+        resposta = responder(pid, pedido_id, acao, **dados)
+        assert (resposta.status_code, resposta.json()["detail"]) == (409, "Este pedido foi cancelado por quem pediu.")
+    assert responder("julia", na_diretoria(), "aprovar", **aceite()).status_code == 200
+
+
+def test_recusado_nao_cancela(mundo):
+    pedido_id = novo()
+    responder("gil", pedido_id, "recusar", motivo="x")
+    resposta = cancelar("ana", pedido_id)
+    assert (resposta.status_code, resposta.json()["detail"]) == (409, "Este pedido foi recusado e não pode ser cancelado.")
+
+
+def test_reserva_que_ja_comecou_nao_cancela(mundo, monkeypatch):
+    pedido_id = aprovado()
+    # 14:00 em Brasília, a hora exata do início
+    monkeypatch.setattr(salas, "agora_utc", lambda: datetime(2026, 3, 5, 17, 0, tzinfo=timezone.utc))
+    assert como("ana").get("/salas").json()["pedidos"][0]["posso_cancelar"] is False
+    resposta = cancelar("ana", pedido_id)
+    assert resposta.status_code == 409 and "já começou" in resposta.json()["detail"]
+    monkeypatch.setattr(salas, "agora_utc", lambda: datetime(2026, 3, 5, 16, 59, tzinfo=timezone.utc))
+    assert cancelar("ana", pedido_id).status_code == 200
+
+
+def test_resposta_que_chega_antes_do_cancelamento(mundo, monkeypatch):
+    pedido_id = novo()
+    original = salas.Contexto.posso_cancelar
+
+    def gerente_responde_antes(ctx, pedido):
+        monkeypatch.setattr(salas.Contexto, "posso_cancelar", original)
+        mundo.tabelas["pedidos_sala"][0].update(
+            status="aguardando_diretoria", gerente_id="gil", gerente_em=AGORA.isoformat())
+        return original(ctx, pedido)
+
+    monkeypatch.setattr(salas.Contexto, "posso_cancelar", gerente_responde_antes)
+    mundo.enviados.clear()
+    assert cancelar("ana", pedido_id).status_code == 409
+    assert mundo.tabelas["pedidos_sala"][0]["status"] == "aguardando_diretoria" and mundo.enviados == []
+
+
+@pytest.mark.parametrize("erro,saiu", [
+    (None, True), (rota.google.ErroGoogle(410), True), (rota.google.ErroGoogle(500), False),
+    (rota.google.ErroGoogle(404), False), (httpx.ConnectError("x"), False), (rota.google.ConexaoExpirada(), False),
+])
+def test_cancelar_apaga_o_evento(mundo, monkeypatch, erro, saiu):
+    apagados = []
+
+    def apagar(_conexao, evento_id):
+        apagados.append(evento_id)
+        if erro:
+            raise erro
+
+    _google(monkeypatch, CONEXAO, lambda *_: {"id": "ev1"})
+    monkeypatch.setattr(rota.google, "apagar", apagar)
+    pedido_id = aprovado()
+    mundo.enviados.clear()
+    assert cancelar("ana", pedido_id).status_code == 200
+    assert apagados == ["ev1"] and mundo.tabelas["pedidos_sala"][0]["status"] == "cancelado"
+    for _, _, html in mundo.enviados:
+        assert ("saiu da agenda" in html) is saiu
+        assert ("Não foi possível confirmar a retirada" in html) is not saiu
+
+
+def test_cancelamento_durante_a_marcacao_na_agenda(mundo, monkeypatch):
+    """O aceite em segundo plano cria o evento depois de o pedido já estar cancelado."""
+    apagados = []
+
+    def criar(*_):
+        assert cancelar("ana", mundo.tabelas["pedidos_sala"][0]["id"]).status_code == 200
+        return {"id": "ev1"}
+
+    _google(monkeypatch, CONEXAO, criar)
+    monkeypatch.setattr(rota.google, "apagar", lambda _c, e: apagados.append(e))
+    pedido_id = na_diretoria()
+    mundo.enviados.clear()
+    assert responder("julia", pedido_id, "aprovar", **aceite()).status_code == 200
+    linha = mundo.tabelas["pedidos_sala"][0]
+    assert apagados == ["ev1"] and linha["status"] == "cancelado" and not linha.get("evento_id")
+    # só o aviso do cancelamento: nada de "sala reservada" depois dele
+    assert para(mundo) == ["gil", "julia"] and all("cancelou" in e[2] for e in mundo.enviados)
+
+
+def test_cancelado_fica_90_dias_na_lista(mundo):
+    mundo.tabelas["pedidos_sala"] = [
+        {"id": i, "project_id": None, "solicitante_id": "ana", "titulo": "t", "descricao": "d", "status": "cancelado",
+         "inicio": "2025-01-01T10:00:00", "fim": "2025-01-01T11:00:00", "cancelado_em": quando}
+        for i, quando in (("velho", "2025-01-01T00:00:00+00:00"), ("recente", "2026-02-01T00:00:00+00:00"))]
+    assert [p["id"] for p in como("ana").get("/salas").json()["pedidos"]] == ["recente"]
+
+
+# ------------------------------------------------------------------ confirmação do resultado
+
+@pytest.mark.parametrize("acao,dados", [("aprovar", aceite()), ("recusar", {"motivo": "Obra"})])
+@pytest.mark.parametrize("pid,projeto,quem,destinos", [
+    ("ana", "tech", "julia", ["ana", "gil", "julia"]),
+    ("ana", None, "marcela", ["ana", "marcela"]),
+    ("dono", "tech", "dono", ["dono"]),       # quem pediu não recebe a segunda versão
+])
+def test_quem_recebe_o_resultado(mundo, acao, dados, pid, projeto, quem, destinos):
+    pedido_id = na_diretoria(pid, project_id=projeto)
+    mundo.enviados.clear()
+    assert responder(quem, pedido_id, acao, **dados).status_code == 200
+    assert para(mundo) == destinos
+
+
+def test_mesma_pessoa_encaminha_e_aprova_recebe_uma_vez(mundo):
+    pedido_id = novo(project_id="sem")
+    assert responder("dono", pedido_id, "encaminhar").status_code == 200
+    mundo.enviados.clear()
+    assert responder("dono", pedido_id, "aprovar", **aceite()).status_code == 200
+    assert para(mundo) == ["ana", "dono"]
+    assert "pedido aprovado" in enviado_para(mundo, "dono") and "Aquário" in enviado_para(mundo, "dono")

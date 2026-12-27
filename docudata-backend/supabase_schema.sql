@@ -2323,3 +2323,65 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --
 -- Rollback. ATENÇÃO: apaga todos os pedidos e reservas registrados. Os compromissos já criados no Google ficam.
 -- DROP TABLE IF EXISTS pedidos_sala;
+
+-- ===== v42 — Salas: projeto opcional, cancelamento e uma reserva por sala (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v41 e antes de publicar o código. Idempotente.
+-- O pedido pode não ter projeto; quem pediu pode cancelar; o banco impede duas reservas aprovadas
+-- da mesma sala em horários que se cruzam (encostar não conta).
+-- Sem ela, a tela Salas responde 503; o resto funciona.
+--
+-- Preflight (somente leitura): pares aprovados em choque. Deve voltar zero linhas.
+-- Se voltar algum, troque a sala ou o horário de um dos dois antes de continuar.
+-- WITH a AS (
+--     SELECT id, sala, sala_inicio, sala_fim,
+--            translate(lower(btrim(regexp_replace(sala, '\s+', ' ', 'g'))),
+--                      'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn') AS chave
+--     FROM pedidos_sala WHERE status = 'aprovado'
+-- )
+-- SELECT x.id, y.id, x.sala, x.sala_inicio, x.sala_fim, y.sala_inicio, y.sala_fim
+-- FROM a x JOIN a y ON x.chave = y.chave AND x.id < y.id
+--     AND x.sala_inicio < y.sala_fim AND x.sala_fim > y.sala_inicio;
+--
+-- BEGIN;
+-- CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
+-- ALTER TABLE pedidos_sala ALTER COLUMN project_id DROP NOT NULL;
+-- ALTER TABLE pedidos_sala ADD COLUMN IF NOT EXISTS cancelado_em timestamptz;
+-- ALTER TABLE pedidos_sala ADD COLUMN IF NOT EXISTS evento_id text;
+-- ALTER TABLE pedidos_sala ADD COLUMN IF NOT EXISTS sala_chave text;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_status_check;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_status_check
+--     CHECK (status IN ('aguardando_gerente','aguardando_diretoria','recusado','aprovado','cancelado'));
+-- UPDATE pedidos_sala
+--     SET sala_chave = translate(lower(btrim(regexp_replace(sala, '\s+', ' ', 'g'))),
+--                                'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')
+--     WHERE status = 'aprovado' AND sala_chave IS NULL;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_chave_check;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_chave_check
+--     CHECK (status <> 'aprovado' OR sala_chave IS NOT NULL);
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_sem_choque;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_sem_choque
+--     EXCLUDE USING gist (sala_chave WITH =, tsrange(sala_inicio, sala_fim) WITH &&)
+--     WHERE (status = 'aprovado');
+-- COMMIT;
+--
+-- Conferir (devem aparecer as três restrições e project_id aceitando nulo):
+-- SELECT conname FROM pg_constraint WHERE conrelid = 'public.pedidos_sala'::regclass
+--     AND conname IN ('pedidos_sala_status_check','pedidos_sala_chave_check','pedidos_sala_sem_choque');
+-- SELECT is_nullable FROM information_schema.columns
+--     WHERE table_name = 'pedidos_sala' AND column_name = 'project_id';
+--
+-- Rollback. ATENÇÃO: não há como voltar o NOT NULL com pedidos sem projeto nem a situação antiga com
+-- pedidos cancelados, então os dois são APAGADOS. Também se perdem os identificadores dos eventos do
+-- Google. Volte o código junto. A extensão btree_gist fica instalada.
+-- BEGIN;
+-- DELETE FROM pedidos_sala WHERE project_id IS NULL OR status = 'cancelado';
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_sem_choque;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_chave_check;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_status_check;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_status_check
+--     CHECK (status IN ('aguardando_gerente','aguardando_diretoria','recusado','aprovado'));
+-- ALTER TABLE pedidos_sala ALTER COLUMN project_id SET NOT NULL;
+-- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS sala_chave;
+-- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS evento_id;
+-- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS cancelado_em;
+-- COMMIT;
