@@ -3475,32 +3475,67 @@ export const onboardingApi = {
   apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE", undefined, "/onboarding"),
 };
 
-// Aba Agenda (Tech e PTA): a semana pedida, com os eventos do projeto.
+// Aba Agenda (Tech e PTA): espelho do Google Calendar da equipe do projeto.
 // ---------------------------------------------------------------------------
 
-export interface AgendaSemana {
-  /** false: o banco ainda não tem as tabelas de Produto (v30). */
-  ativo: boolean;
-  hoje: string;
-  segunda: string;
-  rotulo: string;
-  dias: ProdutoSemanaAgenda["dias"];
+export type EstadoAgenda = "conectado" | "sem_conexao" | "expirada" | "indisponivel";
+
+export interface AgendaMembro {
+  id: string; nome: string; eu: boolean; estado: EstadoAgenda;
+  /** false: sem e-mail no cadastro, não dá para convidar. */
+  recebe_convite: boolean;
 }
 
-/** Sem `dia`, a semana atual. */
-export async function getAgenda(projectId: string, dia?: string): Promise<AgendaSemana> {
-  const q = dia ? `?dia=${encodeURIComponent(dia)}` : "";
-  const res = await apiFetch(`${API}/agenda/projetos/${encodeURIComponent(projectId)}${q}`);
+/** Horários de Brasília, sem fuso. No dia inteiro, `fim` é o último dia. */
+export interface AgendaEvento {
+  chave: string;
+  /** Só vem em compromisso que a própria pessoa criou. */
+  id: string | null;
+  titulo: string; inicio: string; fim: string; dia_inteiro: boolean;
+  ocupado: boolean; do_projeto: boolean; membros: string[]; recorrente: boolean; pode_editar: boolean;
+  origem: "google" | "docudata";
+  descricao: string | null; local: string | null; meet: string | null; link: string | null;
+  convidados: { nome: string; resposta: "accepted" | "declined" | "tentative" | "needsAction" }[];
+  faltam_convites: number;
+}
+
+export interface AgendaEquipe {
+  /** false: faltam as credenciais do Google ou a migração v34. */
+  configurado: boolean;
+  conta: { estado: EstadoAgenda; email: string | null };
+  membros: AgendaMembro[];
+  eventos: AgendaEvento[];
+}
+
+export type AgendaEscopo = "esta" | "todas";
+export type AgendaPeriodo = { inicio: string; fim: string; dia_inteiro: boolean };
+export type AgendaMudanca = Partial<AgendaPeriodo & { titulo: string; descricao: string; meet: boolean }>;
+export type AgendaNovo = AgendaPeriodo & {
+  titulo: string; descricao: string | null; meet: boolean; do_projeto: boolean;
+  repeticao: string | null; repetir_ate: string | null;
+};
+
+export async function getAgenda(projectId: string, de: string, ate: string): Promise<AgendaEquipe> {
+  const res = await apiFetch(`${API}/agenda/projetos/${encodeURIComponent(projectId)}?de=${de}&ate=${ate}`);
   if (!res.ok) throw new Error("Não foi possível carregar a agenda");
   return res.json();
 }
 
+const eventoDaAgenda = (projectId: string, id: string) => `/projetos/${encodeURIComponent(projectId)}/eventos/${encodeURIComponent(id)}`;
+
 export const agendaApi = {
-  criar: (projectId: string, evento: Record<string, unknown>) =>
+  /** Endereço do Google em que a pessoa autoriza o acesso. */
+  conectar: (voltar: string) => produtoEnviar<{ url: string }>("/google/conectar", "POST", { voltar }, "/agenda"),
+  desconectar: () => produtoEnviar("/google", "DELETE", undefined, "/agenda"),
+  criar: (projectId: string, evento: AgendaNovo) =>
     produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/eventos`, "POST", evento, "/agenda"),
-  editar: (eventoId: string, evento: Record<string, unknown>) =>
-    produtoEnviar(`/eventos/${encodeURIComponent(eventoId)}`, "PATCH", evento, "/agenda"),
-  apagar: (eventoId: string) => produtoEnviar(`/eventos/${encodeURIComponent(eventoId)}`, "DELETE", undefined, "/agenda"),
+  editar: (projectId: string, id: string, mudanca: AgendaMudanca, escopo: AgendaEscopo) =>
+    produtoEnviar(eventoDaAgenda(projectId, id), "PATCH", { ...mudanca, escopo }, "/agenda"),
+  apagar: (projectId: string, id: string, escopo: AgendaEscopo) =>
+    produtoEnviar(`${eventoDaAgenda(projectId, id)}?escopo=${escopo}`, "DELETE", undefined, "/agenda"),
+  /** Marca como do projeto e convida quem da equipe ainda não está no evento. */
+  tornarDoProjeto: (projectId: string, id: string) =>
+    produtoEnviar(`${eventoDaAgenda(projectId, id)}/projeto`, "POST", undefined, "/agenda"),
 };
 
 // Área de CS: documentos do CS e sprints de homologação (só líder/owner)

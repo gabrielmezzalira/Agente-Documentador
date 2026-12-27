@@ -2032,3 +2032,29 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE produto_links
 --     DROP CONSTRAINT IF EXISTS produto_links_tipo_check,
 --     ADD CONSTRAINT produto_links_tipo_check CHECK (tipo IN ('figjam', 'prototipo', 'business_case', 'drive'));
+
+-- ===== v34 — Google Calendar por pessoa na aba Agenda (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Aditiva e idempotente; nenhum dado existente muda.
+-- Guarda só a conexão de cada pessoa (e-mail do Google e a chave de acesso, criptografada com
+-- DOCUDATA_SECRETS_KEY). Os compromissos não ficam aqui: são lidos do Google a cada abertura.
+-- Sem ela a aba Agenda abre sem o Google, e conectar a conta responde 503.
+--
+-- Preflight (somente leitura): a 1ª deve voltar pessoa e a 2ª, vazio.
+-- SELECT to_regclass('public.pessoa');
+-- SELECT to_regclass('public.google_agenda_conexoes');
+--
+-- CREATE TABLE IF NOT EXISTS google_agenda_conexoes (
+--     pessoa_id     uuid        PRIMARY KEY REFERENCES pessoa(id) ON DELETE CASCADE,
+--     google_email  text        NOT NULL,
+--     token_cifrado text        NOT NULL,
+--     conectado_em  timestamptz NOT NULL DEFAULT now(),
+--     expirada_em   timestamptz
+-- );
+-- ALTER TABLE google_agenda_conexoes ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON google_agenda_conexoes FROM PUBLIC, anon, authenticated;
+--
+-- Conferir (deve voltar true):
+-- SELECT relrowsecurity FROM pg_class WHERE oid = 'public.google_agenda_conexoes'::regclass;
+--
+-- Rollback (todos precisam conectar a conta de novo; os eventos no Google não mudam):
+-- DROP TABLE IF EXISTS google_agenda_conexoes;
