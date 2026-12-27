@@ -12,6 +12,7 @@ Nenhuma feature-flow em progresso no momento. Próxima etapa: agenda no Meu back
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| 261227-sal | Pedido de salas: gerente, depois CTO ou COO (v41) | 2026-12-27 | ver `feat/salas` | [261227-sal-pedido-de-salas](./quick/261227-sal-pedido-de-salas/) |
 | 261227-dsh | Filtros e visão por operacional nos dashboards | 2026-12-27 | ver `feat/dashboards-filtros` | [261227-dsh-dashboards-filtros](./quick/261227-dsh-dashboards-filtros/) |
 | 261227-prf | Perfis de CTO, COO e Operações, só leitura (v40) | 2026-12-27 | ver `feat/perfis-diretoria-operacoes` | [261227-prf-perfis-diretoria-operacoes](./quick/261227-prf-perfis-diretoria-operacoes/) |
 | 261227-cqa | Troféus e medalhas animados e aviso de conquista (v39) | 2026-12-27 | ver `feat/conquistas-animadas` | [261227-cqa-conquistas-animadas](./quick/261227-cqa-conquistas-animadas/) |

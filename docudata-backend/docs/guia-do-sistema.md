@@ -36,7 +36,7 @@ O sistema tem quatro cargos de trabalho e três que só acompanham.
 | **Líder** | Tudo em todos os projetos, incluindo Acompanhamento, Classificador e Performance |
 | **Gerente** | Os projetos em que está vinculado como gerente, sem o ranking de performance. Nos projetos em que é só da equipe, age como operacional |
 | **Operacional** | Sprints, Tasks, Tecnologias e Documentos dos projetos em que está |
-| **CTO** | Lê tudo o que o Líder lê em Tech e Produto, sem alterar nada |
+| **CTO** | Lê tudo o que o Líder lê em Tech e Produto, sem alterar nada; a exceção é responder pedidos de sala |
 | **COO** | O mesmo que o CTO, mais a aba Operações |
 | **Operações** | Lê só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas, sem alterar nada |
 
@@ -62,6 +62,10 @@ Nenhum dos três cargos que só acompanham vê o PTA.
   uma sprint de cada vez. Filtra por subárea, projeto, gerente e
   operacional; o nome abre a evolução da pessoa e a nota abre a conta.
 - **Pessoas** (Líder e Owner): quem tem acesso ao sistema e em quais projetos.
+- **Salas** (todos menos Operações): pedir sala para um projeto de Tech ou
+  Produto e acompanhar o pedido. O operacional pede ao gerente do projeto, e
+  depois a CTO ou a COO reserva. Peça com 3 dias de antecedência; com menos, só
+  como urgente.
 - **Operações** (COO e Owner): quem é de Operações e quais projetos cada pessoa acompanha.
 - **Documentos**: este guia e os demais documentos do sistema.
 - **Configurações**: a chave da IA, única para o sistema todo.
@@ -271,7 +275,8 @@ estar cadastrado no seu perfil de operacional no projeto.
 
 O sistema avisa por e-mail o gerente do projeto quando falta planning, review
 ou retrospectiva numa sprint, e avisa as pessoas sobre tasks atribuídas,
-concluídas, pendentes de aprovação ou rejeitadas. Para parar os lembretes de
+concluídas, pendentes de aprovação ou rejeitadas. Os pedidos de sala também
+chegam por e-mail a quem precisa responder e a quem pediu. Para parar os lembretes de
 sprint de um projeto, basta remover o e-mail do gerente nas Configurações.
 
 ---

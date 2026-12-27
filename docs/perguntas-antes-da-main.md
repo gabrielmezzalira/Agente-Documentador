@@ -120,6 +120,14 @@ Operações vê só os projetos que a COO liberar, mas neles vê também as nota
 Precisa da migração v40.
 Resposta: _sem resposta_
 
+**22. Você aprova o pedido de salas, os e-mails que ele dispara e a migração v41?**
+O operacional pede ao gerente do projeto, e a CTO ou a COO reserva; gerente, líder e Owner vão direto. Com menos de 3
+dias, só segue como urgente. O PTA fica fora. Saem e-mails aos gerentes do projeto quando chega um pedido, à CTO e à COO
+quando ele chega à diretoria (sem nenhuma conta dessas, aos Owners) e a quem pediu na recusa e na aprovação. Na
+aprovação, a reserva entra no Google Calendar de quem pediu, se a conta estiver conectada. Precisa da migração v41, e
+passa a permitir que CTO e COO gravem essa única resposta. Detalhes em `docs/develop.md`.
+Resposta: _sem resposta_
+
 ## Publicação
 
 **17. Quando será publicado, e quem acompanha?**

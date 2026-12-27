@@ -7,7 +7,7 @@ A `develop` junta e testa as entregas antes disso.
 > [`perguntas-antes-da-main.md`](perguntas-antes-da-main.md). Uma sem resposta impede o merge.
 > Toda entrega nova que depender de uma decisão dele acrescenta a pergunta lá.
 
-**Próxima etapa:** a definir. O **Pedir sala** ficou para depois (ver "Para depois").
+**Próxima etapa:** a definir.
 
 ## Fluxo de cada entrega
 
@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v41**.
+As migrações vão em ordem crescente. A próxima livre é a **v42**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -43,6 +43,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v41**.
 | v38 | Colunas `tech_lead` e `builder_experiente` em `operacionais` | — | O perfil funciona sem essas duas medalhas; marcar a função no squad responde 503 | Remove as colunas e apaga as marcações | aplicada em 2026-12-27 | **pendente** |
 | v39 | Tabela `conquistas_vistas` e coluna `pessoa.conquistas_iniciadas_em` | — | O perfil funciona, mas nenhum aviso de conquista aparece | Remove a tabela e a coluna; ao refazer, todos recomeçam sem avisos antigos | aplicada em 2026-12-27 | **pendente** |
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | **pendente** |
+| v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | **pendente** | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -342,41 +343,26 @@ Pendente, antes da produção:
 - **API:** só campos novos em `GET /performance`, `GET /avaliacoes/historico` e `GET /acompanhamento` (e no detalhe do
   projeto), mais a rota `GET /acompanhamento/operacionais`, com o mesmo controle de acesso do Acompanhamento.
 
+### Pedido de salas (2026-12-27)
+
+- **Branch:** `feat/salas`. **Migração:** v41.
+- **O que faz:** tela **Salas** e botão **Pedir sala** na Agenda do projeto (Tech e Produto). Para todos menos Operações.
+- **Caminho:** operacional → gerente do projeto → CTO ou COO. Gerente daquele projeto, líder e Owner pulam a primeira
+  etapa. Em cada etapa vale a primeira resposta. Projeto sem gerente: líder ou Owner responde a primeira; o Owner também
+  pode responder pela diretoria.
+- **Antecedência:** 3 dias corridos em data de Brasília; com menos, só como urgente. Mais de 3 horas só avisa.
+- **Aceite:** a diretoria informa a sala e o horário; sala ocupada pede confirmação. A reserva entra no Google Calendar de
+  quem pediu, se a conta estiver conectada e permitida.
+- **Hierarquia:** operacional → gerente do projeto → líder → CTO. O caso do operacional sem projeto não é tratado, por
+  decisão do usuário.
+- **Fora:** PTA, Operações, projeto entregue e cancelamento de pedido.
+- **E-mails:** gerentes do projeto, CTO e COO (sem nenhuma, os Owners) e quem pediu. Dependem do Resend configurado.
+- **API:** `GET /salas`, `POST /salas/pedidos` e `POST /salas/pedidos/{id}/encaminhar`, `/recusar` e `/aprovar`.
+  `recusar` e `aprovar` entram em `ESCRITAS_DE_OBSERVADOR`.
+- **Limite:** dois aceites ao mesmo tempo para a mesma sala podem passar os dois sem o aviso de ocupada.
+- **Código:** `docudata-backend/routers/salas.py` e `services/salas.py`; `docudata-frontend/app/salas/`.
+
 ## Para depois
-
-### Pedir sala
-
-O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. **Só documentado; não implementar antes de o usuário pedir.** Regra definida em
-2026-12-26:
-
-1. O operacional pede uma sala, e o pedido vai para o gerente daquele projeto.
-2. Todos os gerentes cadastrados no projeto recebem um e-mail avisando que chegou um pedido de sala, com o nome do
-   operacional.
-3. O gerente aceita ou recusa. **A primeira resposta é a final**; as seguintes não mudam o pedido. Se recusar, quem
-   pediu recebe um e-mail com o motivo.
-4. Aceito, o pedido passa para as responsáveis pelas salas, **Julia e Marcela**, que aprovam ou reprovam e fazem a
-   reserva.
-5. **Reprovado:** quem pediu recebe um e-mail com o motivo.
-6. **Aprovado:** o horário já é marcado no Google Calendar de quem pediu. Se a pessoa não conectou a conta Google, a
-   aprovação vai por e-mail, com um aviso para ela conectar a conta.
-7. Se quem pede é o próprio gerente, o pedido vai direto para Julia e Marcela.
-
-Cada pedido tem:
-- **motivo:** título e descrição;
-- **horário sugerido;**
-- **horário alternativo**, para o caso de o sugerido não estar livre.
-
-**Limite:** normalmente, no máximo 3 horas por sala. Passar disso mostra um aviso, mas não bloqueia o pedido.
-
-**Mais de um gerente:** hoje só um toca o projeto por vez. Pode haver dois cadastrados, e provavelmente o último é o
-atual. Mesmo assim, todos recebem o e-mail, e vale a primeira resposta.
-
-Falta definir:
-- **o perfil de Julia e Marcela**, que precisa ser criado no DocuData. O usuário ainda vai decidir como ele funciona;
-  a implementação espera por isso;
-- se basta uma das duas responder, como acontece com os gerentes.
-
-Ao implementar, o botão passa a aparecer também para o operacional.
 
 ### Gerar a Documentação Inicial com IA
 
