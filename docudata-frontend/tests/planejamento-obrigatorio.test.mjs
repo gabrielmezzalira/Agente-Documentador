@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 
 test("funcionalidade só nasce com sprint alvo (manual, importação e edição)", () => {
   const e = ler("app/components/EscopoTab.tsx");
@@ -20,7 +20,7 @@ test("aviso fixo de planejamento incompleto no projeto", () => {
   for (const s of ["sem sprint alvo", "Prazo total do projeto não definido", "Definir sprints", "Salvar prazo", "if (semSprint.length === 0 && !semPrazo) return null"]) assert.ok(a.includes(s), s);
   assert.ok(!/onClose|onDismiss|setOculto|localStorage/.test(a), "o aviso não pode ser dispensado");
   const p = ler("app/[subarea]/projects/[id]/page.tsx");
-  for (const s of ["<PendenciasPlanejamento", 'cargo !== "operacional"', 'setEscopoFiltro("sem_sprint")']) assert.ok(p.includes(s), s);
+  for (const s of ["<PendenciasPlanejamento", 'podeGerir(cargo) && (\n        <PendenciasPlanejamento', 'setEscopoFiltro("sem_sprint")']) assert.ok(p.includes(s), s);
 });
 
 test("kanban rola a tela sozinho enquanto um card é arrastado", () => {

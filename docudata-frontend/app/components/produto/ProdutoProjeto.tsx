@@ -9,6 +9,7 @@ import {
   type Project, type SprintWithStatus, type TaskKanbanResponse,
 } from "../../lib/api";
 import { ErrorNotice } from "../ds";
+import { useSomenteLeitura } from "../AuthGuard";
 import Agenda from "./Agenda";
 import Documentos from "./Documentos";
 import DocumentacaoInicial from "../DocumentacaoInicial";
@@ -51,6 +52,7 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
   const [tasks, setTasks] = useState<TaskKanbanResponse[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const somenteLeitura = useSomenteLeitura();
 
   const carregar = useCallback(async () => {
     setErro(null);
@@ -72,14 +74,14 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
 
   const edicao = useMemo<Edicao>(() => ({
     pode: podeGerir && !!visao?.ativo,
-    ativo: !!visao?.ativo,
+    ativo: !!visao?.ativo && !somenteLeitura,
     projectId: project.id,
     executar: async (fn) => {
       setErro(null);
       try { await fn(); await carregar(); return true; }
       catch (e) { setErro((e as Error).message || "Não foi possível salvar"); return false; }
     },
-  }), [podeGerir, visao?.ativo, project.id, carregar]);
+  }), [podeGerir, visao?.ativo, somenteLeitura, project.id, carregar]);
 
   if (carregando) return aba ? <p style={{ color: "var(--ds-muted)", fontSize: 13 }}>Carregando…</p> : null;
   if (!visao) return aba ? <ErrorNotice>{erro ?? "Não foi possível carregar o projeto."}</ErrorNotice> : null;

@@ -3,6 +3,7 @@ import { PessoaComFoto } from "../components/Avatar";
 
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
+import { ehObservador, veLideranca } from "../lib/cargos";
 import { Button, Card, EmptyState, ErrorNotice, Field, Modal, PageHeader, Select, Textarea } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
 import {
@@ -38,7 +39,8 @@ export default function AvaliacoesPage() {
   const [editando, setEditando] = useState<AvaliacaoHistoricoItem | null>(null);
   const [vendoHistorico, setVendoHistorico] = useState<AvaliacaoHistoricoItem | null>(null);
 
-  const bloqueado = !!auth && auth.cargo !== "owner" && auth.cargo !== "lider";
+  const bloqueado = !!auth && !veLideranca(auth.cargo);
+  const somenteLeitura = ehObservador(auth?.cargo);
 
   useEffect(() => {
     if (!auth || bloqueado) return;
@@ -81,7 +83,7 @@ export default function AvaliacoesPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Gestão de pessoas" title="Avaliações do gerente" subtitle="Notas da avaliação semanal por operacional e sprint. Corrigir uma nota atualiza o ranking." />
+      <PageHeader eyebrow="Gestão de pessoas" title="Avaliações do gerente" subtitle={somenteLeitura ? "Notas da avaliação semanal por operacional e sprint." : "Notas da avaliação semanal por operacional e sprint. Corrigir uma nota atualiza o ranking."} />
 
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
         <Field label="Projeto" htmlFor="filtro-projeto">
@@ -134,7 +136,7 @@ export default function AvaliacoesPage() {
                     {CAMPOS_RESPOSTA.map((c, idx) => <span key={c} role="cell"><NotaCelula valor={a[c]} pergunta={textos[idx]} /></span>)}
                     <span role="cell" style={{ fontFamily: ds.fontMono, fontSize: 15, fontWeight: 700, color: ds.white }}>{mediaGerente100(notasDe(a)) ?? "—"}</span>
                     <span role="cell" style={{ display: "flex", gap: 10, justifyContent: "flex-end", whiteSpace: "nowrap" }}>
-                      <button type="button" onClick={() => setEditando(a)} style={btnLinkStyle}>Editar</button>
+                      {!somenteLeitura && <button type="button" onClick={() => setEditando(a)} style={btnLinkStyle}>Editar</button>}
                       {a.total_edicoes > 0 && (
                         <button type="button" onClick={() => setVendoHistorico(a)} style={{ ...btnLinkStyle, color: ds.text2 }}>Histórico ({a.total_edicoes})</button>
                       )}

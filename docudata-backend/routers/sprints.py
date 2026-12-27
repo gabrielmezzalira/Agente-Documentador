@@ -12,7 +12,7 @@ from models.schemas import (
     SprintStatusResponse,
 )
 from core.observability import falha_externa
-from services.acesso import exigir_acesso
+from services.acesso import OBSERVADORES, exigir_acesso
 from services.auth import get_current_pessoa, require_not_operacional, require_project_access
 from services.supabase_client import get_client
 from services.supabase_paginacao import ler_tudo
@@ -99,7 +99,8 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
     if not check.data:
         raise HTTPException(status_code=404, detail="Project not found")
     # Sprint alvo do escopo vira sprint planejada (cobre projetos com escopo anterior a esta regra).
-    planejar_sprints_do_escopo(client, project_id)
+    if pessoa["cargo"] not in OBSERVADORES:  # quem só observa não grava nada, nem por tabela
+        planejar_sprints_do_escopo(client, project_id)
 
     sprints_resp = (
         client.table("sprints")
@@ -129,7 +130,7 @@ def list_sprints(project_id: str, pessoa: dict = Depends(require_project_access)
 
     # Andamento da avaliação semanal é de gestão: operacional (ou gerente só da equipe aqui) não vê.
     contagem_avaliacao = (
-        {} if pessoa["cargo"] == "operacional"
+        {} if pessoa["cargo"] in ("operacional", "operacoes")
         else contar_avaliacao_por_sprint(client, project_id, [s["id"] for s in sprints])
     )
 

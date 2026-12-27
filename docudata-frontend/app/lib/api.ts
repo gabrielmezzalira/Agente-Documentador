@@ -45,7 +45,7 @@ function requisitar(input: string, init?: RequestInit): Promise<Response> {
   });
 }
 
-export type Cargo = "owner" | "lider" | "gerente" | "operacional";
+export type Cargo = "owner" | "lider" | "gerente" | "operacional" | "cto" | "coo" | "operacoes";
 
 export interface MeResponse {
   nome: string;
@@ -2749,6 +2749,69 @@ export async function alterarCargoPessoa(id: string, cargo: Cargo): Promise<Pess
     throw new Error((err as { detail?: string }).detail ?? "Erro ao alterar o cargo");
   }
   return res.json();
+}
+
+// Operações: pessoas e os projetos liberados para cada uma (COO e owner)
+
+export interface ProjetoOperacoes {
+  id: string;
+  nome: string;
+  subarea: Subarea;
+  entregue?: boolean;
+}
+
+export interface PessoaOperacoes {
+  id: string;
+  nome: string;
+  email: string;
+  projetos: ProjetoOperacoes[];
+}
+
+export interface PainelOperacoes {
+  pessoas: PessoaOperacoes[];
+  projetos: ProjetoOperacoes[];
+}
+
+export interface CandidatoOperacoes {
+  id: string;
+  nome: string;
+  email: string;
+  projetos_ativos: string[];
+}
+
+async function chamarOperacoes(caminho: string, erroPadrao: string, init?: RequestInit): Promise<Response> {
+  const res = await apiFetch(`${API}/operacoes${caminho}`, init);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? erroPadrao);
+  }
+  return res;
+}
+
+const comCorpo = (method: string, corpo: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(corpo),
+});
+
+export async function getOperacoes(): Promise<PainelOperacoes> {
+  return (await chamarOperacoes("", "Erro ao carregar Operações")).json();
+}
+
+export async function listCandidatosOperacoes(): Promise<CandidatoOperacoes[]> {
+  return (await chamarOperacoes("/candidatos", "Erro ao carregar as pessoas")).json();
+}
+
+export async function adicionarPessoaOperacoes(pessoaId: string): Promise<void> {
+  await chamarOperacoes("/pessoas", "Não foi possível colocar a pessoa em Operações", comCorpo("POST", { pessoa_id: pessoaId }));
+}
+
+export async function removerPessoaOperacoes(pessoaId: string): Promise<void> {
+  await chamarOperacoes(`/pessoas/${pessoaId}`, "Não foi possível tirar a pessoa de Operações", { method: "DELETE" });
+}
+
+export async function salvarProjetosOperacoes(pessoaId: string, projectIds: string[]): Promise<PessoaOperacoes> {
+  return (await chamarOperacoes(`/pessoas/${pessoaId}/projetos`, "Não foi possível salvar os projetos", comCorpo("PUT", { project_ids: projectIds }))).json();
 }
 
 // SPI travado por operacional do projeto (Líder e Gerente)

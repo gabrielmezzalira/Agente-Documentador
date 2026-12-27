@@ -3,6 +3,7 @@ import Avatar from "../components/Avatar";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAuth } from "../components/AuthGuard";
+import { ehObservador, veLideranca } from "../lib/cargos";
 import Indicadores from "../components/acompanhamento/Indicadores";
 import ProjetoDetalhePainel from "../components/acompanhamento/ProjetoDetalhePainel";
 import {
@@ -338,7 +339,9 @@ const CSS = `
 
 export default function AcompanhamentoPage() {
   const auth = useAuth();
-  const permitido = !auth || auth.cargo === "lider" || auth.cargo === "owner";
+  const permitido = !auth || veLideranca(auth.cargo) || auth.cargo === "operacoes";
+  const somenteLeitura = ehObservador(auth?.cargo);
+  const subareas = somenteLeitura ? SUBAREAS.filter((s) => s.value !== "pta") : SUBAREAS;
   const [subarea, setSubarea] = useState<Subarea>("dados");
   const [gerente, setGerente] = useState(""); // "" = todos; "sem" = sem gerente; senão, e-mail
   const [statusFiltro, setStatusFiltro] = useState<AcompStatus | null>(null);
@@ -438,7 +441,7 @@ export default function AcompanhamentoPage() {
         {([
           ["Com você", [["sem_meta", "Definir meta", carteira.semMeta, true], ["sem_gerente", "Vincular gerente", projetos.filter(porAcao.sem_gerente).length, true]]],
           ["Com os gerentes", [["travadas", "Destravar tasks", carteira.travadas, false], ["sem_planejamento", "Fazer planning", projetos.filter(porAcao.sem_planejamento).length, false], ["sem_datas", "Preencher datas", projetos.filter(porAcao.sem_datas).length, false], ["aprovar", "Aprovar tasks", carteira.aguardando, false]]],
-        ] as const).map(([titulo, tiles]) => (
+        ] as const).filter(([titulo]) => !(somenteLeitura && titulo === "Com você")).map(([titulo, tiles]) => (
           <div key={titulo} className="acomp-pend-g">
             <span style={labelStyle}>{titulo}</span>
             <div className="acomp-pend-row">
@@ -460,12 +463,14 @@ export default function AcompanhamentoPage() {
     <>
       <style>{CSS}</style>
       <PageHeader
-        eyebrow="Liderança"
+        eyebrow={somenteLeitura ? "Somente leitura" : "Liderança"}
         title="Acompanhamento dos projetos"
-        subtitle="O que precisa de você hoje, quanto cada projeto já fez da sprint atual e como está o prazo."
+        subtitle={somenteLeitura
+          ? "Quanto cada projeto já fez da sprint atual, o que está pendente e como está o prazo."
+          : "O que precisa de você hoje, quanto cada projeto já fez da sprint atual e como está o prazo."}
         actions={
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-            <SegmentedControl label="Subárea" options={SUBAREAS} value={subarea} onChange={mudarSubarea} />
+            <SegmentedControl label="Subárea" options={subareas} value={subarea} onChange={mudarSubarea} />
             <Select aria-label="Gerente" value={gerente} onChange={(e) => { setGerente(e.target.value); setStatusFiltro(null); setDados(null); setProjetoAberto(null); }} style={{ width: "auto", minWidth: 190 }}>
               <option value="">Todos os gerentes</option>
               {gerentes.filter((g) => g.email).map((g) => <option key={g.email} value={g.email!}>{g.nome}</option>)}

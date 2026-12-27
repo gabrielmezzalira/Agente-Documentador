@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { agendaApi, getAgenda, getMinhaAgenda, type AgendaEquipe, type AgendaEvento, type AgendaPeriodo } from "../../lib/api";
 import { ds } from "../../lib/ds";
 import { Button, ErrorNotice, SegmentedControl } from "../ds";
+import { useSomenteLeitura } from "../AuthGuard";
 import Calendario from "./Calendario";
 import { CompromissoDetalhe, CompromissoForm, EscolherEscopo } from "./CompromissoModal";
 import ContaGoogle, { useRetornoGoogle } from "./ContaGoogle";
@@ -71,6 +72,7 @@ export default function Agenda({ projectId, pedirSala = false, voltar }: {
 }) {
   const [dados, setDados] = useState<AgendaEquipe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const somenteLeitura = useSomenteLeitura();
   const [filtro, setFiltro] = useState<Filtro>("geral");
   /** Desmarcados na legenda. */
   const [foraMembros, setForaMembros] = useState<Set<string>>(new Set());
@@ -111,13 +113,16 @@ export default function Agenda({ projectId, pedirSala = false, voltar }: {
   const cor = new Map([...membros.map((m, i) => [m.id, corDoMembro(i)] as const), ...projetos.map((p, i) => [p.id, corDoProjeto(i)] as const)]);
   const nome = new Map([...membros, ...projetos].map((x) => [x.id, x.nome]));
   const eu = membros.find((m) => m.eu)?.id;
-  const pode = dados?.conta.estado === "conectado";
+  // Quem só observa não mexe na agenda de projeto; a agenda pessoal continua dele.
+  const pode = dados?.conta.estado === "conectado" && !(somenteLeitura && projectId);
   const visivel: Record<Filtro, (e: AgendaEvento) => boolean> = {
     geral: () => true,
     projetos: (e) => !!e.projeto,
     membros: (e) => e.membros.some((m) => !foraMembros.has(m)),
   };
-  const eventos = (dados?.eventos ?? []).filter(visivel[filtro]);
+  const eventos = (dados?.eventos ?? [])
+    .map((e) => (somenteLeitura && (projectId || e.projeto) ? { ...e, pode_editar: false } : e))
+    .filter(visivel[filtro]);
   const pessoasDe = (e: AgendaEvento) => (projectId ? e.membros : [])
     .filter((m) => filtro !== "membros" || !foraMembros.has(m)).map((m) => ({ nome: nome.get(m) ?? "", cor: cor.get(m) ?? ds.muted }));
   const corDe = (e: AgendaEvento) => cor.get(e.projeto ?? (!projectId ? eu : e.membros.find((m) => filtro !== "membros" || !foraMembros.has(m))) ?? "") ?? ds.muted;
@@ -168,7 +173,7 @@ export default function Agenda({ projectId, pedirSala = false, voltar }: {
         <CompromissoDetalhe evento={aberto.evento} nomes={aberto.evento.membros.map((m) => nome.get(m) ?? "").filter(Boolean)} projeto={projetoDe(aberto.evento)} onClose={fechar} />
       )}
       {(aberto?.tipo === "novo" || (aberto?.tipo === "evento" && aberto.evento.pode_editar)) && (
-        <CompromissoForm projetos={projetos} projetoFixo={projectId} evento={aberto.tipo === "evento" ? aberto.evento : undefined}
+        <CompromissoForm projetos={somenteLeitura ? [] : projetos} projetoFixo={projectId} evento={aberto.tipo === "evento" ? aberto.evento : undefined}
           inicial={aberto.tipo === "novo" ? aberto.periodo : { inicio: aberto.evento.inicio, fim: aberto.evento.fim, dia_inteiro: aberto.evento.dia_inteiro }}
           onCriar={(projeto, v) => gravar(() => agendaApi.criar(projeto, v))}
           onEditar={(m, escopo) => gravar(() => agendaApi.editar((aberto as { evento: AgendaEvento }).evento.id!, m, escopo))}

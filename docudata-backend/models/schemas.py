@@ -1153,7 +1153,15 @@ class PessoaResponse(BaseModel):
 
 
 class PessoaCargoUpdate(BaseModel):
-    cargo: Literal["owner", "lider", "gerente", "operacional"]
+    cargo: Literal["owner", "lider", "gerente", "operacional", "cto", "coo", "operacoes"]
+
+
+class OperacoesPessoaNova(BaseModel):
+    pessoa_id: str = Field(..., min_length=1)
+
+
+class OperacoesProjetos(BaseModel):
+    project_ids: list[str] = Field(..., max_length=500)
 
 
 class ExclusaoAprendizadoPayload(BaseModel):

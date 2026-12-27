@@ -1,4 +1,5 @@
 import type { Cargo } from "../../lib/api";
+import { ehObservador, veLideranca } from "../../lib/cargos";
 import type { IconName } from "./Icon";
 
 export const SUBAREAS = [
@@ -18,9 +19,9 @@ export function isCsPath(pathname: string): boolean {
   return pathname === "/cs" || pathname.startsWith("/cs/");
 }
 
-/** Só líder e owner abrem a área de CS; os demais a veem bloqueada. */
+/** Líder, owner e diretoria abrem a área de CS; os demais a veem bloqueada. */
 export function podeAcessarCs(cargo?: Cargo): boolean {
-  return cargo === "owner" || cargo === "lider";
+  return veLideranca(cargo);
 }
 
 export function subareaFromPath(pathname: string): SubareaSlug | null {
@@ -40,8 +41,6 @@ export interface NavItem {
   active: (pathname: string) => boolean;
 }
 
-const isOwnerOrLider = (c?: Cargo) => c === "owner" || c === "lider";
-
 /** Itens do menu lateral, na ordem do protótipo, respeitando o cargo (mesmas regras do seletor de subárea). */
 export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, includeProjects: boolean, area?: AreaSlug): NavItem[] {
   const items: NavItem[] = [];
@@ -52,15 +51,16 @@ export function navItemsFor(cargo: Cargo | undefined, subarea: SubareaSlug, incl
   } else if (includeProjects) {
     items.push({ href: `/${subarea}`, label: "Projetos", icon: "folder", group: "Trabalho", active: (p) => SUBAREAS.some((s) => p === `/${s.slug}` || p.startsWith(`/${s.slug}/`)) });
   }
-  if (isOwnerOrLider(cargo)) items.push({ href: "/performance", label: "Performance", icon: "trophy", group: "Liderança", lock: true, active: (p) => p.startsWith("/performance") });
-  if (isOwnerOrLider(cargo)) items.push({ href: "/acompanhamento", label: "Acompanhamento", icon: "pulse", group: "Trabalho", active: (p) => p.startsWith("/acompanhamento") });
-  if (isOwnerOrLider(cargo)) items.push({ href: "/classificador", label: "Classificador", icon: "layers", group: "Liderança", lock: true, active: (p) => p.startsWith("/classificador") });
-  if (isOwnerOrLider(cargo)) items.push({ href: "/avaliacoes", label: "Avaliações", icon: "star", group: "Liderança", active: (p) => p.startsWith("/avaliacoes") });
-  if (isOwnerOrLider(cargo)) items.push({ href: "/pessoas", label: "Pessoas", icon: "users", group: "Liderança", active: (p) => p.startsWith("/pessoas") });
+  if (veLideranca(cargo) || cargo === "operacoes") items.push({ href: "/performance", label: "Performance", icon: "trophy", group: "Liderança", lock: true, active: (p) => p.startsWith("/performance") });
+  if (veLideranca(cargo) || cargo === "operacoes") items.push({ href: "/acompanhamento", label: "Acompanhamento", icon: "pulse", group: "Trabalho", active: (p) => p.startsWith("/acompanhamento") });
+  if (veLideranca(cargo)) items.push({ href: "/classificador", label: "Classificador", icon: "layers", group: "Liderança", lock: true, active: (p) => p.startsWith("/classificador") });
+  if (veLideranca(cargo)) items.push({ href: "/avaliacoes", label: "Avaliações", icon: "star", group: "Liderança", active: (p) => p.startsWith("/avaliacoes") });
+  if (veLideranca(cargo)) items.push({ href: "/pessoas", label: "Pessoas", icon: "users", group: "Liderança", active: (p) => p.startsWith("/pessoas") });
+  if (cargo === "coo" || cargo === "owner") items.push({ href: "/operacoes", label: "Operações", icon: "users", group: "Trabalho", active: (p) => p.startsWith("/operacoes") });
   if (cargo) items.push({ href: "/backlog", label: "Meu backlog", icon: "list", group: "Trabalho", active: (p) => p.startsWith("/backlog") });
   items.push({ href: "/metodologia", label: "Documentos", icon: "book", group: "Sistema", active: (p) => p.startsWith("/metodologia") });
   items.push({ href: "/conexoes-claude", label: "Conexões com o Claude", icon: "plug", group: "Sistema", active: (p) => p.startsWith("/conexoes-claude") });
-  if (isOwnerOrLider(cargo)) items.push({ href: "/settings", label: "Configurações", icon: "gear", group: "Sistema", active: (p) => p.startsWith("/settings") });
+  if (veLideranca(cargo)) items.push({ href: "/settings", label: "Configurações", icon: "gear", group: "Sistema", active: (p) => p.startsWith("/settings") });
   return items;
 }
 
@@ -73,7 +73,7 @@ export function navGroupsFor(items: NavItem[]): { group: NavItem["group"]; items
     const g = ORDEM_GRUPO[a.group] - ORDEM_GRUPO[b.group];
     if (g !== 0) return g;
     if (a.group === "Trabalho") {
-      const ORDEM_TRABALHO = ["/cs", "/cs/carteira", "/acompanhamento", "/backlog"];
+      const ORDEM_TRABALHO = ["/cs", "/cs/carteira", "/acompanhamento", "/operacoes", "/backlog"];
       const ordem = (i: NavItem) => ORDEM_TRABALHO.indexOf(i.href);
       return ordem(a) - ordem(b);
     }
@@ -95,6 +95,7 @@ export const TITULO_DA_TELA: { prefixo: string; titulo: string }[] = [
   { prefixo: "/classificador", titulo: "Classificador" },
   { prefixo: "/avaliacoes", titulo: "Avaliações" },
   { prefixo: "/pessoas", titulo: "Pessoas" },
+  { prefixo: "/operacoes", titulo: "Operações" },
   { prefixo: "/backlog", titulo: "Meu backlog" },
   { prefixo: "/metodologia", titulo: "Documentos" },
   { prefixo: "/conexoes-claude", titulo: "Conexões com o Claude" },
@@ -107,7 +108,15 @@ export const CARGO_LABEL: Record<Cargo, string> = {
   lider: "Líder",
   gerente: "Gerente",
   operacional: "Operacional",
+  cto: "CTO",
+  coo: "COO",
+  operacoes: "Operações",
 };
+
+/** Subáreas que o cargo enxerga: observadores nunca veem a PTA. */
+export function subareasDe(cargo?: Cargo) {
+  return SUBAREAS.filter((s) => s.slug !== "pta" || !ehObservador(cargo));
+}
 
 export function initialsOf(nome: string): string {
   const parts = nome.trim().split(/\s+/).filter(Boolean);

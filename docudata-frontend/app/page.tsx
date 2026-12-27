@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useAuth } from "./components/AuthGuard";
 import { Chip } from "./components/ds";
 import { podeAcessarCs } from "./components/shell/navItems";
+import { ehObservador } from "./lib/cargos";
 import { ds, cardStyle, labelStyle } from "./lib/ds";
 
 // CS é o 03, ao lado de Produto; PTA vira o 04 e desce para a linha de baixo.
@@ -18,6 +19,8 @@ export default function SubareaSelector() {
   const auth = useAuth();
   const firstName = auth?.nome.trim().split(/\s+/)[0] ?? "";
   const csLiberado = podeAcessarCs(auth?.cargo);
+  const observador = ehObservador(auth?.cargo);
+  const visiveis = observador ? areas.filter((a) => a.slug !== "pta") : areas;
 
   return (
     <>
@@ -27,12 +30,14 @@ export default function SubareaSelector() {
           Escolha uma <span style={{ color: ds.green }}>subárea.</span>
         </h1>
         <p style={{ fontSize: 18, lineHeight: 1.55, color: ds.muted, textWrap: "pretty" }}>
-          Projetos, buscas e novos cadastros permanecem separados entre Tech, Produto e PTA. CS acompanha a carteira de clientes.
+          {observador
+            ? "Os projetos são separados entre Tech e Produto. Você acompanha tudo somente para leitura."
+            : "Projetos, buscas e novos cadastros permanecem separados entre Tech, Produto e PTA. CS acompanha a carteira de clientes."}
         </p>
       </section>
 
       <div style={{ marginTop: 56, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(max(280px, calc((100% - 40px) / 3)), 1fr))", gap: 20 }}>
-        {areas.map((subarea, i) => {
+        {visiveis.map((subarea, i) => {
           const primary = i === 0;
           const bloqueado = subarea.slug === "cs" && !csLiberado;
           const card = (

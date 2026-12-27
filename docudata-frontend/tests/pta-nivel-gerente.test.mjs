@@ -43,7 +43,7 @@ test("criação: gerente define o nível e a opinião some", () => {
   assert.ok(k.includes("nivel_gerente: Number(nivelGerente)"));
   assert.ok(k.includes("Escolha o nível da task."));
   assert.match(k, /\{mode === "create" && !nivelProprio && \(/);
-  assert.ok(k.includes('const ehGerente = !!auth && auth.cargo !== "operacional";'));
+  assert.ok(k.includes('const ehGerente = podeGerir(auth?.cargo);'));
 });
 
 test("task aberta: Mudar nível e selos do gerente", () => {

@@ -29,5 +29,5 @@ test("tela /classificador existe com os blocos e só para líder/owner no menu",
     assert.ok(p.includes(s), s);
   }
   const nav = ler("app/components/shell/navItems.ts");
-  assert.match(nav, /isOwnerOrLider\(cargo\)[\s\S]{0,200}\/classificador/);
+  assert.match(nav, /veLideranca\(cargo\)[\s\S]{0,200}\/classificador/);
 });

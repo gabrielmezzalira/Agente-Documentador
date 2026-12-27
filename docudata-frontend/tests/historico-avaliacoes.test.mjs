@@ -27,7 +27,7 @@ test("api.ts expõe histórico, edição e log de avaliações", () => {
 test("página /avaliacoes: guarda de cargo, filtros, edição com motivo e histórico", () => {
   assert.ok(existsSync(new URL("../app/avaliacoes/page.tsx", import.meta.url)));
   const page = read("../app/avaliacoes/page.tsx");
-  assert.match(page, /cargo !== "owner" && auth.cargo !== "lider"/);
+  assert.match(page, /!veLideranca\(auth\.cargo\)/);
   assert.match(page, /getHistoricoAvaliacoes/);
   assert.match(page, /editarAvaliacao/);
   assert.match(page, /getEdicoesAvaliacao/);
@@ -39,5 +39,5 @@ test("página /avaliacoes: guarda de cargo, filtros, edição com motivo e hist�
 test("nav global linka /avaliacoes só para líder/owner (gerente não vê o histórico)", () => {
   // O menu global vive em components/shell/navItems.ts (casca nova), com a mesma regra de cargo.
   const nav = read("../app/components/shell/navItems.ts");
-  assert.match(nav, /isOwnerOrLider\(cargo\)\) items\.push\(\{ href: "\/avaliacoes"/);
+  assert.match(nav, /veLideranca\(cargo\)\) items\.push\(\{ href: "\/avaliacoes"/);
 });

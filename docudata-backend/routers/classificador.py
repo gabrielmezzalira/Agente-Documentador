@@ -1,4 +1,5 @@
-"""Tela de acompanhamento do classificador de nível (spec A2 §7). Só líder/owner."""
+"""Tela de acompanhamento do classificador de nível (spec A2 §7). Só líder/owner; CTO e COO leem,
+sem as tasks do PTA nas listas (as médias globais ficam)."""
 import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
@@ -8,6 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from models.schemas import ExclusaoAprendizadoPayload
+from services.acesso import OBSERVADORES, exigir_acesso_por, visiveis_do_observador
 from services.auth import require_role
 from services.classificador_aprendizado import definir_exclusao, parametros_vigentes_com_amostras
 from services import classificador_ciclo as ciclo
@@ -55,6 +57,16 @@ def _titulos_projetos(client, task_ids: list[str]) -> dict[str, dict]:
     return {t["id"]: {"titulo": t.get("titulo"), "projeto": projetos.get(t.get("project_id"))} for t in tasks}
 
 
+def _so_alcancadas(client, pessoa: dict, linhas: list[dict]) -> list[dict]:
+    """Para observador, tira as linhas (com `task_id`) de projetos que ele não alcança."""
+    visiveis = visiveis_do_observador(client, pessoa)
+    if visiveis is None:
+        return linhas
+    tasks = _em_lotes(client, "tasks", "id, project_id", "id", [l.get("task_id") for l in linhas])
+    liberadas = {t["id"] for t in tasks if t.get("project_id") in visiveis}
+    return [l for l in linhas if l.get("task_id") in liberadas]
+
+
 def _ultimo_por_grupo(linhas: list[dict], grupo) -> dict:
     """Último valor (por criado_em) de cada grupo."""
     saida: dict = {}
@@ -80,7 +92,8 @@ def _opinioes(exemplos: list[dict], opiniao_de, chave_pessoa: str, params, tipo:
 
 
 @router.get("/resumo")
-def resumo(periodo: str = Query("tudo", pattern="^(30|90|tudo)$"), gerente_id: str | None = None):
+def resumo(periodo: str = Query("tudo", pattern="^(30|90|tudo)$"), gerente_id: str | None = None,
+           pessoa: dict = Depends(require_role("lider"))):
     client = get_client()
     todos = ler_tudo(lambda: client.table("task_aprendizado").select(_COLUNAS_EXEMPLO).order("task_id"))
     params = parametros_vigentes_com_amostras(client)
@@ -119,6 +132,8 @@ def resumo(periodo: str = Query("tudo", pattern="^(30|90|tudo)$"), gerente_id: s
 
     alertas_ex = [e for e in filtrados if e.get("alerta") and not e.get("excluida") and e.get("nivel_real") is not None]
     excl_ex = [e for e in todos if e.get("excluida") and (gerente_id is None or e.get("gerente_id") == gerente_id)]
+    alertas_ex = _so_alcancadas(client, pessoa, alertas_ex)
+    excl_ex = _so_alcancadas(client, pessoa, excl_ex)
     info = _titulos_projetos(client, [e["task_id"] for e in alertas_ex + excl_ex])
 
     # Nomes: gerentes via pessoa; operacionais via operacionais (aprendizado.operacional_id aponta para lá).
@@ -217,9 +232,9 @@ def _pendentes(client) -> list[dict]:
 
 
 @router.get("/revisao")
-def revisao():
+def revisao(pessoa: dict = Depends(require_role("lider"))):
     client = get_client()
-    pendentes = _pendentes(client)
+    pendentes = _so_alcancadas(client, pessoa, _pendentes(client))
     info = _titulos_projetos(client, [l["task_id"] for l in pendentes])
     return [
         {"task_id": l["task_id"], "titulo": info.get(l["task_id"], {}).get("titulo"),
@@ -230,7 +245,7 @@ def revisao():
 
 
 @router.get("/baixa-confianca")
-def baixa_confianca():
+def baixa_confianca(pessoa: dict = Depends(require_role("lider"))):
     """Tasks aplicadas pelo classificador com leituras um pouco divergentes, ainda sem trava de nível.
     Não bloqueiam ninguém: o líder confere por amostragem."""
     client = get_client()
@@ -242,6 +257,7 @@ def baixa_confianca():
         l for l in atuais
         if ((l.get("parametros") or {}).get("diagnostico") or {}).get("baixa_confianca")
     ]
+    atuais = _so_alcancadas(client, pessoa, atuais)
     ids = [l["task_id"] for l in atuais]
     travadas = {t["id"] for t in _em_lotes(client, "tasks", "id, nivel_travado_em", "id", ids) if t.get("nivel_travado_em")}
     atuais = [l for l in atuais if l["task_id"] not in travadas]
@@ -300,12 +316,14 @@ def reclassificar_grupo(
 
 
 @router.get("/tasks/{task_id}")
-def detalhe_task(task_id: str):
+def detalhe_task(task_id: str, pessoa: dict = Depends(require_role("lider"))):
     client = get_client()
+    if pessoa["cargo"] in OBSERVADORES:
+        exigir_acesso_por(client, pessoa, "task", task_id)
     atual = classificacao_atual(client, task_id)
     if atual is None:
         raise HTTPException(status_code=404, detail="Task sem classificação")
-    parecidas = list(atual.get("parecidas") or [])
+    parecidas = _so_alcancadas(client, pessoa, list(atual.get("parecidas") or []))
     titulos = {t["id"]: t.get("titulo") for t in _em_lotes(client, "tasks", "id, titulo", "id", [p.get("task_id") for p in parecidas])}
     atual["parecidas"] = [{**p, "titulo": titulos.get(p.get("task_id"))} for p in parecidas]
     exemplo = client.table("task_aprendizado").select("*").eq("task_id", task_id).execute().data

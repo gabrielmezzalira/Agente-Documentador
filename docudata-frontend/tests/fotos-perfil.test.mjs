@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf-8");
+const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf-8").replaceAll("\r\n", "\n");
 const API = ler("app/lib/api.ts");
 
 test("api.ts expõe as funções de foto de perfil", () => {

@@ -28,6 +28,7 @@ from routers import produto
 from routers import agenda
 from routers import onboarding
 from routers import perfil
+from routers import operacoes
 from services.gemini_key import (
     GeminiApiKeyInvalid,
     GeminiApiKeyNotConfigured,
@@ -37,7 +38,7 @@ from services.notification_checker import check_and_send_notifications
 from services.classificador_aprendizado import recalcular_diario
 from services.classificador_ciclo import reclassificar_provisorias
 from services.travamento_checker import check_travamento_automatico
-from services.auth import get_current_pessoa, require_not_operacional
+from services.auth import get_current_pessoa, require_leitura_gestao, require_not_operacional
 
 logging.basicConfig(level=logging.INFO)
 
@@ -188,6 +189,7 @@ async def _erro_nao_tratado(request: Request, exc: Exception):
 app_key = [Depends(require_app_key)]
 authenticated = [Depends(get_current_pessoa)]
 restricted = [Depends(require_not_operacional)]
+leitura_gestao = [Depends(require_leitura_gestao)]
 discovery_service = [Depends(require_discovery_key)]
 painel_service = [Depends(require_painel_key)]
 
@@ -205,7 +207,7 @@ app.include_router(export.router, dependencies=authenticated)
 app.include_router(commit_ingest.router, dependencies=app_key)
 app.include_router(enrich.router, dependencies=authenticated)
 app.include_router(funcionalidades.router, dependencies=authenticated)
-app.include_router(painel.router, dependencies=restricted)
+app.include_router(painel.router, dependencies=leitura_gestao)
 app.include_router(revisao_ingest.router, dependencies=app_key)
 app.include_router(discovery_ingest.router, dependencies=discovery_service)
 app.include_router(discovery.router, dependencies=authenticated)
@@ -226,7 +228,7 @@ app.include_router(produto.router, dependencies=authenticated)
 app.include_router(onboarding.router, dependencies=authenticated)
 app.include_router(agenda.router, dependencies=authenticated)
 app.include_router(perfil.router, dependencies=authenticated)
-app.include_router(metricas.router, dependencies=restricted)
+app.include_router(metricas.router, dependencies=leitura_gestao)
 app.include_router(avaliacoes.router, dependencies=restricted)
 app.include_router(pontuacao.router, dependencies=authenticated)
 app.include_router(performance.router)
@@ -234,6 +236,7 @@ app.include_router(metodologia.router, dependencies=authenticated)
 app.include_router(solicitacoes.router, dependencies=authenticated)
 app.include_router(propostas.router, dependencies=authenticated)
 app.include_router(pessoas.router, dependencies=authenticated)
+app.include_router(operacoes.router, dependencies=authenticated)
 app.include_router(settings.router, dependencies=restricted)
 app.include_router(github_integration.router, dependencies=restricted)
 

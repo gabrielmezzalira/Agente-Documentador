@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSomenteLeitura } from "./AuthGuard";
 
 export interface TutorialStep {
   title: string;
@@ -20,6 +21,7 @@ export default function TutorialBanner({ heading, steps }: Props) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState(0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const somenteLeitura = useSomenteLeitura();
 
   useEffect(() => {
     setSlot(document.getElementById(PROJECT_HELP_SLOT_ID));
@@ -33,6 +35,9 @@ export default function TutorialBanner({ heading, steps }: Props) {
   function handleClose() {
     setOpen(false);
   }
+
+  // Os tutoriais ensinam a alterar o projeto: quem só observa não precisa deles.
+  if (somenteLeitura) return null;
 
   const step = steps[current];
   const total = steps.length;

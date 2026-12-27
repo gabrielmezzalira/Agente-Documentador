@@ -113,6 +113,13 @@ posição, e se a metodologia (seção 2, que diz que a posição no ranking nun
 **Até a resposta, nada muda: o gerente continua sem ver.**
 Resposta: _sem resposta_
 
+**21. Você aprova os cargos de CTO, COO e Operações e o que eles enxergam?**
+CTO e COO veem tudo o que o Líder vê em Tech e Produto, sem alterar nada e sem o PTA. Isso inclui performance,
+avaliações, CS e a agenda da equipe, que mostra o título e o horário dos compromissos pessoais de quem permitiu.
+Operações vê só os projetos que a COO liberar, mas neles vê também as notas das pessoas (performance e pontuação).
+Precisa da migração v40.
+Resposta: _sem resposta_
+
 ## Publicação
 
 **17. Quando será publicado, e quem acompanha?**

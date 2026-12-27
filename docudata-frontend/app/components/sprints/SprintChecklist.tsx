@@ -33,14 +33,17 @@ const STATE_LABEL: Record<ChecklistState, string> = { done: "feito", pending: "p
 export default function SprintChecklist({ items }: { items: ChecklistItem[] }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 28 }}>
-      {items.map((item) => (
-        <button
+      {items.map((item) => {
+        // Sem ação (quem só observa), é só um rótulo: nada de botão que não faz nada.
+        const Tag = item.onClick ? "button" : "span";
+        return (
+        <Tag
           key={item.key}
-          type="button"
-          className="ds-check-item"
+          type={item.onClick ? "button" : undefined}
+          className={item.onClick ? "ds-check-item" : undefined}
           onClick={item.onClick}
           title={item.title}
-          aria-label={`${item.label}: ${item.count}${item.hint ? `, ${item.hint}` : ""} (${STATE_LABEL[item.state]})`}
+          aria-label={item.onClick ? `${item.label}: ${item.count}${item.hint ? `, ${item.hint}` : ""} (${STATE_LABEL[item.state]})` : undefined}
           style={{
             display: "flex", alignItems: "center", gap: 8, padding: 0,
             background: "none", border: "none", cursor: item.onClick ? "pointer" : "default",
@@ -53,8 +56,9 @@ export default function SprintChecklist({ items }: { items: ChecklistItem[] }) {
           <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: item.state === "pending" ? ds.amber : ds.muted }}>
             {item.count}{item.hint ? ` · ${item.hint}` : ""}
           </span>
-        </button>
-      ))}
+        </Tag>
+        );
+      })}
     </div>
   );
 }

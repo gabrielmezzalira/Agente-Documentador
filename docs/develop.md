@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v40**.
+As migrações vão em ordem crescente. A próxima livre é a **v41**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -42,6 +42,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v40**.
 | v37 | Fecha todas as tabelas e views para as chaves públicas do Supabase, inclusive as que forem criadas depois | v36 | Tudo funciona, mas quem tiver a chave anon lê e altera quase tudo | Reabre tabela por tabela | aplicada em 2026-12-26 | **pendente** |
 | v38 | Colunas `tech_lead` e `builder_experiente` em `operacionais` | — | O perfil funciona sem essas duas medalhas; marcar a função no squad responde 503 | Remove as colunas e apaga as marcações | aplicada em 2026-12-27 | **pendente** |
 | v39 | Tabela `conquistas_vistas` e coluna `pessoa.conquistas_iniciadas_em` | — | O perfil funciona, mas nenhum aviso de conquista aparece | Remove a tabela e a coluna; ao refazer, todos recomeçam sem avisos antigos | aplicada em 2026-12-27 | **pendente** |
+| v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -315,6 +316,21 @@ Pendente, antes da produção:
 - **Certificados:** a aba continua bloqueada; quando existir, precisa nascer testada no celular.
 - **Aparelho real com o ambiente local:** pelo IP da rede o login não funciona, porque o cookie de sessão exige HTTPS.
   No Android, use o encaminhamento de porta do Chrome (`chrome://inspect`) e abra `localhost:3000`.
+
+### Perfis de CTO, COO e Operações (2026-12-27)
+
+- **Branch:** `feat/perfis-diretoria-operacoes`. **Migração:** v40.
+- **O que faz:** três cargos que acompanham sem alterar nada. `cto` e `coo` leem o que o líder lê em Tech e Produto,
+  inclusive CS. `operacoes` lê só os projetos que a COO liberar: situação, escopo, métricas, tasks e notas. Nenhum dos três vê o
+  PTA. Operacional, gerente, líder e owner não mudam.
+- **Trava de escrita:** fica em `services/auth.py` (`get_current_pessoa`). Qualquer método que não seja leitura responde
+  403 para esses cargos, salvo a lista `ESCRITAS_DE_OBSERVADOR` (backlog e foto próprios, avisos de conquista, a própria
+  conta Google e compromissos pessoais, conexões do Claude e a aba Operações). Rota nova nasce bloqueada.
+- **Aba Operações:** `/operacoes`, só para a COO e o Owner. A COO troca apenas entre operacional e Operações. Quem está no
+  squad de um projeto não entregue precisa sair dele antes.
+- **Quem gerencia cargos:** o Owner define qualquer um em Pessoas.
+- **Hierarquia:** operacional → gerente do projeto → líder → CTO. Só conta como operacional quem está em algum projeto.
+- **Troca de cargo:** vale quando a pessoa recarrega a página (`GET /auth/me` renova a sessão).
 
 ## Para depois
 

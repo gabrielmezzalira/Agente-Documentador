@@ -1,4 +1,5 @@
-"""Área de CS: documentos do CS por projeto e marcação de sprints de homologação. Só líder/owner.
+"""Área de CS: documentos do CS por projeto e marcação de sprints de homologação. Só líder/owner
+(CTO e COO leem, sem o PTA).
 
 Tudo aqui vive em tabelas próprias (`cs_documentos`, `cs_sprints_homologacao`) e num bucket próprio:
 não toca em ingestões, sprints, tasks nem documentos gerados, então a operação dos squads não muda.
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 
 from core.observability import falha_externa
 from services import cs_documentos as docs
+from services.acesso import exigir_acesso_observador
 from services.auth import require_role
 from services.supabase_client import get_client
 
@@ -45,9 +47,10 @@ def _doc_ou_404(client, doc_id: str) -> dict:
 # ---------------------------------------------------------------- documentos
 
 @router.get("/projetos/{project_id}/documentos")
-def listar_documentos(project_id: str, _=Depends(require_role("lider"))):
+def listar_documentos(project_id: str, pessoa: dict = Depends(require_role("lider"))):
     client = get_client()
     _projeto_ou_404(client, project_id)
+    exigir_acesso_observador(client, pessoa, project_id)
     return (client.table("cs_documentos").select(_CAMPOS_DOC).eq("project_id", project_id)
             .order("created_at", desc=True).execute().data or [])
 
@@ -101,9 +104,10 @@ async def anexar_documento(
 
 
 @router.get("/documentos/{doc_id}/arquivo")
-def baixar_documento(doc_id: str, _=Depends(require_role("lider"))):
+def baixar_documento(doc_id: str, pessoa: dict = Depends(require_role("lider"))):
     client = get_client()
     doc = _doc_ou_404(client, doc_id)
+    exigir_acesso_observador(client, pessoa, doc["project_id"])
     try:
         dados = client.storage.from_(docs.BUCKET).download(docs.caminho(doc["project_id"], doc["id"], doc["extensao"]))
     except Exception:
@@ -163,10 +167,11 @@ class HomologacaoUpdate(BaseModel):
 
 
 @router.get("/projetos/{project_id}/homologacao")
-def sprints_em_homologacao(project_id: str, _=Depends(require_role("lider"))):
+def sprints_em_homologacao(project_id: str, pessoa: dict = Depends(require_role("lider"))):
     """Sprints marcadas como homologação pelo CS. A fase também considera transcrições de homologação."""
     client = get_client()
     _projeto_ou_404(client, project_id)
+    exigir_acesso_observador(client, pessoa, project_id)
     linhas = client.table("cs_sprints_homologacao").select("sprint_id, sprint_numero").eq("project_id", project_id).execute().data or []
     return sorted(linhas, key=lambda x: x["sprint_numero"])
 

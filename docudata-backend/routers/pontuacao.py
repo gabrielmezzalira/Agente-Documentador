@@ -7,7 +7,8 @@ Operacional segue sem acesso a nenhum payload de score.
 
 O extrato de pontos (GET /operacionais/{id}/extrato) é extra do usuário —
 não faz parte do SDD de Modos de Trabalho e de Avaliação — e segue a mesma
-regra de acesso: Gerente e Líder, nunca Operacional."""
+regra de acesso: Gerente e Líder, nunca Operacional. CTO, COO e Operações leem os
+dois, só nos projetos que alcançam."""
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -19,7 +20,7 @@ from models.schemas import (
     SpiPorOperacionalDoProjetoResponse,
 )
 from services.acesso import exigir_acesso, exigir_acesso_por, project_id_de
-from services.auth import require_not_operacional, require_project_access, require_role
+from services.auth import require_leitura_gestao
 from services.pontuacao import calcular_spi_operacional, listar_extrato_pontos, listar_spi_do_projeto
 from services.supabase_client import get_client
 
@@ -30,7 +31,7 @@ router = APIRouter(tags=["pontuacao"])
     "/operacionais/{operacional_id}/spi",
     response_model=SpiOperacionalResponse,
 )
-def get_spi_operacional(operacional_id: str, pessoa: dict = Depends(require_not_operacional)):
+def get_spi_operacional(operacional_id: str, pessoa: dict = Depends(require_leitura_gestao)):
     client = get_client()
     exigir_acesso_por(client, pessoa, "operacional", operacional_id)
     return calcular_spi_operacional(client, operacional_id)
@@ -40,7 +41,7 @@ def get_spi_operacional(operacional_id: str, pessoa: dict = Depends(require_not_
     "/projects/{projeto_id}/spi",
     response_model=list[SpiPorOperacionalDoProjetoResponse],
 )
-def get_spi_do_projeto(projeto_id: str, pessoa: dict = Depends(require_not_operacional)):
+def get_spi_do_projeto(projeto_id: str, pessoa: dict = Depends(require_leitura_gestao)):
     """SPI travado de cada operacional do projeto — a leitura que o gerente
     usa na conversa de feedback. Não expõe score final nem ranking."""
     client = get_client()
@@ -56,7 +57,7 @@ def get_spi_do_projeto(projeto_id: str, pessoa: dict = Depends(require_not_opera
     response_model=list[PontuacaoEventoResponse],
 )
 def get_extrato_pontos(
-    operacional_id: str, sprint_id: Optional[str] = None, pessoa: dict = Depends(require_not_operacional)
+    operacional_id: str, sprint_id: Optional[str] = None, pessoa: dict = Depends(require_leitura_gestao)
 ):
     """Extrato de todo ponto ganho ou descontado do operacional (extra do
     usuário). Gerente e Líder apenas."""

@@ -28,7 +28,7 @@ Ele faz três coisas ao mesmo tempo, a partir da mesma fonte:
 
 ## Quem vê o quê
 
-O sistema tem quatro cargos.
+O sistema tem quatro cargos de trabalho e três que só acompanham.
 
 | Cargo | O que alcança |
 |---|---|
@@ -36,6 +36,11 @@ O sistema tem quatro cargos.
 | **Líder** | Tudo em todos os projetos, incluindo Acompanhamento, Classificador e Performance |
 | **Gerente** | Os projetos em que está vinculado como gerente, sem o ranking de performance. Nos projetos em que é só da equipe, age como operacional |
 | **Operacional** | Sprints, Tasks, Tecnologias e Documentos dos projetos em que está |
+| **CTO** | Lê tudo o que o Líder lê em Tech e Produto, sem alterar nada |
+| **COO** | O mesmo que o CTO, mais a aba Operações |
+| **Operações** | Lê só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas, sem alterar nada |
+
+Nenhum dos três cargos que só acompanham vê o PTA.
 
 ---
 
@@ -53,6 +58,7 @@ O sistema tem quatro cargos.
 - **Performance** (Líder): a contribuição de cada pessoa por projeto, em
   janelas de sprint, quinzena ou mês.
 - **Pessoas** (Líder e Owner): quem tem acesso ao sistema e em quais projetos.
+- **Operações** (COO e Owner): quem é de Operações e quais projetos cada pessoa acompanha.
 - **Documentos**: este guia e os demais documentos do sistema.
 - **Configurações**: a chave da IA, única para o sistema todo.
 

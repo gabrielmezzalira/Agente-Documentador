@@ -335,3 +335,6 @@ input[type="file"]::file-selector-button:hover { background: rgb(var(--ds-fg-rgb
   .agenda .fc .fc-toolbar-title { font-size: 16px; }
   .agenda .fc .fc-button { min-height: 40px; }
 }
+
+/* Busca da tela de Operações: alvo de toque de 44 px */
+.ds-op-busca input { height: 44px !important; }

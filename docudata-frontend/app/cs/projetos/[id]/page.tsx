@@ -13,6 +13,7 @@ import { cardStyle, ds } from "../../../lib/ds";
 import { SUBAREA_LABEL } from "../../useCarteira";
 import { SecaoDocumentos } from "./DocumentosCs";
 import EditarCliente from "./EditarCliente";
+import { useSomenteLeitura } from "../../../components/AuthGuard";
 import {
   aVista, dataBr, documentacao, execucao, fase, linhaDoTempo, registrosDoSquad, sprintsDeHomologacao, sprintsIniciadas, validacao, type MarcoLinha,
 } from "./visaoCs";
@@ -86,6 +87,7 @@ function corDoMarco(tom: MarcoLinha["tom"]): CSSProperties {
 function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: Acoes }) {
   const { projeto: p, detalhe: d, sprints, ingestions, funcs, csDocs } = dados;
   const homolog = sprintsDeHomologacao(dados.homologMarcadas, csDocs);
+  const somenteLeitura = useSomenteLeitura();
   const [marcando, setMarcando] = useState<string | null>(null);
   const [erroMarcar, setErroMarcar] = useState<string | null>(null);
   const exe = execucao(d);
@@ -216,6 +218,7 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
                     const numero = m.sprintNumero!;
                     if (soPorTranscricao(numero)) return <div style={{ fontSize: 12, color: ds.muted, marginTop: 4 }}>Homologação pela transcrição anexada</div>;
                     const marcada = dados.homologMarcadas.includes(numero);
+                    if (somenteLeitura) return marcada ? <div style={{ fontSize: 12, color: ds.green, marginTop: 4 }}>Sprint de homologação ✓</div> : null;
                     return (
                       <button type="button" onClick={() => alternar(m)} disabled={marcando === m.sprintId} aria-pressed={marcada}
                         style={{ marginTop: 6, padding: "4px 10px", minHeight: 32, borderRadius: 8, border: `1px solid ${marcada ? ds.greenLine : ds.borderStrong}`, background: marcada ? ds.greenSoft : "transparent", font: "inherit", fontSize: 12, fontWeight: 600, color: marcada ? ds.green : ds.text2, cursor: "pointer" }}>
@@ -240,6 +243,7 @@ function Documentos({ dados, acoes }: { dados: Dados; acoes: Acoes }) {
   const removido = (id: string) => acoes.setCsDocs((atual) => atual.filter((x) => x.id !== id));
   const reg = useMemo(() => registrosDoSquad(dados.ingestions), [dados.ingestions]);
   const [verRegistros, setVerRegistros] = useState(false);
+  const somenteLeitura = useSomenteLeitura();
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
       <div style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
@@ -284,7 +288,7 @@ function Documentos({ dados, acoes }: { dados: Dados; acoes: Acoes }) {
             vazio="Nenhuma transcrição anexada." rotuloBotao="Anexar transcrição" onAnexado={anexado} onRemovido={removido} />
         </Painel>
         <Painel titulo="Guardados pelo CS">
-          <span style={{ ...muted, marginTop: -8 }}>Documentos de referência que você anexa quando achar pertinente: contrato, proposta e outros.</span>
+          <span style={{ ...muted, marginTop: -8 }}>{somenteLeitura ? "Documentos de referência do projeto: contrato, proposta e outros." : "Documentos de referência que você anexa quando achar pertinente: contrato, proposta e outros."}</span>
           <SecaoDocumentos projectId={dados.projeto.id} categoria="referencia" docs={dados.csDocs} sprints={numeros} indisponivel={dados.csIndisponivel}
             vazio="Nenhum documento guardado." rotuloBotao="Anexar documento" onAnexado={anexado} onRemovido={removido} />
         </Painel>
@@ -298,6 +302,7 @@ export default function CsProjetoPage() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<"geral" | "docs">("geral");
+  const somenteLeituraPagina = useSomenteLeitura();
   const hoje = useMemo(() => new Date(), []);
 
   useEffect(() => {
@@ -357,7 +362,7 @@ export default function CsProjetoPage() {
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.035em", color: ds.white }}>{p.name}</h1>
           <div style={{ color: ds.muted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-            <EditarCliente projectId={p.id} cliente={p.client} podeEditar={!dados.csIndisponivel}
+            <EditarCliente projectId={p.id} cliente={p.client} podeEditar={!dados.csIndisponivel && !somenteLeituraPagina}
               onSalvo={(novo) => setDados((atual) => (atual ? { ...atual, projeto: { ...atual.projeto, client: novo } } : atual))} />
             {p.gerente_nome && <> · Gerente <b style={{ color: ds.white }}>{p.gerente_nome}</b></>}
           </div>

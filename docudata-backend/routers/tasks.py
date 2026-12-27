@@ -22,7 +22,7 @@ from models.schemas import (
 )
 from services import classificador_ciclo as ciclo
 from services.task_anexos import remover_todos as remover_todos_anexos
-from services.acesso import emails_da_gerencia, exigir_acesso, exigir_acesso_por
+from services.acesso import GESTAO, emails_da_gerencia, exigir_acesso, exigir_acesso_por
 from services.auth import (
     get_current_pessoa,
     nivel as nivel_do_cargo,
@@ -978,7 +978,7 @@ def _checar_operacional_pode_mexer(client, pessoa: dict, task: dict, data: TaskU
     """Operacional só altera task própria, ou puxa da fila em Pull (task sem
     dono em Planejado). Precisa estar vinculado ao projeto. Gerente/líder/owner
     passam direto. Vale para PATCH e para /mover (que delega ao PATCH)."""
-    if pessoa["cargo"] != "operacional":
+    if pessoa["cargo"] in GESTAO:
         return
     project_id = task["project_id"]
     meu_id = _resolver_operacional_id_da_pessoa(client, project_id, pessoa["email"])
