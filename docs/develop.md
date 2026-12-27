@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v42**.
+As migrações vão em ordem crescente. A próxima livre é a **v43**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -44,6 +44,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v42**.
 | v39 | Tabela `conquistas_vistas` e coluna `pessoa.conquistas_iniciadas_em` | — | O perfil funciona, mas nenhum aviso de conquista aparece | Remove a tabela e a coluna; ao refazer, todos recomeçam sem avisos antigos | aplicada em 2026-12-27 | **pendente** |
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | **pendente** |
 | v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | **pendente** | **pendente** |
+| v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | **pendente** | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -351,18 +352,40 @@ Pendente, antes da produção:
   etapa. Em cada etapa vale a primeira resposta. Projeto sem gerente: líder ou Owner responde a primeira; o Owner também
   pode responder pela diretoria.
 - **Antecedência:** 3 dias corridos em data de Brasília; com menos, só como urgente. Mais de 3 horas só avisa.
-- **Aceite:** a diretoria informa a sala e o horário; sala ocupada pede confirmação. A reserva entra no Google Calendar de
-  quem pediu, se a conta estiver conectada e permitida.
-- **Hierarquia:** operacional → gerente do projeto → líder → CTO. O caso do operacional sem projeto não é tratado, por
-  decisão do usuário.
-- **Fora:** PTA, Operações, projeto entregue e cancelamento de pedido.
+- **Aceite:** a diretoria informa a sala e o horário. A reserva entra no Google Calendar de quem pediu, se a conta estiver
+  conectada e permitida. Os ajustes abaixo (v42) mudaram o que acontece com sala ocupada.
+- **Hierarquia:** operacional → gerente do projeto → líder → CTO.
+- **Fora:** PTA, Operações e projeto entregue.
 - **E-mails:** gerentes do projeto, CTO e COO (sem nenhuma, os Owners) e quem pediu. Dependem do Resend configurado.
 - **API:** `GET /salas`, `POST /salas/pedidos` e `POST /salas/pedidos/{id}/encaminhar`, `/recusar` e `/aprovar`.
   `recusar` e `aprovar` entram em `ESCRITAS_DE_OBSERVADOR`.
-- **Limite:** dois aceites ao mesmo tempo para a mesma sala podem passar os dois sem o aviso de ocupada.
 - **Código:** `docudata-backend/routers/salas.py` e `services/salas.py`; `docudata-frontend/app/salas/`.
 
+### Ajustes das salas e de Operações (2026-12-27)
+
+- **Branch:** `feat/salas-ajustes`. **Migração:** v42.
+- **Projeto opcional:** quem pode pedir sala pede sem projeto, mesmo sem estar em nenhum, e o pedido vai direto para CTO ou
+  COO. Com menos de 3 dias, a liderança direta do aviso é "CTO ou COO". Veem o pedido: quem pediu, líder, Owner, CTO e COO.
+- **Uma sala, uma reserva:** o banco impede duas reservas aprovadas da mesma sala em horários que se cruzam; encostar não é
+  conflito. Não existe mais "reservar mesmo assim": o segundo pedido continua aguardando, e a diretoria troca a sala ou o
+  horário, ou recusa (409 `sala_ocupada`).
+- **Cancelamento:** só quem pediu, com o pedido aguardando ou aprovado antes de o horário reservado começar. É final, libera
+  a sala e apaga o evento do Google Calendar de quem pediu; se o Google falhar, o cancelamento vale mesmo assim.
+- **E-mails novos:** confirmação do resultado a quem respondeu na diretoria e ao gerente que encaminhou; no cancelamento,
+  aviso a quem estava com o pedido. Quem pediu não recebe essas duas mensagens.
+- **API:** `GET /salas` devolve `pode_pedir`; `project_id` é opcional; rota nova `POST /salas/pedidos/{id}/cancelar` (CTO e
+  COO não usam); o pedido traz `cancelado_em` e `posso_cancelar`; `mesmo_ocupada` saiu.
+- **Telas:** botão "Tirar de Operações" em vermelho, com confirmação; evolução da nota em gráfico de barras.
+- **Limite:** reservas aprovadas antes da v42 não têm o evento registrado; ao cancelar, o
+  compromisso fica na agenda.
+
+
 ## Para depois
+
+### Próxima etapa das salas para CTO e COO
+
+O usuário vai pedir uma nova implementação só para os perfis de CTO e COO, envolvendo as salas. O conteúdo ainda não foi
+definido. Não implementar antes de ele detalhar.
 
 ### Gerar a Documentação Inicial com IA
 
