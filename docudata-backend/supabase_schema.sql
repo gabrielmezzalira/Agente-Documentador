@@ -2197,3 +2197,32 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --
 -- Rollback (apaga as marcações feitas):
 -- ALTER TABLE operacionais DROP COLUMN IF EXISTS tech_lead, DROP COLUMN IF EXISTS builder_experiente;
+
+-- ===== v39 — Conquistas que a pessoa já viu (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente.
+-- Cada linha é um aviso de conquista já mostrado, para ele aparecer uma única vez por pessoa. A `chave` leva o projeto
+-- (`projeto-finalizado:<id>`) ou o nível (`task-limpa-30`) quando a peça conta por projeto ou por nível.
+-- `conquistas_iniciadas_em` fica vazia para quem já tem conta: no primeiro acesso, o servidor marca como visto tudo o que
+-- a pessoa já ganhou e preenche a data. Conta criada depois já nasce com a data e recebe todos os avisos.
+-- Sem ela, o perfil funciona e nenhum aviso aparece.
+--
+-- Preflight (somente leitura): deve voltar nulo e depois vazio.
+-- SELECT to_regclass('public.conquistas_vistas');
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'pessoa' AND column_name = 'conquistas_iniciadas_em';
+--
+-- CREATE TABLE IF NOT EXISTS conquistas_vistas (
+--     pessoa_id  uuid        NOT NULL REFERENCES pessoa(id) ON DELETE CASCADE,
+--     chave      text        NOT NULL,
+--     vista_em   timestamptz NOT NULL DEFAULT now(),
+--     PRIMARY KEY (pessoa_id, chave)
+-- );
+-- ALTER TABLE conquistas_vistas ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE pessoa ADD COLUMN IF NOT EXISTS conquistas_iniciadas_em timestamptz;
+-- ALTER TABLE pessoa ALTER COLUMN conquistas_iniciadas_em SET DEFAULT now();
+--
+-- Conferir (todas as contas atuais vazias: os dois números devem ser iguais):
+-- SELECT count(*), count(*) FILTER (WHERE conquistas_iniciadas_em IS NULL) FROM pessoa;
+--
+-- Rollback (apaga o registro do que já foi visto; ao refazer, todos recomeçam sem avisos antigos):
+-- DROP TABLE IF EXISTS conquistas_vistas;
+-- ALTER TABLE pessoa DROP COLUMN IF EXISTS conquistas_iniciadas_em;

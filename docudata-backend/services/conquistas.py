@@ -1,6 +1,7 @@
 """Projetos, troféus e medalhas do Meu perfil.
 
-Nada é gravado: tudo sai do que o sistema já registra, então corrigir o dado corrige a conquista.
+As conquistas não são gravadas: saem do que o sistema já registra, então corrigir o dado corrige a conquista.
+O banco guarda só os avisos que a pessoa já viu (v39), para cada um aparecer uma única vez.
 Projetos do PTA não contam. Os nomes e os desenhos ficam no frontend (components/conquistas).
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ from services.regua_performance import REGUA_PADRAO, mesma_regua_da_mais_recente
 from services.supabase_paginacao import ler_tudo
 
 COLUNAS_V38 = ("tech_lead", "builder_experiente")
+TABELA_VISTAS, COLUNA_INICIO = "conquistas_vistas", "conquistas_iniciadas_em"  # v39
 NIVEIS_ENTREGAS = (1, 3, 5)
 NIVEIS_TASK_LIMPA = (10, 30, 50, 100)
 NIVEIS_TOP = (1, 3, 10)
@@ -261,3 +263,54 @@ def montar(client, pessoa: dict) -> dict:
             _peca("gerente-tech-produto", int({"tech", "produto"} <= areas_gerente)),
         ],
     }
+
+
+# ------------------------------------------------------------------ avisos
+
+def ganhas(perfil: dict) -> list[dict]:
+    """Cada conquista que merece um aviso: uma por projeto, uma por nível ou uma só, conforme a peça.
+    A `chave` identifica o aviso no banco; mudar o formato faria os antigos aparecerem de novo."""
+    por_projeto = {
+        "projeto-em-andamento": [p for p in perfil["projetos"] if not p["finalizado"] and not p["saiu"]],
+        "projeto-finalizado": [p for p in perfil["projetos"] if p["finalizado"]],
+    }
+    lista = []
+    for c in perfil["conquistas"]:
+        if c["id"] in por_projeto:
+            lista += [{"chave": f"{c['id']}:{p['id']}", "id": c["id"], "nivel": 1, "projeto": p["nome"]}
+                      for p in por_projeto[c["id"]]]
+            continue
+        lista += [{"chave": f"{c['id']}-{n}" if len(c["niveis"]) > 1 else c["id"], "id": c["id"], "nivel": n, "projeto": None}
+                  for n in c["niveis"] if c["total"] >= n]
+    return lista
+
+
+def avisos_iniciados(client, pessoa_id: str) -> bool | None:
+    """Falso para quem tem conta de antes da v39 e ainda não voltou; None sem a migração."""
+    try:
+        linhas = client.table("pessoa").select(f"id, {COLUNA_INICIO}").eq("id", pessoa_id).limit(1).execute().data or []
+    except Exception as exc:  # noqa: BLE001
+        if _coluna_ausente(exc, (COLUNA_INICIO,)):
+            return None
+        raise
+    return bool(linhas[0].get(COLUNA_INICIO)) if linhas else None
+
+
+def marcar_vistas(client, pessoa_id: str, chaves: list[str]) -> None:
+    if chaves:
+        client.table(TABELA_VISTAS).upsert(
+            [{"pessoa_id": pessoa_id, "chave": c} for c in dict.fromkeys(chaves)],
+            on_conflict="pessoa_id,chave", ignore_duplicates=True).execute()
+
+
+def iniciar_avisos(client, pessoa_id: str, perfil: dict) -> None:
+    """O que a pessoa ganhou antes dos avisos existirem conta como visto. A data vai por último:
+    se algo falhar no meio, o próximo acesso repete."""
+    marcar_vistas(client, pessoa_id, [g["chave"] for g in ganhas(perfil)])
+    client.table("pessoa").update({COLUNA_INICIO: datetime.now(timezone.utc).isoformat()}).eq("id", pessoa_id).execute()
+
+
+def novas(client, pessoa_id: str, perfil: dict) -> list[dict]:
+    vistas = {l["chave"] for l in ler_tudo(lambda: (
+        client.table(TABELA_VISTAS).select("chave").eq("pessoa_id", pessoa_id).order("chave")))}
+    return [g for g in ganhas(perfil) if g["chave"] not in vistas]

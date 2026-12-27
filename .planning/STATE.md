@@ -12,6 +12,7 @@ Nenhuma feature-flow em progresso no momento. Próxima etapa: agenda no Meu back
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| 261227-cqa | Troféus e medalhas animados e aviso de conquista (v39) | 2026-12-27 | ver `feat/conquistas-animadas` | [261227-cqa-conquistas-animadas](./quick/261227-cqa-conquistas-animadas/) |
 | 261227-cnq | Troféus, medalhas e projetos no Meu perfil (v38) | 2026-12-27 | ver `feat/perfil-conquistas` | [261227-cnq-perfil-conquistas](./quick/261227-cnq-perfil-conquistas/) |
 | 261226-o7p | Checklist nos itens do Meu backlog | 2026-12-26 | 5cd0aba | [261226-o7p-checklist-nos-itens-do-meu-backlog](./quick/261226-o7p-checklist-nos-itens-do-meu-backlog/) |
 | 261226-onb | Aba Onboarding com os links que vêm de Produto | 2026-12-26 | ver `feat/onboarding-links` | [261226-onb-aba-onboarding](./quick/261226-onb-aba-onboarding/) |

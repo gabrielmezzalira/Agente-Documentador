@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const ler = (p) => readFileSync(new URL(p, import.meta.url), "utf-8");
 const CATALOGO = ler("../app/components/conquistas/catalogo.ts");
 const PERFIL = ler("../app/perfil/page.tsx");
 const SERVIDOR = ler("../../docudata-backend/services/conquistas.py");
 const LISTA = ler("../../TROFEUS-E-MEDALHAS.md");
+
+const AVISO = ler("../app/components/conquistas/AvisoConquista.tsx");
 
 const doServidor = [...SERVIDOR.matchAll(/_peca\("([\w-]+)"/g)].map((m) => m[1]);
 const pecas = CATALOGO.slice(CATALOGO.indexOf("export const PECAS"), CATALOGO.indexOf("/** O que mostrar"));
@@ -28,11 +30,31 @@ test("os níveis da tela são os do servidor", () => {
   }
 });
 
+const esperados = doCatalogo.flatMap((id) => { const n = niveisDe(id); return n.length ? n.map((v) => `${id}-${v}.svg`) : [`${id}.svg`]; }).sort();
+
 test("a lista de desenhos traz os 18 arquivos que a tela procura", () => {
-  const esperados = doCatalogo.flatMap((id) => { const n = niveisDe(id); return n.length ? n.map((v) => `${id}-${v}.svg`) : [`${id}.svg`]; });
   const naLista = new Set([...LISTA.matchAll(/`([\w-]+\.svg)`/g)].map((m) => m[1]));
   assert.equal(esperados.length, 18);
-  assert.deepEqual([...naLista].sort(), esperados.sort());
+  assert.deepEqual([...naLista].sort(), esperados);
+});
+
+test("cada uma das 18 peças tem o desenho e a animação", () => {
+  const svgs = (pasta) => readdirSync(new URL(`../public/conquistas/${pasta}`, import.meta.url)).filter((f) => f.endsWith(".svg")).sort();
+  assert.deepEqual(svgs(""), esperados);
+  assert.deepEqual(svgs("ganhou/"), esperados.map((f) => f.replace(".svg", "-ganhou.svg")).sort());
+  for (const f of [...esperados, ...svgs("ganhou/").map((a) => `ganhou/${a}`)])
+    assert.doesNotMatch(ler(`../public/conquistas/${f}`), /<script|<foreignObject|\son\w+=|(?:href|src)="(?!#)/i, f);
+});
+
+test("o aviso gera o endereço da animação uma vez e guarda que a pessoa já viu", () => {
+  assert.match(AVISO, /const \[t\] = useState\(\(\) => Date\.now\(\)\)/);
+  assert.match(AVISO, /-ganhou\.svg\?t=\$\{t\}/);
+  assert.match(AVISO, /marcarConquistasVistas\(\[nova\.chave\]\)/);
+  assert.match(AVISO, /<Aviso key=\{fila\[0\]\.chave\}/);
+});
+
+test("toda peça tem o texto do aviso", () => {
+  assert.equal(pecas.match(/comoGanhou: \(/g).length, doCatalogo.length);
 });
 
 test("Certificados aparece bloqueado, em breve", () => {

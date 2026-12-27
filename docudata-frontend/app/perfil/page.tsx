@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ContaGooglePerfil, useRetornoGoogle } from "../components/agenda/ContaGoogle";
 import { useAuth } from "../components/AuthGuard";
 import { AvatarEditavel } from "../components/Avatar";
+import { useAvisarConquistas } from "../components/conquistas/AvisoConquista";
 import Conquistas from "../components/conquistas/Conquistas";
 import { Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl } from "../components/ds";
 import { CARGO_LABEL } from "../components/shell/navItems";
@@ -22,14 +23,15 @@ export default function PerfilPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [erroConquistas, setErroConquistas] = useState<string | null>(null);
   const retorno = useRetornoGoogle();
+  const avisar = useAvisarConquistas();
 
   const carregar = useCallback(async () => {
     setErroConquistas(null);
     await Promise.all([
       getContaGoogle().then(setGoogle).catch((e: Error) => setErro(e.message)),
-      getMinhasConquistas().then(setPerfil).catch((e: Error) => setErroConquistas(e.message)),
+      getMinhasConquistas().then((p) => { setPerfil(p); avisar(p.novas); }).catch((e: Error) => setErroConquistas(e.message)),
     ]);
-  }, []);
+  }, [avisar]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   if (!pessoa) return null;

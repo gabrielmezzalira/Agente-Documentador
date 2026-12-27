@@ -316,3 +316,105 @@ def test_so_a_gestao_marca_tech_lead(monkeypatch, autenticar, cargo, status):
     assert fake.tables["operacionais"][0].get("tech_lead", False) is (status == 200)
     if status == 200:
         assert r.json()["tech_lead"] is True and r.json()["builder_experiente"] is False
+
+
+# ------------------------------------------------------------------ avisos
+
+def _novas(amb):
+    return [n["chave"] for n in amb.ver()["novas"]]
+
+
+@pytest.fixture
+def depois_da_v39(amb):
+    """Conta que já passou pelo primeiro acesso, sem nada visto."""
+    amb.t["pessoa"][0][conquistas.COLUNA_INICIO] = "2026-12-27T00:00:00+00:00"
+    return amb
+
+
+def _ver_aviso(autenticar, *chaves, cargo="operacional"):
+    return autenticar(TestClient(app), cargo).post("/perfil/conquistas/vistas", json={"chaves": list(chaves)})
+
+
+def test_quem_ja_tinha_conquistas_nao_recebe_avisos_antigos(amb):
+    assert _novas(amb) == []
+    assert [v["chave"] for v in amb.t[conquistas.TABELA_VISTAS]] == ["projeto-em-andamento:p1"]
+    assert amb.t["pessoa"][0][conquistas.COLUNA_INICIO]
+    amb.t["projects"][0]["is_delivered"] = True  # o que vem depois do primeiro acesso avisa
+    assert _novas(amb) == ["projeto-finalizado:p1", "entregas-1"]
+
+
+def test_primeiro_acesso_vale_mesmo_sem_a_conta_do_citi(amb):
+    conexao, amb.t[google.TABELA] = amb.t[google.TABELA], []
+    corpo = amb.ver()
+    assert (corpo["liberado"], corpo["conquistas"], corpo["novas"]) == (False, [], [])
+    amb.t["projects"][0]["is_delivered"] = True
+    assert _novas(amb) == []  # sem a conta, nenhum aviso
+    amb.t[google.TABELA] = conexao
+    assert _novas(amb) == ["projeto-finalizado:p1", "entregas-1"]
+
+
+def test_cada_aviso_aparece_uma_unica_vez(depois_da_v39, autenticar):
+    amb = depois_da_v39
+    assert _novas(amb) == ["projeto-em-andamento:p1"]
+    for _ in range(2):  # duas abas abertas: repetir não dá erro nem duplica
+        assert _ver_aviso(autenticar, "projeto-em-andamento:p1").status_code == 204
+    assert _novas(amb) == [] and len(amb.t[conquistas.TABELA_VISTAS]) == 1
+    amb.t["operacionais"][0]["ativo"] = False  # perdeu e ganhou de novo: não repete
+    assert _novas(amb) == []
+    amb.t["operacionais"][0]["ativo"] = True
+    assert _novas(amb) == []
+
+
+def test_o_que_o_colega_viu_nao_conta_para_mim(depois_da_v39):
+    depois_da_v39.t[conquistas.TABELA_VISTAS] = [{"pessoa_id": "outra", "chave": "projeto-em-andamento:p1"}]
+    assert _novas(depois_da_v39) == ["projeto-em-andamento:p1"]
+
+
+def test_projetos_avisam_um_a_um_e_niveis_tambem(depois_da_v39, autenticar):
+    amb = depois_da_v39
+    amb.t["projects"] = [_projeto(f"p{i}", entregue=i > 0) for i in range(4)]
+    amb.t["operacionais"] = [_op(f"o{i}", f"p{i}") for i in range(4)]
+    assert _novas(amb) == ["projeto-em-andamento:p0", "projeto-finalizado:p1", "projeto-finalizado:p2",
+                           "projeto-finalizado:p3", "entregas-1", "entregas-3"]
+    assert amb.ver()["novas"][1] == {"chave": "projeto-finalizado:p1", "id": "projeto-finalizado", "nivel": 1, "projeto": "Projeto p1"}
+    assert _ver_aviso(autenticar, *_novas(amb)).status_code == 204
+    amb.t["projects"].append(_projeto("p4", entregue=True))
+    amb.t["operacionais"].append(_op("o4", "p4"))
+    assert _novas(amb) == ["projeto-finalizado:p4"]  # 4 projetos: nenhum nível novo
+
+
+def test_pta_nao_avisa(depois_da_v39):
+    depois_da_v39.t["projects"] = [_projeto("p1", "pta", entregue=True)]
+    assert _novas(depois_da_v39) == []
+
+
+def test_aviso_de_top_performance_so_traz_a_quantidade(depois_da_v39):
+    _fechar(depois_da_v39, {1: (90, 50), 2: (90, 50)})
+    aviso = next(n for n in depois_da_v39.ver()["novas"] if n["id"] == "top-performance")
+    assert aviso == {"chave": "top-performance-1", "id": "top-performance", "nivel": 1, "projeto": None}
+
+
+def test_marcar_como_visto_exige_login_e_chave_valida(amb, autenticar):
+    assert TestClient(app).post("/perfil/conquistas/vistas", json={"chaves": ["head"]}).status_code == 401
+    for chaves in ([], ["<script>"], ["a" * 101], ["head"] * 51):
+        assert _ver_aviso(autenticar, *chaves).status_code == 422
+    assert conquistas.TABELA_VISTAS not in amb.t
+
+
+def test_sem_a_v39_o_perfil_funciona_sem_avisos(amb, monkeypatch):
+    class SemV39(FakeClient):
+        def table(self, nome):
+            assert nome != conquistas.TABELA_VISTAS
+            tabela = super().table(nome)
+            original = tabela.select
+
+            def select(colunas="*", *a, **k):
+                if conquistas.COLUNA_INICIO in colunas:
+                    raise RuntimeError(f"42703 column pessoa.{conquistas.COLUNA_INICIO} does not exist")
+                return original(colunas, *a, **k)
+            tabela.select = select
+            return tabela
+    fake = SemV39(amb.t)
+    monkeypatch.setattr("routers.perfil.get_client", lambda: fake)
+    corpo = amb.ver()
+    assert len(corpo["projetos"]) == 1 and corpo["novas"] == []

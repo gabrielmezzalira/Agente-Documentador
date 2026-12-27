@@ -3582,12 +3582,33 @@ export interface ConquistaDoPerfil {
   proximo: number | null;
 }
 
+/** Conquista cujo aviso a pessoa ainda não viu. */
+export interface ConquistaNova {
+  /** Identifica o aviso; volta em `marcarConquistasVistas`. */
+  chave: string;
+  id: string;
+  nivel: number;
+  /** Nome do projeto, nas peças que contam por projeto. */
+  projeto: string | null;
+}
+
+export interface MinhasConquistas {
+  liberado: boolean;
+  projetos: ProjetoDoPerfil[];
+  conquistas: ConquistaDoPerfil[];
+  novas: ConquistaNova[];
+}
+
 /** Projetos e conquistas da pessoa logada. `liberado` é falso sem a conta Google do CITi conectada. */
-export async function getMinhasConquistas(): Promise<{ liberado: boolean; projetos: ProjetoDoPerfil[]; conquistas: ConquistaDoPerfil[] }> {
+export async function getMinhasConquistas(): Promise<MinhasConquistas> {
   const res = await apiFetch(`${API}/perfil/conquistas`);
   if (!res.ok) throw new Error("Não foi possível carregar suas conquistas");
-  return res.json();
+  return { novas: [], ...(await res.json()) }; // o backend pode subir depois do frontend
 }
+
+/** Guarda que o aviso já apareceu, para não se repetir em outro aparelho. */
+export const marcarConquistasVistas = (chaves: string[]) =>
+  produtoEnviar<void>("/conquistas/vistas", "POST", { chaves }, "/perfil");
 
 const projetoDaAgenda = (projectId: string) => `/projetos/${encodeURIComponent(projectId)}/eventos`;
 

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 from datetime import date, datetime
 
 from services.perfil_projeto import perfil_da_subarea
@@ -524,6 +524,11 @@ class OperacionalUpdate(BaseModel):
     github_email: Optional[str] = None
     tech_lead: Optional[bool] = None
     builder_experiente: Optional[bool] = None
+
+
+class ConquistasVistas(BaseModel):
+    """`peca`, `peca-nivel` ou `peca:projeto`, como vem em `novas` de GET /perfil/conquistas."""
+    chaves: list[Annotated[str, Field(pattern=r"^[a-z0-9-]+(:[\w-]+)?$", max_length=100)]] = Field(min_length=1, max_length=50)
 
 
 class OperacionalResponse(BaseModel):
