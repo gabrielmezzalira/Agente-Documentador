@@ -36,7 +36,7 @@ O sistema tem quatro cargos de trabalho e três que só acompanham.
 | **Líder** | Tudo em todos os projetos, incluindo Acompanhamento, Classificador e Performance |
 | **Gerente** | Os projetos em que está vinculado como gerente, sem o ranking de performance. Nos projetos em que é só da equipe, age como operacional |
 | **Operacional** | Sprints, Tasks, Tecnologias e Documentos dos projetos em que está |
-| **CTO** | Lê tudo o que o Líder lê em Tech e Produto, sem alterar nada; a exceção é responder pedidos de sala |
+| **CTO** | Lê tudo o que o Líder lê em Tech e Produto, sem alterar nada; a exceção são as salas: responder pedidos e reservar para si |
 | **COO** | O mesmo que o CTO, mais a aba Operações |
 | **Operações** | Lê só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas, sem alterar nada |
 
@@ -66,7 +66,8 @@ Nenhum dos três cargos que só acompanham vê o PTA.
   acompanhar o pedido. Com projeto, o operacional pede ao gerente do projeto, e
   depois a CTO ou a COO reserva; sem projeto, vai direto para a CTO ou a COO.
   Peça com 3 dias de antecedência; com menos, só como urgente. Quem pediu pode
-  cancelar antes de o horário reservado começar. CTO e COO só respondem.
+  cancelar antes de o horário reservado começar. CTO e COO não pedem: respondem os
+  pedidos e reservam sala para si, direto, já confirmada.
 - **Operações** (COO e Owner): quem é de Operações e quais projetos cada pessoa acompanha.
 - **Documentos**: este guia e os demais documentos do sistema.
 - **Configurações**: a chave da IA, única para o sistema todo.
@@ -277,8 +278,9 @@ estar cadastrado no seu perfil de operacional no projeto.
 O sistema avisa por e-mail o gerente do projeto quando falta planning, review
 ou retrospectiva numa sprint, e avisa as pessoas sobre tasks atribuídas,
 concluídas, pendentes de aprovação ou rejeitadas. Os pedidos de sala também
-chegam por e-mail a quem precisa responder e a quem pediu; o resultado e o
-cancelamento também são avisados a quem participou do pedido. Para parar os lembretes de
+chegam por e-mail a quem precisa responder e a quem pediu; a resposta da
+diretoria é confirmada a quem respondeu, o cancelamento avisa quem estava com o
+pedido e a reserva direta avisa quem reservou. Para parar os lembretes de
 sprint de um projeto, basta remover o e-mail do gerente nas Configurações.
 
 ---

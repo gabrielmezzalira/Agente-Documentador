@@ -371,10 +371,17 @@ Pendente, antes da produção:
   horário, ou recusa (409 `sala_ocupada`).
 - **Cancelamento:** só quem pediu, com o pedido aguardando ou aprovado antes de o horário reservado começar. É final, libera
   a sala e apaga o evento do Google Calendar de quem pediu; se o Google falhar, o cancelamento vale mesmo assim.
-- **E-mails novos:** confirmação do resultado a quem respondeu na diretoria e ao gerente que encaminhou; no cancelamento,
-  aviso a quem estava com o pedido. Quem pediu não recebe essas duas mensagens.
-- **API:** `GET /salas` devolve `pode_pedir`; `project_id` é opcional; rota nova `POST /salas/pedidos/{id}/cancelar` (CTO e
-  COO não usam); o pedido traz `cancelado_em` e `posso_cancelar`; `mesmo_ocupada` saiu.
+- **E-mails novos:** confirmação do resultado só a quem respondeu na diretoria (o gerente que encaminhou não recebe); no
+  cancelamento, aviso a quem estava com o pedido. Quem pediu não recebe essas duas mensagens.
+- **API:** `GET /salas` devolve `pode_pedir`; `project_id` é opcional; rota nova `POST /salas/pedidos/{id}/cancelar`;
+  o pedido traz `cancelado_em` e `posso_cancelar`; `mesmo_ocupada` saiu.
+- **Reserva direta da CTO e da COO** (branch `feat/salas-reserva-diretoria`, sem migração): as duas marcam uma sala para
+  si, que nasce aprovada, sem etapa de resposta. Informam título, sala, dia, início, fim e motivo opcional; não há projeto,
+  horário alternativo, urgência nem a regra dos 3 dias. A regra de uma sala, uma reserva vale igual (409 `sala_ocupada`).
+  A reserva entra no Google Calendar de quem reservou, sai um único e-mail, para essa pessoa, e só ela cancela, antes de
+  começar. Os demais cargos seguem pelo pedido. Rota `POST /salas/reservas`; `GET /salas` devolve `pode_reservar`; o pedido
+  traz `reserva_direta` (quem pediu é quem respondeu pela diretoria, o que inclui o Owner que aprova o próprio pedido).
+  `reservas` e `cancelar` entram em `ESCRITAS_DE_OBSERVADOR`.
 - **Telas:** botão "Tirar de Operações" em vermelho, com confirmação; evolução da nota em gráfico de barras.
 - **Limite:** reservas aprovadas antes da v42 não têm o evento registrado; ao cancelar, o
   compromisso fica na agenda.
