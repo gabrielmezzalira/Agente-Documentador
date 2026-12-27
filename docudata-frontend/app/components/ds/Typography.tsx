@@ -34,7 +34,7 @@ export function TabSectionHead({ title, count, description, actions }: TabSectio
         </div>
         {description && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: ds.muted, textWrap: "pretty" }}>{description}</p>}
       </div>
-      {actions && <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>{actions}</div>}
+      {actions && <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>{actions}</div>}
     </div>
   );
 }
@@ -56,7 +56,7 @@ export function PageHeader({ eyebrow, title, subtitle, actions, compact = false 
         <h1 style={{ fontSize: compact ? 30 : 30, lineHeight: 1.1, fontWeight: 700, letterSpacing: "-0.035em", color: ds.white }}>{title}</h1>
         {subtitle && <p style={{ fontSize: 14.5, lineHeight: 1.5, color: ds.text2, maxWidth: 720, textWrap: "pretty" }}>{subtitle}</p>}
       </div>
-      {actions && <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>{actions}</div>}
+      {actions && <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>{actions}</div>}
     </div>
   );
 }

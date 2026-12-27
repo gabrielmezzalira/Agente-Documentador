@@ -23,7 +23,7 @@ export const botaoLink: CSSProperties = {
 
 export const botao: CSSProperties = {
   height: 28, padding: "0 11px", borderRadius: 8, border: "1px solid var(--ds-border)", background: "transparent",
-  color: "var(--ds-text-2)", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5,
+  color: "var(--ds-text-2)", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, whiteSpace: "nowrap",
 };
 
 export const botaoPrimario: CSSProperties = {

@@ -10,6 +10,7 @@ import { useAuth } from "./AuthGuard";
 import { NIVEIS, rotuloNivel } from "../lib/regua";
 import { nomeCurto } from "../lib/nome";
 import { MaterialApoioEditor, MaterialApoioLeitura } from "./MaterialApoio";
+import MoverCard from "./MoverCard";
 import Avatar, { PessoaComFoto } from "./Avatar";
 import ModoTrabalhoAviso from "./ModoTrabalhoAviso";
 import {
@@ -1022,7 +1023,7 @@ function TaskModal({
 
           {err && <p style={{ fontSize: 12, color: "var(--ds-red)", margin: 0 }}>{err}</p>}
 
-          <div style={{ display: "flex", gap: 10, justifyContent: "space-between", marginTop: 4 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", marginTop: 4 }}>
             {mode === "edit" && (
               <button type="button" onClick={handleDelete} disabled={saving}
                 style={{ background: "none", border: "none", fontSize: 12, color: "var(--ds-red)", cursor: "pointer", padding: 0, textDecoration: "underline" }}>
@@ -1191,7 +1192,7 @@ function TaskViewModal({
         )}
 
         {!onEditar && modoTrabalho === "PULL" && !task.operacional_id && (
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", marginTop: 12 }}>
             <button
               type="button"
               onClick={async () => {
@@ -1208,7 +1209,7 @@ function TaskViewModal({
             devolve 409 em /devolver) — esconder o botão evita oferecer uma ação
             que só pode dar erro. */}
         {!onEditar && modoTrabalho === "PULL" && task.coluna_kanban !== "pendente_aprovacao" && task.operacional_id && (meuOperacionalId === task.operacional_id) && (
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", marginTop: 12 }}>
             <button
               type="button"
               onClick={async () => {
@@ -1222,7 +1223,7 @@ function TaskViewModal({
           </div>
         )}
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
           {onEditar && <button type="button" onClick={onEditar} className={buttonClass("secondary")} style={btnGhost}>Editar task</button>}
           <button type="button" onClick={onClose} className={buttonClass("primary")} style={btnPrimary}>Fechar</button>
         </div>
@@ -1675,7 +1676,11 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
       setAlvoReordem(null);
       return;
     }
-    if (!task || task.coluna_kanban === coluna) return;
+    if (task) pedirMovimento(task, coluna);
+  }
+
+  function pedirMovimento(task: TaskKanbanResponse, coluna: Coluna) {
+    if (task.coluna_kanban === coluna) return;
     if (!podeArrastar(task)) return;
     // Saída de Pendente de aprovação só por aprovar/rejeitar, que são
     // gerente/líder-only no backend — operacional nem abre o modal.
@@ -1770,7 +1775,7 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
     { title: "Task extra", body: "Quando alguém termina tudo que tinha, aparece no Kanban dela o botão 'Quero mais uma task' e você recebe um e-mail. Ao criar a task para essa pessoa, marque a caixa 'Task extra': ela não entra no previsto da sprint e, se concluída antes do fechamento, vira bônus. Recusar o pedido é uma resposta válida; deixar sem resposta é a única errada." },
     { title: "Kanban alimenta Planning e Review", body: "Ao gerar um Planning ou Review pela aba Sprints, a IA captura o estado atual do kanban dessa sprint — cada task com coluna, pontos e se está bloqueada entra automaticamente no contexto. O que você vê aqui é exatamente o que a IA usa para escrever os documentos." },
     { title: "Sugestões automáticas do Review", body: "Quando um review é registrado na aba Sprints, o DocuData analisa o texto e detecta quais tasks foram mencionadas como concluídas. Sugestões aparecem no banner amarelo acima do kanban — você aceita ou ignora cada uma." },
-    { title: "Mover tasks entre colunas", body: "Arraste a task ou use o botão de edição para mudar a coluna. Planejado → Em andamento → Concluída. Cada transição é registrada com quem estava na task naquele momento, e é isso que define quem recebe os pontos da entrega." },
+    { title: "Mover tasks entre colunas", body: "Arraste a task para mudar a coluna. No celular, escolha a coluna no seletor abaixo dela. Planejado → Em andamento → Concluída. Cada transição é registrada com quem estava na task naquele momento, e é isso que define quem recebe os pontos da entrega." },
   ];
 
   return (
@@ -1996,8 +2001,8 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                   visiveis.map((t, i) => {
                     const reordenando = col.id === "planejado" && reordenaBacklog(tasks.find((x) => x.id === dragId));
                     return (
+                      <div key={t.id} style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
                       <TaskCard
-                        key={t.id}
                         task={t}
                         operacionais={operacionais}
                         arrastavel={podeArrastar(t)}
@@ -2016,6 +2021,12 @@ export default function TasksKanbanTab({ projectId, sprints, operacionais, funci
                           if (alvo !== alvoReordem) setAlvoReordem(alvo);
                         } : undefined}
                       />
+                      {podeArrastar(t) && (
+                        <MoverCard titulo={t.titulo} coluna={col.id} colunas={COLUNAS} onMover={(destino) => pedirMovimento(t, destino)}
+                          onSubir={reordenaBacklog(t) && i > 0 ? () => void reordenarBacklog(t.id, visiveis[i - 1].id) : undefined}
+                          onDescer={reordenaBacklog(t) && i < visiveis.length - 1 ? () => void reordenarBacklog(t.id, visiveis[i + 2]?.id ?? null) : undefined} />
+                      )}
+                      </div>
                     );
                   })
                 )}

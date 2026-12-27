@@ -276,6 +276,26 @@ Pendente, antes da produção:
 - **API:** `GET /perfil/conquistas`; `PATCH /operacionais/{id}` aceita `tech_lead` e `builder_experiente`.
 - **Código:** `docudata-backend/services/conquistas.py`, `docudata-frontend/app/components/conquistas/`.
 
+### Uso no celular (2026-12-27)
+
+- **Branch:** `feat/celular`. **Migração:** nenhuma. **Backend:** sem mudança.
+- **O problema:** a barra superior era mais larga que o celular e encolhia todas as telas internas para cerca de metade
+  da largura. O menu lateral sumia abaixo de 1024 px, sem nada no lugar. Os quadros só moviam cards arrastando, o que o
+  navegador não faz com o dedo.
+- **Menu:** abaixo de 1024 px abre pelo botão da barra superior, com as mesmas telas, a troca de área, o perfil e o Sair.
+- **Mover sem arrastar:** Meu backlog, Tasks e Kanban de Sprint têm um seletor de coluna em cada card; onde há ordem, também
+  setas de subir e descer. Aparecem só em tela de toque ou estreita; com mouse continua só o arrasto. As confirmações e
+  permissões são as mesmas. Componente: `app/components/MoverCard.tsx`.
+- **Agenda:** no celular abre no Dia, com Semana e Mês à mão.
+- **Formulários:** campos com 16 px, para o iPhone não aproximar a tela, e um campo por linha nas tabelas de Planning,
+  Review e Retrospectiva (`app/components/LinhaForm.tsx`).
+- **Conferido:** todas as telas em 375 px e as principais em 320, 768 e 1280 px, no Chromium emulando toque. **Falta** um
+  aparelho de verdade, principalmente iPhone.
+- **Ainda rola para o lado:** as tabelas de Pessoas, Avaliações, Tecnologias e Classificador, dentro do próprio quadro.
+- **Certificados:** a aba continua bloqueada; quando existir, precisa nascer testada no celular.
+- **Aparelho real com o ambiente local:** pelo IP da rede o login não funciona, porque o cookie de sessão exige HTTPS.
+  No Android, use o encaminhamento de porta do Chrome (`chrome://inspect`) e abra `localhost:3000`.
+
 ## Para depois
 
 ### Pedir sala

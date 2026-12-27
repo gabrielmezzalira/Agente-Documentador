@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
 import { Button, Card, Chip, ErrorNotice, Input, PageHeader, SegmentedControl, Textarea } from "../components/ds";
+import MoverCard from "../components/MoverCard";
 import { ds } from "../lib/ds";
 import {
   createBacklogItem, deleteBacklogItem, listBacklog, reordenarBacklog, updateBacklogItem,
@@ -102,7 +103,11 @@ export default function BacklogPage() {
     const destino = alvo;
     const item = (itens ?? []).find((i) => i.id === arrastando);
     setArrastando(null); setAlvo(null);
-    if (!item || !destino) return;
+    if (item && destino) moverPara(item, destino);
+  }
+
+  /** `indice` é contado com o próprio card ainda na lista. */
+  function moverPara(item: BacklogItem, destino: { col: BacklogStatus; indice: number }) {
     const coluna = porColuna[destino.col];
     const demais = coluna.filter((i) => i.id !== item.id);
     // O ponto foi medido com o próprio card ainda na lista: ajusta se ele estava antes dele.
@@ -217,6 +222,13 @@ export default function BacklogPage() {
                 )}
 
                 {doStatus.map((i, n) => {
+                  // No celular: entra no topo da coluna escolhida; as setas trocam com o vizinho.
+                  const mover = (
+                    <MoverCard titulo={i.titulo} coluna={col.id} colunas={COLUNAS}
+                      onMover={(destino) => moverPara(i, { col: destino, indice: 0 })}
+                      onSubir={n > 0 ? () => moverPara(i, { col: col.id, indice: n - 1 }) : undefined}
+                      onDescer={n < doStatus.length - 1 ? () => moverPara(i, { col: col.id, indice: n + 2 }) : undefined} />
+                  );
                   const feitos = i.checklist.filter((p) => p.done).length;
                   return (
                   <Fragment key={i.id}>
@@ -244,7 +256,7 @@ export default function BacklogPage() {
                         <Input autoFocus aria-label="Título" value={rascunho.titulo} maxLength={200} onChange={(e) => setRascunho({ ...rascunho, titulo: e.target.value })} />
                         <Textarea aria-label="Notas" rows={3} placeholder="Notas (opcional)" value={rascunho.notas} maxLength={5000} onChange={(e) => setRascunho({ ...rascunho, notas: e.target.value })} />
                         <ChecklistEditor rascunho={rascunho.checklist} onChange={(c) => setRascunho({ ...rascunho, checklist: c })} />
-                        <div style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
+                        <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
                           <Button type="button" variant="secondary" onClick={() => void apagar(i)} style={{ color: ds.red }}>Apagar</Button>
                           <span style={{ display: "flex", gap: 8 }}>
                             <Button type="button" variant="secondary" onClick={() => setAberto(null)}>Cancelar</Button>
@@ -268,6 +280,7 @@ export default function BacklogPage() {
                             {i.checklist.length > 0 && <Chip tone={feitos === i.checklist.length ? "green" : "neutral"}>{feitos}/{i.checklist.length} ✓</Chip>}
                           </div>
                         )}
+                        {mover}
                       </>
                     )}
                   </article>

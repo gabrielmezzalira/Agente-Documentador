@@ -359,7 +359,7 @@ export default function ManualDocModal({
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
           <button type="button" style={ghostBtn} onClick={onClose} disabled={submitting}>
             Cancelar
           </button>

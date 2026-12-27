@@ -2,6 +2,7 @@
 
 import type { FuncionalidadeResponse, SprintWithStatus } from "../../lib/api";
 import { ds, innerStyle } from "../../lib/ds";
+import MoverCard from "../MoverCard";
 import { Button, Card, Select } from "../ds";
 
 export type KanbanStatus = "nao_iniciada" | "em_andamento" | "concluida";
@@ -24,6 +25,8 @@ interface Props {
   onDragStart: (funcId: string) => void;
   onDragEnd: () => void;
   onDrop: (status: KanbanStatus) => void;
+  /** Mover sem arrastar (celular). */
+  onMover: (funcId: string, status: KanbanStatus) => void;
   /** Adicionar funcionalidade à sprint (fica na coluna Em andamento, como no protótipo). */
   adding: boolean;
   addFuncId: string;
@@ -101,8 +104,9 @@ export default function SprintKanbanBoard(p: Props) {
                   </div>
                   {itens.length === 0 && col.status !== "em_andamento" && <div style={dashedBox}>Nenhum item</div>}
                   {itens.map((f) => (
-                    <div key={f.id} draggable onDragStart={() => p.onDragStart(f.id)} onDragEnd={p.onDragEnd} style={{ cursor: "grab" }}>
+                    <div key={f.id} draggable onDragStart={() => p.onDragStart(f.id)} onDragEnd={p.onDragEnd} style={{ cursor: "grab", display: "flex", flexDirection: "column", gap: 6 }}>
                       <KanbanItem f={f} count={p.taskCounts.get(f.id)} color={col.color} />
+                      <MoverCard titulo={f.titulo} coluna={col.status} colunas={COLUNAS.map((c) => ({ id: c.status, label: c.label }))} onMover={(s) => p.onMover(f.id, s)} />
                     </div>
                   ))}
                   {col.status === "em_andamento" && (

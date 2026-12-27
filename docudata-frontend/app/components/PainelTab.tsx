@@ -135,11 +135,11 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   };
   const funcsNotInSprint = funcionalidades.filter((f) => !sfByFuncId.has(f.id));
 
-  async function handleDrop(targetStatus: "nao_iniciada" | "em_andamento" | "concluida") {
-    if (!dragFuncId) { setDragFuncId(null); return; }
-    const contagem = taskCountsByFuncId.get(dragFuncId);
-    const sf = sfByFuncId.get(dragFuncId);
-    const f = funcionalidades.find((fn) => fn.id === dragFuncId);
+  async function handleDrop(targetStatus: "nao_iniciada" | "em_andamento" | "concluida", funcId = dragFuncId) {
+    if (!funcId) { setDragFuncId(null); return; }
+    const contagem = taskCountsByFuncId.get(funcId);
+    const sf = sfByFuncId.get(funcId);
+    const f = funcionalidades.find((fn) => fn.id === funcId);
     const atual = f ? coluna(f, sf?.status) : undefined;
     if (!f || atual === targetStatus) { setDragFuncId(null); return; }
     if (contagem && contagem.total > 0 && targetStatus !== "concluida") {
@@ -274,7 +274,8 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
         saving={kanbanSaving}
         onDragStart={setDragFuncId}
         onDragEnd={() => setDragFuncId(null)}
-        onDrop={handleDrop}
+        onDrop={(status) => void handleDrop(status)}
+        onMover={(funcId, status) => void handleDrop(status, funcId)}
         adding={addingFunc}
         addFuncId={addFuncId}
         funcsDisponiveis={funcsNotInSprint}

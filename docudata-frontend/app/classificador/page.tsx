@@ -505,7 +505,7 @@ export default function ClassificadorPage() {
                   <Numero label="Erro médio (degraus)" valor={num(ac.erro_medio_degraus)} />
                   <Numero label="Tasks" valor={String(ac.n)} />
                 </Card>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 16 }}>
                   <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
                     <Subtitulo>Matriz de confusão</Subtitulo>
                     <Tabela minWidth={320}>
@@ -558,7 +558,7 @@ export default function ClassificadorPage() {
           {tab === "parametros" && (
           <Bloco titulo="Por que o classificador decide assim" descricao="Parâmetros que o classificador aprendeu com as tasks concluídas.">
             <p role="note" style={{ margin: 0, fontSize: 13.5, color: ds.amber }}>Ajuste interno, não é nota de desempenho.</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 16 }}>
               <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
                 <Subtitulo>Pesos dos sinais</Subtitulo>
                 {resumo.pesos_sinais.length === 0 ? <span style={{ fontSize: 13, color: ds.muted }}>Ainda sem pesos aprendidos.</span> : (
@@ -604,7 +604,7 @@ export default function ClassificadorPage() {
                 )}
               </Card>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 16 }}>
               <Card style={{ padding: 20 }}><TabelaOpinioes titulo="Opiniões dos gerentes" linhas={resumo.opinioes.gerentes} /></Card>
               <Card style={{ padding: 20 }}><TabelaOpinioes titulo="Opiniões dos operacionais" linhas={resumo.opinioes.operacionais} /></Card>
             </div>

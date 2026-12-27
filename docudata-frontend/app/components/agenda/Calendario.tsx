@@ -6,6 +6,7 @@ import dayGrid from "@fullcalendar/daygrid";
 import interaction from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
 import timeGrid from "@fullcalendar/timegrid";
+import { useState } from "react";
 import type { AgendaEvento, AgendaPeriodo } from "../../lib/api";
 import { diaDe, momentoDe, somarDias, somarMinutos } from "./datas";
 
@@ -47,6 +48,8 @@ export default function Calendario({ eventos, pode, pessoasDe, projetoDe, corDe,
   onAbrir: (e: AgendaEvento) => void;
   onMover: (e: AgendaEvento, p: AgendaPeriodo, desfazer: () => void) => void;
 }) {
+  // No celular, sete colunas de horas não cabem: abre no dia. A pessoa ainda pode trocar.
+  const [estreita] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 700px)").matches);
   const itens: EventInput[] = eventos.map((e) => ({
     id: e.chave, title: e.titulo, allDay: e.dia_inteiro,
     start: e.dia_inteiro ? e.inicio.slice(0, 10) : e.inicio,
@@ -60,11 +63,11 @@ export default function Calendario({ eventos, pode, pessoasDe, projetoDe, corDe,
   return (
     <div className="agenda">
       <FullCalendar
-        plugins={[dayGrid, timeGrid, interaction]} locale={ptBr} initialView="timeGridWeek" firstDay={1}
+        plugins={[dayGrid, timeGrid, interaction]} locale={ptBr} initialView={estreita ? "timeGridDay" : "timeGridWeek"} firstDay={1}
         headerToolbar={{ left: "prev,today,next", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
         buttonText={{ today: "Hoje", day: "Dia", week: "Semana", month: "Mês" }} allDayText="Dia inteiro"
         height={720} scrollTime="08:00:00" nowIndicator dayMaxEvents={3} navLinks slotDuration="00:30:00" snapDuration="00:15:00"
-        defaultTimedEventDuration="01:00" forceEventDuration eventInteractive displayEventEnd={false} slotEventOverlap={false}
+        defaultTimedEventDuration="01:00" forceEventDuration eventInteractive displayEventEnd={false} slotEventOverlap={false} longPressDelay={350}
         slotLabelFormat={{ hour: "2-digit", minute: "2-digit" }} eventTimeFormat={{ hour: "2-digit", minute: "2-digit" }}
         events={itens} eventContent={Conteudo}
         selectable={pode} selectMirror select={(s) => {
