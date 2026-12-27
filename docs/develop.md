@@ -265,12 +265,14 @@ O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. **Só
 1. O operacional pede uma sala, e o pedido vai para o gerente daquele projeto.
 2. Todos os gerentes cadastrados no projeto recebem um e-mail avisando que chegou um pedido de sala, com o nome do
    operacional.
-3. O gerente aceita ou recusa. **A primeira resposta é a final**; as seguintes não mudam o pedido.
-4. Aceito, o pedido passa para o responsável pelas salas (pessoa ainda a informar), que aprova ou reprova e faz a
+3. O gerente aceita ou recusa. **A primeira resposta é a final**; as seguintes não mudam o pedido. Se recusar, quem
+   pediu recebe um e-mail com o motivo.
+4. Aceito, o pedido passa para as responsáveis pelas salas, **Julia e Marcela**, que aprovam ou reprovam e fazem a
    reserva.
 5. **Reprovado:** quem pediu recebe um e-mail com o motivo.
-6. **Aprovado:** o horário já é marcado no Google Calendar de quem pediu.
-7. Se quem pede é o próprio gerente, o pedido vai direto para o responsável pelas salas.
+6. **Aprovado:** o horário já é marcado no Google Calendar de quem pediu. Se a pessoa não conectou a conta Google, a
+   aprovação vai por e-mail, com um aviso para ela conectar a conta.
+7. Se quem pede é o próprio gerente, o pedido vai direto para Julia e Marcela.
 
 Cada pedido tem:
 - **motivo:** título e descrição;
@@ -283,10 +285,9 @@ Cada pedido tem:
 atual. Mesmo assim, todos recebem o e-mail, e vale a primeira resposta.
 
 Falta definir:
-- quem é o responsável pelas salas;
-- se a recusa do gerente também avisa quem pediu, com o motivo;
-- o que fazer na aprovação se quem pediu não conectou a conta Google, já que o DocuData só marca na agenda de quem
-  conectou.
+- **o perfil de Julia e Marcela**, que precisa ser criado no DocuData. O usuário ainda vai decidir como ele funciona;
+  a implementação espera por isso;
+- se basta uma das duas responder, como acontece com os gerentes.
 
 Ao implementar, o botão passa a aparecer também para o operacional.
 
