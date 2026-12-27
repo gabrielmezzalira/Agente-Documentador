@@ -26,7 +26,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v37**.
+As migrações vão em ordem crescente. A próxima livre é a **v38**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -35,6 +35,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v37**.
 | v34 | Tabela `google_agenda_conexoes` (conexão de cada pessoa com o Google Calendar) | tabela `pessoa` | Aba Agenda abre sem o Google; conectar responde 503 | Apaga as conexões; todos conectam de novo. Nada muda no Google | aplicada em 2026-12-26 | **pendente** |
 | v35 | Coluna `google_agenda_conexoes.agenda_liberada_em` (permissão para mostrar a agenda à equipe) | v34 | Como sem a v34: a Agenda abre sem o Google | Remove a coluna; cada um precisa permitir de novo | aplicada em 2026-12-26 | **pendente** |
 | v36 | Fecha `backlog_pessoal` para as chaves públicas do Supabase (RLS e `REVOKE`) | v18 | Tudo funciona, mas quem tiver a chave anon lê o backlog de todos | Volta a expor a tabela | aplicada em 2026-12-26 | **pendente** |
+| v37 | Fecha todas as tabelas e views para as chaves públicas do Supabase, inclusive as que forem criadas depois | v36 | Tudo funciona, mas quem tiver a chave anon lê e altera quase tudo | Reabre tabela por tabela | aplicada em 2026-12-26 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -229,9 +230,7 @@ Pendente, antes da produção:
 - **`DOCUDATA_SECRETS_KEY`:** usar na produção uma chave própria, diferente da local. Quem tiver a chave e o banco lê
   as agendas. Trocá-la obriga todos a reconectar.
 - **Senha:** o mínimo é de 6 caracteres, e redefini-la não encerra sessões abertas, que duram até 8 horas.
-- **Tabelas sem RLS:** no banco local, 45 das 68 tabelas aceitam leitura pela chave anon do Supabase, inclusive
-  `pessoa`, com o hash das senhas, que também aceita alteração. O frontend não usa essa chave, então o risco é ela
-  vazar. Conferir na produção e fechar todas em uma migração própria, como a v36 fez com `backlog_pessoal`.
+- **Tabelas abertas às chaves públicas:** resolvido no código pela v37; falta aplicar na produção.
 - **CSP:** ainda só registra violações, sem bloquear.
 
 ### Meu backlog para o operacional (2026-12-26)
@@ -242,12 +241,28 @@ Pendente, antes da produção:
   da pessoa.
 - **Privacidade:** a tabela não tinha RLS. A v36 fecha o acesso pelas chaves públicas do Supabase.
 
+### Tabelas fechadas para as chaves públicas (2026-12-26)
+
+- **Branch:** `feat/fechar-tabelas`. **Migração:** v37. Nenhuma tela ou rota muda.
+- **O problema:** no banco local, a chave anon do Supabase lia 67 das 69 tabelas e views, inclusive `pessoa`, com o
+  hash das senhas. O frontend não usa essa chave, então o risco era ela vazar.
+- **O que faz:** liga a RLS nas tabelas que faltavam, retira o acesso das chaves públicas a tudo e faz as tabelas novas
+  nascerem fechadas. O backend usa a service_role e não é afetado.
+- **Antes da produção:** conferir se algum outro sistema lê o banco direto, com a chave anon. Se houver, ele para.
+- **Tabela nova:** ligar a RLS na migração que a cria. O teste `test_schema_rls.py` cobra isso.
+
 ## Para depois
 
 ### Pedir sala
 
-O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. Adiado em 2026-12-26. Falta definir para onde
-vai o pedido (uma pessoa, um e-mail ou a agenda de salas do Google) e se alguém aprova ou a reserva é na hora.
+O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. Regra definida em 2026-12-26:
+
+1. O operacional pode pedir uma sala.
+2. O pedido vai para o gerente daquele projeto, que aceita ou recusa.
+3. Se o gerente aceitar, o pedido passa para outra pessoa, ainda a informar.
+
+Ao implementar, o botão passa a aparecer também para o operacional. Falta o usuário explicar o restante: quem é essa
+pessoa, o que ela faz com o pedido e como fica o pedido feito pelo próprio gerente.
 
 ### Gerar a Documentação Inicial com IA
 

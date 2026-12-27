@@ -2094,3 +2094,86 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- Rollback (volta a expor a tabela às chaves públicas):
 -- ALTER TABLE backlog_pessoal DISABLE ROW LEVEL SECURITY;
 -- GRANT ALL ON backlog_pessoal TO anon, authenticated;
+
+-- ===== v37 — Fecha todas as tabelas para as chaves públicas (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v36. Idempotente; nenhuma linha muda.
+-- Sem ela, quem tiver a chave anon do projeto lê e altera quase tudo, inclusive `pessoa`.
+-- O DocuData só usa a service_role, no backend, que ignora a RLS e mantém os acessos dela.
+-- Tabela nova: já nasce sem acesso público; ligar a RLS na própria migração.
+--
+-- Antes de rodar: confirmar que a SUPABASE_SERVICE_KEY do backend é a service_role (ou sb_secret_), e que
+-- nenhum outro sistema lê este banco com a chave anon ou com login do Supabase. Se algum ler, ele para.
+--
+-- Preflight (somente leitura):
+-- 1) O que está aberto hoje. Guardar o resultado: é a lista do que o rollback reabriria.
+-- SELECT relname, relkind, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace
+--   AND relkind IN ('r','v','m','p','f') AND (has_table_privilege('anon', oid, 'select') OR has_table_privilege('authenticated', oid, 'select')) ORDER BY 1;
+-- 2) Deve voltar vazio. Uma política aqui indica que alguém usa as chaves públicas: investigar antes.
+-- SELECT tablename, policyname, roles FROM pg_policies WHERE schemaname = 'public';
+-- 3) Deve voltar vazio. Se voltar algo, a service_role perderia acesso: não rodar.
+-- SELECT relname FROM pg_class c WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','v','m','p','f')
+--   AND NOT EXISTS (SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee = 'service_role'::regrole AND a.privilege_type = 'SELECT');
+--
+-- BEGIN;
+-- SET LOCAL lock_timeout = '5s';
+-- ALTER TABLE IF EXISTS audit_log ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS avaliacoes_gerente ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS avaliacoes_gerente_edicoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS baseline_evolucao ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS boletins_aceite ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS classificador_parametros ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS classificador_parametros_hist ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS commit_qualidade ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS configuracao_historico ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS eventos_pontuacao_tardios ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS execucoes_aceite ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS funcionalidades ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS generated_docs ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS github_connection_sessions ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS github_webhook_deliveries ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS ingestions ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS migracoes_modo ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS operacionais ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pesos_arquetipo ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pessoa ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS planning_rascunhos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pontuacao_eventos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pontuacao_operacional_sprint ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS project_repositories ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projects ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projects_subarea_backup_v22 ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projeto_encaminhamentos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projeto_gerentes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS propostas_melhoria ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS revisoes_diarias ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS solicitacoes_task ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_funcionalidades ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_meta_eventos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_meta_funcionalidades ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_notifications ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprints ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_aprendizado ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_classificacoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_embeddings ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_reaberturas ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_sugestoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_transicoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_travamentos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS tasks ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS transicoes_status ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+-- REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+-- REVOKE ALL ON FUNCTION buscar_tasks_parecidas(vector, integer) FROM PUBLIC, anon, authenticated;
+-- ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+-- ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+-- COMMIT;
+--
+-- Conferir (as duas devem voltar vazio; a 1ª também mostra tabela que existe só na produção e ficou sem RLS):
+-- SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','p') AND NOT relrowsecurity;
+-- SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','v','m','p','f')
+--   AND (has_table_privilege('anon', oid, 'select') OR has_table_privilege('authenticated', oid, 'select') OR NOT has_table_privilege('service_role', oid, 'select'));
+-- Depois, entrar no DocuData e abrir um projeto.
+--
+-- Rollback, só para a tabela que outro sistema precisar (volta a expô-la):
+-- ALTER TABLE <tabela> DISABLE ROW LEVEL SECURITY;
+-- GRANT SELECT ON <tabela> TO anon;
