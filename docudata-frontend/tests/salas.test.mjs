@@ -82,3 +82,12 @@ test("projeto é opcional e o cancelamento pede confirmação", () => {
   assert.equal(s.ETAPAS.cancelado, "Cancelado");
   assert.equal(s.horarioPassou({ status: "cancelado", inicio: "2027-01-01T10:00", alt_inicio: null }, "2027-01-02T10:00"), false);
 });
+
+test("CTO e COO reservam direto, em um modal próprio", () => {
+  const pagina = ler("salas/page.tsx"), modal = ler("components/salas/ReservarSalaModal.tsx"), cancelar = ler("components/salas/CancelarSalaModal.tsx");
+  for (const t of ["dados?.pode_reservar", ">Reservar sala</Button>", "<ReservarSalaModal", '"Minhas reservas"', "Reservado por ", "!p.reserva_direta && <p style={linha}>Aprovado", '"Cancelar reserva"']) assert.ok(pagina.includes(t), t);
+  for (const t of ["<Modal", "reservarSala(", "<CamposDeHorario", "<datalist", "dados.salas_usadas", "sala_ocupada", "dados.hoje", "passaDoMaximo(", "<ErrorNotice"]) assert.ok(modal.includes(t), t);
+  for (const t of ["pedido.reserva_direta", '"Cancelar reserva"', "uma nova reserva"]) assert.ok(cancelar.includes(t), t);
+  for (const t of ["pode_reservar", "reserva_direta", 'chamarSalas("/reservas"']) assert.ok(ler("lib/api.ts").includes(t), t);
+  assert.doesNotMatch(modal, /#[0-9a-fA-F]{3,6}\b|\bfetch\(|dangerouslySetInnerHTML|projeto|urgente|alternativo/i);
+});

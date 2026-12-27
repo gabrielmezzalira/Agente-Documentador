@@ -105,7 +105,7 @@ Entre os quatro cargos de trabalho, cada um alcança tudo o que o anterior alcan
 
 #### CTO, COO e Operações: só acompanham
 
-Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, movem, aprovam, geram, enviam nem apagam. Continuam podendo usar o que é da própria pessoa: Meu backlog, a própria foto, a própria conta Google com compromissos pessoais e a conexão com o Claude. A única decisão que tomam é a do CTO e da COO nos pedidos de sala (tela **Salas**). Nenhum deles vê o PTA.
+Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, movem, aprovam, geram, enviam nem apagam. Continuam podendo usar o que é da própria pessoa: Meu backlog, a própria foto, a própria conta Google com compromissos pessoais e a conexão com o Claude. A exceção são as salas (tela **Salas**): CTO e COO respondem pedidos e reservam sala para si. Nenhum deles vê o PTA.
 
 | Cargo | O que lê |
 |---|---|
@@ -278,14 +278,15 @@ A página tem também a visão **Agenda**, com os compromissos do Google Calenda
 
 #### Salas
 
-Pedido de sala, com ou sem projeto de Tech ou Produto. Pedem operacional, gerente, líder e Owner, mesmo sem estar em nenhum projeto; CTO e COO respondem. O pedido leva título, motivo, dia, início, fim e, se a pessoa quiser, um horário alternativo.
+Pedido de sala, com ou sem projeto de Tech ou Produto. Pedem operacional, gerente, líder e Owner, mesmo sem estar em nenhum projeto; CTO e COO não pedem: respondem os pedidos e reservam direto. O pedido leva título, motivo, dia, início, fim e, se a pessoa quiser, um horário alternativo.
 
 - **Caminho:** o operacional pede ao gerente do projeto, que encaminha ou recusa; depois a CTO ou a COO reserva ou recusa. Gerente daquele projeto, líder e Owner vão direto para a segunda etapa. Projeto sem gerente vinculado: o líder ou o Owner responde a primeira. O Owner também pode responder no lugar da diretoria. **Sem projeto**, o pedido vai direto para a CTO ou a COO, para qualquer cargo.
 - **Em cada etapa vale a primeira resposta.** Quem responde depois é avisado de quem já respondeu. Recusar exige motivo.
 - **Antecedência:** 3 dias corridos, em data de Brasília, contando o mais próximo entre o horário sugerido e o alternativo. Com menos, o pedido só segue marcado como **urgente**; sem isso, a pessoa é orientada a falar com a liderança direta (o gerente do projeto, o líder ou a CTO; sem projeto, CTO ou COO). Mais de 3 horas só gera um aviso.
 - **Reserva:** a diretoria escreve o nome da sala e confirma o horário (o sugerido, o alternativo ou outro). Uma sala tem uma reserva por vez: se já houver outra aprovada num horário que se cruza, o sistema recusa o aceite e o pedido continua aguardando, para a diretoria trocar a sala ou o horário, ou recusar. Isso vale mesmo para dois aceites ao mesmo tempo. Horários encostados não são conflito.
+- **Reserva direta da CTO e da COO:** as duas marcam uma sala para si sem pedir a ninguém, e a reserva já nasce aprovada. Informam título, sala, dia, início, fim e, se quiserem, o motivo; não há projeto, horário alternativo, urgência nem antecedência mínima. Vale a mesma regra de uma sala, uma reserva. Entra na agenda de quem reservou, que recebe o único e-mail, e é vista como um pedido sem projeto. Só quem reservou cancela, antes de começar. Os demais cargos seguem pelo pedido.
 - **Cancelamento:** só quem pediu cancela, enquanto o pedido aguarda ou, se aprovado, antes de o horário reservado começar. É definitivo, libera a sala e apaga o compromisso da agenda de quem pediu; se o Google falhar, o cancelamento vale mesmo assim.
-- **Avisos:** e-mail aos gerentes do projeto quando chega um pedido de operacional; à CTO e à COO quando o pedido chega à diretoria (sem nenhuma conta dessas, aos Owners); a quem pediu na recusa e na aprovação. Na resposta da diretoria, a confirmação do resultado também vai a quem respondeu e ao gerente que encaminhou. No cancelamento, é avisado quem estava com o pedido: os gerentes do projeto; ou a CTO, a COO e o gerente que encaminhou; ou, se já aprovado, quem aprovou e o gerente que encaminhou.
+- **Avisos:** e-mail aos gerentes do projeto quando chega um pedido de operacional; à CTO e à COO quando o pedido chega à diretoria (sem nenhuma conta dessas, aos Owners); a quem pediu na recusa e na aprovação. Na resposta da diretoria, a confirmação do resultado vai também a quem respondeu; o gerente que encaminhou não a recebe. No cancelamento, é avisado quem estava com o pedido: os gerentes do projeto; ou a CTO, a COO e o gerente que encaminhou; ou, se já aprovado, quem aprovou e o gerente que encaminhou.
 - **Agenda:** na aprovação, se quem pediu conectou a conta Google e permitiu o acesso, a reserva entra só na agenda dessa pessoa. Senão, o e-mail avisa.
 - **Quem vê:** o operacional, os próprios pedidos; o gerente, os próprios e os dos projetos que gerencia; líder, Owner, CTO e COO, todos. Pedido sem projeto não aparece para outro gerente.
 - **Fora:** PTA, Operações e projetos entregues.

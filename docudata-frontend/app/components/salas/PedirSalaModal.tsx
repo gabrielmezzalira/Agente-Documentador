@@ -10,10 +10,10 @@ import { Button, ErrorNotice, Field, Input, Modal, Select, Textarea } from "../d
 
 const toque = { minHeight: 44 } as const;
 const caixaAviso = { fontSize: 13.5, color: ds.text, background: ds.amberSoft, border: `1px solid ${ds.amberLine}`, borderRadius: 12, padding: "12px 16px" } as const;
-type Horario = { dia: string; inicio: string; fim: string };
-const VAZIO: Horario = { dia: "", inicio: "", fim: "" };
+export type Horario = { dia: string; inicio: string; fim: string };
+export const VAZIO: Horario = { dia: "", inicio: "", fim: "" };
 
-function CamposDeHorario({ id, sufixo, min, v, onChange }: {
+export function CamposDeHorario({ id, sufixo, min, v, onChange }: {
   id: string; sufixo: string; min: string; v: Horario; onChange: (v: Horario) => void;
 }) {
   const invertido = !!v.inicio && !!v.fim && v.fim <= v.inicio;
@@ -32,7 +32,7 @@ function CamposDeHorario({ id, sufixo, min, v, onChange }: {
   );
 }
 
-const completo = (h: Horario) => !!h.dia && !!h.inicio && h.fim > h.inicio;
+export const completo = (h: Horario) => !!h.dia && !!h.inicio && h.fim > h.inicio;
 
 export default function PedirSalaModal({ projetoFixo, onEnviado, onClose }: {
   projetoFixo?: string;

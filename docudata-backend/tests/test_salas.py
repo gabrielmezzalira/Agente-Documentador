@@ -123,7 +123,7 @@ def test_caminho_completo(mundo):
     fim = responder("julia", pedido["id"], "aprovar", **aceite(sala="  Sala   Aquário ")).json()
     assert (fim["status"], fim["sala"], fim["horario"]) == ("aprovado", "Sala Aquário", "sugerido")
     assert fim["diretoria"]["nome"] == "Júlia" and fim["na_agenda"] is None
-    assert para(mundo) == ["ana", "gil", "julia"]
+    assert para(mundo) == ["ana", "julia"]
     assert "Não foi possível colocar a reserva" in enviado_para(mundo, "ana")
     assert mundo.tabelas["pedidos_sala"][0]["na_agenda"] is False
     assert [a["rota"].rsplit("/", 1)[1] for a in mundo.tabelas["audit_log"]] == ["encaminhar", "aprovar"]
@@ -213,7 +213,7 @@ def test_recusa_exige_motivo_e_avisa_quem_pediu(mundo, quem, etapa):
     pedido = responder(quem, pedido_id, "recusar", motivo="Sala em obra").json()
     assert (pedido["status"], pedido["recusado_por"], pedido["motivo_recusa"]) == ("recusado", etapa, "Sala em obra")
     assert pedido["horario"] is None
-    assert para(mundo) == (["ana"] if etapa == "gerente" else ["ana", "gil", "julia"])
+    assert para(mundo) == (["ana"] if etapa == "gerente" else ["ana", "julia"])
     for _, _, html in mundo.enviados:
         assert "Sala em obra" in html and next(p for p in PESSOAS if p["id"] == quem)["nome"] in html
 
@@ -618,7 +618,7 @@ def test_so_quem_pediu_cancela(mundo):
         assert como(pid).get("/salas").json()["pedidos"][0]["posso_cancelar"] is False
         assert cancelar(pid, pedido_id).status_code == 403, pid
     for pid in ("julia", "marcela"):
-        assert cancelar(pid, pedido_id).json()["detail"] == SO_ACOMPANHA
+        assert cancelar(pid, pedido_id).json()["detail"] == "Só quem pediu pode cancelar este pedido."
     assert cancelar("ops", pedido_id).status_code == 403
     assert cancelar("bia", pedido_id).status_code == 404  # nem vê
     assert mundo.tabelas["pedidos_sala"][0]["status"] == "aguardando_gerente"
@@ -723,7 +723,7 @@ def test_cancelado_fica_90_dias_na_lista(mundo):
 
 @pytest.mark.parametrize("acao,dados", [("aprovar", aceite()), ("recusar", {"motivo": "Obra"})])
 @pytest.mark.parametrize("pid,projeto,quem,destinos", [
-    ("ana", "tech", "julia", ["ana", "gil", "julia"]),
+    ("ana", "tech", "julia", ["ana", "julia"]),     # o gerente que encaminhou não recebe
     ("ana", None, "marcela", ["ana", "marcela"]),
     ("dono", "tech", "dono", ["dono"]),       # quem pediu não recebe a segunda versão
 ])
@@ -741,3 +741,114 @@ def test_mesma_pessoa_encaminha_e_aprova_recebe_uma_vez(mundo):
     assert responder("dono", pedido_id, "aprovar", **aceite()).status_code == 200
     assert para(mundo) == ["ana", "dono"]
     assert "pedido aprovado" in enviado_para(mundo, "dono") and "Aquário" in enviado_para(mundo, "dono")
+
+
+# ------------------------------------------------------------------ reserva direta da CTO e da COO
+
+def reservar(pid="julia", **extra):
+    dados = {"titulo": "Conselho", "sala": "Aquário", "inicio": f"{QUINTA}T14:00", "fim": f"{QUINTA}T15:00", **extra}
+    return como(pid).post("/salas/reservas", json=dados)
+
+
+def test_quem_reserva_direto(mundo):
+    ids = {"operacional": "ana", "gerente": "gil", "lider": "lia", "owner": "dono",
+           "cto": "julia", "coo": "marcela", "operacoes": "ops"}
+    for n, cargo in enumerate(CARGOS):
+        resposta = reservar(ids[cargo], sala=f"Sala {n}")
+        assert resposta.status_code == (201 if cargo in ("cto", "coo") else 403), cargo
+        assert como(ids[cargo]).get("/salas").json().get("pode_reservar", False) is (cargo in ("cto", "coo"))
+    assert len(mundo.tabelas["pedidos_sala"]) == 2
+
+
+@pytest.mark.parametrize("pid", ["julia", "marcela"])
+def test_reserva_nasce_aprovada_e_avisa_so_quem_reservou(mundo, pid):
+    resposta = reservar(pid, sala="  Sala   Aquário ")
+    assert resposta.status_code == 201, resposta.text
+    pedido = resposta.json()
+    assert (pedido["status"], pedido["reserva_direta"], pedido["sala"], pedido["projeto_id"], pedido["urgente"],
+            pedido["meu"], pedido["respondo_como"], pedido["posso_cancelar"]) == (
+        "aprovado", True, "Sala Aquário", None, False, True, None, True)
+    assert pedido["inicio"] == pedido["sala_inicio"] == f"{QUINTA}T14:00" and pedido["descricao"] == ""
+    linha = mundo.tabelas["pedidos_sala"][0]
+    assert linha["diretoria_id"] == linha["solicitante_id"] == pid and linha["sala_chave"] == "sala aquario"
+    assert para(mundo) == [pid]
+    html = mundo.enviados[0][2]
+    assert "A sala foi reservada" in html and "Sala Aquário" in html
+    assert "foi aprovado" not in html and "você sugeriu" not in html
+    assert mundo.tabelas["audit_log"][-1]["rota"] == "/salas/reservas"
+
+
+def test_pedido_comum_nao_e_reserva_direta(mundo):
+    pedido_id = na_diretoria()
+    assert como("ana").get("/salas").json()["pedidos"][0]["reserva_direta"] is False
+    assert responder("julia", pedido_id, "aprovar", **aceite()).json()["reserva_direta"] is False
+
+
+def test_reserva_sem_antecedencia_e_longa(mundo):
+    assert reservar(inicio="2026-03-02T10:00", fim="2026-03-02T18:00").status_code == 201
+
+
+@pytest.mark.parametrize("extra", [
+    {"titulo": "  "}, {"sala": "  "}, {"inicio": "2026-03-01T14:00", "fim": "2026-03-01T15:00"},
+    {"fim": f"{QUINTA}T14:00"}, {"fim": f"{QUINTA}T13:00"}, {"fim": "2026-03-06T10:00"},
+    {"inicio": f"{QUINTA}T14:00Z", "fim": f"{QUINTA}T15:00Z"},
+])
+def test_reserva_invalida(mundo, extra):
+    resposta = reservar(**extra)
+    assert resposta.status_code == 422 and isinstance(resposta.json()["detail"], str)
+    assert mundo.tabelas["pedidos_sala"] == [] and mundo.enviados == []
+
+
+def test_reserva_direta_respeita_a_sala_ocupada(mundo):
+    pedido_id = na_diretoria()
+    assert reservar().status_code == 201
+    for resposta in (reservar("marcela", sala=" AQUARIO "),
+                     responder("marcela", pedido_id, "aprovar", **aceite())):
+        assert (resposta.status_code, resposta.json()["detail"]["codigo"]) == (409, "sala_ocupada")
+        assert "Júlia em 05/03/2026" in resposta.json()["detail"]["mensagem"]
+    assert reservar("marcela", inicio=f"{QUINTA}T15:00", fim=f"{QUINTA}T16:00").status_code == 201
+
+
+def test_reserva_direta_recusada_pelo_banco(mundo, monkeypatch):
+    def recusa(*_):
+        raise APIError({"code": "23P01", "message": "conflicting key value", "details": "", "hint": ""})
+
+    monkeypatch.setattr(rota, "_inserir", recusa)
+    resposta = reservar()
+    assert (resposta.status_code, resposta.json()["detail"]["codigo"]) == (409, "sala_ocupada")
+    assert mundo.enviados == [] and "audit_log" not in mundo.tabelas
+
+
+def test_reserva_direta_vai_para_a_agenda(mundo, monkeypatch):
+    criados = []
+    _google(monkeypatch, CONEXAO, lambda _c, corpo_: criados.append(corpo_) or {"id": "e"})
+    assert reservar().status_code == 201
+    assert (criados[0]["summary"], criados[0]["location"]) == ("Conselho", "Aquário")
+    linha = mundo.tabelas["pedidos_sala"][0]
+    assert (linha["na_agenda"], linha["evento_id"]) == (True, "e")
+    assert "já está na sua agenda" in enviado_para(mundo, "julia")
+
+
+def test_quem_ve_a_reserva_direta(mundo):
+    pedido_id = reservar().json()["id"]
+    for pid in ("julia", "marcela", "lia", "dono"):
+        assert [p["id"] for p in como(pid).get("/salas").json()["pedidos"]] == [pedido_id], pid
+    for pid in ("ana", "gil"):
+        assert como(pid).get("/salas").json()["pedidos"] == [], pid
+
+
+def test_so_quem_reservou_cancela(mundo, monkeypatch):
+    apagados = []
+    _google(monkeypatch, CONEXAO, lambda *_: {"id": "ev1"})
+    monkeypatch.setattr(rota.google, "apagar", lambda _c, e: apagados.append(e))
+    pedido_id = reservar().json()["id"]
+    for pid in ("marcela", "lia", "dono"):
+        assert como(pid).get("/salas").json()["pedidos"][0]["posso_cancelar"] is False
+        assert cancelar(pid, pedido_id).status_code == 403, pid
+    assert cancelar("ops", pedido_id).status_code == 403
+    assert cancelar("ana", pedido_id).status_code == 404  # nem vê
+    mundo.enviados.clear()
+    pedido = cancelar("julia", pedido_id).json()
+    assert (pedido["status"], pedido["reserva_direta"]) == ("cancelado", True)
+    assert apagados == ["ev1"] and mundo.enviados == []  # não há mais ninguém a avisar
+    assert reservar("marcela").status_code == 201

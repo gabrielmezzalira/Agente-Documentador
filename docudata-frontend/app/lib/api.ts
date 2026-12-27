@@ -3868,6 +3868,8 @@ export interface PedidoSala {
   status: "aguardando_gerente" | "aguardando_diretoria" | "recusado" | "aprovado" | "cancelado";
   cancelado_em: string | null;
   posso_cancelar: boolean;
+  /** Reserva direta: quem pediu é quem reservou (CTO e COO). */
+  reserva_direta: boolean;
   /** Calculado no servidor, só enquanto a etapa espera resposta. */
   respondo_como: "gerente" | "diretoria" | null;
   gerente: { nome: string; em: string } | null;
@@ -3886,6 +3888,8 @@ export interface PainelSalas {
   antecedencia_dias: number;
   max_horas: number;
   pode_pedir: boolean;
+  /** CTO e COO reservam direto, sem pedido. */
+  pode_reservar: boolean;
   projetos: ProjetoSala[];
   pedidos: PedidoSala[];
   salas_usadas: string[];
@@ -3918,6 +3922,12 @@ export async function getSalas(): Promise<PainelSalas> {
 
 export async function pedirSala(pedido: NovoPedidoSala): Promise<PedidoSala> {
   return (await chamarSalas("/pedidos", "Não foi possível enviar o pedido", comCorpo("POST", pedido))).json();
+}
+
+export async function reservarSala(
+  reserva: { titulo: string; sala: string; inicio: string; fim: string; descricao?: string },
+): Promise<PedidoSala> {
+  return (await chamarSalas("/reservas", "Não foi possível reservar a sala", comCorpo("POST", reserva))).json();
 }
 
 export async function encaminharPedidoSala(id: string): Promise<PedidoSala> {

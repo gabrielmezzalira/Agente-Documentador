@@ -1519,6 +1519,15 @@ class PedidoSalaNovo(BaseModel):
     urgente: bool = False
 
 
+class ReservaSalaNova(BaseModel):
+    """Reserva direta da CTO e da COO. Horários de Brasília, sem fuso."""
+    titulo: str = Field(..., max_length=200)
+    sala: str = Field(..., max_length=100)
+    inicio: datetime
+    fim: datetime
+    descricao: str = Field("", max_length=4000)
+
+
 class PedidoSalaRecusa(BaseModel):
     motivo: str = Field(..., max_length=1000)
 
