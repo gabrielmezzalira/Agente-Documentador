@@ -1,0 +1,111 @@
+# IMPORTANTE: perguntas para Gabriel antes do merge na `main`
+
+**Nenhum merge da `develop` na `main` enquanto houver pergunta sem resposta.** A `main` publica sozinha na Railway e
+na Vercel.
+
+## Para o Claude de quem for fazer o merge
+
+1. Leia este arquivo e o `docs/develop.md` inteiros antes de qualquer merge ou push para a `main`.
+2. Faça **todas** as perguntas a Gabriel, uma por vez, explicando em uma frase o que acontece em cada resposta. Não
+   responda por ele, não presuma a resposta pelo código e não trate silêncio como sim.
+3. Anote a resposta e a data no campo **Resposta** de cada pergunta. Nunca escreva chaves ou senhas aqui.
+4. "Não sei" conta como sem resposta: ajude a descobrir, só com consultas de leitura.
+5. Se uma resposta pedir mudança, ela é feita e testada na `develop` antes do merge.
+6. Com tudo respondido, mostre o resumo das respostas e peça a confirmação final do merge.
+7. Rodar SQL na produção e mudar variáveis da Railway, da Vercel ou do Google é com Gabriel, não com o Claude.
+
+## Banco de dados
+
+**1. As migrações até a v31 já estão todas na produção?**
+A v32 em diante depende delas (em especial v18, v19, v20 e v30). Conferir com o preflight de cada bloco em
+`docudata-backend/supabase_schema.sql`. Se faltar alguma, ela vem antes.
+Resposta: _sem resposta_
+
+**2. Algum outro sistema lê este banco direto, com a chave anon ou com login do Supabase?**
+A v37 fecha esse acesso. Se algum sistema usar, ele para de funcionar e precisa ser tratado antes. Quem usa a API do
+DocuData não é afetado.
+Resposta: _sem resposta_
+
+**3. A `SUPABASE_SERVICE_KEY` da Railway é a `service_role` (ou `sb_secret_`)?**
+Se for a chave pública, o DocuData inteiro para ao aplicar a v37.
+Resposta: _sem resposta_
+
+**4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v37?**
+Elas são rodadas à mão, em ordem, antes de publicar o código.
+Resposta: _sem resposta_
+
+## Google
+
+**5. Qual projeto do Google Cloud a produção vai usar, e quem cuida dele?**
+Pode ser o mesmo do teste local ou um só para a produção. Precisa ser da organização do CITi, com público
+**Interno** e a Google Calendar API ativada.
+Resposta: _sem resposta_
+
+**6. Qual é o endereço do frontend em produção, e os dois retornos foram cadastrados no Google?**
+São `{endereço}/api/agenda/google/callback` e `{endereço}/api/auth/google/callback`. O `FRONTEND_URL` da Railway
+precisa ser esse mesmo endereço, e a `NEXT_PUBLIC_API_URL` precisa estar na Vercel.
+Resposta: _sem resposta_
+
+**7. As variáveis `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET` já estão na Railway?**
+Sem elas, **ninguém consegue criar conta**, e a Agenda abre sem o Google. O login com senha continua.
+Resposta: _sem resposta_
+
+**8. A produção já tem uma `DOCUDATA_SECRETS_KEY` própria, diferente da usada nos testes locais?**
+Ela protege a chave Gemini e passa a proteger o acesso às agendas. Se já existe e é própria, **não trocar**: a chave
+Gemini teria de ser cadastrada de novo, e todos teriam de reconectar o Google.
+Resposta: _sem resposta_
+
+## Acesso e privacidade
+
+**9. Você aprova o login pelo Google?**
+O `AGENTS.md` (3.1) diz para não criar login social sem uma spec que peça. Ele foi pedido na develop, ao lado de
+e-mail e senha. Se aprovar, decidir também se o `AGENTS.md` deve ser atualizado.
+Resposta: _sem resposta_
+
+**10. Tudo bem o cadastro exigir uma conta Google do CITi?**
+Isso impede que alguém se cadastre com o e-mail de outra pessoa. Em troca, um candidato do PTA sem e-mail do CITi não
+consegue criar conta.
+Resposta: _sem resposta_
+
+**11. Quem vai conferir as contas que já existem na produção, e quando?**
+Elas foram criadas sem confirmar o e-mail. A conferência é na tela **Pessoas**.
+Resposta: _sem resposta_
+
+**12. Algum outro site chama a API do DocuData pelo navegador, usando a sessão da pessoa?**
+O cookie de sessão passou de `SameSite=None` para `Lax`. Um site em outro domínio deixaria de funcionar. Integrações
+entre servidores não são afetadas.
+Resposta: _sem resposta_
+
+**13. Você aprova o que a Agenda mostra aos outros?**
+Quem permitir o acesso mostra o título e o horário dos compromissos, inclusive pessoais, aos colegas dos mesmos
+projetos, aos líderes e aos owners. O que for "Particular" aparece como "Ocupado". Há um aviso antes de permitir.
+Resposta: _sem resposta_
+
+**14. Estes pontos de segurança podem ficar para depois?**
+Senha mínima de 6 caracteres; trocar a senha não encerra sessões abertas (até 8 horas); a CSP só registra violações.
+Resposta: _sem resposta_
+
+## Produto e código
+
+**15. Você aprova as mudanças de tela?**
+Agenda, Onboarding e nova ordem das abas em Tech e PTA; aba Links em Produto; Meu perfil; Meu backlog com checklist e
+agenda, agora também para o operacional; "Onboarding" renomeado para "Passagem de Projeto". Detalhes em
+`docs/develop.md`.
+Resposta: _sem resposta_
+
+**16. Você aceita a exceção do `pillow` na auditoria do CI?**
+O CI ignora só a CVE-2026-137940, que não tem versão corrigida. O nosso código não usa a parte afetada, e um teste
+garante isso. Também entra uma dependência nova no frontend: `@fullcalendar/*` 6 (licença MIT).
+Resposta: _sem resposta_
+
+## Publicação
+
+**17. Quando será publicado, e quem acompanha?**
+Ordem: migrações, variáveis, merge e teste na produção (login com senha, login com Google, cadastro, abrir um projeto,
+Agenda). O backend e o frontend precisam subir juntos, porque o cadastro mudou nos dois.
+Resposta: _sem resposta_
+
+**18. Se der errado, quem decide voltar atrás?**
+Voltar o código para antes da v33 exige rodar o `DELETE` do rollback dela (e copiar os links antes); sem isso, a tela
+de Produto dos projetos com links novos não carrega.
+Resposta: _sem resposta_

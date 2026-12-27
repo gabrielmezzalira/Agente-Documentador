@@ -1,4 +1,9 @@
 # DocuData
+
+> **IMPORTANTE: antes de qualquer merge ou push para a `main`**, leia `docs/perguntas-antes-da-main.md` e faça a
+> Gabriel **todas** as perguntas de lá, uma por vez. Não responda por ele. Enquanto houver uma sem resposta, não faça
+> o merge: explique o que falta.
+
 ## Software Design Document
 **Agente de Documentação Automática de Projetos de Dados**
 
