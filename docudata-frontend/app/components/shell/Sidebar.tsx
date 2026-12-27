@@ -59,7 +59,8 @@ export default function Sidebar({ pessoa, subarea, area, includeProjects }: { pe
         <AvatarEditavel nome={pessoa.nome} onErro={(m) => alert(m)} />
         <Link href="/perfil" className={styles.meWho} title="Abrir meu perfil">
           <b>{pessoa.nome}</b>
-          <small>{CARGO_LABEL[pessoa.cargo] ?? pessoa.cargo} · Meu perfil</small>
+          <small>{CARGO_LABEL[pessoa.cargo] ?? pessoa.cargo}</small>
+          <small style={{ color: "var(--ds-green)" }}>Meu perfil</small>
         </Link>
         <button type="button" className={styles.iconBtn} onClick={handleLogout} disabled={loggingOut} aria-label="Sair" title="Sair e trocar de conta">
           <Icon name="logout" size={15} />
