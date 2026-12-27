@@ -263,23 +263,30 @@ O botão já aparece na Agenda do projeto, bloqueado e só para o gerente. **Só
 2026-12-26:
 
 1. O operacional pede uma sala, e o pedido vai para o gerente daquele projeto.
-2. O gerente recebe um e-mail avisando que chegou um pedido de sala, com o nome do operacional.
-3. O gerente aceita ou recusa. Se o projeto tiver mais de um, basta um aceitar.
-4. Aceito, o pedido passa para outra pessoa, ainda a informar.
-5. Se quem pede é o próprio gerente, o pedido vai direto para essa outra pessoa.
+2. Todos os gerentes cadastrados no projeto recebem um e-mail avisando que chegou um pedido de sala, com o nome do
+   operacional.
+3. O gerente aceita ou recusa. **A primeira resposta é a final**; as seguintes não mudam o pedido.
+4. Aceito, o pedido passa para o responsável pelas salas (pessoa ainda a informar), que aprova ou reprova e faz a
+   reserva.
+5. **Reprovado:** quem pediu recebe um e-mail com o motivo.
+6. **Aprovado:** o horário já é marcado no Google Calendar de quem pediu.
+7. Se quem pede é o próprio gerente, o pedido vai direto para o responsável pelas salas.
 
 Cada pedido tem:
 - **motivo:** título e descrição;
 - **horário sugerido;**
 - **horário alternativo**, para o caso de o sugerido não estar livre.
 
-**Limite:** normalmente, no máximo 3 horas por sala.
+**Limite:** normalmente, no máximo 3 horas por sala. Passar disso mostra um aviso, mas não bloqueia o pedido.
+
+**Mais de um gerente:** hoje só um toca o projeto por vez. Pode haver dois cadastrados, e provavelmente o último é o
+atual. Mesmo assim, todos recebem o e-mail, e vale a primeira resposta.
 
 Falta definir:
-- quem é a outra pessoa e se ela aprova o pedido ou só reserva a sala;
-- se as 3 horas são um bloqueio ou só um aviso, já que é "normalmente";
-- se todos os gerentes do projeto recebem o e-mail e o que acontece se um recusar e outro aceitar;
-- se quem pediu é avisado da resposta, e como.
+- quem é o responsável pelas salas;
+- se a recusa do gerente também avisa quem pediu, com o motivo;
+- o que fazer na aprovação se quem pediu não conectou a conta Google, já que o DocuData só marca na agenda de quem
+  conectou.
 
 Ao implementar, o botão passa a aparecer também para o operacional.
 
