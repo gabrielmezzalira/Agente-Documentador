@@ -1,4 +1,4 @@
-"""Backlog pessoal: gerente, líder e owner usam; cada um só enxerga as próprias linhas."""
+"""Backlog pessoal: todos os cargos usam; cada um só enxerga as próprias linhas."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -43,17 +43,21 @@ def test_titulo_vazio_e_recusado(api):
     assert api.post("/backlog", json={"titulo": "   "}).status_code == 422
 
 
-def test_operacional_nao_acessa(api):
-    c = api.como("operacional")
-    assert c.get("/backlog").status_code == 403
-    assert c.post("/backlog", json={"titulo": "x"}).status_code == 403
-
-
-@pytest.mark.parametrize("cargo", ["gerente", "lider"])
-def test_gerente_e_lider_tem_o_proprio_quadro(api, cargo):
+@pytest.mark.parametrize("cargo", ["operacional", "gerente", "lider", "owner"])
+def test_todo_cargo_tem_o_proprio_quadro_e_so_ele(api, cargo):
     c = api.como(cargo)
-    assert c.get("/backlog").status_code == 200
-    assert c.post("/backlog", json={"titulo": "x"}).status_code == 201
+    assert c.get("/backlog").json() == []  # o item alheio não aparece
+    item = c.post("/backlog", json={"titulo": "x"}).json()
+    assert [i["id"] for i in c.get("/backlog").json()] == [item["id"]]
+    assert c.patch("/backlog/alheio", json={"titulo": "y"}).status_code == 404
+    assert c.post("/backlog/reordenar", json={"status": "planejado", "ids": ["alheio"]}).status_code == 404
+    c.delete("/backlog/alheio")
+    assert next(i for i in api.fake.tables["backlog_pessoal"] if i["id"] == "alheio")["titulo"] == "segredo"
+
+
+def test_sem_login_nao_acessa(api):
+    assert TestClient(app).get("/backlog").status_code == 401
+    assert TestClient(app).post("/backlog", json={"titulo": "x"}).status_code == 401
 
 
 def test_linha_antiga_sem_status_aparece_pelo_feito(api):

@@ -3143,7 +3143,7 @@ export async function decidirProposta(
   return res.json();
 }
 
-// ── Backlog pessoal (gerente, líder e owner) ─────────────────────────────────────────────────
+// ── Backlog pessoal (todos os cargos) ─────────────────────────────────────────────────
 
 export type BacklogPrioridade = "alta" | "media" | "baixa";
 

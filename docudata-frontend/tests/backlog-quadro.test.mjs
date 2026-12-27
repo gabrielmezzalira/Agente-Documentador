@@ -7,13 +7,13 @@ import { fileURLToPath } from "node:url";
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ler = (p) => readFileSync(join(raiz, p), "utf8");
 
-test("backlog é um quadro de 3 colunas, sem aprovação, aberto a quem não é operacional", () => {
+test("backlog é um quadro de 3 colunas, sem aprovação, aberto a todos os cargos", () => {
   const pagina = ler("app/backlog/page.tsx");
   assert.match(pagina, /id: "planejado"[\s\S]*id: "andamento"[\s\S]*id: "concluido"/);
   assert.doesNotMatch(pagina, /pendente_aprovacao/);
   assert.match(pagina, /draggable/);
-  assert.match(pagina, /cargo !== "operacional"/);
-  assert.match(ler("app/components/shell/navItems.ts"), /cargo !== "operacional"\) items\.push\(\{ href: "\/backlog"/);
+  assert.doesNotMatch(pagina, /"operacional"/);
+  assert.match(ler("app/components/shell/navItems.ts"), /if \(cargo\) items\.push\(\{ href: "\/backlog"/);
 });
 
 test("clicar na foto abre a versão inteira em tela cheia", () => {

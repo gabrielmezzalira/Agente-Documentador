@@ -31,7 +31,7 @@ function LinhaDeEncaixe({ cor }: { cor: string }) {
 
 export default function BacklogPage() {
   const auth = useAuth();
-  const liberado = !!auth && auth.cargo !== "operacional";
+  const logado = !!auth;
   const [itens, setItens] = useState<BacklogItem[] | null>(null);
   const [erro, setErro] = useState("");
   const [titulo, setTitulo] = useState("");
@@ -56,9 +56,9 @@ export default function BacklogPage() {
   };
 
   useEffect(() => {
-    if (!liberado) return;
+    if (!logado) return;
     listBacklog().then(setItens).catch((e: Error) => setErro(e.message));
-  }, [liberado]);
+  }, [logado]);
 
   const porColuna = useMemo(() => {
     const mapa: Record<BacklogStatus, BacklogItem[]> = { planejado: [], andamento: [], concluido: [] };
@@ -165,14 +165,13 @@ export default function BacklogPage() {
     });
   }
 
-  if (auth && !liberado) return <ErrorNotice>Esta página é só de Gerente, Líder e Owner.</ErrorNotice>;
 
   return (
     <>
       <PageHeader eyebrow="Trabalho" title="Meu backlog" subtitle="Suas coisas a fazer. Só você vê esta página." />
 
       <SegmentedControl label="Visão" options={ABAS} value={aba} onChange={trocarAba} />
-      {aba === "agenda" && liberado && <Agenda voltar="/backlog?aba=agenda" />}
+      {aba === "agenda" && logado && <Agenda voltar="/backlog?aba=agenda" />}
 
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
 
