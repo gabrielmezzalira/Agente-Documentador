@@ -22,10 +22,10 @@ const [BRONZE, PRATA, OURO, ESMERALDA] = ["#c98a55", "#c3cbc6", "#f2c14e", "#3ee
 const [AZUL, VIOLETA] = ["#7cc4ff", "#b197fc"];
 
 export const PECAS: Record<string, Peca> = {
-  "projeto-em-andamento": { nome: "Projeto em andamento", comoGanha: "Participe de um projeto.", icone: "pulse", cor: AZUL, unidade: ["projeto", "projetos"] },
-  "projeto-finalizado": { nome: "Projeto finalizado", comoGanha: "Um projeto seu precisa ser entregue.", icone: "check", cor: ESMERALDA, trofeu: true, unidade: ["projeto", "projetos"] },
+  "projeto-em-andamento": { nome: "Projeto em andamento", comoGanha: "Projetos em que você está hoje.", icone: "pulse", cor: AZUL, unidade: ["projeto", "projetos"] },
+  "projeto-finalizado": { nome: "Projeto finalizado", comoGanha: "Projetos seus que foram entregues ao cliente.", icone: "check", cor: ESMERALDA, trofeu: true, unidade: ["projeto", "projetos"] },
   entregas: {
-    nome: "Entregas", comoGanha: "Projetos seus que foram finalizados.", icone: "star", cor: BRONZE, unidade: ["projeto", "projetos"],
+    nome: "Entregas", comoGanha: "Soma dos seus projetos finalizados.", icone: "star", cor: BRONZE, unidade: ["projeto", "projetos"],
     niveis: [{ valor: 1, nome: "Primeira entrega", cor: BRONZE }, { valor: 3, nome: "Veterano", cor: PRATA }, { valor: 5, nome: "Lenda", cor: OURO }],
   },
   "task-limpa": {
