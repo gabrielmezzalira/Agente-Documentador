@@ -1,7 +1,7 @@
 "use client";
 // Criar, ver, editar e apagar um compromisso. Só quem criou edita; os outros veem os detalhes.
 import { useId, useState, type ReactNode } from "react";
-import type { AgendaEscopo, AgendaEvento, AgendaMudanca, AgendaNovo, AgendaPeriodo } from "../../lib/api";
+import type { AgendaEscopo, AgendaEvento, AgendaMudanca, AgendaNovo, AgendaPeriodo, AgendaProjeto } from "../../lib/api";
 import { ds } from "../../lib/ds";
 import { Button, ErrorNotice, Field, Input, Modal, Select, Textarea } from "../ds";
 import { periodo, somarMinutos } from "./datas";
@@ -37,24 +37,37 @@ export function EscolherEscopo({ titulo, onEscolher, onClose }: {
   );
 }
 
+function EscolherProjeto({ id, rotulo, vazio, projetos, value, onChange }: {
+  id?: string; rotulo?: string; vazio: string; projetos: AgendaProjeto[]; value: string; onChange: (id: string) => void;
+}) {
+  return (
+    <Select id={id} aria-label={rotulo} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{vazio}</option>
+      {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+    </Select>
+  );
+}
+
 type Rascunho = AgendaPeriodo & {
-  titulo: string; descricao: string; meet: boolean; do_projeto: boolean; repeticao: string; repetir_ate: string;
+  titulo: string; descricao: string; meet: boolean; projeto: string; repeticao: string; repetir_ate: string;
 };
 
-/** Sem `evento`, cria. As ações devolvem a mensagem de erro, ou null se deu certo. */
-export function CompromissoForm({ evento, inicial, onCriar, onEditar, onApagar, onTornarDoProjeto, onClose }: {
+/** Sem `evento`, cria. Com `projetoFixo` (aba do projeto) não há o que escolher: é dele ou é pessoal. As ações devolvem a mensagem de erro, ou null se deu certo. */
+export function CompromissoForm({ evento, inicial, projetos, projetoFixo, onCriar, onEditar, onApagar, onTornarDoProjeto, onClose }: {
   evento?: AgendaEvento;
   inicial: AgendaPeriodo;
-  onCriar: (v: AgendaNovo) => Promise<string | null>;
+  projetos: AgendaProjeto[];
+  projetoFixo?: string;
+  onCriar: (projeto: string | null, v: AgendaNovo) => Promise<string | null>;
   onEditar: (m: AgendaMudanca, escopo: AgendaEscopo) => Promise<string | null>;
   onApagar: (escopo: AgendaEscopo) => Promise<string | null>;
-  onTornarDoProjeto: () => Promise<string | null>;
+  onTornarDoProjeto: (projeto: string) => Promise<string | null>;
   onClose: () => void;
 }) {
   const id = useId();
   const [antes] = useState<Rascunho>({
     ...inicial, titulo: evento?.titulo ?? "", descricao: evento?.descricao ?? "", meet: !!evento?.meet,
-    do_projeto: evento?.do_projeto ?? true, repeticao: "", repetir_ate: "",
+    projeto: evento ? evento.projeto ?? projetoFixo ?? "" : projetoFixo ?? "", repeticao: "", repetir_ate: "",
   });
   const [v, setV] = useState(antes);
   const [erro, setErro] = useState<string | null>(null);
@@ -91,9 +104,9 @@ export function CompromissoForm({ evento, inicial, onCriar, onEditar, onApagar, 
   });
   const salvar = () => {
     if (!evento) {
-      return void fazer(() => onCriar({
+      return void fazer(() => onCriar(v.projeto || null, {
         titulo: v.titulo.trim(), inicio: v.inicio, fim: v.fim, dia_inteiro: v.dia_inteiro, descricao: v.descricao.trim() || null,
-        meet: v.meet, do_projeto: v.do_projeto, repeticao: v.repeticao || null, repetir_ate: (v.repeticao && v.repetir_ate) || null,
+        meet: v.meet, repeticao: v.repeticao || null, repetir_ate: (v.repeticao && v.repetir_ate) || null,
       }));
     }
     if (!Object.keys(mudancas()).length) return onClose();
@@ -109,6 +122,8 @@ export function CompromissoForm({ evento, inicial, onCriar, onEditar, onApagar, 
     );
   }
 
+  const disponiveis = projetos.filter((p) => p.marca_no_google || p.id === projetoFixo);
+  const linha = { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: ds.text2 } as const;
   const tipo = v.dia_inteiro ? "date" : "datetime-local";
   const corte = v.dia_inteiro ? 10 : 16;
   const completar = (s: string) => (v.dia_inteiro ? `${s}T00:00` : s);
@@ -157,18 +172,33 @@ export function CompromissoForm({ evento, inicial, onCriar, onEditar, onApagar, 
           <Textarea id={`${id}-desc`} rows={3} maxLength={4000} value={v.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
         </Field>
         <Marcar marcado={v.meet} onMudar={(meet) => mudar({ meet })}>Chamada do Google Meet</Marcar>
-        {!evento ? (
-          <Marcar marcado={v.do_projeto} onMudar={(do_projeto) => mudar({ do_projeto })}>
+        {!evento ? (projetoFixo ? (
+          <Marcar marcado={!!v.projeto} onMudar={(sim) => mudar({ projeto: sim ? projetoFixo : "" })}>
             Compromisso do projeto: convida toda a equipe
           </Marcar>
-        ) : (!evento.do_projeto || evento.faltam_convites > 0) && (
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: ds.text2 }}>
-            <Button size="sm" disabled={enviando} onClick={() => void fazer(onTornarDoProjeto)}>
-              {evento.do_projeto ? "Convidar quem falta" : "É deste projeto"}
-            </Button>
-            {evento.do_projeto
-              ? `${evento.faltam_convites} da equipe ainda sem convite.`
-              : `Convida toda a equipe${evento.recorrente ? ", em todas as repetições" : ""}.`}
+        ) : disponiveis.length > 0 && (
+          <Field label="Projeto" htmlFor={`${id}-projeto`} hint={v.projeto ? "Convida toda a equipe do projeto." : "Fica só na sua agenda."}>
+            <EscolherProjeto id={`${id}-projeto`} vazio="Nenhum (compromisso pessoal)" projetos={disponiveis} value={v.projeto} onChange={(projeto) => mudar({ projeto })} />
+          </Field>
+        )) : evento.projeto ? (
+          <>
+            {!projetoFixo && <div style={{ fontSize: 13.5, color: ds.text2 }}>Projeto: {projetos.find((p) => p.id === evento.projeto)?.nome}</div>}
+            {evento.faltam_convites > 0 && (
+              <div style={linha}>
+                <Button size="sm" disabled={enviando} onClick={() => void fazer(() => onTornarDoProjeto(v.projeto))}>Convidar quem falta</Button>
+                {evento.faltam_convites} da equipe ainda sem convite.
+              </div>
+            )}
+          </>
+        ) : disponiveis.length > 0 && (
+          <div style={linha}>
+            {!projetoFixo && (
+              <div style={{ flex: "1 1 200px" }}>
+                <EscolherProjeto rotulo="Projeto do compromisso" vazio="É de um projeto?" projetos={disponiveis} value={v.projeto} onChange={(projeto) => mudar({ projeto })} />
+              </div>
+            )}
+            <Button size="sm" disabled={enviando || !v.projeto} onClick={() => void fazer(() => onTornarDoProjeto(v.projeto))}>É deste projeto</Button>
+            Convida toda a equipe{evento.recorrente ? ", em todas as repetições" : ""}.
           </div>
         )}
         {evento && <Convidados evento={evento} />}
@@ -196,11 +226,12 @@ function Convidados({ evento }: { evento: AgendaEvento }) {
 }
 
 /** Compromisso de outra pessoa, ou cadastrado em Produto: só leitura. */
-export function CompromissoDetalhe({ evento, nomes, onClose }: { evento: AgendaEvento; nomes: string[]; onClose: () => void }) {
+export function CompromissoDetalhe({ evento, nomes, projeto, onClose }: { evento: AgendaEvento; nomes: string[]; projeto?: string; onClose: () => void }) {
   return (
     <Modal title={evento.titulo} onClose={onClose} width={480}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: 14, color: ds.text }}>
         <div>{periodo(evento)}{evento.recorrente ? " · se repete" : ""}</div>
+        {projeto && <div style={{ color: ds.text2 }}>Projeto: {projeto}</div>}
         {nomes.length > 0 && <div style={{ color: ds.text2 }}>Na agenda de {nomes.join(", ")}</div>}
         {evento.local && <div style={{ color: ds.text2 }}>{evento.local}</div>}
         {evento.descricao && <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: ds.text2 }}>{evento.descricao}</p>}

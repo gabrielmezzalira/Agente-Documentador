@@ -3475,7 +3475,7 @@ export const onboardingApi = {
   apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE", undefined, "/onboarding"),
 };
 
-// Aba Agenda (Tech e PTA): espelho do Google Calendar da equipe do projeto.
+// Agenda (aba de Tech e PTA e Meu backlog): espelho do Google Calendar da equipe.
 // ---------------------------------------------------------------------------
 
 export type EstadoAgenda = "conectado" | "sem_conexao" | "expirada" | "indisponivel";
@@ -3492,17 +3492,27 @@ export interface AgendaEvento {
   /** Só vem em compromisso que a própria pessoa criou. */
   id: string | null;
   titulo: string; inicio: string; fim: string; dia_inteiro: boolean;
-  ocupado: boolean; do_projeto: boolean; membros: string[]; recorrente: boolean; pode_editar: boolean;
+  ocupado: boolean;
+  /** Projeto da tela a que o compromisso pertence; null no pessoal. */
+  projeto: string | null;
+  membros: string[]; recorrente: boolean; pode_editar: boolean;
   origem: "google" | "docudata";
   descricao: string | null; local: string | null; meet: string | null; link: string | null;
   convidados: { nome: string; resposta: "accepted" | "declined" | "tentative" | "needsAction" }[];
   faltam_convites: number;
 }
 
+export interface AgendaProjeto {
+  id: string; nome: string;
+  /** false em Produto, que tem agenda própria, sem o Google. */
+  marca_no_google: boolean;
+}
+
 export interface AgendaEquipe {
   /** false: faltam as credenciais do Google ou a migração v34. */
   configurado: boolean;
   conta: { estado: EstadoAgenda; email: string | null };
+  projetos: AgendaProjeto[];
   membros: AgendaMembro[];
   eventos: AgendaEvento[];
 }
@@ -3511,7 +3521,7 @@ export type AgendaEscopo = "esta" | "todas";
 export type AgendaPeriodo = { inicio: string; fim: string; dia_inteiro: boolean };
 export type AgendaMudanca = Partial<AgendaPeriodo & { titulo: string; descricao: string; meet: boolean }>;
 export type AgendaNovo = AgendaPeriodo & {
-  titulo: string; descricao: string | null; meet: boolean; do_projeto: boolean;
+  titulo: string; descricao: string | null; meet: boolean;
   repeticao: string | null; repetir_ate: string | null;
 };
 
@@ -3521,21 +3531,29 @@ export async function getAgenda(projectId: string, de: string, ate: string): Pro
   return res.json();
 }
 
-const eventoDaAgenda = (projectId: string, id: string) => `/projetos/${encodeURIComponent(projectId)}/eventos/${encodeURIComponent(id)}`;
+/** Agenda do Meu backlog. Sem `equipe`, não lê o calendário dos colegas. */
+export async function getMinhaAgenda(de: string, ate: string, equipe: boolean): Promise<AgendaEquipe> {
+  const res = await apiFetch(`${API}/agenda/minha?de=${de}&ate=${ate}&equipe=${equipe}`);
+  if (!res.ok) throw new Error("Não foi possível carregar a agenda");
+  return res.json();
+}
+
+const projetoDaAgenda = (projectId: string) => `/projetos/${encodeURIComponent(projectId)}/eventos`;
 
 export const agendaApi = {
   /** Endereço do Google em que a pessoa autoriza o acesso. */
   conectar: (voltar: string) => produtoEnviar<{ url: string }>("/google/conectar", "POST", { voltar }, "/agenda"),
   desconectar: () => produtoEnviar("/google", "DELETE", undefined, "/agenda"),
-  criar: (projectId: string, evento: AgendaNovo) =>
-    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/eventos`, "POST", evento, "/agenda"),
-  editar: (projectId: string, id: string, mudanca: AgendaMudanca, escopo: AgendaEscopo) =>
-    produtoEnviar(eventoDaAgenda(projectId, id), "PATCH", { ...mudanca, escopo }, "/agenda"),
-  apagar: (projectId: string, id: string, escopo: AgendaEscopo) =>
-    produtoEnviar(`${eventoDaAgenda(projectId, id)}?escopo=${escopo}`, "DELETE", undefined, "/agenda"),
+  /** Com projeto, convida a equipe dele; sem, fica só na agenda da pessoa. */
+  criar: (projectId: string | null, evento: AgendaNovo) =>
+    produtoEnviar(projectId ? projetoDaAgenda(projectId) : "/eventos", "POST", evento, "/agenda"),
+  editar: (id: string, mudanca: AgendaMudanca, escopo: AgendaEscopo) =>
+    produtoEnviar(`/eventos/${encodeURIComponent(id)}`, "PATCH", { ...mudanca, escopo }, "/agenda"),
+  apagar: (id: string, escopo: AgendaEscopo) =>
+    produtoEnviar(`/eventos/${encodeURIComponent(id)}?escopo=${escopo}`, "DELETE", undefined, "/agenda"),
   /** Marca como do projeto e convida quem da equipe ainda não está no evento. */
   tornarDoProjeto: (projectId: string, id: string) =>
-    produtoEnviar(`${eventoDaAgenda(projectId, id)}/projeto`, "POST", undefined, "/agenda"),
+    produtoEnviar(`${projetoDaAgenda(projectId)}/${encodeURIComponent(id)}/projeto`, "POST", undefined, "/agenda"),
 };
 
 // Área de CS: documentos do CS e sprints de homologação (só líder/owner)

@@ -5,7 +5,12 @@ import { agendaApi, type AgendaEquipe } from "../../lib/api";
 import { ds } from "../../lib/ds";
 import { Button, Card, ErrorNotice } from "../ds";
 
-export default function ContaGoogle({ conta, onMudou }: { conta: AgendaEquipe["conta"]; onMudou: () => void }) {
+export default function ContaGoogle({ conta, voltar, onMudou }: {
+  conta: AgendaEquipe["conta"];
+  /** Endereço interno para onde o Google devolve a pessoa. */
+  voltar: string;
+  onMudou: () => void;
+}) {
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
@@ -16,7 +21,7 @@ export default function ContaGoogle({ conta, onMudou }: { conta: AgendaEquipe["c
     setOcupado(false);
   };
   const conectar = () => fazer(async () => {
-    const { url } = await agendaApi.conectar(`${window.location.pathname}?tab=agenda`);
+    const { url } = await agendaApi.conectar(voltar);
     window.location.assign(url);
   });
   const desconectar = () => fazer(async () => { await agendaApi.desconectar(); setConfirmar(false); onMudou(); });

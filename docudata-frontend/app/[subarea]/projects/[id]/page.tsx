@@ -120,7 +120,7 @@ const TasksKanbanTab = dynamic(() => import("../../../components/TasksKanbanTab"
 const OnboardingTab = dynamic(() => import("../../../components/OnboardingTab"), {
   loading: abaCarregando,
 });
-const AgendaTab = dynamic(() => import("../../../components/AgendaTab"), {
+const Agenda = dynamic(() => import("../../../components/agenda/Agenda"), {
   loading: abaCarregando,
 });
 const MetricasTab = dynamic(() => import("../../../components/MetricasTab"), {
@@ -1805,7 +1805,7 @@ export default function ProjectDashboard() {
 
       {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
       {activeTab === "agenda" && project && !visaoProduto && (
-        <AgendaTab projectId={project.id} />
+        <Agenda projectId={project.id} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
       )}
 
       {/* ABA: TECNOLOGIAS */}

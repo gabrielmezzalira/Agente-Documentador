@@ -1,14 +1,22 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
-import { Button, Card, Chip, ErrorNotice, Input, PageHeader, Textarea } from "../components/ds";
+import { Button, Card, Chip, ErrorNotice, Input, PageHeader, SegmentedControl, Textarea } from "../components/ds";
 import { ds } from "../lib/ds";
 import {
   createBacklogItem, deleteBacklogItem, listBacklog, reordenarBacklog, updateBacklogItem,
   type BacklogItem, type BacklogStatus,
 } from "../lib/api";
 import { CHECKLIST_VAZIO, ChecklistDoCard, ChecklistEditor, mesmoChecklist, passosDoRascunho } from "./Checklist";
+
+const Agenda = dynamic(() => import("../components/agenda/Agenda"), {
+  loading: () => <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>,
+});
+
+type Aba = "quadro" | "agenda";
+const ABAS: { value: Aba; label: string }[] = [{ value: "quadro", label: "Quadro" }, { value: "agenda", label: "Agenda" }];
 
 // Mesmas colunas e cores do Kanban das tasks, sem "Pendente de aprovação" (aqui não há aprovação).
 const COLUNAS: { id: BacklogStatus; label: string; color: string }[] = [
@@ -38,6 +46,14 @@ export default function BacklogPage() {
   // Cada marcação grava a lista inteira: as gravações vão uma de cada vez, na ordem dos cliques.
   const filaChecklist = useRef<Promise<void>>(Promise.resolve());
   const ultimaMarcacao = useRef(0);
+
+  // A aba fica no endereço: recarregar ou voltar do Google cai no mesmo lugar.
+  const [aba, setAba] = useState<Aba>("quadro");
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("aba") === "agenda") setAba("agenda"); }, []);
+  const trocarAba = (nova: Aba) => {
+    setAba(nova);
+    window.history.replaceState(null, "", nova === "agenda" ? "/backlog?aba=agenda" : "/backlog");
+  };
 
   useEffect(() => {
     if (!liberado) return;
@@ -155,9 +171,12 @@ export default function BacklogPage() {
     <>
       <PageHeader eyebrow="Trabalho" title="Meu backlog" subtitle="Suas coisas a fazer. Só você vê esta página." />
 
+      <SegmentedControl label="Visão" options={ABAS} value={aba} onChange={trocarAba} />
+      {aba === "agenda" && liberado && <Agenda voltar="/backlog?aba=agenda" />}
+
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
 
-      <Card>
+      {aba === "quadro" && <Card>
         <form onSubmit={adicionar} style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Input aria-label="Novo item" placeholder="O que precisa ser feito?" value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} style={{ flex: "1 1 320px", width: "auto" }} />
@@ -166,11 +185,11 @@ export default function BacklogPage() {
           <Textarea aria-label="Notas" placeholder="Notas (opcional)" rows={2} value={notas} maxLength={5000} onChange={(e) => setNotas(e.target.value)} />
           <ChecklistEditor rascunho={checklist} onChange={setChecklist} />
         </form>
-      </Card>
+      </Card>}
 
-      {!itens && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
+      {aba === "quadro" && !itens && !erro && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando...</p>}
 
-      {itens && (
+      {aba === "quadro" && itens && (
         <div className="ds-backlog-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14, alignItems: "start" }}>
           {COLUNAS.map((col) => {
             const doStatus = porColuna[col.id];

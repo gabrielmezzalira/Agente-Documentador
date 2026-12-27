@@ -21,9 +21,10 @@ function periodoDe(inicio: Date, fim: Date | null, inteiro: boolean): AgendaPeri
 
 function Conteudo({ event, timeText }: EventContentArg) {
   // A prévia mostrada ao selecionar um horário ainda não tem pessoas.
+  const projeto = event.extendedProps.projeto as string | undefined;
   const pessoas = (event.extendedProps.pessoas ?? []) as { nome: string; cor: string }[];
   return (
-    <div className="agenda-evento" title={`${event.title}${pessoas.length ? ` · ${pessoas.map((p) => p.nome).join(", ")}` : ""}`}>
+    <div className="agenda-evento" title={[event.title, projeto, pessoas.map((p) => p.nome).join(", ")].filter(Boolean).join(" · ")}>
       {timeText && <span className="agenda-hora">{timeText} </span>}
       <span>{event.title}</span>
       <span className="agenda-pessoas">
@@ -33,11 +34,13 @@ function Conteudo({ event, timeText }: EventContentArg) {
   );
 }
 
-export default function Calendario({ eventos, pode, pessoasDe, corDe, onPeriodo, onNovo, onAbrir, onMover }: {
+export default function Calendario({ eventos, pode, pessoasDe, projetoDe, corDe, onPeriodo, onNovo, onAbrir, onMover }: {
   eventos: AgendaEvento[];
   /** Conta conectada: libera criar. */
   pode: boolean;
   pessoasDe: (e: AgendaEvento) => { nome: string; cor: string }[];
+  /** Nome do projeto, quando a tela mostra mais de um. */
+  projetoDe: (e: AgendaEvento) => string | undefined;
   corDe: (e: AgendaEvento) => string;
   onPeriodo: (de: string, ate: string) => void;
   onNovo: (p: AgendaPeriodo) => void;
@@ -49,7 +52,7 @@ export default function Calendario({ eventos, pode, pessoasDe, corDe, onPeriodo,
     start: e.dia_inteiro ? e.inicio.slice(0, 10) : e.inicio,
     end: e.dia_inteiro ? somarDias(e.fim, 1) : e.fim,
     editable: e.pode_editar, backgroundColor: `color-mix(in srgb, ${corDe(e)} 18%, var(--ds-surface))`, borderColor: corDe(e),
-    textColor: "var(--ds-text)", extendedProps: { evento: e, pessoas: pessoasDe(e) },
+    textColor: "var(--ds-text)", extendedProps: { evento: e, pessoas: pessoasDe(e), projeto: projetoDe(e) },
   }));
   const mover = ({ event, revert }: { event: { start: Date | null; end: Date | null; allDay: boolean; extendedProps: Record<string, unknown> }; revert: () => void }) => {
     if (event.start) onMover(event.extendedProps.evento as AgendaEvento, periodoDe(event.start, event.end, event.allDay), revert);
@@ -61,7 +64,7 @@ export default function Calendario({ eventos, pode, pessoasDe, corDe, onPeriodo,
         headerToolbar={{ left: "prev,today,next", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
         buttonText={{ today: "Hoje", day: "Dia", week: "Semana", month: "Mês" }} allDayText="Dia inteiro"
         height={720} scrollTime="08:00:00" nowIndicator dayMaxEvents={3} navLinks slotDuration="00:30:00" snapDuration="00:15:00"
-        defaultTimedEventDuration="01:00" forceEventDuration eventInteractive displayEventEnd={false}
+        defaultTimedEventDuration="01:00" forceEventDuration eventInteractive displayEventEnd={false} slotEventOverlap={false}
         slotLabelFormat={{ hour: "2-digit", minute: "2-digit" }} eventTimeFormat={{ hour: "2-digit", minute: "2-digit" }}
         events={itens} eventContent={Conteudo}
         selectable={pode} selectMirror select={(s) => {
