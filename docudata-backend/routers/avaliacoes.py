@@ -14,7 +14,7 @@ from models.schemas import (
     ElegivelResponse,
     PendenciaAvaliacaoResponse,
 )
-from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por, project_id_de, projetos_visiveis
+from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por, project_id_de, projetos_visiveis, visiveis_do_observador
 from services.auth import get_current_pessoa, require_not_operacional, require_role
 from services.elegibilidade import listar_vinculados_no_projeto
 from services.pontuacao import calcular_e_travar_pontuacao, sincronizar_snapshot_gerente
@@ -41,7 +41,7 @@ def _operacionais_elegiveis(client, sprint_id: str) -> list[dict]:
     return listar_vinculados_no_projeto(client, project_id, momento)
 
 
-def _buscar_ultima_avaliacao_outro_projeto(client, operacional: dict) -> Optional[dict]:
+def _buscar_ultima_avaliacao_outro_projeto(client, operacional: dict, visiveis: set[str] | None = None) -> Optional[dict]:
     if not operacional.get("email"):
         return None
     outras_linhas = (
@@ -52,6 +52,8 @@ def _buscar_ultima_avaliacao_outro_projeto(client, operacional: dict) -> Optiona
         .execute()
         .data or []
     )
+    if visiveis is not None:
+        outras_linhas = [o for o in outras_linhas if o["project_id"] in visiveis]
     if not outras_linhas:
         return None
     outros_ids = [o["id"] for o in outras_linhas]
@@ -269,12 +271,13 @@ def listar_pendencias(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)
     )
     avaliados_ids = {a["operacional_id"] for a in ja_avaliados}
     pendentes = [op for op in operacionais if op["id"] not in avaliados_ids]
+    visiveis = visiveis_do_observador(client, pessoa)
 
     return [
         {
             "operacional_id": op["id"],
             "nome": op["nome"],
-            "ultima_avaliacao_outro_projeto": _buscar_ultima_avaliacao_outro_projeto(client, op),
+            "ultima_avaliacao_outro_projeto": _buscar_ultima_avaliacao_outro_projeto(client, op, visiveis),
         }
         for op in pendentes
     ]

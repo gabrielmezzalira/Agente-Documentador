@@ -18,8 +18,8 @@ from pydantic import BaseModel, Field, field_validator
 from core.observability import falha_externa, registrar_falha_externa
 from services import agenda_equipe as agenda
 from services import google_agenda as google
-from services.acesso import _ids_vinculados_gerente
-from services.auth import get_current_pessoa, require_project_access
+from services.acesso import DIRETORIA, OBSERVADORES, _ids_vinculados_gerente
+from services.auth import SO_ACOMPANHA, get_current_pessoa, require_project_access
 from services.google_login import caminho_interno
 from services.produto.dados import MARCAS_TABELA_AUSENTE, tabela_ausente
 from services.supabase_client import get_client
@@ -34,6 +34,7 @@ MSG_CONECTAR = "Conecte sua conta do Google para marcar compromissos."
 MSG_PERMITIR = "Permita o acesso ao seu Google Calendar para marcar compromissos."
 MSG_RECONECTAR = "Sua conexão com o Google expirou. Conecte a conta de novo."
 MSG_DONO = "Só quem criou o compromisso pode mudá-lo."
+MSG_AGENDA_EQUIPE = "Seu perfil não abre a agenda da equipe do projeto."
 
 
 def _sem_v34(exc: Exception) -> bool:
@@ -102,12 +103,16 @@ def _projeto(client, project_id: str) -> dict:
 def _meus_projetos(client, pessoa: dict) -> list[dict]:
     """Projetos não entregues em que a pessoa trabalha, como gerente ou na equipe. Para líder e owner,
     ver todos os projetos não é participar deles."""
+    if pessoa.get("cargo") == "operacoes":  # não entra na agenda de equipe nenhuma
+        return []
     ids = set(_ids_vinculados_gerente(client, pessoa["id"]) or ())
     emails = sorted({pessoa["email"], pessoa["email"].lower()})
     ids |= {o["project_id"] for o in client.table("operacionais").select("project_id").in_("email", emails).eq("ativo", True).execute().data or []}
     if not ids:
         return []
     linhas = client.table("projects").select("id, name, subarea, is_delivered").in_("id", sorted(ids)).execute().data or []
+    if pessoa.get("cargo") in DIRETORIA:
+        linhas = [p for p in linhas if p.get("subarea") != "pta"]
     return sorted((p for p in linhas if not p.get("is_delivered")), key=lambda p: p["name"].lower())
 
 
@@ -310,6 +315,8 @@ def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, 
 
 @router.get("/projetos/{project_id}")
 def ver(project_id: str, de: Dia, ate: Dia, pessoa: dict = Depends(require_project_access)) -> dict:
+    if pessoa["cargo"] == "operacoes":  # a agenda tem compromissos pessoais da equipe
+        raise HTTPException(status_code=403, detail=MSG_AGENDA_EQUIPE)
     client = get_client()
     try:
         projeto = _projeto(client, project_id)
@@ -364,6 +371,16 @@ def _serie(conexao: dict, ev: dict) -> dict | None:
     return google.buscar(conexao, ev["recurringEventId"]) if ev.get("recurringEventId") else None
 
 
+def _recusar_evento_de_projeto(pessoa: dict, conexao: dict, ev: dict, escopo: str) -> None:
+    """Mudar um compromisso de projeto mexe na agenda da equipe: quem só observa não faz, mesmo
+    sendo o organizador (criou antes de trocar de cargo, por exemplo)."""
+    if pessoa["cargo"] not in OBSERVADORES:
+        return
+    serie = _serie(conexao, ev) if escopo == "todas" else None
+    if agenda.projeto_do(ev) or (serie and agenda.projeto_do(serie)):
+        raise HTTPException(status_code=403, detail=SO_ACOMPANHA)
+
+
 def _criar(conexao: dict, data: agenda.CompromissoNovo, project_id: str | None, equipe: list[str]) -> dict:
     try:
         ev = google.criar(conexao, agenda.corpo_novo(data, project_id, conexao["google_email"], equipe))
@@ -403,6 +420,7 @@ def editar_evento(evento_id: str, data: agenda.CompromissoUpdate, pessoa: dict =
     conexao = _minha_conexao(get_client(), pessoa)
     try:
         ev = _meu_evento(conexao, evento_id)
+        _recusar_evento_de_projeto(pessoa, conexao, ev, data.escopo)
         serie = _serie(conexao, ev) if data.escopo == "todas" else None
         corpo = agenda.corpo_edicao(data, ev, serie)
         if corpo:
@@ -419,6 +437,7 @@ def apagar_evento(evento_id: str, escopo: agenda.Escopo = "esta", pessoa: dict =
     conexao = _minha_conexao(get_client(), pessoa)
     try:
         ev = _meu_evento(conexao, evento_id)
+        _recusar_evento_de_projeto(pessoa, conexao, ev, escopo)
         google.apagar(conexao, (ev.get("recurringEventId") if escopo == "todas" else None) or ev["id"])
     except _FALHAS_GOOGLE as exc:
         raise _erro_google(exc)

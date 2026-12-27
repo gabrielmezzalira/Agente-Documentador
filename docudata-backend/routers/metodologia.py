@@ -52,8 +52,11 @@ _DOCUMENTOS: dict[str, dict] = {
 }
 
 
+_SEM_RESTRITO = ("operacional", "operacoes")
+
+
 def _visiveis(pessoa: dict) -> dict[str, dict]:
-    ehOperacional = pessoa["cargo"] == "operacional"
+    ehOperacional = pessoa["cargo"] in _SEM_RESTRITO
     return {slug: doc for slug, doc in _DOCUMENTOS.items() if not (doc["restrito"] and ehOperacional)}
 
 
@@ -78,7 +81,7 @@ def _acessivel(slug: str, pessoa: dict) -> dict:
     doc = _DOCUMENTOS.get(slug)
     if doc is None:
         raise HTTPException(status_code=404, detail="Documento não encontrado")
-    if doc["restrito"] and pessoa["cargo"] == "operacional":
+    if doc["restrito"] and pessoa["cargo"] in _SEM_RESTRITO:
         raise HTTPException(status_code=403, detail="Acesso restrito a Gerente e Líder")
     return doc
 

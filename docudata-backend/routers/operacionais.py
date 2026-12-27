@@ -9,7 +9,7 @@ from models.schemas import (
     OperacionalResponse,
 )
 from core.observability import falha_externa
-from services.acesso import exigir_acesso, exigir_acesso_por, projetos_visiveis
+from services.acesso import exigir_acesso, exigir_acesso_por, exigir_fora_dos_observadores, projetos_visiveis
 from services.auth import require_not_operacional, require_project_access
 from services.conquistas import COLUNAS_V38
 from services.pontuacao import _coluna_ausente
@@ -39,6 +39,8 @@ def create_operacional(data: OperacionalCreate, pessoa: dict = Depends(require_n
             status_code=409,
             detail=f"Já existe um operacional com o nome '{data.nome}' neste projeto",
         )
+
+    exigir_fora_dos_observadores(client, [data.email])
 
     payload = {
         "project_id": data.project_id,
@@ -218,7 +220,7 @@ def update_operacional(
 ):
     client = get_client()
     exigir_acesso_por(client, pessoa, "operacional", operacional_id)
-    check = client.table("operacionais").select("id").eq("id", operacional_id).execute()
+    check = client.table("operacionais").select("id, email, ativo").eq("id", operacional_id).execute()
     if not check.data:
         raise HTTPException(status_code=404, detail="Operacional not found")
 
@@ -232,6 +234,12 @@ def update_operacional(
     # sem histórico de múltiplos ciclos (decisão de design registrada no spec).
     if "ativo" in updates:
         updates["data_saida"] = None if updates["ativo"] else datetime.now(timezone.utc).isoformat()
+
+    atual = check.data[0]
+    email = updates.get("email") or atual.get("email")
+    trocou_email = "email" in updates and updates["email"].strip().lower() != (atual.get("email") or "").strip().lower()
+    if trocou_email or (updates.get("ativo") and atual.get("ativo") is False):
+        exigir_fora_dos_observadores(client, [email])
 
     if not updates:
         return client.table("operacionais").select("*").eq("id", operacional_id).execute().data[0]

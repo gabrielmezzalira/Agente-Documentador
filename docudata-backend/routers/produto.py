@@ -214,7 +214,7 @@ def editar_item_checklist(item_id: str, data: ChecklistUpdate, pessoa: dict = De
     if "texto" in campos:
         # Mudar o texto é da gestão; marcar e desmarcar, de qualquer pessoa do projeto.
         pessoa = {**pessoa}
-        if pessoa.get("cargo") == "operacional":
+        if pessoa.get("cargo") not in ("gerente", "lider", "owner"):
             raise HTTPException(status_code=403, detail="Acesso restrito a Gerente/Líder")
         from services.acesso import EXIGE_GESTAO
         pessoa[EXIGE_GESTAO] = True

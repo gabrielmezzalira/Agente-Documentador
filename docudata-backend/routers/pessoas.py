@@ -1,12 +1,15 @@
 """Painel de pessoas com acesso ao sistema.
 
-Quem enxerga a lista é Líder e Owner; quem muda cargo é só o Owner. A separação
+Quem enxerga a lista é Líder e Owner (CTO e COO leem, sem o PTA); quem muda cargo é o Owner
+(a COO só troca operacional e Operações, em routers/operacoes.py). A separação
 existe porque cargo define acesso a score e ranking, então promover alguém é uma
 decisão de dono do sistema, não de operação do dia a dia.
 """
 from fastapi import APIRouter, Depends, HTTPException
 
 from models.schemas import PessoaResponse, PessoaCargoUpdate
+from services import operacoes
+from services.acesso import OBSERVADORES
 from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa, require_role
 from services.supabase_client import get_client
@@ -15,7 +18,7 @@ router = APIRouter(prefix="/pessoas", tags=["pessoas"])
 
 
 @router.get("", response_model=list[PessoaResponse], dependencies=[Depends(require_role("lider"))])
-def listar_pessoas():
+def listar_pessoas(solicitante: dict = Depends(get_current_pessoa)):
     client = get_client()
     pessoas = (
         client.table("pessoa")
@@ -35,7 +38,9 @@ def listar_pessoas():
     operacionais = (
         client.table("operacionais").select("email, project_id, ativo").execute().data or []
     )
-    projects_rows = client.table("projects").select("id, name, gerente_email").execute().data or []
+    projects_rows = client.table("projects").select("id, name, gerente_email, subarea").execute().data or []
+    if solicitante["cargo"] in OBSERVADORES:
+        projects_rows = [p for p in projects_rows if p.get("subarea") != "pta"]
     projetos = {p["id"]: p["name"] for p in projects_rows}
 
     por_email: dict[str, list[str]] = {}
@@ -85,9 +90,18 @@ def alterar_cargo(
             detail="Você não pode mudar o próprio cargo. Promova outra pessoa a Owner primeiro.",
         )
 
-    resp = client.table("pessoa").update({"cargo": data.cargo}).eq("id", pessoa_id).execute()
+    anterior = alvo.data[0].get("cargo")
+    if data.cargo == "operacoes" and anterior != "operacoes":
+        operacoes.exigir_v40(client)
+        email = client.table("pessoa").select("email").eq("id", pessoa_id).execute().data[0].get("email")
+        operacoes.exigir_fora_do_squad(client, email)
+
+    resp = operacoes.gravar_cargo(client, pessoa_id, data.cargo)
     if not resp.data:
         raise HTTPException(status_code=500, detail="Falha ao alterar o cargo")
+
+    if anterior == "operacoes" and data.cargo != "operacoes":
+        operacoes.apagar_vinculos(client, pessoa_id)
 
     registrar_auditoria(solicitante, f"/pessoas/{pessoa_id}/cargo", f"cargo -> {data.cargo}")
     return {**resp.data[0], "projetos": []}

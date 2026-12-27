@@ -4,14 +4,15 @@ sessão, o próprio token é a fonte de verdade (sub=pessoa.id, email, cargo,
 exp). Sem refresh token no MVP: expirado, pede login de novo.
 """
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import bcrypt
 import jwt
-from fastapi import Cookie, Depends, HTTPException
+from fastapi import Cookie, Depends, HTTPException, Request
 
-from services.acesso import EXIGE_GESTAO, exigir_acesso
+from services.acesso import DIRETORIA, EXIGE_GESTAO, GESTAO, OBSERVADORES, exigir_acesso
 from services.supabase_client import get_client
 
 _JWT_ALG = "HS256"
@@ -23,9 +24,43 @@ COOKIE_NAME = "docudata_session"
 # require_role("lider") também passa para owner. Sem isso, cada rota restrita ao
 # Líder precisaria listar owner à mão e uma delas ia ficar para trás.
 _HIERARQUIA = ["operacional", "gerente", "lider", "owner"]
+# Para LEITURA, a diretoria vale como líder e Operações como operacional. Escrita é barrada
+# antes, em get_current_pessoa.
+_EQUIVALE = {"cto": "lider", "coo": "lider", "operacoes": "operacional"}
+
+SO_ACOMPANHA = "Seu perfil só acompanha os projetos, sem alterar nada."
+
+# Únicas escritas de um observador: coisas da própria pessoa e a aba Operações (a rota ainda
+# confere o cargo). Método e caminho exatos; rota nova nasce bloqueada.
+_ID = r"[^/]+"
+ESCRITAS_DE_OBSERVADOR = [
+    (metodo, re.compile(caminho)) for metodo, caminho in (
+        ("POST", r"/backlog"),
+        ("POST", r"/backlog/reordenar"),
+        ("PATCH", rf"/backlog/{_ID}"),
+        ("DELETE", rf"/backlog/{_ID}"),
+        ("POST", r"/perfil/conquistas/vistas"),
+        ("PUT", r"/fotos"),
+        ("DELETE", rf"/fotos/{_ID}"),
+        ("POST", r"/agenda/google/conectar"),
+        ("POST", r"/agenda/google/permissao"),
+        ("DELETE", r"/agenda/google/permissao"),
+        ("DELETE", r"/agenda/google"),
+        ("POST", r"/agenda/eventos"),
+        ("PATCH", rf"/agenda/eventos/{_ID}"),
+        ("DELETE", rf"/agenda/eventos/{_ID}"),
+        ("POST", r"/mcp-oauth/consentir"),
+        ("POST", r"/mcp-oauth/recusar"),
+        ("DELETE", rf"/mcp-oauth/conexoes/{_ID}"),
+        ("POST", r"/operacoes/pessoas"),
+        ("DELETE", rf"/operacoes/pessoas/{_ID}"),
+        ("PUT", rf"/operacoes/pessoas/{_ID}/projetos"),
+    )
+]
 
 
 def nivel(cargo: str) -> int:
+    cargo = _EQUIVALE.get(cargo, cargo)
     return _HIERARQUIA.index(cargo) if cargo in _HIERARQUIA else -1
 
 
@@ -78,7 +113,12 @@ def decodificar_jwt_reset_senha(token: str) -> dict:
     return payload
 
 
+def _escrita_liberada(metodo: str, caminho: str) -> bool:
+    return any(m == metodo and r.fullmatch(caminho) for m, r in ESCRITAS_DE_OBSERVADOR)
+
+
 async def get_current_pessoa(
+    request: Request,
     session: Optional[str] = Cookie(default=None, alias=COOKIE_NAME),
 ) -> dict:
     if not session:
@@ -87,6 +127,12 @@ async def get_current_pessoa(
         payload = decodificar_jwt(session)
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Sessão inválida ou expirada")
+    if (
+        payload["cargo"] in OBSERVADORES
+        and request.method not in ("GET", "HEAD", "OPTIONS")
+        and not _escrita_liberada(request.method, request.scope["path"])
+    ):
+        raise HTTPException(status_code=403, detail=SO_ACOMPANHA)
     return {"id": payload["sub"], "email": payload["email"], "cargo": payload["cargo"]}
 
 
@@ -102,8 +148,24 @@ def require_role(cargo_minimo: str):
 
 
 async def require_not_operacional(pessoa: dict = Depends(get_current_pessoa)) -> dict:
-    if pessoa["cargo"] == "operacional":
+    if pessoa["cargo"] in ("operacional", "operacoes"):
         raise HTTPException(status_code=403, detail="Acesso restrito a Gerente/Líder")
+    pessoa[EXIGE_GESTAO] = True
+    return pessoa
+
+
+async def require_leitura_gestao(pessoa: dict = Depends(get_current_pessoa)) -> dict:
+    """Só para LEITURA, sempre junto da checagem de projeto: gestão, diretoria e Operações."""
+    if pessoa["cargo"] not in GESTAO + OBSERVADORES:
+        raise HTTPException(status_code=403, detail="Acesso restrito a Gerente/Líder")
+    pessoa[EXIGE_GESTAO] = True
+    return pessoa
+
+
+async def require_lideranca_ou_operacoes(pessoa: dict = Depends(get_current_pessoa)) -> dict:
+    """Leitura de liderança que Operações também faz, filtrada pelos projetos liberados."""
+    if pessoa["cargo"] not in ("lider", "owner", "operacoes") + DIRETORIA:
+        raise HTTPException(status_code=403, detail="Acesso restrito a lider")
     pessoa[EXIGE_GESTAO] = True
     return pessoa
 

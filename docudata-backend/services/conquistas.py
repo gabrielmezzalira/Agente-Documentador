@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from services.acesso import OBSERVADORES
 from services.performance import _arquetipos_dos_projetos, _calcular_janela
 from services.pontuacao import (
     _coluna_ausente, _resolver_quem_completou, atualizar_entrega_das_sprints, ultima_sprint_por_projeto,
@@ -209,7 +210,7 @@ def montar(client, pessoa: dict) -> dict:
     ids = {v["project_id"] for v in operacional + gerencia}
     projetos = {p["id"]: p for p in _em_lotes(ids, lambda parte: (
         client.table("projects").select("id, name, subarea, is_delivered, created_at").in_("id", parte).order("id")))
-        if area(p.get("subarea"))}
+        if area(p.get("subarea")) and not (cargo in OBSERVADORES and p.get("subarea") == "pta")}
     mudancas: dict[str, list[dict]] = {}
     for m in _opcional("projeto_encaminhamentos", lambda: _em_lotes(projetos, lambda parte: (
             client.table("projeto_encaminhamentos").select("id, project_id, origem, destino, created_at")

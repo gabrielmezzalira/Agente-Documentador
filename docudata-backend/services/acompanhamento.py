@@ -340,7 +340,8 @@ def _em_lote(ids: list[str], consulta) -> list[dict]:
 
 
 def carregar_projetos(client, subarea: str, agora: datetime | None = None,
-                      gerente_email: str | None = None, projeto_id: str | None = None) -> tuple[list[dict], list[dict], dict[str, dict]]:
+                      gerente_email: str | None = None, projeto_id: str | None = None,
+                      visiveis: set[str] | None = None) -> tuple[list[dict], list[dict], dict[str, dict]]:
     """Lê tudo em lote. Devolve (projetos calculados já filtrados, gerentes da subárea, pessoas por email)."""
     agora = agora or datetime.now(timezone.utc)
     corte = agora - timedelta(days=JANELA_P85_DIAS)
@@ -356,6 +357,9 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
                          .order("task_id").order("concluida_em")),
         lambda: ler_tudo(lambda: client.table("pessoa").select("id, nome, email").order("id")),
     )
+    # Antes de qualquer conta: KPIs, fila, grupos e lista de gerentes saem só do que a pessoa alcança.
+    if visiveis is not None:
+        projetos = [p for p in projetos if p["id"] in visiveis]
     # Projeto já entregue não tem mais ritmo nem prazo a acompanhar; só aparece se for pedido pelo id.
     if not projeto_id:
         projetos = [p for p in projetos if not p.get("is_delivered")]
@@ -476,8 +480,9 @@ def carregar_projetos(client, subarea: str, agora: datetime | None = None,
     return calculados, gerentes, por_email
 
 
-def montar_acompanhamento(client, subarea: str, agora: datetime | None = None, gerente_email: str | None = None) -> dict:
-    itens, gerentes, por_email = carregar_projetos(client, subarea, agora, gerente_email)
+def montar_acompanhamento(client, subarea: str, agora: datetime | None = None, gerente_email: str | None = None,
+                          visiveis: set[str] | None = None) -> dict:
+    itens, gerentes, por_email = carregar_projetos(client, subarea, agora, gerente_email, visiveis=visiveis)
 
     def nome_do_gerente(i: dict) -> str:
         email = (i.get("_gerente_email") or "").strip().lower()

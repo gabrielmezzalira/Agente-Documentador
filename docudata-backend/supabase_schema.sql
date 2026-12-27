@@ -2226,3 +2226,42 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- Rollback (apaga o registro do que já foi visto; ao refazer, todos recomeçam sem avisos antigos):
 -- DROP TABLE IF EXISTS conquistas_vistas;
 -- ALTER TABLE pessoa DROP COLUMN IF EXISTS conquistas_iniciadas_em;
+
+-- ===== v40 — CTO, COO e Operações: perfis que só acompanham (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente.
+-- Os cargos `cto`, `coo` e `operacoes` leem e não alteram projeto. `operacoes_projetos` guarda o que cada pessoa de
+-- Operações acompanha; ela nunca vira linha em `operacionais`.
+-- Sem ela, o que existe hoje funciona; a aba Operações e a troca para um cargo novo respondem 503.
+--
+-- Preflight (somente leitura): deve voltar nulo e depois a regra com os quatro cargos atuais.
+-- SELECT to_regclass('public.operacoes_projetos');
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'pessoa_cargo_check';
+--
+-- BEGIN;
+-- ALTER TABLE pessoa DROP CONSTRAINT IF EXISTS pessoa_cargo_check;
+-- ALTER TABLE pessoa ADD CONSTRAINT pessoa_cargo_check
+--     CHECK (cargo IN ('owner','lider','gerente','operacional','cto','coo','operacoes'));
+-- CREATE TABLE IF NOT EXISTS operacoes_projetos (
+--     pessoa_id   uuid        NOT NULL REFERENCES pessoa(id) ON DELETE CASCADE,
+--     project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     criado_por  uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     criado_em   timestamptz NOT NULL DEFAULT now(),
+--     PRIMARY KEY (pessoa_id, project_id)
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_operacoes_projetos_projeto ON operacoes_projetos (project_id);
+-- ALTER TABLE operacoes_projetos ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE operacoes_projetos FROM PUBLIC, anon, authenticated;
+-- COMMIT;
+--
+-- Conferir (a regra com sete cargos e a tabela vazia):
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'pessoa_cargo_check';
+-- SELECT count(*) FROM operacoes_projetos;
+--
+-- Rollback. ATENÇÃO: quem estiver como CTO, COO ou Operações vira `operacional` (perde o acesso de acompanhamento) e os
+-- projetos liberados a Operações são apagados. Anote antes: SELECT email, cargo FROM pessoa WHERE cargo IN ('cto','coo','operacoes');
+-- BEGIN;
+-- UPDATE pessoa SET cargo = 'operacional' WHERE cargo IN ('cto','coo','operacoes');
+-- ALTER TABLE pessoa DROP CONSTRAINT IF EXISTS pessoa_cargo_check;
+-- ALTER TABLE pessoa ADD CONSTRAINT pessoa_cargo_check CHECK (cargo IN ('owner','lider','gerente','operacional'));
+-- DROP TABLE IF EXISTS operacoes_projetos;
+-- COMMIT;

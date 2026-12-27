@@ -92,7 +92,7 @@ Dentro do próprio sistema existe também um guia de uso, aberto a todos na tela
 
 ### 1.2 Cargos: quem vê e faz o quê
 
-O sistema tem quatro cargos, em ordem crescente de alcance: Operacional, Gerente, Líder e Owner.
+O sistema tem quatro cargos de trabalho, em ordem crescente de alcance (Operacional, Gerente, Líder e Owner), e três que só acompanham (CTO, COO e Operações).
 
 | Cargo | Papel |
 |---|---|
@@ -101,7 +101,21 @@ O sistema tem quatro cargos, em ordem crescente de alcance: Operacional, Gerente
 | **Líder** | Vê todos os projetos e faz tudo o que o Gerente faz, mais as telas restritas à liderança: Performance, Acompanhamento, Avaliações, Classificador, Pessoas, Configurações e a meta de funcionalidades por sprint |
 | **Owner** | Tudo o que o Líder faz, mais a gestão dos cargos das outras pessoas. É o único que promove ou rebaixa |
 
-Cada cargo alcança tudo o que o anterior alcança, com uma exceção: o Gerente enxerga apenas os projetos em que está vinculado, enquanto Líder e Owner enxergam todos.
+Entre os quatro cargos de trabalho, cada um alcança tudo o que o anterior alcança, com uma exceção: o Gerente enxerga apenas os projetos em que está vinculado, enquanto Líder e Owner enxergam todos.
+
+#### CTO, COO e Operações: só acompanham
+
+Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, movem, aprovam, geram, enviam nem apagam. Continuam podendo usar o que é da própria pessoa: Meu backlog, a própria foto, a própria conta Google com compromissos pessoais e a conexão com o Claude. Nenhum deles vê o PTA.
+
+| Cargo | O que lê |
+|---|---|
+| **CTO** | Tudo o que o Líder lê nas subáreas Tech e Produto, inclusive a área de CS |
+| **COO** | O mesmo que o CTO, mais a aba **Operações**, onde cuida de quem é de Operações |
+| **Operações** | Só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas. Não abre Avaliações, Pessoas, Classificador, CS, Configurações, os documentos restritos nem a agenda do projeto. No Acompanhamento e na Performance, os números são calculados só sobre os projetos liberados |
+
+**Aba Operações.** Só a COO e o Owner abrem. Nela se coloca uma pessoa em Operações (a partir de uma conta de operacional), se escolhe quais projetos ela acompanha e se devolve a pessoa a operacional, o que apaga os projetos liberados. Quem está no squad de um projeto não entregue precisa sair dele antes. Quem é de Operações, CTO ou COO não entra em squad, ranking, avaliação nem convite de agenda.
+
+**Hierarquia.** Operacional, depois o gerente do projeto, depois o líder, depois o CTO. Só conta como operacional quem está em algum projeto.
 
 #### Acesso por projeto e vínculo de gerentes
 
@@ -149,7 +163,7 @@ Quem pode vincular: Líder e Owner em qualquer projeto, e um gerente já vincula
 | Documentos "Guia" e "Contribuição" | sim | sim | sim | sim |
 | Documentos restritos ("Bíblia" e "Performance") | não | sim | sim | sim |
 
-Uma regra importante sobre mudança de cargo: quando o Owner altera o cargo de alguém, a interface mostra o cargo novo na hora, mas as permissões só passam a valer de fato no próximo login da pessoa (a sessão dura 8 horas). Se a mudança precisa valer já, peça para a pessoa sair e entrar de novo.
+Uma regra importante sobre mudança de cargo: quando o cargo de alguém muda, as permissões novas passam a valer assim que a pessoa recarrega a página. Enquanto ela não recarrega, vale o cargo antigo, por no máximo 8 horas (o tempo da sessão).
 
 ---
 
@@ -254,7 +268,7 @@ Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, po
 
 Painel de quem tem acesso ao sistema, visível para Owner e Líder. Lista nome, e-mail, cargo, data de criação e os projetos de cada pessoa. O vínculo com projetos considera tanto os operacionais cadastrados nos projetos quanto os gerentes vinculados a eles. Pessoas com foto de perfil aparecem com a foto.
 
-Só o Owner altera cargos, e cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
+O CTO e a COO também leem essa lista, sem os projetos do PTA. O Owner define qualquer cargo; a COO só troca entre operacional e Operações, na aba Operações. Cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
 
 #### Backlog
 

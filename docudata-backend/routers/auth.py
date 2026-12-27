@@ -155,12 +155,15 @@ def logout(response: Response):
 
 
 @router.get("/me", response_model=MeResponse)
-def me(pessoa: dict = Depends(get_current_pessoa)):
+def me(response: Response, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     resp = client.table("pessoa").select("nome, email, cargo").eq("id", pessoa["id"]).execute()
     if not resp.data:
         raise HTTPException(status_code=401, detail="Sessão inválida")
     row = resp.data[0]
+    if row["cargo"] != pessoa["cargo"]:
+        # A troca feita pelo Owner ou pela COO vale ao recarregar, sem novo login.
+        _set_session_cookie(response, pessoa["id"], row["email"], row["cargo"])
     return {"nome": row["nome"], "email": row["email"], "cargo": row["cargo"]}
 
 

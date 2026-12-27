@@ -9,8 +9,11 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 from mcp_remoto import chamada, consentimento, ferramentas_acoes, ferramentas_leitura
 from mcp_remoto.provedor import ESCOPO, ProvedorDocuData
+from services.acesso import DIRETORIA
 
 SO_LIDERANCA = {"performance", "historico_pessoa", "acompanhamento", "historico_avaliacoes"}
+# Quem só observa não vê as ferramentas que alteram (o site recusaria de qualquer jeito).
+ACOES = {f.__name__ for f in ferramentas_acoes.ACOES + ferramentas_acoes.SENSIVEIS}
 
 INSTRUCOES = (
     "DocuData do CITi, com a conta de quem conectou: você vê e faz só o que essa pessoa faz no site. "
@@ -34,7 +37,13 @@ class ServidorDocuData(MCPServer):
             cargo = None
         if cargo in ("lider", "owner"):
             return ferramentas
-        return [f for f in ferramentas if f.name not in SO_LIDERANCA]
+        if cargo in DIRETORIA:
+            escondidas = ACOES
+        elif cargo == "operacoes":
+            escondidas = ACOES | (SO_LIDERANCA & {"historico_avaliacoes"})
+        else:
+            escondidas = SO_LIDERANCA
+        return [f for f in ferramentas if f.name not in escondidas]
 
 
 def criar_servidor() -> ServidorDocuData:
