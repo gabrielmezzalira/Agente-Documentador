@@ -12,6 +12,7 @@ Nenhuma feature-flow em progresso no momento. Próxima etapa: agenda no Meu back
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| — | Teste de salas passa no CI; docs com v41 e v42 locais e celular real depois do deploy | 2026-12-27 | ver `fix/ci-salas-e-docs` | [docs/develop.md](../docs/develop.md) |
 | 261227-srd | Reserva direta de sala por CTO e COO; e-mail da resposta só a quem pediu e respondeu | 2026-12-27 | ver `feat/salas-reserva-diretoria` | [261227-srd-reserva-da-diretoria](./quick/261227-srd-reserva-da-diretoria/) |
 | 261227-saj | Ajustes de salas (projeto opcional, cancelamento, sem choque; v42), Operações e gráfico | 2026-12-27 | ver `feat/salas-ajustes` | [261227-saj-ajustes-salas-operacoes](./quick/261227-saj-ajustes-salas-operacoes/) |
 | 261227-sal | Pedido de salas: gerente, depois CTO ou COO (v41) | 2026-12-27 | ver `feat/salas` | [261227-sal-pedido-de-salas](./quick/261227-sal-pedido-de-salas/) |

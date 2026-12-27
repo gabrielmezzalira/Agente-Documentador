@@ -7,7 +7,7 @@ A `develop` junta e testa as entregas antes disso.
 > [`perguntas-antes-da-main.md`](perguntas-antes-da-main.md). Uma sem resposta impede o merge.
 > Toda entrega nova que depender de uma decisão dele acrescenta a pergunta lá.
 
-**Próxima etapa:** a definir.
+**Próxima etapa:** respostas de Gabriel às perguntas. Tudo o que foi entregue já está na `develop`.
 
 ## Fluxo de cada entrega
 
@@ -43,8 +43,8 @@ As migrações vão em ordem crescente. A próxima livre é a **v43**.
 | v38 | Colunas `tech_lead` e `builder_experiente` em `operacionais` | — | O perfil funciona sem essas duas medalhas; marcar a função no squad responde 503 | Remove as colunas e apaga as marcações | aplicada em 2026-12-27 | **pendente** |
 | v39 | Tabela `conquistas_vistas` e coluna `pessoa.conquistas_iniciadas_em` | — | O perfil funciona, mas nenhum aviso de conquista aparece | Remove a tabela e a coluna; ao refazer, todos recomeçam sem avisos antigos | aplicada em 2026-12-27 | **pendente** |
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | **pendente** |
-| v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | **pendente** | **pendente** |
-| v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | **pendente** | **pendente** |
+| v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | **pendente** |
+| v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -312,8 +312,8 @@ Pendente, antes da produção:
 - **Agenda:** no celular abre no Dia, com Semana e Mês à mão.
 - **Formulários:** campos com 16 px, para o iPhone não aproximar a tela, e um campo por linha nas tabelas de Planning,
   Review e Retrospectiva (`app/components/LinhaForm.tsx`).
-- **Conferido:** todas as telas em 375 px e as principais em 320, 768 e 1280 px, no Chromium emulando toque. **Falta** um
-  aparelho de verdade, principalmente iPhone.
+- **Conferido:** todas as telas em 375 px e as principais em 320, 768 e 1280 px, no Chromium emulando toque. O teste em
+  aparelho de verdade, principalmente iPhone, fica para depois do deploy (decisão do time em 2026-12-27).
 - **Ainda rola para o lado:** as tabelas de Pessoas, Avaliações, Tecnologias e Classificador, dentro do próprio quadro.
 - **Certificados:** a aba continua bloqueada; quando existir, precisa nascer testada no celular.
 - **Aparelho real com o ambiente local:** pelo IP da rede o login não funciona, porque o cookie de sessão exige HTTPS.
