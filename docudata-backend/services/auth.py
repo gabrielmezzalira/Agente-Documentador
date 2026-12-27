@@ -31,7 +31,7 @@ _EQUIVALE = {"cto": "lider", "coo": "lider", "operacoes": "operacional"}
 SO_ACOMPANHA = "Seu perfil só acompanha os projetos, sem alterar nada."
 
 # Únicas escritas de um observador: coisas da própria pessoa, a aba Operações e a resposta da
-# diretoria a pedidos de sala (a rota ainda confere o cargo). Método e caminho exatos; rota nova nasce bloqueada.
+# diretoria a pedidos de sala, a reserva direta dela e o cancelamento (a rota ainda confere o cargo). Método e caminho exatos; rota nova nasce bloqueada.
 _ID = r"[^/]+"
 ESCRITAS_DE_OBSERVADOR = [
     (metodo, re.compile(caminho)) for metodo, caminho in (
@@ -57,6 +57,8 @@ ESCRITAS_DE_OBSERVADOR = [
         ("PUT", rf"/operacoes/pessoas/{_ID}/projetos"),
         ("POST", rf"/salas/pedidos/{_ID}/recusar"),
         ("POST", rf"/salas/pedidos/{_ID}/aprovar"),
+        ("POST", rf"/salas/pedidos/{_ID}/cancelar"),
+        ("POST", r"/salas/reservas"),
     )
 ]
 

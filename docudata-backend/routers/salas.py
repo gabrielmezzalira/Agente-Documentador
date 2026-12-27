@@ -1,6 +1,7 @@
 """Pedido de salas: operacional -> gerente do projeto -> diretoria. Em cada etapa vale a primeira resposta.
 
-Sem projeto, o pedido vai direto para a diretoria. Quem pediu pode cancelar.
+Sem projeto, o pedido vai direto para a diretoria. CTO e COO reservam direto, sem pedido.
+Quem pediu ou reservou pode cancelar.
 
 E-mails e Google Calendar saem em segundo plano; falha é registrada e não muda a resposta.
 """
@@ -9,7 +10,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from core.observability import registrar_falha_externa
-from models.schemas import PedidoSalaAprovacao, PedidoSalaNovo, PedidoSalaRecusa
+from models.schemas import PedidoSalaAprovacao, PedidoSalaNovo, PedidoSalaRecusa, ReservaSalaNova
 from services import agenda_equipe
 from services import google_agenda as google
 from services import salas
@@ -22,6 +23,7 @@ from services.email_service import (
     email_sala_para_diretoria,
     email_sala_para_gerente,
     email_sala_recusada,
+    email_sala_reservada,
     email_sala_resultado,
     send_email,
 )
@@ -59,6 +61,7 @@ def listar(pessoa: dict = Depends(_usa_salas)):
         "antecedencia_dias": salas.ANTECEDENCIA_DIAS,
         "max_horas": salas.MAX_HORAS,
         "pode_pedir": pessoa["cargo"] in salas.PEDEM,
+        "pode_reservar": pessoa["cargo"] in salas.RESERVAM,
         "projetos": ctx.onde_posso_pedir(),
         "pedidos": [ctx.montar(p) for p in visiveis],
         "salas_usadas": salas.salas_usadas(todos) if pessoa["cargo"] in salas.RESPONDEM_PELA_DIRETORIA else [],
@@ -138,11 +141,43 @@ def pedir(data: PedidoSalaNovo, fundo: BackgroundTasks, pessoa: dict = Depends(_
         "urgente": curto, "status": salas.AGUARDA_DIRETORIA if direto else salas.AGUARDA_GERENTE,
         "criado_em": salas.agora_utc().isoformat(),
     }
+    novo = _inserir(client, pedido)
+    fundo.add_task(_avisar_etapa, novo, pessoa)
+    return ctx.montar(novo)
+
+
+def _inserir(client, pedido: dict) -> dict:
     gravado = client.table(salas.TABELA).insert(pedido).execute().data
     if not gravado:
         raise HTTPException(status_code=500, detail="Não foi possível registrar o pedido.")
-    fundo.add_task(_avisar_etapa, gravado[0], pessoa)
-    return ctx.montar(gravado[0])
+    return gravado[0]
+
+
+# ------------------------------------------------------------------ reserva direta
+
+@router.post("/reservas", status_code=201)
+def reservar(data: ReservaSalaNova, fundo: BackgroundTasks, pessoa: dict = Depends(_usa_salas)):
+    """CTO e COO reservam para si: nasce aprovada, porque quem reserva é quem aprova."""
+    client = _banco()
+    if pessoa["cargo"] not in salas.RESERVAM:
+        raise HTTPException(status_code=403, detail="Só CTO e COO reservam sala direto. Use o pedido de sala.")
+    titulo, sala = salas.uma_linha(data.titulo), salas.uma_linha(data.sala)
+    if not titulo or not sala:
+        raise HTTPException(status_code=422, detail="Informe o título e o nome da sala.")
+    inicio, fim = _minutos(data.inicio), _minutos(data.fim)
+    _periodo_valido(inicio, fim, salas.agora(), "Reserva")
+    pedido_id, quando = str(uuid4()), salas.agora_utc().isoformat()
+    pedido = {
+        "id": pedido_id, "project_id": None, "solicitante_id": pessoa["id"],
+        "titulo": titulo, "descricao": data.descricao.strip(),
+        "inicio": inicio.isoformat(), "fim": fim.isoformat(), "urgente": False, "criado_em": quando,
+        "status": salas.APROVADO, "diretoria_id": pessoa["id"], "diretoria_em": quando,
+        **_reserva(sala, inicio, fim),
+    }
+    novo = _sem_choque(client, pessoa, pedido_id, sala, inicio, fim, lambda: _inserir(client, pedido))
+    registrar_auditoria(pessoa, "/salas/reservas", "sala -> reservado")
+    fundo.add_task(_concluir_aceite, novo, pessoa, direta=True)
+    return salas.Contexto(client, pessoa, [novo]).montar(novo)
 
 
 # ------------------------------------------------------------------ respostas
@@ -234,24 +269,31 @@ def aprovar(pedido_id: str, data: PedidoSalaAprovacao, fundo: BackgroundTasks, p
     if not sala:
         raise HTTPException(status_code=422, detail="Informe o nome da sala.")
     _periodo_valido(inicio, fim, salas.agora(), "Reserva")
-    outra = salas.reserva_em_conflito(client, pedido_id, sala, inicio, fim)
-    if outra:
-        raise _sala_ocupada(client, pessoa, outra)
-
-    try:
-        ctx, novo = _gravar(client, pessoa, pedido, {
-            "status": salas.APROVADO, "diretoria_id": pessoa["id"], "diretoria_em": salas.agora_utc().isoformat(),
-            "sala": sala, "sala_chave": salas.nome_de_sala(sala),
-            "sala_inicio": inicio.isoformat(), "sala_fim": fim.isoformat(),
-        })
-    except Exception as exc:
-        # Dois aceites ao mesmo tempo: o banco (v42) recusa o segundo.
-        if getattr(exc, "code", None) != "23P01":
-            raise
-        raise _sala_ocupada(client, pessoa, salas.reserva_em_conflito(client, pedido_id, sala, inicio, fim))
+    ctx, novo = _sem_choque(client, pessoa, pedido_id, sala, inicio, fim, lambda: _gravar(client, pessoa, pedido, {
+        "status": salas.APROVADO, "diretoria_id": pessoa["id"], "diretoria_em": salas.agora_utc().isoformat(),
+        **_reserva(sala, inicio, fim),
+    }))
     registrar_auditoria(pessoa, f"/salas/pedidos/{pedido_id}/aprovar", "sala -> aprovado")
     fundo.add_task(_concluir_aceite, novo, pessoa)
     return ctx.montar(novo)
+
+
+def _reserva(sala: str, inicio, fim) -> dict:
+    return {"sala": sala, "sala_chave": salas.nome_de_sala(sala),
+            "sala_inicio": inicio.isoformat(), "sala_fim": fim.isoformat()}
+
+
+def _sem_choque(client, pessoa: dict, pedido_id: str, sala: str, inicio, fim, gravar):
+    """Uma sala, uma reserva: confere antes de gravar, e o banco (v42) recusa a gravação simultânea."""
+    outra = salas.reserva_em_conflito(client, pedido_id, sala, inicio, fim)
+    if outra:
+        raise _sala_ocupada(client, pessoa, outra)
+    try:
+        return gravar()
+    except Exception as exc:
+        if getattr(exc, "code", None) != "23P01":
+            raise
+        raise _sala_ocupada(client, pessoa, salas.reserva_em_conflito(client, pedido_id, sala, inicio, fim))
 
 
 def _sala_ocupada(client, pessoa: dict, outra: dict | None) -> HTTPException:
@@ -337,9 +379,8 @@ def _solicitante(client, pedido: dict) -> list[str]:
 
 
 def _confirmar_a_quem_respondeu(ctx: salas.Contexto, pedido: dict, resultado: str, detalhe: str) -> None:
-    """Resposta da diretoria: confirmação para quem respondeu e para o gerente que encaminhou."""
-    destinos = salas.sem_quem_pediu(
-        ctx, pedido, salas.emails_de(ctx, pedido.get("diretoria_id"), pedido.get("gerente_id")))
+    """Resposta da diretoria: confirmação só para quem respondeu (quem pediu recebe a própria)."""
+    destinos = salas.sem_quem_pediu(ctx, pedido, salas.emails_de(ctx, pedido.get("diretoria_id")))
     _enviar(destinos, *email_sala_resultado(
         pedido["titulo"], ctx.nome(pedido["solicitante_id"]), ctx.nome(pedido.get("diretoria_id")),
         resultado, detalhe, _link()))
@@ -405,7 +446,7 @@ def _tirar_da_agenda(client, pedido: dict) -> bool:
     return False
 
 
-def _concluir_aceite(pedido: dict, pessoa: dict) -> None:
+def _concluir_aceite(pedido: dict, pessoa: dict, direta: bool = False) -> None:
     """Primeiro a agenda, para o e-mail dizer o que de fato aconteceu."""
     client = get_client()
     try:
@@ -423,6 +464,10 @@ def _concluir_aceite(pedido: dict, pessoa: dict) -> None:
         registrar_falha_externa("supabase.salas", exc, 200)
     quando = _quando(pedido["sala_inicio"], pedido["sala_fim"])
     try:
+        if direta:
+            _enviar(_solicitante(client, pedido), *email_sala_reservada(
+                pedido["titulo"], pedido["sala"], quando, agenda, _link()))
+            return
         _enviar(_solicitante(client, pedido), *email_sala_aprovada(
             pedido["titulo"], pedido["sala"], quando, salas.qual_horario(pedido), agenda, _link()))
         _confirmar_a_quem_respondeu(salas.Contexto(client, pessoa, [pedido]), pedido,

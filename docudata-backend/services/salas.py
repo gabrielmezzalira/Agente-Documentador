@@ -28,8 +28,9 @@ EM_ABERTO = (AGUARDA_GERENTE, AGUARDA_DIRETORIA)
 VEEM_TUDO = ("lider", "owner", "cto", "coo")
 RESPONDEM_PELA_DIRETORIA = ("cto", "coo", "owner")
 PODEM_GERENCIAR = ("gerente", "lider", "owner")
-# Cargos que pedem sala; CTO, COO e Operações não pedem.
+# Cargos que pedem sala. CTO e COO não pedem: reservam direto. Operações fica de fora.
 PEDEM = ("operacional", "gerente", "lider", "owner")
+RESERVAM = ("cto", "coo")
 
 SEM_V41 = "O pedido de salas ainda não está ativado no servidor (migrações v41 e v42)."
 SEM_SALAS = "Seu perfil não usa o pedido de salas."
@@ -173,7 +174,7 @@ class Contexto:
 
     def posso_cancelar(self, pedido: dict) -> bool:
         """Só quem pediu: em aberto, ou aprovado cujo horário reservado ainda não começou."""
-        if pedido["solicitante_id"] != self.pessoa["id"] or self.pessoa["cargo"] not in PEDEM:
+        if pedido["solicitante_id"] != self.pessoa["id"] or self.pessoa["cargo"] not in PEDEM + RESERVAM:
             return False
         if pedido["status"] == APROVADO:
             return momento(pedido.get("sala_inicio")) > agora()
@@ -221,7 +222,7 @@ class Contexto:
             "recusado_por": recusado_por(pedido), "motivo_recusa": pedido.get("motivo_recusa"),
             "sala": pedido.get("sala"),
             "sala_inicio": texto_hora(pedido.get("sala_inicio")), "sala_fim": texto_hora(pedido.get("sala_fim")),
-            "horario": qual_horario(pedido), "na_agenda": pedido.get("na_agenda"),
+            "horario": qual_horario(pedido), "reserva_direta": reserva_direta(pedido), "na_agenda": pedido.get("na_agenda"),
             "cancelado_em": com_fuso(pedido.get("cancelado_em")), "posso_cancelar": self.posso_cancelar(pedido),
         }
 
@@ -230,6 +231,11 @@ def recusado_por(pedido: dict) -> str | None:
     if pedido["status"] != RECUSADO:
         return None
     return "diretoria" if pedido.get("diretoria_em") else "gerente"
+
+
+def reserva_direta(pedido: dict) -> bool:
+    """Quem pediu é quem reservou (também depois de cancelada)."""
+    return pedido["status"] in (APROVADO, CANCELADO) and pedido.get("diretoria_id") == pedido["solicitante_id"]
 
 
 def qual_horario(pedido: dict) -> str | None:

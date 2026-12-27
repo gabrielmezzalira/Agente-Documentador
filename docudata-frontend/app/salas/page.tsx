@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../components/AuthGuard";
 import CancelarSalaModal from "../components/salas/CancelarSalaModal";
 import PedirSalaModal from "../components/salas/PedirSalaModal";
+import ReservarSalaModal from "../components/salas/ReservarSalaModal";
 import ResponderSalaModal from "../components/salas/ResponderSalaModal";
 import { Button, Card, Chip, EmptyState, ErrorNotice, PageHeader, Select } from "../components/ds";
 import { getSalas, type PainelSalas, type PedidoSala } from "../lib/api";
@@ -23,14 +24,18 @@ function CartaoPedido({ pedido: p, agora, onResponder, onCancelar }: { pedido: P
       <article aria-label={p.titulo} style={{ padding: 18, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {p.urgente && <Chip tone="red">Urgente</Chip>}
-          <Chip tone={TOM[p.status]} dot>{aguardando(p) ? "Aguardando" : ETAPAS[p.status]}</Chip>
+          <Chip tone={TOM[p.status]} dot>{aguardando(p) ? "Aguardando" : p.reserva_direta && p.status === "aprovado" ? "Reservado" : ETAPAS[p.status]}</Chip>
           {horarioPassou(p, agora) && <Chip tone="amber">Horário já passou sem resposta</Chip>}
         </div>
         <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: ds.white, overflowWrap: "anywhere" }}>{p.titulo}</h3>
-        <p style={{ ...linha, color: ds.muted }}>{p.projeto_nome ?? "Sem projeto"} · pedido por {p.meu ? "você" : p.solicitante} em {quando(p.criado_em)}</p>
-        <p style={{ ...linha, color: ds.text }}>{horarioPorExtenso(p.inicio, p.fim)}</p>
-        {p.alt_inicio && p.alt_fim && <p style={linha}>Alternativo: {horarioPorExtenso(p.alt_inicio, p.alt_fim)}</p>}
-        <p style={{ ...linha, whiteSpace: "pre-wrap" }}>{p.descricao}</p>
+        <p style={{ ...linha, color: ds.muted }}>
+          {p.reserva_direta ? `${p.projeto_nome ? `${p.projeto_nome} · ` : ""}Reservado por ` : `${p.projeto_nome ?? "Sem projeto"} · pedido por `}
+          {p.meu ? "você" : p.solicitante} em {quando((p.reserva_direta && p.diretoria?.em) || p.criado_em)}
+        </p>
+        {/* Reserva direta mostra só o horário reservado. */}
+        <p style={{ ...linha, color: ds.text }}>{p.reserva_direta && p.sala_inicio && p.sala_fim ? horarioPorExtenso(p.sala_inicio, p.sala_fim) : horarioPorExtenso(p.inicio, p.fim)}</p>
+        {!p.reserva_direta && p.alt_inicio && p.alt_fim && <p style={linha}>Alternativo: {horarioPorExtenso(p.alt_inicio, p.alt_fim)}</p>}
+        {p.descricao && <p style={{ ...linha, whiteSpace: "pre-wrap" }}>{p.descricao}</p>}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: `1px solid ${ds.border}`, paddingTop: 10 }}>
           {p.status !== "recusado" && p.gerente && <p style={linha}>Encaminhado por {p.gerente.nome} em {quando(p.gerente.em)}.</p>}
@@ -47,9 +52,9 @@ function CartaoPedido({ pedido: p, agora, onResponder, onCancelar }: { pedido: P
           })()}
           {p.status === "aprovado" && (
             <>
-              <p style={linha}>Aprovado{p.diretoria ? ` por ${p.diretoria.nome} em ${quando(p.diretoria.em)}` : ""}.</p>
+              {!p.reserva_direta && <p style={linha}>Aprovado{p.diretoria ? ` por ${p.diretoria.nome} em ${quando(p.diretoria.em)}` : ""}.</p>}
               <p style={{ ...linha, color: ds.green, fontWeight: 600 }}>Sala: {p.sala}</p>
-              {p.sala_inicio && p.sala_fim && (
+              {!p.reserva_direta && p.sala_inicio && p.sala_fim && (
                 <p style={linha}>{horarioPorExtenso(p.sala_inicio, p.sala_fim)}{p.horario ? ` (${MUDANCA_DE_HORARIO[p.horario]})` : ""}</p>
               )}
               {p.meu && p.na_agenda === false && (
@@ -64,7 +69,7 @@ function CartaoPedido({ pedido: p, agora, onResponder, onCancelar }: { pedido: P
         {(onResponder || p.posso_cancelar) && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {onResponder && <Button variant="primary" onClick={onResponder} style={toque}>Responder</Button>}
-            {p.posso_cancelar && <Button variant="danger" onClick={onCancelar} style={toque}>Cancelar pedido</Button>}
+            {p.posso_cancelar && <Button variant="danger" onClick={onCancelar} style={toque}>{p.reserva_direta ? "Cancelar reserva" : "Cancelar pedido"}</Button>}
           </div>
         )}
       </article>
@@ -99,6 +104,7 @@ export default function SalasPage() {
   const [aviso, setAviso] = useState("");
   const [situacao, setSituacao] = useState("");
   const [pedindo, setPedindo] = useState(false);
+  const [reservando, setReservando] = useState(false);
   const [respondendo, setRespondendo] = useState<PedidoSala | null>(null);
   const [cancelando, setCancelando] = useState<PedidoSala | null>(null);
 
@@ -118,15 +124,18 @@ export default function SalasPage() {
 
   const { responder, meus, outros } = separarPedidos(dados?.pedidos ?? []);
   const agora = agoraEmBrasilia();
-  const diretoria = ehDiretoria(auth?.cargo); // responde, mas não pede
+  const diretoria = ehDiretoria(auth?.cargo); // responde e reserva direto, sem pedir
   const cancelar = (p: PedidoSala) => { setAviso(""); setCancelando(p); };
 
   return (
     <>
-      <PageHeader eyebrow="Trabalho" title="Salas" subtitle={diretoria ? "Pedidos de sala de Tech e Produto, com ou sem projeto. Em cada pedido, vale a primeira resposta." : "Peça uma sala, com ou sem projeto, e acompanhe a resposta."} />
+      <PageHeader eyebrow="Trabalho" title="Salas" subtitle={diretoria ? "Reserve uma sala e responda os pedidos de Tech e Produto, com ou sem projeto. Em cada pedido, vale a primeira resposta." : "Peça uma sala, com ou sem projeto, e acompanhe a resposta."} />
 
       {dados?.pode_pedir && (
         <Button variant="primary" onClick={() => { setAviso(""); setPedindo(true); }} style={{ ...toque, alignSelf: "flex-start" }}>Pedir sala</Button>
+      )}
+      {dados?.pode_reservar && (
+        <Button variant="primary" onClick={() => { setAviso(""); setReservando(true); }} style={{ ...toque, alignSelf: "flex-start" }}>Reservar sala</Button>
       )}
       {aviso && <p role="status" style={{ margin: 0, fontSize: 14, color: ds.green }}>{aviso}</p>}
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
@@ -135,7 +144,7 @@ export default function SalasPage() {
       {dados && (
         <>
           {(responder.length > 0 || diretoria) && <Bloco titulo="Para responder" pedidos={responder} vazio="Nenhum pedido espera a sua resposta." agora={agora} onCancelar={cancelar} onResponder={(p) => { setAviso(""); setRespondendo(p); }} />}
-          {(meus.length > 0 || !diretoria) && <Bloco titulo="Meus pedidos" pedidos={meus} agora={agora} onCancelar={cancelar}
+          {(meus.length > 0 || !diretoria) && <Bloco titulo={diretoria ? "Minhas reservas" : "Meus pedidos"} pedidos={meus} agora={agora} onCancelar={cancelar}
             vazio={dados.pode_pedir ? "Você ainda não pediu nenhuma sala. Use o botão Pedir sala." : "Você não tem pedidos de sala."} />}
           {(outros.length > 0 || veLideranca(auth?.cargo)) && (
             <Bloco titulo="Outros pedidos" agora={agora} onCancelar={cancelar}
@@ -155,9 +164,12 @@ export default function SalasPage() {
       )}
 
       {pedindo && <PedirSalaModal onClose={() => setPedindo(false)} onEnviado={() => { setPedindo(false); setAviso("Pedido enviado."); void carregar(); }} />}
+      {reservando && dados && (
+        <ReservarSalaModal dados={dados} onClose={() => setReservando(false)} onReservado={() => { setReservando(false); setAviso("Sala reservada."); void carregar(); }} />
+      )}
       {cancelando && (
         <CancelarSalaModal pedido={cancelando} onClose={() => setCancelando(null)} onDesatualizado={() => void carregar()}
-          onCancelado={() => { setCancelando(null); setAviso(cancelando.na_agenda ? "Pedido cancelado. Se a reserva continuar na sua agenda do Google, apague por lá." : "Pedido cancelado."); void carregar(); }} />
+          onCancelado={() => { setCancelando(null); const feito = cancelando.reserva_direta ? "Reserva cancelada." : "Pedido cancelado."; setAviso(cancelando.na_agenda ? `${feito} Se a reserva continuar na sua agenda do Google, apague por lá.` : feito); void carregar(); }} />
       )}
       {respondendo && dados && (
         <ResponderSalaModal pedido={respondendo} salasUsadas={dados.salas_usadas} onClose={() => setRespondendo(null)}

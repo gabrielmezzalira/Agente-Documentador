@@ -36,6 +36,8 @@ LIBERADAS = {
     ("PUT", "/operacoes/pessoas/{pessoa_id}/projetos"),
     ("POST", "/salas/pedidos/{pedido_id}/recusar"),
     ("POST", "/salas/pedidos/{pedido_id}/aprovar"),
+    ("POST", "/salas/pedidos/{pedido_id}/cancelar"),
+    ("POST", "/salas/reservas"),
 }
 
 
