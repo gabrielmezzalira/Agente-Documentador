@@ -5,9 +5,18 @@ PATCH parcial em que `null` apaga o campo e lista de convidados que substitui a 
 """
 import copy
 import re
+import time
 from datetime import date, datetime, timedelta
 
+import jwt
+
 from services.google_agenda import ConexaoExpirada, ErroGoogle
+
+
+def id_token(email="pessoa@citi.org.br", hd="citi.org.br", **campos) -> str:
+    dados = {"iss": "https://accounts.google.com", "aud": "cid", "exp": time.time() + 600, "sub": "1", "email": email,
+             "email_verified": True, **({"hd": hd} if hd else {}), **campos}
+    return jwt.encode(dados, "assinatura-que-ninguem-confere-aqui", algorithm="HS256")
 
 
 def _dt(p):

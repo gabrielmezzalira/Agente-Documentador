@@ -3,7 +3,8 @@
 A `main` é o deploy (Railway e Vercel) e só recebe código com o aval de Gabriel.
 A `develop` junta e testa as entregas antes disso.
 
-**Próxima etapa:** a definir. A agenda está completa e espera o teste com contas reais do Google.
+**Próxima etapa:** configurar o botão **Pedir sala** da Agenda, hoje bloqueado. Falta definir como a sala é pedida e
+quem aprova.
 
 ## Fluxo de cada entrega
 
@@ -156,7 +157,8 @@ Ajusta a entrega anterior. **Branch:** `feat/documentacao-inicial-ajustes`. **Mi
 2. Em **Google Auth Platform**, preencher os dados do app e, em **Público-alvo**, escolher **Interno**. Assim só
    contas do CITi conectam, sem a verificação do Google.
 3. Em **Clientes**, criar um do tipo **Aplicativo da Web**, com os URIs de redirecionamento autorizados
-   `http://localhost:3000/api/agenda/google/callback` e `{endereço do frontend}/api/agenda/google/callback`.
+   `http://localhost:3000/api/agenda/google/callback` e `http://localhost:3000/api/auth/google/callback`. Para a
+   produção, os mesmos dois caminhos com o endereço do frontend.
 4. No `.env` do backend, preencher `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET`, e conferir se
    `FRONTEND_URL` é o endereço do frontend. Reiniciar o backend.
 
@@ -192,6 +194,42 @@ convites são de verdade.
 - **API:** `GET /agenda/minha?de=&ate=&equipe=` e `POST /agenda/eventos` (compromisso pessoal). Editar e apagar
   passaram a `PATCH` e `DELETE /agenda/eventos/{evento}`, sem o projeto no endereço.
 - **Código:** a tela é a mesma da aba do projeto, em `docudata-frontend/app/components/agenda/Agenda.tsx`.
+
+### Ajustes da agenda, login pelo Google e segurança (2026-12-26)
+
+- **Branch:** `feat/agenda-ajustes`. **Migração:** nenhuma. **Precisa de um URI novo no Google:**
+  `{endereço do frontend}/api/auth/google/callback` (ver "Configurar o Google").
+- **Meu backlog:** a Agenda mostra só a da própria pessoa, sem filtros. Substitui os filtros da entrega anterior.
+  `GET /agenda/minha` não aceita mais `equipe` e nunca lê o calendário de colegas.
+- **Abas em Tech e PTA:** Sprints, Onboarding, Visão geral, Tasks, Agenda, Documentos, Escopo, Métricas, Tecnologias e
+  Configurações.
+- **Pedir sala:** botão bloqueado na Agenda do projeto, visível só para o gerente dele.
+- **Login:** "Entrar com o Google do CITi" abre a escolha de contas do navegador. E-mail e senha continuam. Entra
+  quem já tem conta com aquele e-mail; quem não tem vai para o cadastro. Não dá acesso ao Calendar: isso segue sendo
+  pedido no perfil ou na Agenda.
+- **Cadastro:** exige confirmar o e-mail pelo Google do CITi. Quem não tem conta do CITi não consegue se cadastrar.
+  **Sem as credenciais do Google no servidor, ninguém cria conta:** na produção, configurar antes de publicar.
+- **API:** `GET /auth/google/entrar`, `GET /auth/google/callback` e `GET /auth/google/cadastro`. As rotas de cadastro
+  não recebem mais `email`.
+
+**Segurança das credenciais do Google**
+
+| Ponto | Situação |
+|---|---|
+| Senha do Google | Nunca passa pelo DocuData: é digitada só na página do Google |
+| Chave de acesso ao Calendar | Cifrada no banco, nunca enviada ao navegador; tabela fechada para as chaves públicas do Supabase |
+| Alcance | **Reduzido** de `calendar.events` para `calendar.events.owned`: só agendas da própria pessoa. Quem conectou antes precisa desconectar e conectar para reduzir |
+| Contas aceitas | **Reforçado:** confere o Workspace (`hd`) no token do Google, além do final do e-mail |
+| Sessão | **Corrigido:** o cookie ia em pedidos de outros sites (`SameSite=None`), que poderiam liberar a agenda de alguém logado. Agora é `Lax` |
+| Cadastro com o e-mail de outra pessoa | **Corrigido:** exige confirmação pelo Google. A lista de operacionais sem conta também deixou de ser pública |
+
+Pendente, antes da produção:
+
+- **Contas antigas:** foram criadas sem confirmar o e-mail. Um Owner deve conferir a lista em **Pessoas**.
+- **`DOCUDATA_SECRETS_KEY`:** usar na produção uma chave própria, diferente da local. Quem tiver a chave e o banco lê
+  as agendas. Trocá-la obriga todos a reconectar.
+- **Senha:** o mínimo é de 6 caracteres, e redefini-la não encerra sessões abertas, que duram até 8 horas.
+- **CSP:** ainda só registra violações, sem bloquear.
 
 ## Para depois
 

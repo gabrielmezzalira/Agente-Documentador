@@ -1,6 +1,6 @@
 "use client";
-// Agenda que espelha o Google Calendar. Com `projectId`, é a aba Agenda de Tech e PTA; sem, é a do
-// Meu backlog: a da pessoa, a dos projetos dela e a dos colegas.
+// Agenda que espelha o Google Calendar. Com `projectId`, é a aba Agenda de Tech e PTA, com a equipe;
+// sem, é a do Meu backlog: só a da pessoa.
 // Em Produto a agenda é outra (produto/Agenda.tsx), montada pelas semanas do contrato.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { agendaApi, getAgenda, getMinhaAgenda, type AgendaEquipe, type AgendaEvento, type AgendaPeriodo } from "../../lib/api";
@@ -11,13 +11,9 @@ import { CompromissoDetalhe, CompromissoForm, EscolherEscopo } from "./Compromis
 import ContaGoogle, { useRetornoGoogle } from "./ContaGoogle";
 import { diaDe } from "./datas";
 
-type Filtro = "minha" | "geral" | "projetos" | "membros";
-const DO_PROJETO: { value: Filtro; label: string }[] = [
+type Filtro = "geral" | "projetos" | "membros";
+const FILTROS: { value: Filtro; label: string }[] = [
   { value: "geral", label: "Geral" }, { value: "projetos", label: "Projeto" }, { value: "membros", label: "Membros" },
-];
-const DO_BACKLOG: { value: Filtro; label: string }[] = [
-  { value: "minha", label: "Minha agenda" }, { value: "projetos", label: "Meus projetos" },
-  { value: "membros", label: "Equipe" }, { value: "geral", label: "Geral" },
 ];
 const corDoProjeto = (i: number) => (i === 0 ? "var(--ds-green)" : `hsl(${(145 + i * 137.5) % 360} 45% 42%)`);
 /** Tons bem separados, iguais no tema claro e no escuro. */
@@ -33,7 +29,7 @@ function proximaHora(): AgendaPeriodo {
   return { dia_inteiro: false, inicio: `${diaDe(d)}T${dois(h)}:00`, fim: `${diaDe(d)}T${dois(h + 1)}:00` };
 }
 
-/** Legenda de pessoas ou projetos; com `onMudar`, liga e desliga cada um. */
+/** Legenda de pessoas; com `onMudar`, liga e desliga cada uma. */
 function Legenda({ rotulo, itens, fora, onMudar }: {
   rotulo: string; itens: { id: string; nome: string; cor: string; aviso?: string }[]; fora: Set<string>; onMudar?: (fora: Set<string>) => void;
 }) {
@@ -67,30 +63,30 @@ function Legenda({ rotulo, itens, fora, onMudar }: {
   );
 }
 
-export default function Agenda({ projectId, voltar }: { projectId?: string; voltar: string }) {
+export default function Agenda({ projectId, pedirSala = false, voltar }: {
+  projectId?: string;
+  /** Mostra "Pedir sala", ainda bloqueado. Só para o gerente do projeto. */
+  pedirSala?: boolean;
+  voltar: string;
+}) {
   const [dados, setDados] = useState<AgendaEquipe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<Filtro>(projectId ? "geral" : "minha");
-  // Desmarcados na legenda.
+  const [filtro, setFiltro] = useState<Filtro>("geral");
+  /** Desmarcados na legenda. */
   const [foraMembros, setForaMembros] = useState<Set<string>>(new Set());
-  const [foraProjetos, setForaProjetos] = useState<Set<string>>(new Set());
-  const [buscandoEquipe, setBuscandoEquipe] = useState(false);
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const periodo = useRef<[string, string] | null>(null);
   const pedido = useRef(0);
-  // No Meu backlog, o calendário dos colegas só é lido quando um filtro precisa dele.
-  const comEquipe = useRef(!!projectId);
 
   const carregar = useCallback(async () => {
     if (!periodo.current) return;
     const n = ++pedido.current;
     try {
-      const d = await (projectId ? getAgenda(projectId, ...periodo.current) : getMinhaAgenda(...periodo.current, comEquipe.current));
+      const d = await (projectId ? getAgenda(projectId, ...periodo.current) : getMinhaAgenda(...periodo.current));
       if (n === pedido.current) { setDados(d); setErro(null); }  // vale a última semana pedida
     } catch (e) {
       if (n === pedido.current) setErro((e as Error).message);
     }
-    if (n === pedido.current) setBuscandoEquipe(false);
   }, [projectId]);
 
   // Espelho: o que muda no Google aparece aqui sem recarregar a página.
@@ -102,14 +98,6 @@ export default function Agenda({ projectId, voltar }: { projectId?: string; volt
   }, [carregar]);
 
   const retorno = useRetornoGoogle();
-
-  const trocarFiltro = (f: Filtro) => {
-    setFiltro(f);
-    if (f === "minha" || comEquipe.current) return;
-    comEquipe.current = true;
-    setBuscandoEquipe(true);
-    void carregar();
-  };
 
   /** Grava, recarrega e devolve a mensagem de erro, se houver. */
   const gravar = async (acao: () => Promise<unknown>): Promise<string | null> => {
@@ -126,14 +114,13 @@ export default function Agenda({ projectId, voltar }: { projectId?: string; volt
   const pode = dados?.conta.estado === "conectado";
   const visivel: Record<Filtro, (e: AgendaEvento) => boolean> = {
     geral: () => true,
-    minha: (e) => !!eu && e.membros.includes(eu),
-    projetos: (e) => !!e.projeto && !foraProjetos.has(e.projeto),
+    projetos: (e) => !!e.projeto,
     membros: (e) => e.membros.some((m) => !foraMembros.has(m)),
   };
   const eventos = (dados?.eventos ?? []).filter(visivel[filtro]);
-  const pessoasDe = (e: AgendaEvento) => (filtro === "minha" ? [] : e.membros)
+  const pessoasDe = (e: AgendaEvento) => (projectId ? e.membros : [])
     .filter((m) => filtro !== "membros" || !foraMembros.has(m)).map((m) => ({ nome: nome.get(m) ?? "", cor: cor.get(m) ?? ds.muted }));
-  const corDe = (e: AgendaEvento) => cor.get(e.projeto ?? (filtro === "minha" ? eu : e.membros.find((m) => filtro !== "membros" || !foraMembros.has(m))) ?? "") ?? ds.muted;
+  const corDe = (e: AgendaEvento) => cor.get(e.projeto ?? (!projectId ? eu : e.membros.find((m) => filtro !== "membros" || !foraMembros.has(m))) ?? "") ?? ds.muted;
   const projetoDe = (e: AgendaEvento) => (projectId || !e.projeto ? undefined : nome.get(e.projeto));
 
   const mover = async (evento: AgendaEvento, p: AgendaPeriodo, escopo: "esta" | "todas", desfazer: () => void) => {
@@ -153,19 +140,12 @@ export default function Agenda({ projectId, voltar }: { projectId?: string; volt
       {dados?.configurado && <ContaGoogle conta={dados.conta} voltar={voltar} onMudou={() => void carregar()} />}
 
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-        <SegmentedControl label="Calendários" options={projectId ? DO_PROJETO : DO_BACKLOG} value={filtro} onChange={trocarFiltro} />
+        {projectId && <SegmentedControl label="Calendários" options={FILTROS} value={filtro} onChange={setFiltro} />}
         {pode && <Button variant="primary" onClick={() => setAberto({ tipo: "novo", periodo: proximaHora() })}>+ Compromisso</Button>}
-        {buscandoEquipe && <span role="status" style={{ fontSize: 13, color: ds.muted }}>Buscando a agenda da equipe…</span>}
+        {pedirSala && <Button disabled title="Ainda não está disponível">Pedir sala · em breve</Button>}
       </div>
 
-      {!projectId && filtro !== "membros" && (
-        <Legenda rotulo="Projetos" fora={foraProjetos} onMudar={filtro === "projetos" ? setForaProjetos : undefined}
-          itens={projetos.map((p) => ({ id: p.id, nome: p.nome, cor: cor.get(p.id)! }))} />
-      )}
-      {!projectId && filtro === "projetos" && dados && !projetos.length && (
-        <p style={{ margin: 0, fontSize: 13.5, color: ds.muted }}>Você ainda não está em nenhum projeto em andamento.</p>
-      )}
-      {filtro !== "minha" && (projectId || filtro !== "projetos") && (
+      {projectId && (
         <Legenda rotulo="Membros" fora={foraMembros} onMudar={filtro === "membros" ? setForaMembros : undefined}
           itens={membros.map((m) => ({
             id: m.id, nome: `${m.nome}${m.eu ? " (você)" : ""}`, cor: cor.get(m.id)!,

@@ -115,9 +115,16 @@ export async function listOperacionaisSemConta(): Promise<OperacionalSemConta[]>
   return res.json();
 }
 
+/** E-mail que a pessoa acabou de confirmar no Google, ou null se ainda não confirmou. */
+export async function getEmailConfirmado(): Promise<{ email: string; nome: string } | null> {
+  const res = await apiFetch(`${API}/auth/google/cadastro`);
+  if (res.status === 403) return null;
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { detail?: string }).detail ?? "Erro ao abrir o cadastro");
+  return res.json();
+}
+
 export async function signupClaim(
   operacional_id: string,
-  email: string,
   senha: string,
   github_login?: string,
   github_email?: string,
@@ -126,7 +133,7 @@ export async function signupClaim(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      operacional_id, email, senha,
+      operacional_id, senha,
       github_login: github_login || undefined,
       github_email: github_email || undefined,
     }),
@@ -140,7 +147,6 @@ export async function signupClaim(
 
 export async function signupNovo(
   nome: string,
-  email: string,
   senha: string,
   github_login?: string,
   github_email?: string,
@@ -149,7 +155,7 @@ export async function signupNovo(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      nome, email, senha,
+      nome, senha,
       github_login: github_login || undefined,
       github_email: github_email || undefined,
     }),
@@ -3534,9 +3540,9 @@ export async function getAgenda(projectId: string, de: string, ate: string): Pro
   return res.json();
 }
 
-/** Agenda do Meu backlog. Sem `equipe`, não lê o calendário dos colegas. */
-export async function getMinhaAgenda(de: string, ate: string, equipe: boolean): Promise<AgendaEquipe> {
-  const res = await apiFetch(`${API}/agenda/minha?de=${de}&ate=${ate}&equipe=${equipe}`);
+/** Agenda do Meu backlog: só a da pessoa. */
+export async function getMinhaAgenda(de: string, ate: string): Promise<AgendaEquipe> {
+  const res = await apiFetch(`${API}/agenda/minha?de=${de}&ate=${ate}`);
   if (!res.ok) throw new Error("Não foi possível carregar a agenda");
   return res.json();
 }

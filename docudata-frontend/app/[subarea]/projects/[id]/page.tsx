@@ -1599,13 +1599,13 @@ export default function ProjectDashboard() {
           : [
           { id: "sprints", label: "Sprints" },
           { id: "onboarding", label: "Onboarding" },
-          { id: "escopo", label: "Escopo", badge: funcionalidades.length || undefined },
           { id: "painel", label: "Visão geral" },
           { id: "tasks", label: "Tasks" },
           { id: "agenda", label: "Agenda" },
+          { id: "documentos", label: "Documentos", badge: docs.length || undefined },
+          { id: "escopo", label: "Escopo", badge: funcionalidades.length || undefined },
           { id: "metricas", label: "Métricas" },
           { id: "tecnologias", label: "Tecnologias" },
-          { id: "documentos", label: "Documentos", badge: docs.length || undefined },
           { id: "config", label: "Configurações" },
         ]
           .filter((t) => cargo !== "operacional" || OPERACIONAL_TABS.has(t.id))}
@@ -1805,7 +1805,7 @@ export default function ProjectDashboard() {
 
       {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
       {activeTab === "agenda" && project && !visaoProduto && (
-        <Agenda projectId={project.id} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
+        <Agenda projectId={project.id} pedirSala={cargo === "gerente"} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
       )}
 
       {/* ABA: TECNOLOGIAS */}
