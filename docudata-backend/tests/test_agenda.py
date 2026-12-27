@@ -43,7 +43,7 @@ def amb(monkeypatch, autenticar):
     ] + [{"id": "op-saiu", "project_id": TECH, "nome": "Saiu", "email": "saiu@citi.org.br", "ativo": False}]
     fake.tables["projeto_gerentes"] = []
     fake.tables[google.TABELA] = [
-        {"pessoa_id": p, "google_email": e, "token_cifrado": f"t-{p}", "expirada_em": None}
+        {"pessoa_id": p, "google_email": e, "token_cifrado": f"t-{p}", "expirada_em": None, "agenda_liberada_em": "2026-12-01T00:00:00Z"}
         for p, e in [("pessoa-teste", EU), ("p-ana", ANA)]
     ]
     for mod in ("routers.agenda", "services.auth"):
@@ -304,7 +304,7 @@ def dois(amb):
         for n, p in [("Duda", PID), ("Zeca", "p-alheio"), ("Fabi", "p-fim")]]
     for n in ("duda", "zeca", "fabi"):
         t["pessoa"].append({"id": f"p-{n}", "nome": n.title(), "email": f"{n}@citi.org.br"})
-        t[google.TABELA].append({"pessoa_id": f"p-{n}", "google_email": f"{n}@citi.org.br", "token_cifrado": "t", "expirada_em": None})
+        t[google.TABELA].append({"pessoa_id": f"p-{n}", "google_email": f"{n}@citi.org.br", "token_cifrado": "t", "expirada_em": None, "agenda_liberada_em": "2026-12-01T00:00:00Z"})
         amb.agenda.por(f"{n}@citi.org.br", summary=f"De {n}", **_g("2026-12-29"))
     t["produto_eventos"].append({"id": "e9", "project_id": PID, "data": "2026-12-29", "hora": None, "tipo": "cliente", "titulo": "Entrevista", "detalhe": None})
     amb.agenda.por(ANA, summary="Da Ana", **_g("2026-12-29"))
@@ -382,8 +382,8 @@ def test_sem_credenciais_ou_sem_v34_a_aba_abre(amb, monkeypatch):
 
 # ------------------------------------------------------------------ conta do Google
 
-def _pedir(c, voltar="/dados/projects/1?tab=agenda"):
-    r = c.post("/agenda/google/conectar", json={"voltar": voltar})
+def _pedir(c, voltar="/dados/projects/1?tab=agenda", liberar=True):
+    r = c.post("/agenda/google/conectar", json={"voltar": voltar, "liberar": liberar})
     return httpx.URL(r.json()["url"]).params
 
 
@@ -406,6 +406,64 @@ def test_conectar_guarda_a_chave_cifrada_e_volta_para_a_aba(amb, oauth):
     linha = amb.banco.tables[google.TABELA][0]
     assert (linha["pessoa_id"], linha["google_email"]) == ("pessoa-teste", EU) and "r-secreto" not in linha["token_cifrado"]
     assert google._decifrar(linha) == "r-secreto"
+
+
+def _conectar(c, **k):
+    r = c.get("/agenda/google/callback", params={"state": _pedir(c, **k)["state"], "code": "x"})
+    return r.headers["location"].split("google=")[1]
+
+
+def test_conectar_no_perfil_nao_mostra_a_agenda_ate_permitir(amb, oauth):
+    amb.banco.tables[google.TABELA] = []
+    amb.agenda.por(EU, summary="Meu", **_g("2026-12-29"))
+    c = amb.cliente()
+    conta = lambda: c.get("/agenda/google").json()["conta"]  # noqa: E731
+    assert conta() == {"estado": "sem_conexao", "email": None}
+    assert c.post("/agenda/google/permissao").status_code == 409
+    assert _conectar(c, voltar="/perfil", liberar=False) == "conectado"
+    assert conta() == {"estado": "sem_permissao", "email": EU}
+    v = _ver(c)
+    assert (v["conta"]["estado"], v["eventos"], amb.agenda.chamadas) == ("sem_permissao", [], [])
+    r = c.post(f"{URL}/eventos", json=NOVO)
+    assert r.status_code == 409 and "Permita" in r.json()["detail"]
+    assert c.post("/agenda/google/permissao").status_code == 204
+    assert (_um(c)["titulo"], conta()["estado"]) == ("Meu", "conectado")
+    assert c.delete("/agenda/google/permissao").status_code == 204
+    assert _ver(c)["eventos"] == [] and conta()["estado"] == "sem_permissao"
+
+
+def test_reconectar_mantem_a_permissao_so_na_mesma_conta(amb, oauth):
+    amb.banco.tables[google.TABELA][0]["expirada_em"] = "2026-12-02T00:00:00Z"
+    c = amb.cliente()
+    assert _conectar(c, liberar=False) == "conectado"
+    assert amb.banco.tables[google.TABELA][0]["agenda_liberada_em"] and not amb.banco.tables[google.TABELA][0]["expirada_em"]
+    oauth["perfil"] = httpx.Response(200, json={"email": "outra@citi.org.br", "email_verified": True})
+    _conectar(c, liberar=False)
+    assert c.get("/agenda/google").json()["conta"] == {"estado": "sem_permissao", "email": "outra@citi.org.br"}
+
+
+@pytest.mark.parametrize("email", ["eu@gmail.com", "eu@citi.org.br.mal.com", "eu@malciti.org.br"])
+def test_so_conecta_conta_do_citi(amb, oauth, email):
+    amb.banco.tables[google.TABELA] = []
+    oauth["perfil"] = httpx.Response(200, json={"email": email, "email_verified": True})
+    c = amb.cliente()
+    assert _pedir(c)["hd"] == "citi.org.br"
+    assert _conectar(c) == "outra_conta" and amb.banco.tables[google.TABELA] == []
+
+
+def test_colega_que_nao_permitiu_nao_tem_a_agenda_lida(amb):
+    amb.banco.tables[google.TABELA][1]["agenda_liberada_em"] = None
+    amb.agenda.por(ANA, summary="Da Ana", **_g("2026-12-29"))
+    v = _ver(amb.cliente())
+    assert v["eventos"] == [] and {x[0] for x in amb.agenda.chamadas} == {EU}
+    assert next(m for m in v["membros"] if m["nome"] == "Ana")["estado"] == "sem_permissao"
+
+
+def test_conta_sem_login_ou_sem_migracao(amb):
+    del amb.banco.tables[google.TABELA]
+    assert amb.cliente().get("/agenda/google").json() == {"configurado": False, "conta": {"estado": "sem_conexao", "email": None}}
+    for metodo, url in (("GET", ""), ("DELETE", ""), ("POST", "/permissao"), ("DELETE", "/permissao")):
+        assert TestClient(app).request(metodo, "/agenda/google" + url).status_code == 401
 
 
 def test_volta_do_google_com_problema_nao_conecta(amb, oauth):

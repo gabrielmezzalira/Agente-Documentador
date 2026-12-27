@@ -8,7 +8,7 @@ import { ds } from "../../lib/ds";
 import { Button, ErrorNotice, SegmentedControl } from "../ds";
 import Calendario from "./Calendario";
 import { CompromissoDetalhe, CompromissoForm, EscolherEscopo } from "./CompromissoModal";
-import ContaGoogle from "./ContaGoogle";
+import ContaGoogle, { useRetornoGoogle } from "./ContaGoogle";
 import { diaDe } from "./datas";
 
 type Filtro = "minha" | "geral" | "projetos" | "membros";
@@ -22,13 +22,7 @@ const DO_BACKLOG: { value: Filtro; label: string }[] = [
 const corDoProjeto = (i: number) => (i === 0 ? "var(--ds-green)" : `hsl(${(145 + i * 137.5) % 360} 45% 42%)`);
 /** Tons bem separados, iguais no tema claro e no escuro. */
 const corDoMembro = (i: number) => `hsl(${(215 + i * 137.5) % 360} 62% 52%)`;
-const ESTADOS = { conectado: "", sem_conexao: "não conectou", expirada: "precisa reconectar", indisponivel: "o Google não respondeu" };
-const RETORNOS: Record<string, string> = {
-  cancelado: "Você cancelou a conexão com o Google.",
-  sem_permissao: "Para conectar, deixe marcada a permissão de ver e editar eventos na tela do Google.",
-  invalido: "O pedido de conexão expirou. Tente de novo.",
-  erro: "Não foi possível conectar ao Google. Tente de novo.",
-};
+const ESTADOS = { conectado: "", sem_conexao: "não conectou", sem_permissao: "não permitiu o acesso", expirada: "precisa reconectar", indisponivel: "o Google não respondeu" };
 const ATUALIZAR_MS = 60_000;
 
 type Aberto = { tipo: "novo"; periodo: AgendaPeriodo } | { tipo: "evento"; evento: AgendaEvento }
@@ -107,15 +101,7 @@ export default function Agenda({ projectId, voltar }: { projectId?: string; volt
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", seVisivel); };
   }, [carregar]);
 
-  const [retorno, setRetorno] = useState<string | null>(null);
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const r = url.searchParams.get("google");
-    if (!r) return;
-    setRetorno(RETORNOS[r] ?? null);
-    url.searchParams.delete("google");
-    window.history.replaceState(null, "", url);
-  }, []);
+  const retorno = useRetornoGoogle();
 
   const trocarFiltro = (f: Filtro) => {
     setFiltro(f);

@@ -2058,3 +2058,21 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --
 -- Rollback (todos precisam conectar a conta de novo; os eventos no Google não mudam):
 -- DROP TABLE IF EXISTS google_agenda_conexoes;
+
+-- ===== v35 — Permissão para mostrar a agenda do Google à equipe (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v34. Aditiva e idempotente.
+-- Conectar a conta (no Perfil) não mostra nada a ninguém: a agenda só aparece para os colegas
+-- depois que a pessoa permite. Vazio = não permitiu; quem conectou antes precisa permitir.
+-- Sem ela, a Agenda abre sem o Google, e conectar a conta responde 503.
+--
+-- Preflight (somente leitura): a 1ª deve voltar google_agenda_conexoes e a 2ª, vazio.
+-- SELECT to_regclass('public.google_agenda_conexoes');
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'google_agenda_conexoes' AND column_name = 'agenda_liberada_em';
+--
+-- ALTER TABLE google_agenda_conexoes ADD COLUMN IF NOT EXISTS agenda_liberada_em timestamptz;
+--
+-- Conferir (deve voltar timestamp with time zone):
+-- SELECT data_type FROM information_schema.columns WHERE table_name = 'google_agenda_conexoes' AND column_name = 'agenda_liberada_em';
+--
+-- Rollback (apaga as permissões dadas; as contas continuam conectadas):
+-- ALTER TABLE google_agenda_conexoes DROP COLUMN IF EXISTS agenda_liberada_em;

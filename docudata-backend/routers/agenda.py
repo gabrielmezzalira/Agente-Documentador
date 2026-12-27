@@ -29,8 +29,9 @@ router = APIRouter(prefix="/agenda", tags=["agenda"])
 MAX_DIAS = 45  # a visão de mês mostra até seis semanas
 Dia = Annotated[date, Query(ge=date(2000, 1, 1), le=date(2100, 1, 1))]
 MSG_NAO_CONFIGURADO = "O Google Calendar ainda não está configurado no servidor."
-MSG_SEM_V34 = "A conexão com o Google Calendar ainda não está ativada no servidor (migração v34)."
+MSG_SEM_V34 = "A conexão com o Google Calendar ainda não está ativada no servidor (migrações v34 e v35)."
 MSG_CONECTAR = "Conecte sua conta do Google para marcar compromissos."
+MSG_PERMITIR = "Permita o acesso ao seu Google Calendar para marcar compromissos."
 MSG_RECONECTAR = "Sua conexão com o Google expirou. Conecte a conta de novo."
 MSG_DONO = "Só quem criou o compromisso pode mudá-lo."
 
@@ -120,6 +121,7 @@ def _emails_de_convite(membros: list[dict], conexoes: dict[str, dict]) -> list[s
 
 class Conectar(BaseModel):
     voltar: str = Field(..., max_length=300)
+    liberar: bool = False
 
     @field_validator("voltar")
     @classmethod
@@ -129,6 +131,27 @@ class Conectar(BaseModel):
         return v
 
 
+def _estado_da_conta(conexao: dict | None) -> str:
+    if not conexao:
+        return "sem_conexao"
+    if conexao.get("expirada_em"):
+        return "expirada"
+    return "conectado" if conexao.get("agenda_liberada_em") else "sem_permissao"
+
+
+@router.get("/google")
+def minha_conta(pessoa: dict = Depends(get_current_pessoa)) -> dict:
+    """Conta conectada, para o Perfil. Não chama o Google."""
+    configurado, conexao = google.configurado(), None
+    try:
+        conexao = google.conexoes(get_client(), [pessoa["id"]]).get(pessoa["id"])
+    except Exception as exc:  # noqa: BLE001
+        if not _sem_v34(exc):
+            raise _erro_banco(exc)
+        configurado = False
+    return {"configurado": configurado, "conta": {"estado": _estado_da_conta(conexao), "email": (conexao or {}).get("google_email")}}
+
+
 @router.post("/google/conectar")
 def conectar(data: Conectar, pessoa: dict = Depends(get_current_pessoa)) -> dict:
     try:
@@ -136,7 +159,7 @@ def conectar(data: Conectar, pessoa: dict = Depends(get_current_pessoa)) -> dict
     except Exception as exc:  # noqa: BLE001
         raise _erro_banco(exc)
     try:
-        return {"url": google.url_de_autorizacao(pessoa, data.voltar)}
+        return {"url": google.url_de_autorizacao(pessoa, data.voltar, data.liberar)}
     except google.NaoConfigurado as exc:
         raise _erro_google(exc)
 
@@ -161,11 +184,35 @@ def callback(state: str = "", code: str = "", error: str = "", pessoa: dict = De
         conta = google.trocar_codigo(code)
         if not conta:
             return ir(pedido["voltar"], "sem_permissao")
-        google.salvar(get_client(), pessoa["id"], *conta)
+        google.salvar(get_client(), pessoa["id"], *conta, liberar=bool(pedido.get("liberar")))
+    except google.ContaDeFora:
+        return ir(pedido["voltar"], "outra_conta")
     except Exception as exc:  # noqa: BLE001
         registrar_falha_externa("google.agenda.conectar", exc, 303)
         return ir(pedido["voltar"], "erro")
     return ir(pedido["voltar"], "conectado")
+
+
+def _liberar(pessoa: dict, sim: bool) -> None:
+    client = get_client()
+    try:
+        if not google.conexoes(client, [pessoa["id"]]):
+            raise HTTPException(status_code=409, detail=MSG_CONECTAR)
+        google.liberar(client, pessoa["id"], sim)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise _erro_banco(exc)
+
+
+@router.post("/google/permissao", status_code=204)
+def permitir(pessoa: dict = Depends(get_current_pessoa)) -> None:
+    _liberar(pessoa, True)
+
+
+@router.delete("/google/permissao", status_code=204)
+def retirar_permissao(pessoa: dict = Depends(get_current_pessoa)) -> None:
+    _liberar(pessoa, False)
 
 
 @router.delete("/google", status_code=204)
@@ -244,12 +291,11 @@ def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, 
     except Exception as exc:  # noqa: BLE001
         raise _erro_banco(exc)
 
-    a_ler = conexoes if equipe else {k: v for k, v in conexoes.items() if k == eu["id"]}
+    a_ler = {k: v for k, v in conexoes.items() if v.get("agenda_liberada_em") and (equipe or k == eu["id"])}
     calendarios, estados = _ler_calendarios(client, a_ler, de, ate)
 
     def estado(pid: str) -> str:
-        nao_lida = "expirada" if (conexoes.get(pid) or {}).get("expirada_em") else "conectado"
-        return estados.get(pid) or (nao_lida if pid in conexoes else "sem_conexao")
+        return estados.get(pid) or _estado_da_conta(conexoes.get(pid))
 
     convites = {pid: _emails_de_convite(lista, conexoes) for pid, lista in equipes.items()}
     eventos += agenda.montar(calendarios, eu["id"], set(membros), convites)
@@ -296,6 +342,8 @@ def _minha_conexao(client, pessoa: dict) -> dict:
         raise _erro_banco(exc)
     if not conexao:
         raise HTTPException(status_code=409, detail=MSG_CONECTAR)
+    if not conexao.get("agenda_liberada_em"):
+        raise HTTPException(status_code=409, detail=MSG_PERMITIR)
     return conexao
 
 

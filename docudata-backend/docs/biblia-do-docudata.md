@@ -262,6 +262,10 @@ Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Plane
 
 A página tem também a visão **Agenda**, que reúne os compromissos do Google Calendar de todos os projetos em andamento em que a pessoa trabalha. Os filtros são **Minha agenda**, **Meus projetos**, **Equipe** (os colegas desses projetos) e **Geral**. Ao marcar um compromisso, escolher um projeto convida a equipe dele; sem projeto, ele fica só na agenda da pessoa. As regras de quem vê e de quem edita são as mesmas da aba Agenda dos projetos.
 
+#### Meu perfil
+
+Aberta pelo nome da pessoa no menu, para todos os cargos. Mostra foto, nome, e-mail e cargo, e é onde se conecta ou desconecta a conta Google do CITi. Conectar a conta não mostra os compromissos a ninguém: isso só acontece depois que a pessoa permite o acesso na Agenda.
+
 #### Fotos de perfil
 
 Cada pessoa pode ter uma foto, que aparece ao lado do nome em squads, avaliações, performance, equipe do projeto e no menu. Clicar na foto a amplia. Cada um troca a própria foto; Gerente, Líder e Owner trocam a de qualquer pessoa. A foto é recortada em quadrado e reduzida automaticamente, e a mesma pessoa usa a mesma foto em todos os projetos.
@@ -323,7 +327,7 @@ Cada aba é detalhada em seu capítulo. Aqui o foco é a aba Configurações e o
 
 #### Aba Agenda
 
-Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia, semana ou mês. Cada pessoa conecta a própria conta do Google na aba. A equipe são os operacionais ativos e os gerentes do projeto.
+Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia, semana ou mês. Cada pessoa conecta a conta Google do CITi, no perfil ou na própria aba, e permite o acesso ao calendário. A equipe são os operacionais ativos e os gerentes do projeto.
 
 - **Filtros:** **Geral** mostra o projeto e todos os membros; **Projeto**, só os compromissos do projeto; **Membros**, as pessoas que você marcar, uma ou várias.
 - **Marcar:** clique em um horário ou em **+ Compromisso**. O compromisso do projeto entra na agenda do Google de toda a equipe, como convite. Desmarcando essa opção, ele fica só na sua agenda. Dá para repetir, marcar o dia inteiro e criar a chamada do Google Meet.
@@ -331,7 +335,7 @@ Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia,
 - **Evento criado no Google:** aparece sozinho na agenda. Para contar como do projeto, quem criou clica nele e em **É deste projeto**, o que convida a equipe.
 - **Quem entrou depois:** quem criou o compromisso clica nele e em **Convidar quem falta**.
 
-**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para desconectar a conta quando quiser.
+**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para parar de mostrar a agenda quando quiser.
 
 As tasks não têm prazo em Tech e PTA e não aparecem aqui. Quando o projeto vem de Produto, os eventos cadastrados lá aparecem só para leitura. Produto tem a própria agenda, montada pelas semanas do contrato.
 

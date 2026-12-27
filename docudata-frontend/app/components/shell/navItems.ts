@@ -98,6 +98,7 @@ export const TITULO_DA_TELA: { prefixo: string; titulo: string }[] = [
   { prefixo: "/backlog", titulo: "Meu backlog" },
   { prefixo: "/metodologia", titulo: "Documentos" },
   { prefixo: "/conexoes-claude", titulo: "Conexões com o Claude" },
+  { prefixo: "/perfil", titulo: "Meu perfil" },
   { prefixo: "/settings", titulo: "Configurações" },
 ];
 

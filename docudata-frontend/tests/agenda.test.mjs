@@ -36,9 +36,17 @@ test("repetições iguais às do servidor", () => {
 });
 
 test("o aviso do que os colegas verão vem antes do botão de conectar", () => {
-  const aviso = CONTA.indexOf("título e o horário");
-  assert.ok(aviso > 0 && aviso < CONTA.indexOf("Entendi, conectar"));
+  const aviso = CONTA.indexOf("<OQueVeem />");
+  assert.ok(aviso > 0 && aviso < CONTA.indexOf("Entendi, permitir acesso") && aviso < CONTA.indexOf("Entendi, conectar"));
+  assert.match(CONTA, /título e o horário/);
   assert.match(CONTA, /Particular<\/b> no Google aparece só como “Ocupado”/);
+});
+
+test("conectar no perfil não libera a agenda", () => {
+  assert.match(CONTA, /conectar\("\/perfil", false\)/);
+  assert.match(CONTA, /conectar\(voltar, true\)/);
+  assert.match(ler("../app/perfil/page.tsx"), /<ContaGooglePerfil/);
+  assert.match(ler("../app/components/shell/Sidebar.tsx"), /href="\/perfil"/);
 });
 
 test("só quem criou abre o formulário de edição, e links externos não expõem a origem", () => {
