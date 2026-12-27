@@ -229,6 +229,9 @@ Pendente, antes da produção:
 - **`DOCUDATA_SECRETS_KEY`:** usar na produção uma chave própria, diferente da local. Quem tiver a chave e o banco lê
   as agendas. Trocá-la obriga todos a reconectar.
 - **Senha:** o mínimo é de 6 caracteres, e redefini-la não encerra sessões abertas, que duram até 8 horas.
+- **Tabelas sem RLS:** no banco local, 45 das 68 tabelas aceitam leitura pela chave anon do Supabase, inclusive
+  `pessoa`, com o hash das senhas, que também aceita alteração. O frontend não usa essa chave, então o risco é ela
+  vazar. Conferir na produção e fechar todas em uma migração própria, como a v36 fez com `backlog_pessoal`.
 - **CSP:** ainda só registra violações, sem bloquear.
 
 ### Meu backlog para o operacional (2026-12-26)
