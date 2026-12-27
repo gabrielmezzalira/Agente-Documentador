@@ -35,9 +35,13 @@ test("ordem das abas em Tech e PTA", () => {
     ["sprints", "onboarding", "painel", "tasks", "agenda", "documentos", "escopo", "metricas", "tecnologias", "config"]);
 });
 
-test("Pedir sala aparece bloqueado e só para o gerente", () => {
-  assert.match(PAGE, /pedirSala=\{cargo === "gerente"\}/);
-  assert.match(ABA, /\{pedirSala && <Button disabled /);
+test("Pedir sala abre o pedido, em Tech e Produto, para quem trabalha no projeto", () => {
+  assert.match(PAGE, /pedirSala=\{project\.subarea === "dados" && !somenteLeitura\}/);
+  assert.match(ABA, /\{pedirSala && projectId && <BotaoPedirSala projectId=\{projectId\} \/>\}/);
+  assert.match(ler("../app/components/produto/Agenda.tsx"), /cargo && !ehObservador\(cargo\) && \([\s\S]{0,200}<BotaoPedirSala projectId=\{projectId\} \/>/);
+  const botao = ler("../app/components/salas/BotaoPedirSala.tsx");
+  assert.match(botao, /<PedirSalaModal projetoFixo=\{projectId\}/);
+  assert.match(botao, /href="\/salas"/);
 });
 
 test("login com Google ou senha, e cadastro só com o e-mail confirmado", () => {
