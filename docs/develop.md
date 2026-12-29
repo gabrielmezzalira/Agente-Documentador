@@ -7,7 +7,7 @@ A `develop` junta e testa as entregas antes disso.
 > [`perguntas-antes-da-main.md`](perguntas-antes-da-main.md). Uma sem resposta impede o merge.
 > Toda entrega nova que depender de uma decisão dele acrescenta a pergunta lá.
 
-**Próxima etapa:** respostas de Gabriel às perguntas. Tudo o que foi entregue já está na `develop`.
+**Próxima etapa:** as respostas que faltam e o aval de Antonio para o merge (PR 29). Tudo o que foi entregue já está na `develop`.
 
 ## Fluxo de cada entrega
 
@@ -34,17 +34,17 @@ As migrações vão em ordem crescente. A próxima livre é a **v43**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
-| v32 | Coluna `backlog_pessoal.checklist` (`jsonb`, obrigatória, padrão `[]`) | v18 | Backlog funciona; salvar checklist responde 503 | Remove a coluna e apaga os checklists salvos | aplicada em 2026-12-26 | **pendente** |
-| v33 | Amplia os tipos aceitos em `produto_links` (`prd`, `discovery`, `claude`) | v30 | Aba Onboarding abre e os tipos antigos funcionam; salvar um tipo novo responde 503 | Apaga os links dos três tipos novos e volta a regra antiga | aplicada em 2026-12-26 | **pendente** |
-| v34 | Tabela `google_agenda_conexoes` (conexão de cada pessoa com o Google Calendar) | tabela `pessoa` | Aba Agenda abre sem o Google; conectar responde 503 | Apaga as conexões; todos conectam de novo. Nada muda no Google | aplicada em 2026-12-26 | **pendente** |
-| v35 | Coluna `google_agenda_conexoes.agenda_liberada_em` (permissão para mostrar a agenda à equipe) | v34 | Como sem a v34: a Agenda abre sem o Google | Remove a coluna; cada um precisa permitir de novo | aplicada em 2026-12-26 | **pendente** |
-| v36 | Fecha `backlog_pessoal` para as chaves públicas do Supabase (RLS e `REVOKE`) | v18 | Tudo funciona, mas quem tiver a chave anon lê o backlog de todos | Volta a expor a tabela | aplicada em 2026-12-26 | **pendente** |
+| v32 | Coluna `backlog_pessoal.checklist` (`jsonb`, obrigatória, padrão `[]`) | v18 | Backlog funciona; salvar checklist responde 503 | Remove a coluna e apaga os checklists salvos | aplicada em 2026-12-26 | aplicada em 2026-12-29 |
+| v33 | Amplia os tipos aceitos em `produto_links` (`prd`, `discovery`, `claude`) | v30 | Aba Onboarding abre e os tipos antigos funcionam; salvar um tipo novo responde 503 | Apaga os links dos três tipos novos e volta a regra antiga | aplicada em 2026-12-26 | aplicada em 2026-12-29 |
+| v34 | Tabela `google_agenda_conexoes` (conexão de cada pessoa com o Google Calendar) | tabela `pessoa` | Aba Agenda abre sem o Google; conectar responde 503 | Apaga as conexões; todos conectam de novo. Nada muda no Google | aplicada em 2026-12-26 | aplicada em 2026-12-29 |
+| v35 | Coluna `google_agenda_conexoes.agenda_liberada_em` (permissão para mostrar a agenda à equipe) | v34 | Como sem a v34: a Agenda abre sem o Google | Remove a coluna; cada um precisa permitir de novo | aplicada em 2026-12-26 | aplicada em 2026-12-29 |
+| v36 | Fecha `backlog_pessoal` para as chaves públicas do Supabase (RLS e `REVOKE`) | v18 | Tudo funciona, mas quem tiver a chave anon lê o backlog de todos | Volta a expor a tabela | aplicada em 2026-12-26 | aplicada em 2026-12-29 |
 | v37 | Fecha todas as tabelas e views para as chaves públicas do Supabase, inclusive as que forem criadas depois | v36 | Tudo funciona, mas quem tiver a chave anon lê e altera quase tudo | Reabre tabela por tabela | aplicada em 2026-12-26 | **pendente** |
-| v38 | Colunas `tech_lead` e `builder_experiente` em `operacionais` | — | O perfil funciona sem essas duas medalhas; marcar a função no squad responde 503 | Remove as colunas e apaga as marcações | aplicada em 2026-12-27 | **pendente** |
-| v39 | Tabela `conquistas_vistas` e coluna `pessoa.conquistas_iniciadas_em` | — | O perfil funciona, mas nenhum aviso de conquista aparece | Remove a tabela e a coluna; ao refazer, todos recomeçam sem avisos antigos | aplicada em 2026-12-27 | **pendente** |
-| v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | **pendente** |
-| v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | **pendente** |
-| v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | **pendente** |
+| v38 | Colunas `tech_lead` e `builder_experiente` em `operacionais` | — | O perfil funciona sem essas duas medalhas; marcar a função no squad responde 503 | Remove as colunas e apaga as marcações | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
+| v39 | Tabela `conquistas_vistas` e coluna `pessoa.conquistas_iniciadas_em` | — | O perfil funciona, mas nenhum aviso de conquista aparece | Remove a tabela e a coluna; ao refazer, todos recomeçam sem avisos antigos | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
+| v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
+| v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
+| v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
