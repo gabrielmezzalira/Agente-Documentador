@@ -177,9 +177,9 @@ A pessoa entra de duas formas: pelo botão **Entrar com o Google do CITi**, esco
 
 #### Cadastro
 
-Primeiro, a pessoa confirma o e-mail do CITi pelo Google, e a conta é criada com ele. Isso impede que alguém se cadastre com o e-mail de outra pessoa. Quem não tem conta Google do CITi não consegue se cadastrar. Depois, há dois caminhos:
+A pessoa cria a conta com o Google do CITi ou digitando o próprio e-mail. O Google é opcional, porque candidatos do processo seletivo (PTA) não têm conta do CITi. Com o Google, o e-mail vem confirmado e não pode ser trocado; digitado, ele não é confirmado. A conta Google só é obrigatória no que depende dela, como a Agenda e as conquistas do perfil. Há dois caminhos:
 
-- **Já sou operacional em algum projeto.** A tela lista os operacionais que um gerente já cadastrou em algum projeto e que ainda não têm conta. A pessoa escolhe o próprio nome e assume aquele cadastro. Se o gerente já tinha registrado um e-mail para ela, o e-mail confirmado precisa ser o mesmo; se não tinha, o e-mail confirmado fica gravado no cadastro. A conta usa o nome do operacional.
+- **Já sou operacional em algum projeto.** A tela lista os operacionais que um gerente já cadastrou em algum projeto e que ainda não têm conta. A pessoa escolhe o próprio nome e assume aquele cadastro. Se o gerente já tinha registrado um e-mail para ela, o e-mail informado precisa ser o mesmo; se não tinha, o e-mail informado fica gravado no cadastro. A conta usa o nome do operacional.
 - **Sou novo.** A pessoa informa nome e senha e cria a conta do zero.
 
 Nos dois caminhos são pedidos o **usuário do GitHub** e o **e-mail do GitHub**. Eles são obrigatórios porque é isso que liga um commit à pessoa que o escreveu. O e-mail do GitHub fica separado do e-mail de login porque o Git usa o e-mail configurado na máquina de cada um, que nem sempre é o mesmo do login. Depois do cadastro, a pessoa já entra logada. A senha tem no mínimo 6 caracteres.

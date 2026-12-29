@@ -115,16 +115,15 @@ export async function listOperacionaisSemConta(): Promise<OperacionalSemConta[]>
   return res.json();
 }
 
-/** E-mail que a pessoa acabou de confirmar no Google, ou null se ainda não confirmou. */
+/** E-mail que a pessoa acabou de confirmar no Google, ou null. O Google é opcional no cadastro. */
 export async function getEmailConfirmado(): Promise<{ email: string; nome: string } | null> {
   const res = await apiFetch(`${API}/auth/google/cadastro`);
-  if (res.status === 403) return null;
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { detail?: string }).detail ?? "Erro ao abrir o cadastro");
-  return res.json();
+  return res.ok ? res.json() : null;
 }
 
 export async function signupClaim(
   operacional_id: string,
+  email: string | undefined, // undefined = usa o confirmado no Google
   senha: string,
   github_login?: string,
   github_email?: string,
@@ -133,7 +132,7 @@ export async function signupClaim(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      operacional_id, senha,
+      operacional_id, email, senha,
       github_login: github_login || undefined,
       github_email: github_email || undefined,
     }),
@@ -147,6 +146,7 @@ export async function signupClaim(
 
 export async function signupNovo(
   nome: string,
+  email: string | undefined, // undefined = usa o confirmado no Google
   senha: string,
   github_login?: string,
   github_email?: string,
@@ -155,7 +155,7 @@ export async function signupNovo(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      nome, senha,
+      nome, email, senha,
       github_login: github_login || undefined,
       github_email: github_email || undefined,
     }),

@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 
 import jwt
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
@@ -85,7 +86,7 @@ def _conta_por_email(client, email: str, colunas: str = "id") -> dict | None:
 
 
 def _email_confirmado(selo: str = Cookie(default="", alias=google_login.COOKIE_CADASTRO)) -> dict:
-    """Só cria conta quem provou, pelo Google, que o e-mail é seu."""
+    """E-mail que a pessoa acabou de confirmar no Google, para a tela de cadastro."""
     try:
         dados = google_login.ler_selo(selo)
     except google.NaoConfigurado:
@@ -93,6 +94,22 @@ def _email_confirmado(selo: str = Cookie(default="", alias=google_login.COOKIE_C
     if not dados:
         raise HTTPException(status_code=403, detail="Confirme seu e-mail com o Google para criar a conta.")
     return dados
+
+
+def _selo_do_google(selo: str = Cookie(default="", alias=google_login.COOKIE_CADASTRO)) -> dict | None:
+    """Como `_email_confirmado`, mas sem exigir: o Google é opcional para criar conta."""
+    try:
+        return google_login.ler_selo(selo)
+    except google.NaoConfigurado:
+        return None
+
+
+def _email_do_cadastro(confirmado: dict | None, digitado: str | None) -> str:
+    """O e-mail confirmado no Google vale sobre o digitado. Candidato do PTA não tem conta do CITi e digita o dele."""
+    email = confirmado["email"] if confirmado else (digitado or "").strip()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+", email):
+        raise HTTPException(status_code=422, detail="Informe um e-mail válido.")
+    return email
 
 
 def _guardar(response: Response, nome: str, valor: str, segundos: int) -> None:
@@ -167,7 +184,7 @@ def me(response: Response, pessoa: dict = Depends(get_current_pessoa)):
     return {"nome": row["nome"], "email": row["email"], "cargo": row["cargo"]}
 
 
-@router.get("/operacionais-sem-conta", response_model=list[OperacionalSemContaResponse], dependencies=[Depends(_email_confirmado)])
+@router.get("/operacionais-sem-conta", response_model=list[OperacionalSemContaResponse])
 def operacionais_sem_conta():
     client = get_client()
     ops = client.table("operacionais").select("id, nome, email, project_id").eq("ativo", True).execute().data or []
@@ -191,15 +208,15 @@ def operacionais_sem_conta():
 
 @router.post("/signup/claim", response_model=LoginResponse, status_code=201)
 @limiter.limit(SIGNUP_RATE_LIMIT)
-def signup_claim(request: Request, data: SignupClaimRequest, response: Response, confirmado: dict = Depends(_email_confirmado)):
-    email = confirmado["email"]
+def signup_claim(request: Request, data: SignupClaimRequest, response: Response, confirmado: dict | None = Depends(_selo_do_google)):
+    email = _email_do_cadastro(confirmado, data.email)
     client = get_client()
     op_resp = client.table("operacionais").select("*").eq("id", data.operacional_id).execute()
     if not op_resp.data:
         raise HTTPException(status_code=404, detail="Operacional não encontrado")
     operacional = op_resp.data[0]
 
-    if operacional.get("email") and operacional["email"].strip().lower() != email:
+    if operacional.get("email") and operacional["email"].strip().lower() != email.lower():
         raise HTTPException(status_code=403, detail="Email não confere com o cadastro deste operacional")
 
     if _conta_por_email(client, email):
@@ -229,8 +246,8 @@ def signup_claim(request: Request, data: SignupClaimRequest, response: Response,
 
 @router.post("/signup/novo", response_model=LoginResponse, status_code=201)
 @limiter.limit(SIGNUP_RATE_LIMIT)
-def signup_novo(request: Request, data: SignupNovoRequest, response: Response, confirmado: dict = Depends(_email_confirmado)):
-    email = confirmado["email"]
+def signup_novo(request: Request, data: SignupNovoRequest, response: Response, confirmado: dict | None = Depends(_selo_do_google)):
+    email = _email_do_cadastro(confirmado, data.email)
     client = get_client()
     if _conta_por_email(client, email):
         raise HTTPException(status_code=409, detail="Já existe uma conta com este email")

@@ -24,7 +24,7 @@
 | `GDOCS_TEMPLATE_ID*` | Templates de Dados e overrides opcionais com sufixo `_DEV`. |
 | `GDRIVE_FOLDER_ID` / `GDRIVE_FOLDER_ID_DEV` | Pastas raiz de Dados e Dev. |
 | `GOOGLE_REFRESH_TOKEN_PRODUTO` | Identidade Drive de Produto. Sem ela o export de Produto falha com erro claro; nunca usa a de Dados ou de Dev. |
-| `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | Cliente OAuth do login pelo Google, do cadastro e da Agenda. Sem eles, ninguém cria conta. Retornos: `{FRONTEND_URL}/api/auth/google/callback` e `{FRONTEND_URL}/api/agenda/google/callback`. |
+| `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | Cliente OAuth do login pelo Google, do cadastro pelo Google e da Agenda. Sem eles, login e cadastro funcionam só com e-mail e senha, e a Agenda abre sem o Google. Retornos: `{FRONTEND_URL}/api/auth/google/callback` e `{FRONTEND_URL}/api/agenda/google/callback`. |
 | `GOOGLE_CALENDAR_DOMINIO` | Domínio das contas aceitas (padrão `citi.org.br`). |
 | `GDRIVE_FOLDER_ID_PRODUTO` | Pasta raiz de Produto. Sem ela o export de Produto falha com erro claro; nunca usa a pasta de Dados ou de Dev. |
 | `GDOCS_TEMPLATE_ID_PRODUTO` | Template de Produto (opcional; sem ele reaproveita o de Dados). |

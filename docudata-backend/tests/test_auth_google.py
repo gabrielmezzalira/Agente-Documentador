@@ -1,4 +1,4 @@
-"""Entrar e criar conta pelo Google: quem entra, quem é barrado e o que o cadastro exige."""
+"""Entrar e criar conta pelo Google: quem entra, quem é barrado e como o cadastro usa o e-mail."""
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -115,14 +115,38 @@ def test_cookie_de_sessao_nao_vai_em_pedido_de_outro_site(amb):
 
 # ------------------------------------------------------------------ cadastro
 
-def test_sem_confirmar_no_google_nao_cadastra_nem_ve_a_lista(amb):
+def test_sem_google_cadastra_com_email_e_senha(amb, monkeypatch):
+    """Candidato do PTA não tem conta do CITi. Vale também com o Google fora do ar ou sem credenciais."""
+    monkeypatch.delenv("GOOGLE_CALENDAR_CLIENT_ID")
+    monkeypatch.delenv("DOCUDATA_SECRETS_KEY", raising=False)
     c = _navegador()
-    c.cookies.set(google_login.COOKIE_CADASTRO, google_login._fechar({"uso": "entrar", "email": "ana@citi.org.br"}))
-    assert c.post("/auth/signup/novo", json={"nome": "X", "email": "caio@citi.org.br", **CONTA}).status_code == 403
-    assert c.post("/auth/signup/claim", json={"operacional_id": "op-caio", "email": "caio@citi.org.br", **CONTA}).status_code == 403
-    assert c.get("/auth/operacionais-sem-conta").status_code == 403
+    assert {o["nome"] for o in c.get("/auth/operacionais-sem-conta").json()} >= {"Livre"}
+    r = c.post("/auth/signup/novo", json={"nome": "Cândida", "email": " candida@gmail.com ", **CONTA})
+    assert (r.status_code, r.json()) == (201, {"nome": "Cândida", "cargo": "operacional"})
+    assert amb.tabelas["pessoa"][-1]["email"] == "candida@gmail.com"
+    assert c.get("/auth/me").json()["email"] == "candida@gmail.com"
+
+
+def test_sem_google_assume_operacional_so_com_o_email_dele(amb):
+    c = _navegador()
+    assumir = lambda op, email: c.post("/auth/signup/claim", json={"operacional_id": op, "email": email, **CONTA}).status_code  # noqa: E731
+    assert assumir("op-caio", "outra@gmail.com") == 403
+    assert assumir("op-caio", "caio@citi.org.br") == 201
+    assert assumir("op-livre", "livre@gmail.com") == 201
+    assert next(o for o in amb.tabelas["operacionais"] if o["id"] == "op-livre")["email"] == "livre@gmail.com"
+
+
+@pytest.mark.parametrize("email, codigo", [(None, 422), ("", 422), ("sem-arroba", 422), ("ANA@citi.org.br", 409)])
+def test_email_digitado_invalido_ou_ja_usado(amb, email, codigo):
+    r = _navegador().post("/auth/signup/novo", json={"nome": "X", "email": email, **CONTA})
+    assert r.status_code == codigo and len(amb.tabelas["pessoa"]) == 1
+
+
+def test_selo_forjado_nao_vale_como_confirmacao(amb):
+    c = _navegador()
+    c.cookies.set(google_login.COOKIE_CADASTRO, google_login._fechar({"uso": "entrar", "email": "caio@citi.org.br"}))
     assert c.get("/auth/google/cadastro").status_code == 403
-    assert len(amb.tabelas["pessoa"]) == 1
+    assert c.post("/auth/signup/novo", json={"nome": "X", **CONTA}).status_code == 422
 
 
 def test_cadastro_usa_o_email_confirmado_e_ignora_o_enviado(amb):

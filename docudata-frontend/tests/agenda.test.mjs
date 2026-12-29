@@ -44,12 +44,13 @@ test("Pedir sala abre o pedido, em Tech e Produto, para quem trabalha no projeto
   assert.match(botao, /href="\/salas"/);
 });
 
-test("login com Google ou senha, e cadastro só com o e-mail confirmado", () => {
+test("login e cadastro com Google ou com e-mail e senha", () => {
   const login = ler("../app/login/page.tsx"), cadastro = ler("../app/cadastro/page.tsx");
   assert.match(login, /<BotaoGoogle voltar=\{voltarSeguro\(/);
   assert.match(login, /autoComplete="username"[\s\S]+autoComplete="current-password"/);
-  assert.match(cadastro, /email === null && \([\s\S]+<BotaoGoogle>/);
-  assert.doesNotMatch(cadastro, /onChange=\{\(e\) => setEmail/);
+  assert.match(cadastro, /!confirmado && \([\s\S]+<BotaoGoogle>/);
+  assert.equal(cadastro.match(/value=\{confirmado \?\? email\} readOnly=\{!!confirmado\}/g).length, 2);
+  assert.equal(cadastro.match(/confirmado \? undefined : email/g).length, 2);
 });
 
 test("repetições iguais às do servidor", () => {
