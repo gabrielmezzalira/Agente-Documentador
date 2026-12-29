@@ -32,23 +32,24 @@ Resposta: _sem resposta_
 
 **3. A `SUPABASE_SERVICE_KEY` da Railway é a `service_role` (ou `sb_secret_`)?**
 Se for a chave pública, o DocuData inteiro para ao aplicar a v37.
-Resposta: _sem resposta_
+Resposta: tudo indica que sim (2026-12-29): o backend grava em tabelas com RLS ligada e sem política, o que só a chave secreta faz.
 
 **4. Há um backup recente do banco, e quem vai rodar as migrações v32 a v42?**
 Elas são rodadas à mão, em ordem, antes de publicar o código.
-Resposta: _sem resposta_
+Resposta: backup completo feito em 2026-12-29 e guardado por Antonio, que rodou as migrações v32 a v42, menos a v37.
 
 ## Google
 
 **5. Qual projeto do Google Cloud a produção vai usar, e quem cuida dele?**
 Pode ser o mesmo do teste local ou um só para a produção. Precisa ser da organização do CITi, com público
 **Interno** e a Google Calendar API ativada.
-Resposta: _sem resposta_
+Resposta: o mesmo projeto do teste local, com público Interno (2026-12-29). Quem cuida é Antonio.
 
 **6. Qual é o endereço do frontend em produção, e os dois retornos foram cadastrados no Google?**
 São `{endereço}/api/agenda/google/callback` e `{endereço}/api/auth/google/callback`. O `FRONTEND_URL` da Railway
 precisa ser esse mesmo endereço, e a `NEXT_PUBLIC_API_URL` precisa estar na Vercel.
-Resposta: _sem resposta_
+Resposta: `https://agente-documentador-seven.vercel.app`; os dois retornos foram cadastrados em 2026-12-29. A `NEXT_PUBLIC_API_URL`
+da Vercel está certa. Falta Gabriel conferir o `FRONTEND_URL` na Railway.
 
 **7. As variáveis `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET` já estão na Railway?**
 Sem elas, a Agenda abre sem o Google, e login e cadastro funcionam só com e-mail e senha.
@@ -64,7 +65,7 @@ Resposta: _sem resposta_
 **9. Você aprova o login pelo Google?**
 O `AGENTS.md` (3.1) diz para não criar login social sem uma spec que peça. Ele foi pedido na develop, ao lado de
 e-mail e senha. Se aprovar, decidir também se o `AGENTS.md` deve ser atualizado.
-Resposta: _sem resposta_
+Resposta: sim (2026-12-29, Antonio, por delegação).
 
 **10. Tudo bem o cadastro exigir uma conta Google do CITi?**
 Isso impede que alguém se cadastre com o e-mail de outra pessoa. Em troca, um candidato do PTA sem e-mail do CITi não
@@ -84,11 +85,11 @@ Resposta: _sem resposta_
 **13. Você aprova o que a Agenda mostra aos outros?**
 Quem permitir o acesso mostra o título e o horário dos compromissos, inclusive pessoais, aos colegas dos mesmos
 projetos, aos líderes e aos owners. O que for "Particular" aparece como "Ocupado". Há um aviso antes de permitir.
-Resposta: _sem resposta_
+Resposta: sim (2026-12-29, Antonio, por delegação).
 
 **14. Estes pontos de segurança podem ficar para depois?**
 Senha mínima de 6 caracteres; trocar a senha não encerra sessões abertas (até 8 horas); a CSP só registra violações.
-Resposta: _sem resposta_
+Resposta: sim, ficam para depois da publicação (2026-12-29, Antonio, por delegação).
 
 ## Produto e código
 
@@ -96,7 +97,7 @@ Resposta: _sem resposta_
 Agenda, Onboarding e nova ordem das abas em Tech e PTA; aba Links em Produto; Meu perfil; Meu backlog com checklist e
 agenda, agora também para o operacional; "Onboarding" renomeado para "Passagem de Projeto". Detalhes em
 `docs/develop.md`.
-Resposta: _sem resposta_
+Resposta: sim (2026-12-29, Antonio, por delegação).
 
 **16. Você aceita a exceção do `pillow` na auditoria do CI?**
 O CI ignora só a CVE-2026-137940, que não tem versão corrigida. O nosso código não usa a parte afetada, e um teste
@@ -107,7 +108,7 @@ Resposta: _sem resposta_
 A metodologia (seção 2) diz que a posição no ranking nunca é divulgada. A medalha conta à própria pessoa quantas vezes
 ela teve a maior nota do squad, sem mostrar a nota nem o resultado dos colegas. Segundo o time, isso já era dito a ela
 de boca em boca. Se aprovar, decidir também se a metodologia deve ser atualizada.
-Resposta: _sem resposta_
+Resposta: sim (2026-12-29, Antonio, por delegação). A metodologia não muda por enquanto.
 
 **20. O gerente deveria ver um ranking geral dos operacionais de Tech e Produto?**
 Hoje ele vê só os números individuais dos operacionais dos próprios projetos; a tela de Performance é de Líder e Owner.
@@ -116,14 +117,14 @@ saber como está o andamento da subárea, se o ritmo das pessoas está crescendo
 colocados, e assim orientá-los a melhorar. O PTA fica de fora. Se aprovar, decidir também se ele vê as notas ou só a
 posição, e se a metodologia (seção 2, que diz que a posição no ranking nunca é divulgada) deve ser atualizada.
 **Até a resposta, nada muda: o gerente continua sem ver.**
-Resposta: _sem resposta_
+Resposta: por enquanto não: fica como está (2026-12-29, Antonio, por delegação).
 
 **21. Você aprova os cargos de CTO, COO e Operações e o que eles enxergam?**
 CTO e COO veem tudo o que o Líder vê em Tech e Produto, sem alterar nada e sem o PTA. Isso inclui performance,
 avaliações, CS e a agenda da equipe, que mostra o título e o horário dos compromissos pessoais de quem permitiu.
 Operações vê só os projetos que a COO liberar, mas neles vê também as notas das pessoas (performance e pontuação).
 Precisa da migração v40.
-Resposta: _sem resposta_
+Resposta: sim (2026-12-29, Antonio, por delegação). Um Owner atribui CTO e COO na tela Pessoas, depois da publicação.
 
 **22. Você aprova o pedido de salas, os e-mails que ele dispara e as migrações v41 e v42?**
 Com projeto, o operacional pede ao gerente do projeto, e a CTO ou a COO reserva; gerente, líder e Owner vão direto. Sem
@@ -136,7 +137,7 @@ quem respondeu (o gerente que encaminhou não recebe); a reserva direta avisa s�
 Google Calendar de quem pediu, se a conta estiver conectada, e o cancelamento a apaga. Precisa das migrações v41 e v42 (a
 v42 instala a extensão `btree_gist`), e passa a permitir que CTO e COO gravem a resposta do pedido, a própria reserva e o cancelamento dela. Detalhes em
 `docs/develop.md`.
-Resposta: _sem resposta_
+Resposta: sim (2026-12-29, Antonio, por delegação). As migrações v41 e v42 já estão na produção.
 
 ## Publicação
 
