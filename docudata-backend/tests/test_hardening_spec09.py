@@ -393,8 +393,8 @@ def test_cadastro_publico_tem_limite_por_hora(monkeypatch):
     from main import app
 
     supabase = MagicMock()
-    supabase.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
-        {"id": "ja-existe"}
+    supabase.table.return_value.select.return_value.ilike.return_value.execute.return_value.data = [
+        {"id": "ja-existe", "email": "novo@citi.org.br"}
     ]
     monkeypatch.setattr(auth_router, "get_client", lambda: supabase)
     cliente = TestClient(app)

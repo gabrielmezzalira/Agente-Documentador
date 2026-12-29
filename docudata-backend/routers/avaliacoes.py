@@ -14,7 +14,7 @@ from models.schemas import (
     ElegivelResponse,
     PendenciaAvaliacaoResponse,
 )
-from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por, project_id_de, projetos_visiveis
+from services.acesso import SEM_ACESSO, exigir_acesso, exigir_acesso_por, project_id_de, projetos_visiveis, visiveis_do_observador
 from services.auth import get_current_pessoa, require_not_operacional, require_role
 from services.elegibilidade import listar_vinculados_no_projeto
 from services.pontuacao import calcular_e_travar_pontuacao, sincronizar_snapshot_gerente
@@ -41,7 +41,7 @@ def _operacionais_elegiveis(client, sprint_id: str) -> list[dict]:
     return listar_vinculados_no_projeto(client, project_id, momento)
 
 
-def _buscar_ultima_avaliacao_outro_projeto(client, operacional: dict) -> Optional[dict]:
+def _buscar_ultima_avaliacao_outro_projeto(client, operacional: dict, visiveis: set[str] | None = None) -> Optional[dict]:
     if not operacional.get("email"):
         return None
     outras_linhas = (
@@ -52,6 +52,8 @@ def _buscar_ultima_avaliacao_outro_projeto(client, operacional: dict) -> Optiona
         .execute()
         .data or []
     )
+    if visiveis is not None:
+        outras_linhas = [o for o in outras_linhas if o["project_id"] in visiveis]
     if not outras_linhas:
         return None
     outros_ids = [o["id"] for o in outras_linhas]
@@ -103,8 +105,8 @@ def _montar_historico(client, avaliacoes: list[dict]) -> list[dict]:
     if not avaliacoes:
         return []
     sprints = _por_id(client, "sprints", "id, numero, project_id, modo_trabalho", [a["sprint_id"] for a in avaliacoes])
-    projetos = _por_id(client, "projects", "id, name, modo_trabalho", [s["project_id"] for s in sprints.values()])
-    operacionais = _por_id(client, "operacionais", "id, nome", [a["operacional_id"] for a in avaliacoes])
+    projetos = _por_id(client, "projects", "id, name, subarea, modo_trabalho", [s["project_id"] for s in sprints.values()])
+    operacionais = _por_id(client, "operacionais", "id, nome, email", [a["operacional_id"] for a in avaliacoes])
     edicoes = (
         client.table("avaliacoes_gerente_edicoes")
         .select("avaliacao_id, editor_id, criado_em")
@@ -130,6 +132,7 @@ def _montar_historico(client, avaliacoes: list[dict]) -> list[dict]:
         sprint = sprints.get(a["sprint_id"], {})
         projeto = projetos.get(sprint.get("project_id"), {})
         ult = ultima.get(a["id"])
+        email = (operacionais.get(a["operacional_id"], {}).get("email") or "").strip().lower()
         itens.append({
             "id": a["id"],
             "operacional_id": a["operacional_id"],
@@ -138,8 +141,12 @@ def _montar_historico(client, avaliacoes: list[dict]) -> list[dict]:
             "sprint_numero": sprint.get("numero"),
             "projeto_id": sprint.get("project_id"),
             "projeto_nome": projeto.get("name", "—"),
+            "subarea": projeto.get("subarea"),
             "modo_trabalho": sprint.get("modo_trabalho") or projeto.get("modo_trabalho") or "ATRIBUICAO",
+            "avaliador_id": a.get("gerente_id"),
             "avaliador_nome": pessoas.get(a["gerente_id"], {}).get("nome", "—"),
+            # A mesma pessoa em projetos diferentes tem um operacional_id em cada um.
+            "operacional_chave": email or a["operacional_id"],
             **{c: a.get(c) for c in _CAMPOS_RESPOSTA},
             "criado_em": a["criado_em"],
             "total_edicoes": total.get(a["id"], 0),
@@ -269,12 +276,13 @@ def listar_pendencias(sprint_id: str, pessoa: dict = Depends(get_current_pessoa)
     )
     avaliados_ids = {a["operacional_id"] for a in ja_avaliados}
     pendentes = [op for op in operacionais if op["id"] not in avaliados_ids]
+    visiveis = visiveis_do_observador(client, pessoa)
 
     return [
         {
             "operacional_id": op["id"],
             "nome": op["nome"],
-            "ultima_avaliacao_outro_projeto": _buscar_ultima_avaliacao_outro_projeto(client, op),
+            "ultima_avaliacao_outro_projeto": _buscar_ultima_avaliacao_outro_projeto(client, op, visiveis),
         }
         for op in pendentes
     ]

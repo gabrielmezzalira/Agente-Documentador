@@ -727,7 +727,7 @@ export default function PlanningModal({
 
             {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 10 }}>{error}</p>}
 
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button
                 className={buttonClass("ghost")} style={buttonStyle("ghost", "sm")}
                 onClick={handleEnterManual}
@@ -735,7 +735,7 @@ export default function PlanningModal({
               >
                 Escrever sem IA
               </button>
-              <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                 <button className={buttonClass("secondary")} style={btnSecondary} onClick={onClose}>Cancelar</button>
                 <button className={buttonClass("primary")} style={btnPrimary} onClick={handleContinuarComKanban}>
                   Continuar →
@@ -825,7 +825,7 @@ export default function PlanningModal({
 
             {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 10 }}>{error}</p>}
 
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button
                 className={buttonClass("ghost")} style={buttonStyle("ghost", "sm")}
                 onClick={() => setStep("input")}
@@ -833,7 +833,7 @@ export default function PlanningModal({
               >
                 ← Voltar
               </button>
-              <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                 <button className={buttonClass("secondary")} style={btnSecondary} onClick={onClose}>Cancelar</button>
                 <button
                   className={buttonClass("primary")} style={{ ...btnPrimary, opacity: loading ? 0.7 : 1 }}
@@ -902,7 +902,7 @@ export default function PlanningModal({
 
             {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 10 }}>{error}</p>}
 
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button className={buttonClass("secondary")} style={btnSecondary} onClick={() => setStep("input")}>← Voltar</button>
               <button className={buttonClass("primary")} style={btnPrimary} onClick={() => setStep("form")}>
                 Próximo: preencher campos →
@@ -1060,7 +1060,7 @@ export default function PlanningModal({
 
             {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 12 }}>{error}</p>}
 
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 24 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 24 }}>
               <button className={buttonClass("secondary")} style={btnSecondary} onClick={() => setStep("correlacoes")}>← Voltar</button>
               <button className={buttonClass("primary")} style={btnPrimary} onClick={handleGerar}>
                 Gerar planning →
@@ -1091,7 +1091,7 @@ export default function PlanningModal({
               onChange={(e) => setManualMarkdown(e.target.value)}
             />
             {error && <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 8 }}>{error}</p>}
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10, marginTop: 20 }}>
               <button className={buttonClass("secondary")} style={btnSecondary} onClick={() => setStep("input")}>← Voltar</button>
               <button
                 className={buttonClass("primary")} style={{ ...btnPrimary, opacity: manualSaving ? 0.7 : 1 }}
@@ -1119,7 +1119,7 @@ export default function PlanningModal({
             <div style={mdContainer}>
               <ReactMarkdown>{docContent}</ReactMarkdown>
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", marginTop: 16 }}>
               <button className={buttonClass("primary")} style={btnPrimary} onClick={onClose}>Fechar</button>
             </div>
           </>

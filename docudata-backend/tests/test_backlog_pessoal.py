@@ -1,4 +1,4 @@
-"""Backlog pessoal: gerente, líder e owner usam; cada um só enxerga as próprias linhas."""
+"""Backlog pessoal: todos os cargos usam; cada um só enxerga as próprias linhas."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -43,17 +43,21 @@ def test_titulo_vazio_e_recusado(api):
     assert api.post("/backlog", json={"titulo": "   "}).status_code == 422
 
 
-def test_operacional_nao_acessa(api):
-    c = api.como("operacional")
-    assert c.get("/backlog").status_code == 403
-    assert c.post("/backlog", json={"titulo": "x"}).status_code == 403
-
-
-@pytest.mark.parametrize("cargo", ["gerente", "lider"])
-def test_gerente_e_lider_tem_o_proprio_quadro(api, cargo):
+@pytest.mark.parametrize("cargo", ["operacional", "gerente", "lider", "owner"])
+def test_todo_cargo_tem_o_proprio_quadro_e_so_ele(api, cargo):
     c = api.como(cargo)
-    assert c.get("/backlog").status_code == 200
-    assert c.post("/backlog", json={"titulo": "x"}).status_code == 201
+    assert c.get("/backlog").json() == []  # o item alheio não aparece
+    item = c.post("/backlog", json={"titulo": "x"}).json()
+    assert [i["id"] for i in c.get("/backlog").json()] == [item["id"]]
+    assert c.patch("/backlog/alheio", json={"titulo": "y"}).status_code == 404
+    assert c.post("/backlog/reordenar", json={"status": "planejado", "ids": ["alheio"]}).status_code == 404
+    c.delete("/backlog/alheio")
+    assert next(i for i in api.fake.tables["backlog_pessoal"] if i["id"] == "alheio")["titulo"] == "segredo"
+
+
+def test_sem_login_nao_acessa(api):
+    assert TestClient(app).get("/backlog").status_code == 401
+    assert TestClient(app).post("/backlog", json={"titulo": "x"}).status_code == 401
 
 
 def test_linha_antiga_sem_status_aparece_pelo_feito(api):
@@ -75,3 +79,31 @@ def test_reordenar_grava_a_ordem_e_move_de_coluna(api):
 def test_reordenar_recusa_item_alheio(api):
     assert api.post("/backlog/reordenar", json={"status": "planejado", "ids": ["alheio"]}).status_code == 404
     assert api.post("/backlog/reordenar", json={"status": "planejado", "ids": ["x", "x"]}).status_code == 404
+
+
+def test_checklist_cria_marca_edita_e_apaga(api):
+    item = api.post("/backlog", json={"titulo": "a", "checklist": [{"texto": " ligar "}, {"texto": "enviar", "done": True}]}).json()
+    assert item["checklist"] == [{"texto": "ligar", "done": False}, {"texto": "enviar", "done": True}]
+    url = f"/backlog/{item['id']}"
+    marcado = api.patch(url, json={"checklist": [{"texto": "ligar", "done": True}, {"texto": "enviar", "done": True}]}).json()
+    assert all(p["done"] for p in marcado["checklist"]) and marcado["status"] == "planejado"
+    # Mexer em outro campo não toca no checklist
+    assert api.patch(url, json={"titulo": "b"}).json()["checklist"] == marcado["checklist"]
+    assert api.patch(url, json={"checklist": []}).json()["checklist"] == []
+
+
+def test_item_sem_checklist_devolve_lista_vazia(api):
+    api.post("/backlog", json={"titulo": "a"})
+    assert "checklist" not in api.fake.table("backlog_pessoal").select("*").eq("titulo", "a").execute().data[0]
+    assert api.get("/backlog").json()[0]["checklist"] == []
+
+
+@pytest.mark.parametrize("passos", [[{"texto": "  "}], [{"texto": "x" * 301}], [{"texto": "x"}] * 51])
+def test_checklist_invalido_e_recusado(api, passos):
+    assert api.post("/backlog", json={"titulo": "a", "checklist": passos}).status_code == 422
+    item = api.post("/backlog", json={"titulo": "a"}).json()
+    assert api.patch(f"/backlog/{item['id']}", json={"checklist": passos}).status_code == 422
+
+
+def test_checklist_de_outra_pessoa_nao_muda(api):
+    assert api.patch("/backlog/alheio", json={"checklist": [{"texto": "x"}]}).status_code == 404

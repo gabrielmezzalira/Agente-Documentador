@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 from datetime import date, datetime
 
 from services.perfil_projeto import perfil_da_subarea
@@ -522,6 +522,13 @@ class OperacionalUpdate(BaseModel):
     ativo: Optional[bool] = None
     github_login: Optional[str] = None
     github_email: Optional[str] = None
+    tech_lead: Optional[bool] = None
+    builder_experiente: Optional[bool] = None
+
+
+class ConquistasVistas(BaseModel):
+    """`peca`, `peca-nivel` ou `peca:projeto`, como vem em `novas` de GET /perfil/conquistas."""
+    chaves: list[Annotated[str, Field(pattern=r"^[a-z0-9-]+(:[\w-]+)?$", max_length=100)]] = Field(min_length=1, max_length=50)
 
 
 class OperacionalResponse(BaseModel):
@@ -536,6 +543,8 @@ class OperacionalResponse(BaseModel):
     created_at: datetime
     data_entrada: datetime
     data_saida: Optional[datetime] = None
+    tech_lead: bool = False
+    builder_experiente: bool = False
 
 
 # ── Tasks ────────────────────────────────────────────────────────────────────
@@ -813,7 +822,7 @@ class OperacionalSemContaResponse(BaseModel):
 
 class SignupClaimRequest(BaseModel):
     operacional_id: str
-    email: str
+    email: Optional[str] = None  # dispensado quando o Google já confirmou o e-mail
     senha: str = Field(..., min_length=6)
     github_login: str = Field(..., min_length=1)
     github_email: str = Field(..., min_length=1)
@@ -821,7 +830,7 @@ class SignupClaimRequest(BaseModel):
 
 class SignupNovoRequest(BaseModel):
     nome: str
-    email: str
+    email: Optional[str] = None  # dispensado quando o Google já confirmou o e-mail
     senha: str = Field(..., min_length=6)
     github_login: str = Field(..., min_length=1)
     github_email: str = Field(..., min_length=1)
@@ -894,8 +903,11 @@ class AvaliacaoHistoricoItem(BaseModel):
     sprint_numero: Optional[int] = None
     projeto_id: Optional[str] = None
     projeto_nome: str
+    subarea: Optional[str] = None
     modo_trabalho: str
+    avaliador_id: Optional[str] = None
     avaliador_nome: str
+    operacional_chave: str
     resposta_1: int
     resposta_2: int
     resposta_3: int
@@ -1015,9 +1027,16 @@ class PerformanceSprintResponse(BaseModel):
     pessoas: list[PerformanceOperacionalResponse] = []
 
 
+class PerformanceGerenteResponse(BaseModel):
+    nome: str
+    email: str
+
+
 class PerformanceProjetoResponse(BaseModel):
     projeto_id: str
     projeto_nome: str
+    subarea: Optional[str] = None
+    gerentes: list[PerformanceGerenteResponse] = []
     # Sprints fechadas, da mais recente para a mais antiga; cada uma com a nota isolada da sprint.
     sprints: list[PerformanceSprintResponse] = []
 
@@ -1146,7 +1165,15 @@ class PessoaResponse(BaseModel):
 
 
 class PessoaCargoUpdate(BaseModel):
-    cargo: Literal["owner", "lider", "gerente", "operacional"]
+    cargo: Literal["owner", "lider", "gerente", "operacional", "cto", "coo", "operacoes"]
+
+
+class OperacoesPessoaNova(BaseModel):
+    pessoa_id: str = Field(..., min_length=1)
+
+
+class OperacoesProjetos(BaseModel):
+    project_ids: list[str] = Field(..., max_length=500)
 
 
 class ExclusaoAprendizadoPayload(BaseModel):
@@ -1296,6 +1323,7 @@ class AcompProjetoStatus(BaseModel):
     id: str
     nome: Optional[str] = None
     cliente: Optional[str] = None
+    subarea: str
     gerente: Optional[str] = None
     status: str
     motivos: list[str]
@@ -1393,6 +1421,9 @@ class AcompPessoa(BaseModel):
     realizado: float
     piso: Optional[float] = None
     abaixo: Optional[bool] = None
+    previsto: float
+    tasks_total: int
+    tasks_concluidas: int
 
 
 class AcompTime(BaseModel):
@@ -1421,9 +1452,44 @@ class AcompTaskSprint(BaseModel):
     coluna: str
     pontos: float
     responsavel: Optional[str] = None
+    operacional_id: Optional[str] = None
     funcionalidade: Optional[str] = None
     extra: bool = False
     travada: bool = False
+
+
+class AcompPessoaTask(BaseModel):
+    id: str
+    titulo: Optional[str] = None
+    coluna: str
+    pontos: float
+    extra: bool
+    travada: bool
+    fora_da_sprint: bool
+
+
+class AcompPessoaProjeto(BaseModel):
+    projeto_id: str
+    nome: Optional[str] = None
+    subarea: str
+    sprint_numero: Optional[int] = None
+    pts_previstos: float
+    pts_concluidos: float
+    tasks_total: int
+    tasks_concluidas: int
+    travadas: int
+    tasks: list[AcompPessoaTask]
+
+
+class AcompOperacional(BaseModel):
+    chave: str
+    nome: str
+    projetos: list[AcompPessoaProjeto]
+
+
+class AcompOperacionaisResponse(BaseModel):
+    subarea: str
+    pessoas: list[AcompOperacional]
 
 
 class AcompDetalheResponse(BaseModel):
@@ -1441,3 +1507,34 @@ class AcompDetalheResponse(BaseModel):
     planejadas_fora_da_meta: list[AcompForaDaMeta]
     sprints: list[AcompSprintLinha]
     time: AcompTime
+
+
+class PedidoSalaNovo(BaseModel):
+    """Horários de Brasília, sem fuso. As regras são conferidas na rota, para o erro ser um texto."""
+    project_id: Optional[str] = Field(None, min_length=1)
+    titulo: str = Field(..., max_length=200)
+    descricao: str = Field(..., max_length=4000)
+    inicio: datetime
+    fim: datetime
+    alt_inicio: Optional[datetime] = None
+    alt_fim: Optional[datetime] = None
+    urgente: bool = False
+
+
+class ReservaSalaNova(BaseModel):
+    """Reserva direta da CTO e da COO. Horários de Brasília, sem fuso."""
+    titulo: str = Field(..., max_length=200)
+    sala: str = Field(..., max_length=100)
+    inicio: datetime
+    fim: datetime
+    descricao: str = Field("", max_length=4000)
+
+
+class PedidoSalaRecusa(BaseModel):
+    motivo: str = Field(..., max_length=1000)
+
+
+class PedidoSalaAprovacao(BaseModel):
+    sala: str = Field(..., max_length=100)
+    inicio: datetime
+    fim: datetime

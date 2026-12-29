@@ -92,16 +92,30 @@ Dentro do próprio sistema existe também um guia de uso, aberto a todos na tela
 
 ### 1.2 Cargos: quem vê e faz o quê
 
-O sistema tem quatro cargos, em ordem crescente de alcance: Operacional, Gerente, Líder e Owner.
+O sistema tem quatro cargos de trabalho, em ordem crescente de alcance (Operacional, Gerente, Líder e Owner), e três que só acompanham (CTO, COO e Operações).
 
 | Cargo | Papel |
 |---|---|
-| **Operacional** | Vê apenas os projetos em que está vinculado e só as abas Sprints, Tasks, Tecnologias e Documentos |
+| **Operacional** | Vê apenas os projetos em que está vinculado e só as abas Sprints, Onboarding, Tasks, Agenda, Tecnologias e Documentos |
 | **Gerente** | Vê e configura só os projetos aos quais está **vinculado** como gerente (contrato, modos de trabalho, equipe, GitHub, subárea). Não vê o ranking de performance nem o histórico de avaliações |
 | **Líder** | Vê todos os projetos e faz tudo o que o Gerente faz, mais as telas restritas à liderança: Performance, Acompanhamento, Avaliações, Classificador, Pessoas, Configurações e a meta de funcionalidades por sprint |
 | **Owner** | Tudo o que o Líder faz, mais a gestão dos cargos das outras pessoas. É o único que promove ou rebaixa |
 
-Cada cargo alcança tudo o que o anterior alcança, com uma exceção: o Gerente enxerga apenas os projetos em que está vinculado, enquanto Líder e Owner enxergam todos.
+Entre os quatro cargos de trabalho, cada um alcança tudo o que o anterior alcança, com uma exceção: o Gerente enxerga apenas os projetos em que está vinculado, enquanto Líder e Owner enxergam todos.
+
+#### CTO, COO e Operações: só acompanham
+
+Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, movem, aprovam, geram, enviam nem apagam. Continuam podendo usar o que é da própria pessoa: Meu backlog, a própria foto, a própria conta Google com compromissos pessoais e a conexão com o Claude. A exceção são as salas (tela **Salas**): CTO e COO respondem pedidos e reservam sala para si. Nenhum deles vê o PTA.
+
+| Cargo | O que lê |
+|---|---|
+| **CTO** | Tudo o que o Líder lê nas subáreas Tech e Produto, inclusive a área de CS |
+| **COO** | O mesmo que o CTO, mais a aba **Operações**, onde cuida de quem é de Operações |
+| **Operações** | Só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas. Não abre Avaliações, Pessoas, Classificador, CS, Configurações, os documentos restritos nem a agenda do projeto. No Acompanhamento e na Performance, os números são calculados só sobre os projetos liberados |
+
+**Aba Operações.** Só a COO e o Owner abrem. Nela se coloca uma pessoa em Operações (a partir de uma conta de operacional), se escolhe quais projetos ela acompanha e se devolve a pessoa a operacional, o que apaga os projetos liberados. Quem está no squad de um projeto não entregue precisa sair dele antes. Quem é de Operações, CTO ou COO não entra em squad, ranking, avaliação nem convite de agenda.
+
+**Hierarquia.** Operacional, depois o gerente do projeto, depois o líder, depois o CTO. Só conta como operacional quem está em algum projeto. O caso do operacional sem projeto não é tratado.
 
 #### Acesso por projeto e vínculo de gerentes
 
@@ -122,7 +136,7 @@ Quem pode vincular: Líder e Owner em qualquer projeto, e um gerente já vincula
 |---|---|---|---|---|
 | Ver a lista de projetos | só os que está vinculado | só os que está vinculado | todos | todos |
 | Abrir um projeto | só se vinculado | só se vinculado | sim | sim |
-| Abas do projeto | Sprints, Tasks, Tecnologias, Documentos | todas | todas | todas |
+| Abas do projeto | Sprints, Onboarding, Tasks, Agenda, Tecnologias, Documentos | todas | todas | todas |
 | Mover tasks | só as próprias (e puxar ou devolver em modo Pull) | sim | sim | sim |
 | Propor melhoria (projetos PTA) | sim | não | não | não |
 | Criar, editar e excluir tasks | não | sim | sim | sim |
@@ -142,14 +156,14 @@ Quem pode vincular: Líder e Owner em qualquer projeto, e um gerente já vincula
 | Configurações do sistema (chave de IA) | não | não | sim | sim |
 | Vincular e desvincular gerentes do projeto | não | só no próprio projeto | sim | sim |
 | Definir o nível de uma task à mão e corrigir a frente | não | sim | sim | sim |
-| Backlog pessoal | não | sim | sim | sim |
+| Meu backlog (só os próprios itens) | sim | sim | sim | sim |
 | Decidir propostas de melhoria (projetos PTA) | não | sim | sim | sim |
 | Encaminhar projeto de Produto para Dados ou Dev | não | sim | sim | sim |
 | Discovery: promover requisito, analisar reunião, ver transcrição | não | sim | sim | sim |
 | Documentos "Guia" e "Contribuição" | sim | sim | sim | sim |
 | Documentos restritos ("Bíblia" e "Performance") | não | sim | sim | sim |
 
-Uma regra importante sobre mudança de cargo: quando o Owner altera o cargo de alguém, a interface mostra o cargo novo na hora, mas as permissões só passam a valer de fato no próximo login da pessoa (a sessão dura 8 horas). Se a mudança precisa valer já, peça para a pessoa sair e entrar de novo.
+Uma regra importante sobre mudança de cargo: quando o cargo de alguém muda, as permissões novas passam a valer assim que a pessoa recarrega a página. Enquanto ela não recarrega, vale o cargo antigo, por no máximo 8 horas (o tempo da sessão).
 
 ---
 
@@ -159,14 +173,14 @@ Quem não está logado só enxerga quatro telas: login, cadastro, "esqueci minha
 
 #### Login
 
-A pessoa entra com e-mail e senha. Se errar o e-mail ou a senha, a mensagem é sempre a mesma ("Email ou senha inválidos"), de propósito: assim ninguém consegue descobrir quais e-mails têm conta. A sessão dura 8 horas; depois disso é preciso entrar de novo. Se a sessão expirar com a aba aberta, a próxima ação leva automaticamente ao login, em vez de a tela parecer logada e nada funcionar.
+A pessoa entra de duas formas: pelo botão **Entrar com o Google do CITi**, escolhendo uma das contas já abertas no navegador, ou com e-mail e senha. Pelo Google, entra quem já tem conta no DocuData com aquele e-mail; quem não tem é levado ao cadastro. Entrar pelo Google não dá acesso ao calendário da pessoa. Se errar o e-mail ou a senha, a mensagem é sempre a mesma ("Email ou senha inválidos"), de propósito: assim ninguém consegue descobrir quais e-mails têm conta. A sessão dura 8 horas; depois disso é preciso entrar de novo. Se a sessão expirar com a aba aberta, a próxima ação leva automaticamente ao login, em vez de a tela parecer logada e nada funcionar.
 
 #### Cadastro
 
-A tela de cadastro tem dois caminhos:
+A pessoa cria a conta com o Google do CITi ou digitando o próprio e-mail. O Google é opcional, porque candidatos do processo seletivo (PTA) não têm conta do CITi. Com o Google, o e-mail vem confirmado e não pode ser trocado; digitado, ele não é confirmado. A conta Google só é obrigatória no que depende dela, como a Agenda e as conquistas do perfil. Há dois caminhos:
 
-- **Já sou operacional em algum projeto.** A tela lista os operacionais que um gerente já cadastrou em algum projeto e que ainda não têm conta. A pessoa escolhe o próprio nome e assume aquele cadastro. Se o gerente já tinha registrado um e-mail para ela, o e-mail digitado precisa ser o mesmo; se não tinha, o e-mail digitado fica gravado no cadastro. A conta usa o nome do operacional.
-- **Sou novo.** A pessoa informa nome, e-mail e senha e cria a conta do zero.
+- **Já sou operacional em algum projeto.** A tela lista os operacionais que um gerente já cadastrou em algum projeto e que ainda não têm conta. A pessoa escolhe o próprio nome e assume aquele cadastro. Se o gerente já tinha registrado um e-mail para ela, o e-mail informado precisa ser o mesmo; se não tinha, o e-mail informado fica gravado no cadastro. A conta usa o nome do operacional.
+- **Sou novo.** A pessoa informa nome e senha e cria a conta do zero.
 
 Nos dois caminhos são pedidos o **usuário do GitHub** e o **e-mail do GitHub**. Eles são obrigatórios porque é isso que liga um commit à pessoa que o escreveu. O e-mail do GitHub fica separado do e-mail de login porque o Git usa o e-mail configurado na máquina de cada um, que nem sempre é o mesmo do login. Depois do cadastro, a pessoa já entra logada. A senha tem no mínimo 6 caracteres.
 
@@ -236,11 +250,11 @@ Reúne as abas de trabalho do projeto (seção 1.6).
 
 #### Acompanhamento
 
-Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Restrito a Líder e Owner. Aceita as subáreas Dados, Dev e PTA.
+Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Aberto a Líder, Owner, CTO, COO e Operações (os três últimos sem o PTA; Operações só com os projetos liberados). O seletor **Todos · Tech · Produto · PTA** abre em Todos (Tech e Produto juntos; o PTA nunca entra), e a aba **Por operacional** mostra o que cada pessoa fez na sprint atual (seção 2.9.4).
 
 #### Avaliações
 
-Mostra as notas da avaliação semanal do gerente, por operacional e por sprint, e filtra por projeto. Permite corrigir uma nota e mantém o histórico das correções. Corrigir uma nota atualiza o ranking. Visível só para Líder e Owner: o gerente continua dando a nota semanal dentro do projeto, mas não vê o histórico nem corrige notas.
+Mostra as notas da avaliação semanal do gerente, por operacional e por sprint. Filtra por CITi ou PTA, por Tech ou Produto, e por projeto, sprint, avaliador e operacional; em cada projeto a sprint mais recente entre as filtradas fica aberta e as anteriores recolhidas. Permite corrigir uma nota e mantém o histórico das correções. Corrigir uma nota atualiza o ranking. Visível para Líder, Owner, CTO e COO; só Líder e Owner corrigem, e CTO e COO não veem o PTA. O gerente continua dando a nota semanal dentro do projeto, mas não vê o histórico nem corrige notas.
 
 #### Classificador
 
@@ -248,17 +262,38 @@ Mostra como o classificador de nível de task se comporta em comparação com o 
 
 #### Performance
 
-Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Uma dimensão sem dado aparece como indisponível e nunca como zero. Restrita a Líder e Owner.
+Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Em CITi dá para ver Todos, Tech ou Produto, e os filtros de projeto, gerente e operacional não mudam a posição de ninguém. Clicar no nome abre a evolução da pessoa no projeto; clicar na nota abre a conta (seção 5.4.4). Uma dimensão sem dado aparece como indisponível e nunca como zero. Visível para Líder, Owner, CTO, COO e Operações: os três últimos sem o PTA, e Operações só com os projetos liberados.
 
 #### Pessoas
 
 Painel de quem tem acesso ao sistema, visível para Owner e Líder. Lista nome, e-mail, cargo, data de criação e os projetos de cada pessoa. O vínculo com projetos considera tanto os operacionais cadastrados nos projetos quanto os gerentes vinculados a eles. Pessoas com foto de perfil aparecem com a foto.
 
-Só o Owner altera cargos, e cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
+O CTO e a COO também leem essa lista, sem os projetos do PTA. O Owner define qualquer cargo; a COO só troca entre operacional e Operações, na aba Operações. Cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
 
 #### Backlog
 
-Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Planejado**, **Andamento** e **Concluído**. Cada item tem título, notas e prioridade (alta, média ou baixa). Dá para arrastar os cards entre as colunas e para cima ou para baixo dentro de uma coluna, e a ordem fica guardada. Disponível para Gerente, Líder e Owner, e **estritamente pessoal**: cada pessoa só enxerga e altera os próprios itens, nem outro Owner vê a lista alheia.
+Lista pessoal de coisas a fazer, em formato de quadro com três colunas: **Planejado**, **Andamento** e **Concluído**. Cada item tem título, notas, prioridade (alta, média ou baixa) e, se a pessoa quiser, um checklist de até 50 passos. Os passos são marcados direto no card, que mostra o progresso, e um checklist incompleto não impede concluir o item. Dá para arrastar os cards entre as colunas e para cima ou para baixo dentro de uma coluna, e a ordem fica guardada. Disponível para todos os cargos, inclusive o Operacional, e **estritamente pessoal**: cada pessoa só enxerga e altera os próprios itens, e nem gerente, líder ou Owner vê a lista alheia no sistema. Não tem relação com as tasks dos projetos.
+
+A página tem também a visão **Agenda**, com os compromissos do Google Calendar da própria pessoa. A dos colegas fica na aba Agenda de cada projeto. Ao marcar um compromisso, escolher um projeto convida a equipe dele; sem projeto, ele fica só na agenda da pessoa. As regras de quem vê e de quem edita são as mesmas da aba Agenda dos projetos.
+
+#### Salas
+
+Pedido de sala, com ou sem projeto de Tech ou Produto. Pedem operacional, gerente, líder e Owner, mesmo sem estar em nenhum projeto; CTO e COO não pedem: respondem os pedidos e reservam direto. O pedido leva título, motivo, dia, início, fim e, se a pessoa quiser, um horário alternativo.
+
+- **Caminho:** o operacional pede ao gerente do projeto, que encaminha ou recusa; depois a CTO ou a COO reserva ou recusa. Gerente daquele projeto, líder e Owner vão direto para a segunda etapa. Projeto sem gerente vinculado: o líder ou o Owner responde a primeira. O Owner também pode responder no lugar da diretoria. **Sem projeto**, o pedido vai direto para a CTO ou a COO, para qualquer cargo.
+- **Em cada etapa vale a primeira resposta.** Quem responde depois é avisado de quem já respondeu. Recusar exige motivo.
+- **Antecedência:** 3 dias corridos, em data de Brasília, contando o mais próximo entre o horário sugerido e o alternativo. Com menos, o pedido só segue marcado como **urgente**; sem isso, a pessoa é orientada a falar com a liderança direta (o gerente do projeto, o líder ou a CTO; sem projeto, CTO ou COO). Mais de 3 horas só gera um aviso.
+- **Reserva:** a diretoria escreve o nome da sala e confirma o horário (o sugerido, o alternativo ou outro). Uma sala tem uma reserva por vez: se já houver outra aprovada num horário que se cruza, o sistema recusa o aceite e o pedido continua aguardando, para a diretoria trocar a sala ou o horário, ou recusar. Isso vale mesmo para dois aceites ao mesmo tempo. Horários encostados não são conflito.
+- **Reserva direta da CTO e da COO:** as duas marcam uma sala para si sem pedir a ninguém, e a reserva já nasce aprovada. Informam título, sala, dia, início, fim e, se quiserem, o motivo; não há projeto, horário alternativo, urgência nem antecedência mínima. Vale a mesma regra de uma sala, uma reserva. Entra na agenda de quem reservou, que recebe o único e-mail, e é vista como um pedido sem projeto. Só quem reservou cancela, antes de começar. Os demais cargos seguem pelo pedido.
+- **Cancelamento:** só quem pediu cancela, enquanto o pedido aguarda ou, se aprovado, antes de o horário reservado começar. É definitivo, libera a sala e apaga o compromisso da agenda de quem pediu; se o Google falhar, o cancelamento vale mesmo assim.
+- **Avisos:** e-mail aos gerentes do projeto quando chega um pedido de operacional; à CTO e à COO quando o pedido chega à diretoria (sem nenhuma conta dessas, aos Owners); a quem pediu na recusa e na aprovação. Na resposta da diretoria, a confirmação do resultado vai também a quem respondeu; o gerente que encaminhou não a recebe. No cancelamento, é avisado quem estava com o pedido: os gerentes do projeto; ou a CTO, a COO e o gerente que encaminhou; ou, se já aprovado, quem aprovou e o gerente que encaminhou.
+- **Agenda:** na aprovação, se quem pediu conectou a conta Google e permitiu o acesso, a reserva entra só na agenda dessa pessoa. Senão, o e-mail avisa.
+- **Quem vê:** o operacional, os próprios pedidos; o gerente, os próprios e os dos projetos que gerencia; líder, Owner, CTO e COO, todos. Pedido sem projeto não aparece para outro gerente.
+- **Fora:** PTA, Operações e projetos entregues.
+
+#### Meu perfil
+
+Aberta pelo nome da pessoa no menu, para todos os cargos. Mostra foto, nome, e-mail e cargo, e é onde se conecta ou desconecta a conta Google do CITi. Conectar a conta não mostra os compromissos a ninguém: isso só acontece depois que a pessoa permite o acesso na Agenda.
 
 #### Fotos de perfil
 
@@ -302,20 +337,49 @@ O projeto já nasce com configurações padrão: modo de trabalho Atribuição, 
 
 #### As abas do projeto
 
-O dashboard tem oito abas. A aba que abre primeiro é **Sprints**.
+O dashboard tem dez abas. A aba que abre primeiro é **Sprints**.
 
 | Aba | Operacional vê? |
 |---|---|
 | Sprints | sim |
+| Onboarding (links e contexto do projeto) | sim |
 | Planejamento (escopo e funcionalidades) | não |
 | Painel | não |
 | Tasks (Kanban) | sim |
+| Agenda (eventos da semana) | sim |
 | Métricas | não |
 | Tecnologias | sim |
 | Documentos | sim |
 | Configurações | não |
 
 Cada aba é detalhada em seu capítulo. Aqui o foco é a aba Configurações e o contrato do projeto.
+
+#### Aba Agenda
+
+Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia, semana ou mês. Cada pessoa conecta a conta Google do CITi, no perfil ou na própria aba, e permite o acesso ao calendário. A equipe são os operacionais ativos e os gerentes do projeto.
+
+- **Filtros:** **Geral** mostra o projeto e todos os membros; **Projeto**, só os compromissos do projeto; **Membros**, as pessoas que você marcar, uma ou várias.
+- **Marcar:** clique em um horário ou em **+ Compromisso**. O compromisso do projeto entra na agenda do Google de toda a equipe, como convite. Desmarcando essa opção, ele fica só na sua agenda. Dá para repetir, marcar o dia inteiro e criar a chamada do Google Meet.
+- **Mudar:** arraste para remarcar, estique para mudar a duração ou clique para editar e apagar. Cada um só muda o que criou, inclusive a gestão. Se o compromisso se repete, a tela pergunta se vale só para ele ou para todos.
+- **Evento criado no Google:** aparece sozinho na agenda. Para contar como do projeto, quem criou clica nele e em **É deste projeto**, o que convida a equipe.
+- **Pedir sala:** abre o pedido de sala já com o projeto escolhido, para operacional, gerente, líder e Owner (também na agenda de Produto; nunca no PTA). O acompanhamento fica na tela **Salas** (seção 1.5).
+- **Quem entrou depois:** quem criou o compromisso clica nele e em **Convidar quem falta**.
+
+**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para parar de mostrar a agenda quando quiser.
+
+As tasks não têm prazo em Tech e PTA e não aparecem aqui. Quando o projeto vem de Produto, os eventos cadastrados lá aparecem só para leitura. Produto tem a própria agenda, montada pelas semanas do contrato.
+
+#### Aba Onboarding
+
+Existe nos projetos de Tech e PTA e ajuda o time a entender o projeto que recebeu. Mostra a descrição, o cliente, o decisor, os pontos focais e a pasta do Drive, quando preenchidos, e os links do **PRD**, **Discovery**, **FigJam**, **Protótipo**, **Business Case**, **Drive** e **Projeto do Claude**. Em Tech, o Business Case não aparece; ele continua guardado e visível em Produto.
+
+Em Produto, a gestão cadastra esses links na aba **Links** do projeto, que só existe lá. Nenhum link é obrigatório. Quando o projeto muda de subárea, eles vão junto e aparecem aqui sem nova digitação. Todo o time do projeto abre os links; só Gerente, Líder e Owner adicionam, trocam ou removem. Quem abre um link ainda precisa ter acesso ao material na ferramenta de origem.
+
+Junto dos links, em **Materiais do projeto**, fica a **Documentação Inicial**. A gestão envia o arquivo pronto (DOCX, PDF com texto, TXT ou MD) em Produto, na aba Links, e ele segue com o projeto para Tech, ou envia direto na aba Onboarding. Antes do envio, a tela avisa as seções que o documento deve conter: contexto do projeto e do cliente, problema e objetivo, regras de negócio, o que foi descoberto no discovery, escopo inicial e pontos em aberto. O sistema não confere se elas estão lá.
+
+A opção **Gerar com IA** aparece bloqueada; é uma função prevista para depois.
+
+Fica guardado só o texto, sem imagens nem a formatação original. Dá para editar o texto e baixar em PDF, mas o nome é sempre "Documentação Inicial". Enviar de novo não apaga a versão anterior.
 
 #### Aba Configurações do projeto
 
@@ -561,7 +625,7 @@ O escopo do projeto é formado por poucas peças que conversam entre si.
 | Aprovar ou desfazer aprovação de funcionalidade | Não | Sim | Sim |
 | Tela de Acompanhamento e definição de meta | Não | Não | Só líder e owner |
 
-O operacional enxerga apenas as abas de Sprints, Tasks, Tecnologias e Documentos do projeto.
+O operacional enxerga apenas as abas de Sprints, Onboarding, Tasks, Agenda, Tecnologias e Documentos do projeto.
 
 ---
 
@@ -831,11 +895,11 @@ A **meta é batida** somente quando **100%** das funcionalidades dela estão ent
 
 ### 2.9 Tela de Acompanhamento
 
-A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento**, é visível só para **líder e owner**, e os demais cargos veem a mensagem "Acesso restrito a Líder e Owner."
+A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento** e é visível para **líder e owner**, além de CTO, COO e Operações, que só leem (sem o PTA; Operações vê apenas os projetos liberados, e todos os números são calculados só sobre eles).
 
 #### 2.9.1 Como a tela é organizada
 
-- **Seletor de subárea** (Dados, Dev e PTA) e **filtro por gerente** no topo ("Todos os gerentes", um gerente específico ou "Sem gerente").
+- **Seletor de subárea** (Todos, Tech, Produto e PTA; abre em Todos, que junta Tech e Produto e mostra a subárea em cada linha; o PTA não aparece para CTO, COO e Operações) e **filtro por gerente** no topo ("Todos os gerentes", um gerente específico ou "Sem gerente").
 - **Duas visões**, alternadas por um seletor: **Projetos** e **Indicadores e metas**.
 
 **Visão Projetos**
@@ -844,6 +908,7 @@ A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de um
 - **Abas de status com contagem**: Todos, Crítico, Atenção, Faltam dados e Saudável (seção 2.9.3).
 - **Uma linha por projeto**, com **Sprint atual** (progresso em pontos e em tasks), **Escopo × prazo** e **Ritmo** (o SPI das sprints fechadas).
 - A tabela **Por gerente**, que resume a carteira de cada gerente; clicar no nome filtra só os projetos dele.
+- A aba **Por operacional** (seção 2.9.4).
 - Clicar num projeto abre o **detalhe**: o que está pendente (cada pendência vem explicada, com quem resolve), o percentual do planejado já concluído, as tasks por coluna do Kanban, as funcionalidades planejadas e as tasks da sprint com responsável. O detalhe tem o botão **Definir meta** e o histórico de mudanças da meta.
 
 **Visão Indicadores e metas**
@@ -910,6 +975,18 @@ Cada sinal vira uma **pendência legível** no detalhe do projeto, que diz o que
 | Críticos e em atenção | Projetos nesses status |
 | Metas batidas | Entre os projetos cuja última sprint fechada tinha meta, quantos a bateram |
 | Funcionalidades aprovadas | Aprovadas divididas pelo total de funcionalidades de todos os projetos do gerente |
+
+#### 2.9.4 Por operacional
+
+Mostra, para cada pessoa, os pontos feitos e previstos na **sprint atual** de cada projeto, as tasks e as travadas. Segue o seletor de subárea, o filtro de gerente e o que o cargo alcança, e tem filtros por projeto e por operacional.
+
+- Aparece quem está ativo no squad, mesmo sem task. Quem saiu só aparece se ainda tiver task na sprint atual ou travada.
+- A mesma pessoa em vários projetos é reunida pelo e-mail; sem e-mail, cada cadastro é uma pessoa.
+- **Previsto por pessoa:** se a sprint tem a foto do início, vale o previsto (2.9.3) só das tasks dela; se não tem, a soma das tasks normais dela. Somando as pessoas e as tasks sem responsável, chega-se ao total do projeto. Task extra não conta em pontos.
+- Task dividida em Produto conta, aqui, só para o responsável da task.
+- Task travada de outra sprint aparece marcada como tal e conta nas travadas, mas não nos pontos nem no total de tasks da sprint.
+
+A aba **Time** do detalhe do projeto usa a mesma regra de previsto e mostra o feito, as tasks concluídas e as tasks de cada pessoa.
 
 ---
 
@@ -1982,7 +2059,7 @@ Ingestão é o caminho "arquivo solto vira conhecimento estruturado". Ela tem tr
 
 #### 4.4.1 Upload livre
 
-Abre pelo menu "···" do card da sprint. A tela explica que o material enviado é avulso e alimenta o contexto do projeto e os documentos gerais, como Onboarding e Documentação Final. Serve para prints, código, atas externas e PDFs do cliente.
+Abre pelo menu "···" do card da sprint. A tela explica que o material enviado é avulso e alimenta o contexto do projeto e os documentos gerais, como Passagem de Projeto e Documentação Final. Serve para prints, código, atas externas e PDFs do cliente.
 
 - **Aba Arquivo:** um arquivo por vez. Aceita documentos (TXT, DOCX, PDF), imagens (PNG, JPG, JPEG, WEBP) e arquivos de código ou configuração de várias linguagens e formatos, como Python, JavaScript, TypeScript, SQL, Markdown, YAML, JSON, CSV, HTML, CSS, Java, Go, Rust, Ruby, shell, TOML e XML.
 - **Aba Pasta / Projeto:** envia uma pasta inteira. O sistema filtra pelos tipos aceitos, ignora arquivos muito pequenos (menos de 100 bytes) e pula pastas que não interessam, como as de dependências, de controle de versão, de cache, de compilação e de configuração de editor. Processa vários arquivos ao mesmo tempo, mostra o progresso, lista os arquivos que deram erro e permite cancelar. O nome registrado é o caminho relativo do arquivo na pasta.
@@ -2051,7 +2128,7 @@ Não é um envio de arquivo. É uma rotina que recebe o conjunto de alterações
 
 #### 4.5.1 Catálogo dos tipos
 
-O sistema gera **nove tipos de documento**, mais o Resumo semanal, que é produzido por regras fixas (4.3.5).
+O sistema gera **dez tipos de documento**, mais o Resumo semanal, que é produzido por regras fixas (4.3.5).
 
 | Documento | Escopo | De onde vem a informação |
 |---|---|---|
@@ -2062,7 +2139,8 @@ O sistema gera **nove tipos de documento**, mais o Resumo semanal, que é produz
 | **Daily** | Sprint | Só o registro da Daily recém-criada |
 | **Ata de Reunião** | Arquivo | Só o registro da transcrição ou pauta escolhida |
 | **Log de Decisões** | Projeto | Todos os registros do projeto, em ordem crescente de sprint |
-| **Onboarding** | Projeto | Todos os registros do projeto; a sprint mais recente define o estado atual |
+| **Passagem de Projeto** (antes, Onboarding) | Projeto | Todos os registros do projeto; a sprint mais recente define o estado atual |
+| **Documentação Inicial** | Projeto | O arquivo enviado pela gestão, sem IA |
 | **Documentação Final** | Projeto | Todos os registros do projeto |
 
 Na interface, Planning, Daily, Review e Retrospectiva são gerados pelos próprios formulários da sprint (4.2 e 4.3). Os demais saem do botão do card da sprint (Repasse) ou da sub-aba Cross-sprint da aba Documentos (4.5.4).
@@ -2096,7 +2174,8 @@ Documentos muito longos, como a Documentação Final, podem sair truncados pelo 
 | **Daily** | Data; **O que foi feito desde a última Daily**; **O que será feito até a próxima**; **Impedimentos / Riscos** ("Nenhum impedimento reportado nesta daily"); **Observações adicionais**, só se o anexo trouxe algo novo. |
 | **Ata de Reunião** | Data, tópico e andamento; **Participantes e cargos** (sem nomes, usa Gerente de Dados CITi, Analista de Dados CITi e Representante do Cliente); **Tópicos discutidos** (numerados); **Decisões tomadas** (com verbo no infinitivo, incluindo validações do cliente); **Outcomes**; **Outputs**; **Conclusão executiva**. |
 | **Log de Decisões** | Título do log técnico do projeto e itens "Sprint X — Decisão" com o **Motivo**, em ordem cronológica. Inclui decisões técnicas, de escopo, de arquitetura e alinhamentos com o cliente. |
-| **Onboarding** | Pensado para um novo gerente ou analista: **O que é este projeto**; **Contexto do cliente**; **O que já foi feito** (tabela por sprint) e estado atual; **Stack atual** (só as tecnologias da sprint mais recente); **Decisões importantes**; **Problemas que apareceram**; **Próximos passos imediatos**; **Quem contatar**. A sprint mais recente é o estado atual, e as mudanças detectadas indicam o que foi removido. |
+| **Documentação Inicial** | **Contexto do projeto e do cliente**; **Problema e objetivo**; **Regras de negócio**; **O que foi descoberto no discovery**; **Escopo inicial**; **Pontos em aberto**. São as seções que a tela pede antes do envio |
+| **Passagem de Projeto** | Pensado para um novo gerente ou analista: **O que é este projeto**; **Contexto do cliente**; **O que já foi feito** (tabela por sprint) e estado atual; **Stack atual** (só as tecnologias da sprint mais recente); **Decisões importantes**; **Problemas que apareceram**; **Próximos passos imediatos**; **Quem contatar**. A sprint mais recente é o estado atual, e as mudanças detectadas indicam o que foi removido. |
 | **Documentação Final** | Template oficial do CITi com nove capítulos: 1 Overview (definição, escopo, dores e objetivos, cronograma, responsáveis); 2 Arquitetura da Solução (requisitos, tecnologias, metodologia, rituais, decisões estratégicas); 3 Projeto de Dados (banco, linhagem dos dados, automações); 4 Qualidade de Dados (dicionário, pipeline de ETL, regras, credenciais); 5 Design de Interfaces; 6 Documentação de Modelo; 7 Interface do Usuário (fluxos, telas, user stories); 8 Deploy; 9 Glossário. |
 
 #### 4.5.4 A aba Documentos do projeto
@@ -2105,7 +2184,7 @@ A aba tem duas sub-abas.
 
 **Por sprint.** Mostra os documentos que pertencem a uma sprint, agrupados em um painel por sprint, com a mais recente primeiro ("Sprint N · M documentos"). Não gera nada aqui: a geração acontece nos chips e botões do card da sprint. Quando está vazia, a tela orienta a gerar Planning, Review, Repasse ou Retrospectiva na aba Sprints.
 
-**Cross-sprint.** Mostra os documentos que olham o projeto como um todo. Tem quatro cards: **Ata de Reunião**, **Log de Decisões**, **Onboarding** e **Documentação Final**, cada um indicando "Não gerado" ou "Gerado em" com a data do último. Abaixo ficam:
+**Cross-sprint.** Mostra os documentos que olham o projeto como um todo. Tem quatro cards: **Ata de Reunião**, **Log de Decisões**, **Passagem de Projeto** e **Documentação Final**, cada um indicando "Não gerado" ou "Gerado em" com a data do último. Abaixo ficam:
 
 - o campo **Observações adicionais (opcional)**;
 - o botão **+ Adicionar documento manual** ("Sem custo de IA");
@@ -2557,6 +2636,11 @@ Uma consequência importante: uma pessoa medida por 3 dimensões fica na mesma t
 
 **A tela de Performance** só aparece para Líder e Owner; as demais pessoas veem "Acesso restrito a Líder e Owner". Cada pessoa é um cartão com a posição, o nome, quatro barras (Entrega, Gerente, Qualidade e Autonomia, com "—" quando indisponível) e a nota final em destaque.
 
+- **Filtros:** CITi ou PTA; em CITi, Todos, Tech ou Produto; e por projeto, gerente e operacional. A posição e o "Maior contribuição" continuam sendo os do ranking completo do projeto naquela sprint, mesmo com o filtro por operacional.
+- **Evolução:** clicar no nome mostra a nota da pessoa sprint a sprint, naquele projeto, com a variação contra a nota anterior. Sprint sem nota aparece como "sem nota", não como zero. Entre sprints calculadas por versões diferentes da régua não há variação ("regra diferente").
+- **Conta:** clicar na nota abre como ela foi calculada.
+- O quadro que explica a **visão da nota** (A ou B) abre recolhido; o botão **Explicar** mostra o texto.
+
 ---
 
 ### 5.5 Avaliação semanal do gerente
@@ -2585,7 +2669,7 @@ Peso de cada pergunta no score de um projeto padrão: 40% dividido por 5, ou 8% 
 
 **Janela de correção de 48 horas:** ao criar a avaliação, o sistema dá 48 horas para reenviar o questionário. Depois disso, o reenvio é recusado com a mensagem de que a janela de edição de 48h já encerrou. O prazo conta da **criação**, não da última edição.
 
-**Correção posterior e histórico de edições:** a tela de Avaliações (acesso de Líder e Owner; o gerente só dá a nota semanal e não vê o histórico nem corrige) lista todas as avaliações, com projeto, sprint, avaliador, as seis notas, a média vezes 20 e um resumo das edições. Há filtros por projeto e por sprint.
+**Correção posterior e histórico de edições:** a tela de Avaliações (acesso de Líder e Owner, e de CTO e COO só para leitura; o gerente só dá a nota semanal e não vê o histórico nem corrige) lista todas as avaliações, com projeto, sprint, avaliador, as seis notas, a média vezes 20 e um resumo das edições. Há filtros por CITi ou PTA, por Tech ou Produto, e por projeto, sprint, avaliador e operacional. Em cada projeto a sprint mais recente entre as filtradas fica aberta e as outras recolhidas.
 
 - A correção feita por essa tela **não tem prazo de 48h**: serve para corrigir uma nota dada errado a qualquer tempo.
 - Exige um **motivo** preenchido, é recusada se nenhuma nota mudou e mantém o avaliador original.

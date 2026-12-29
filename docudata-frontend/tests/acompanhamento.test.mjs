@@ -22,7 +22,7 @@ test("pendências e status têm explicação e quem resolve", () => {
 test("api e menu", () => {
   const api = ler("app/lib/api.ts");
   for (const s of ["getAcompanhamento", "getDetalheProjeto", "definirMetaSprint", "getEventosMeta"]) assert.ok(api.includes(s), s);
-  assert.match(ler("app/components/shell/navItems.ts"), /isOwnerOrLider\(cargo\)[\s\S]{0,200}\/acompanhamento/);
+  assert.match(ler("app/components/shell/navItems.ts"), /veLideranca\(cargo\)[\s\S]{0,200}\/acompanhamento/);
 });
 
 test("aba Escopo mostra o selo da meta da sprint", () => {

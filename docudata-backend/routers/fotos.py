@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 
 from core.observability import falha_externa
 from services import fotos_perfil as fotos
+from services.acesso import GESTAO
 from services.auth import get_current_pessoa
 from services.supabase_client import get_client
 from services.task_anexos import MAX_BYTES, AnexoInvalido
@@ -11,7 +12,7 @@ router = APIRouter(prefix="/fotos", tags=["fotos"])
 
 
 def _exigir_permissao(client, pessoa: dict, chave: str) -> None:
-    if pessoa["cargo"] != "operacional":
+    if pessoa["cargo"] in GESTAO:
         return
     linha = client.table("pessoa").select("nome").eq("id", pessoa["id"]).execute().data
     if not linha or fotos.chave_do_nome(linha[0]["nome"]) != chave:

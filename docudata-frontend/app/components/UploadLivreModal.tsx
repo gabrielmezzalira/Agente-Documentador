@@ -257,7 +257,7 @@ export default function UploadLivreModal({
         </h2>
         <p style={{ fontSize: 13, color: "var(--ds-muted)", margin: "8px 0 0", lineHeight: 1.5 }}>
           Material avulso que alimenta o contexto do projeto: prints, código, atas externas,
-          PDFs do cliente. Estes uploads alimentam as docs gerais (Onboarding, Documentação Final).
+          PDFs do cliente. Estes uploads alimentam as docs gerais (Passagem de Projeto, Documentação Final).
         </p>
 
         <div style={{
@@ -315,7 +315,7 @@ export default function UploadLivreModal({
                 </div>
               </div>
             )}
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
               <button type="button" style={ghostBtn} onClick={onClose} disabled={ingesting}>
                 Fechar
               </button>
@@ -364,7 +364,7 @@ export default function UploadLivreModal({
                 )}
               </div>
             )}
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
               <button type="button" style={ghostBtn} onClick={onClose} disabled={ingesting}>
                 Fechar
               </button>

@@ -13,6 +13,8 @@ import { DOC_TYPES, docTypeLabel } from "../lib/doc_types";
 import { ds, cardStyle } from "../lib/ds";
 import { Button } from "./ds";
 import { useAuth } from "./AuthGuard";
+import { ehDiretoria, ehObservador, podeGerir } from "../lib/cargos";
+import type { Cargo } from "../lib/api";
 import SprintChecklist, { ChecklistBars, type ChecklistItem } from "./sprints/SprintChecklist";
 import SprintMenu, { type SprintMenuAction } from "./sprints/SprintMenu";
 
@@ -199,8 +201,9 @@ export default function SprintCard({
   papel,
 }: Props) {
   const contaCargo = useAuth()?.cargo;
-  const cargo = papel ?? contaCargo ?? "lider";
-  const gestao = cargo !== "operacional";
+  const cargo = (papel ?? contaCargo ?? "lider") as Cargo;
+  const gestao = podeGerir(cargo);
+  const somenteLeitura = ehObservador(cargo);
   const [expanded, setExpanded] = useState(false);
   const [reabrindo, setReabrindo] = useState(false);
 
@@ -332,7 +335,7 @@ export default function SprintCard({
       key: "retro", label: "Retrospectiva", state: temRetro ? "done" : "pending",
       count: temRetro ? "1/1" : "0/1", onClick: () => onOpenRetroModal(sprint.numero), title: "Gerar Retrospectiva",
     },
-    ...(cargo !== "operacional"
+    ...(gestao || ehDiretoria(cargo)
       ? [{
           key: "avaliacao", label: "Avaliação",
           // Verde só depois de confirmar: avaliar todo mundo não fecha a sprint,
@@ -350,6 +353,11 @@ export default function SprintCard({
       onClick: () => onOpenSprintDoc("daily", sprint.numero), title: "Registrar Daily",
     },
   ];
+
+  // Quem só observa vê o andamento de cada documento, sem abrir formulário.
+  const itensChecklist = somenteLeitura
+    ? checklist.map((item) => ({ ...item, onClick: undefined, title: undefined, hint: undefined }))
+    : checklist;
 
   const menuActions: SprintMenuAction[] = [
     { label: "Upload livre", onSelect: () => onUploadLivre(sprint.numero) },
@@ -382,7 +390,7 @@ export default function SprintCard({
         <div style={{ padding: "20px 28px", display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
           <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em", color: ds.white }}>Sprint {sprint.numero}</span>
           <span style={{ fontSize: 12, fontWeight: 600, color: sprint.avaliacao_completa_em ? ds.muted : ds.amber }}>{statusLabel}</span>
-          <ChecklistBars items={checklist} />
+          <ChecklistBars items={itensChecklist} />
           <span style={monoMeta}>{ingestaoMeta}</span>
           <button type="button" className="ds-text-btn" onClick={() => setOpen(true)} aria-expanded={false} style={{ ...textBtn, marginLeft: "auto" }}>
             Ver detalhes ▾
@@ -417,18 +425,18 @@ export default function SprintCard({
                 Recolher ▴
               </button>
             )}
-            <SprintMenu actions={menuActions} sprintNumero={sprint.numero} />
+            {!somenteLeitura && <SprintMenu actions={menuActions} sprintNumero={sprint.numero} />}
           </div>
         </div>
 
-        <SprintChecklist items={checklist} />
+        <SprintChecklist items={itensChecklist} />
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", paddingTop: 18, borderTop: "1px solid rgb(var(--ds-fg-rgb) / 0.07)" }}>
           <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.text2 }}>
             Previsto {sprint.previsto} pts
             {sprint.surgiu_na_sprint > 0 && ` · ${sprint.planejado_no_inicio} planejados + ${sprint.surgiu_na_sprint} surgiram na sprint`}
           </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {!somenteLeitura && <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
             {plannings > 0 && isCurrent && (
               <Button
                 variant="secondary"
@@ -446,7 +454,7 @@ export default function SprintCard({
             >
               Gerar Repasse Semanal
             </Button>
-          </div>
+          </div>}
         </div>
 
       {/* Painel de confirmação com explicação */}
@@ -529,13 +537,13 @@ export default function SprintCard({
                           Editar
                         </button>
                       )}
-                      <button
+                      {!somenteLeitura && <button
                         style={{ ...tinyBtn, opacity: exportingDocId === d.id ? 0.6 : 1 }}
                         onClick={() => onExportGdocs(d.id)}
                         disabled={exportingDocId === d.id}
                       >
                         {exportingDocId === d.id ? "Exportando…" : "Google Docs"}
-                      </button>
+                      </button>}
                       {gestao && (
                         <>
                       <button
@@ -773,6 +781,7 @@ export default function SprintCard({
                             {autor}{autorLogin ? ` (@${autorLogin})` : ""}
                           </span>
                           <span style={{ color: "var(--ds-muted)", flexShrink: 0 }}>{when}</span>
+                          {!somenteLeitura && (<>
                           <button
                             style={{ ...tinyBtn, fontSize: 11, padding: "2px 7px", flexShrink: 0 }}
                             onClick={() => { setMovingIngId(ing.id); setMoveIngSprint(""); }}
@@ -785,6 +794,7 @@ export default function SprintCard({
                           >
                             ✕
                           </button>
+                          </>)}
                         </div>
                         {meta.resumo && (
                           <p style={{ color: "var(--ds-muted)", fontSize: 11, lineHeight: 1.5, margin: "6px 0 0 0" }}>{meta.resumo}</p>
@@ -876,6 +886,7 @@ export default function SprintCard({
                         {ing.tipo_documentacao && (
                           <span style={tagStyle}>{ing.tipo_documentacao}</span>
                         )}
+                        {!somenteLeitura && (<>
                         <button
                           style={{ ...tinyBtn, fontSize: 11, padding: "3px 8px" }}
                           onClick={() => { setMovingIngId(ing.id); setMoveIngSprint(""); }}
@@ -888,6 +899,7 @@ export default function SprintCard({
                         >
                           Excluir
                         </button>
+                        </>)}
                       </div>
                     </div>
                     {movingIngId === ing.id && (

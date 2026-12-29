@@ -178,15 +178,43 @@
 @keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .mobileLogo { display: none; }
+.menuBtn { display: none; }
+.sidebarTopo { display: flex; align-items: center; justify-content: space-between; }
 
 @media (max-width: 1023px) {
-  .sidebar { display: none; }
+  /* o menu lateral abre por cima da tela, pelo botão da barra superior */
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 101;
+    width: min(300px, 86vw);
+    height: 100dvh;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease, visibility 0.22s;
+  }
+  .sidebarAberta { visibility: visible; transform: none; transition: transform 0.22s ease; box-shadow: var(--ds-shadow); }
+  .menuScrim { position: fixed; inset: 0; z-index: 100; background: var(--ds-scrim); }
+  .menuBtn { display: inline-grid; width: 44px; height: 44px; }
+  .navLink { min-height: 44px; }
+  .sidebar .segBtn { min-height: 40px; }
   .topbar { padding: 10px 20px; }
   .content { padding: 28px 20px 48px; }
   .mobileLogo { display: block; flex-shrink: 0; }
   .crumbs { display: none; }
   .segMobile { display: flex; }
-  .searchBtn { width: auto; flex: 1; }
+  .searchBtn { width: auto; flex: 1; min-width: 0; }
+}
+
+@media (max-width: 700px) {
+  .topbar { padding: 6px 12px; gap: 6px; }
+  .topbar .segMobile { display: none; }
+  .content { padding: 22px 16px 48px; gap: 22px; }
+  /* busca só com o ícone */
+  .searchBtn { flex: none; justify-content: center; width: 44px; height: 44px; padding: 0; border-color: transparent; background: none; }
+  .searchBtn span, .searchBtn .kbd { display: none; }
+  .topbar .iconBtn { width: 44px; height: 44px; }
+  .palette { top: 8vh; }
 }
 
 /* busca rápida */

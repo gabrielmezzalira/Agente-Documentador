@@ -45,7 +45,7 @@ function requisitar(input: string, init?: RequestInit): Promise<Response> {
   });
 }
 
-export type Cargo = "owner" | "lider" | "gerente" | "operacional";
+export type Cargo = "owner" | "lider" | "gerente" | "operacional" | "cto" | "coo" | "operacoes";
 
 export interface MeResponse {
   nome: string;
@@ -115,9 +115,15 @@ export async function listOperacionaisSemConta(): Promise<OperacionalSemConta[]>
   return res.json();
 }
 
+/** E-mail que a pessoa acabou de confirmar no Google, ou null. O Google é opcional no cadastro. */
+export async function getEmailConfirmado(): Promise<{ email: string; nome: string } | null> {
+  const res = await apiFetch(`${API}/auth/google/cadastro`);
+  return res.ok ? res.json() : null;
+}
+
 export async function signupClaim(
   operacional_id: string,
-  email: string,
+  email: string | undefined, // undefined = usa o confirmado no Google
   senha: string,
   github_login?: string,
   github_email?: string,
@@ -140,7 +146,7 @@ export async function signupClaim(
 
 export async function signupNovo(
   nome: string,
-  email: string,
+  email: string | undefined, // undefined = usa o confirmado no Google
   senha: string,
   github_login?: string,
   github_email?: string,
@@ -889,6 +895,10 @@ export interface AvaliacaoHistoricoItem {
   projeto_id: string | null;
   projeto_nome: string;
   modo_trabalho: "ATRIBUICAO" | "PULL";
+  subarea: string | null;
+  avaliador_id: string | null;
+  /** A mesma pessoa em projetos diferentes (e-mail normalizado; sem e-mail, o operacional_id). */
+  operacional_chave: string;
   avaliador_nome: string;
   resposta_1: number;
   resposta_2: number;
@@ -1858,6 +1868,8 @@ export interface OperacionalResponse {
   github_login?: string | null;
   github_email?: string | null;
   created_at: string;
+  tech_lead?: boolean;
+  builder_experiente?: boolean;
 }
 
 export async function listOperacionais(projectId: string): Promise<OperacionalResponse[]> {
@@ -1888,14 +1900,21 @@ export async function createOperacional(data: {
 
 export async function updateOperacional(
   id: string,
-  data: { nome?: string; email?: string; papel?: string; ativo?: boolean; github_login?: string; github_email?: string }
+  data: {
+    nome?: string; email?: string; papel?: string; ativo?: boolean; github_login?: string; github_email?: string;
+    tech_lead?: boolean; builder_experiente?: boolean;
+  }
 ): Promise<OperacionalResponse> {
   const res = await apiFetch(`${API}/operacionais/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error("Erro ao atualizar operacional");
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const detail = (err as { detail?: unknown }).detail;
+    throw new Error(typeof detail === "string" ? detail : "Erro ao atualizar operacional");
+  }
   return res.json();
 }
 
@@ -2647,6 +2666,8 @@ export interface PerformanceSprint {
 export interface PerformanceProjeto {
   projeto_id: string;
   projeto_nome: string;
+  subarea: string | null;
+  gerentes: { nome: string; email: string }[];
   /** Sprints fechadas, da mais recente para a mais antiga; nota isolada de cada uma. */
   sprints: PerformanceSprint[];
 }
@@ -2734,6 +2755,69 @@ export async function alterarCargoPessoa(id: string, cargo: Cargo): Promise<Pess
     throw new Error((err as { detail?: string }).detail ?? "Erro ao alterar o cargo");
   }
   return res.json();
+}
+
+// Operações: pessoas e os projetos liberados para cada uma (COO e owner)
+
+export interface ProjetoOperacoes {
+  id: string;
+  nome: string;
+  subarea: Subarea;
+  entregue?: boolean;
+}
+
+export interface PessoaOperacoes {
+  id: string;
+  nome: string;
+  email: string;
+  projetos: ProjetoOperacoes[];
+}
+
+export interface PainelOperacoes {
+  pessoas: PessoaOperacoes[];
+  projetos: ProjetoOperacoes[];
+}
+
+export interface CandidatoOperacoes {
+  id: string;
+  nome: string;
+  email: string;
+  projetos_ativos: string[];
+}
+
+async function chamarOperacoes(caminho: string, erroPadrao: string, init?: RequestInit): Promise<Response> {
+  const res = await apiFetch(`${API}/operacoes${caminho}`, init);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail ?? erroPadrao);
+  }
+  return res;
+}
+
+const comCorpo = (method: string, corpo: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(corpo),
+});
+
+export async function getOperacoes(): Promise<PainelOperacoes> {
+  return (await chamarOperacoes("", "Erro ao carregar Operações")).json();
+}
+
+export async function listCandidatosOperacoes(): Promise<CandidatoOperacoes[]> {
+  return (await chamarOperacoes("/candidatos", "Erro ao carregar as pessoas")).json();
+}
+
+export async function adicionarPessoaOperacoes(pessoaId: string): Promise<void> {
+  await chamarOperacoes("/pessoas", "Não foi possível colocar a pessoa em Operações", comCorpo("POST", { pessoa_id: pessoaId }));
+}
+
+export async function removerPessoaOperacoes(pessoaId: string): Promise<void> {
+  await chamarOperacoes(`/pessoas/${pessoaId}`, "Não foi possível tirar a pessoa de Operações", { method: "DELETE" });
+}
+
+export async function salvarProjetosOperacoes(pessoaId: string, projectIds: string[]): Promise<PessoaOperacoes> {
+  return (await chamarOperacoes(`/pessoas/${pessoaId}/projetos`, "Não foi possível salvar os projetos", comCorpo("PUT", { project_ids: projectIds }))).json();
 }
 
 // SPI travado por operacional do projeto (Líder e Gerente)
@@ -2937,6 +3021,7 @@ export interface AcompTendencia { numero: number; spi: number | null; parcial: b
 export interface AcompProjetoStatus {
   id: string;
   nome: string | null;
+  subarea: Subarea;
   cliente: string | null;
   gerente: string | null;
   status: AcompStatus;
@@ -2974,6 +3059,7 @@ export interface AcompTaskSprint {
   coluna: "planejado" | "em_andamento" | "pendente_aprovacao" | "concluida" | string;
   pontos: number;
   responsavel: string | null;
+  operacional_id: string | null;
   funcionalidade: string | null;
   extra: boolean;
   travada: boolean;
@@ -3017,7 +3103,7 @@ export interface AcompDetalheResponse {
     sprint_numero: number | null;
     mediana_squad: number | null;
     mediana_subarea: number | null;
-    pessoas: { operacional_id: string; nome: string | null; realizado: number; piso: number | null; abaixo: boolean | null }[];
+    pessoas: { operacional_id: string; nome: string | null; realizado: number; previsto: number; tasks_total: number; tasks_concluidas: number; piso: number | null; abaixo: boolean | null }[];
   };
 }
 export interface MetaSprint { sprint_id: string; funcionalidade_ids: string[] }
@@ -3035,8 +3121,43 @@ async function erroDoBackend(res: Response, padrao: string): Promise<Error> {
   return new Error(typeof detail === "string" ? detail : padrao);
 }
 
+/** "todos" = Tech e Produto; PTA nunca entra. */
+export type AcompSubarea = Subarea | "todos";
+
+export interface AcompPessoaTask {
+  id: string;
+  titulo: string | null;
+  coluna: AcompTaskSprint["coluna"];
+  pontos: number;
+  extra: boolean;
+  travada: boolean;
+  fora_da_sprint: boolean;
+}
+export interface AcompPessoaProjeto {
+  projeto_id: string;
+  nome: string | null;
+  subarea: Subarea;
+  sprint_numero: number | null;
+  pts_previstos: number;
+  pts_concluidos: number;
+  tasks_total: number;
+  tasks_concluidas: number;
+  travadas: number;
+  tasks: AcompPessoaTask[];
+}
+export interface AcompPessoa { chave: string; nome: string; projetos: AcompPessoaProjeto[] }
+export interface AcompOperacionaisResponse { subarea: string; pessoas: AcompPessoa[] }
+
+export async function getAcompanhamentoOperacionais(subarea: AcompSubarea, gerenteEmail?: string): Promise<AcompOperacionaisResponse> {
+  const q = new URLSearchParams({ subarea });
+  if (gerenteEmail) q.set("gerente_email", gerenteEmail);
+  const res = await apiFetch(`${API}/acompanhamento/operacionais?${q.toString()}`);
+  if (!res.ok) throw await erroDoBackend(res, "Erro ao buscar os operacionais");
+  return res.json();
+}
+
 /** `gerenteEmail`: e-mail do gerente, ou "sem" para projetos sem gerente. */
-export async function getAcompanhamento(subarea: Subarea, gerenteEmail?: string): Promise<AcompanhamentoResponse> {
+export async function getAcompanhamento(subarea: AcompSubarea, gerenteEmail?: string): Promise<AcompanhamentoResponse> {
   const q = new URLSearchParams({ subarea });
   if (gerenteEmail) q.set("gerente_email", gerenteEmail);
   const res = await apiFetch(`${API}/acompanhamento?${q.toString()}`);
@@ -3137,11 +3258,14 @@ export async function decidirProposta(
   return res.json();
 }
 
-// ── Backlog pessoal (gerente, líder e owner) ─────────────────────────────────────────────────
+// ── Backlog pessoal (todos os cargos) ─────────────────────────────────────────────────
 
 export type BacklogPrioridade = "alta" | "media" | "baixa";
 
 export type BacklogStatus = "planejado" | "andamento" | "concluido";
+
+/** Um passo do checklist; mesmo formato do checklist das tasks. */
+export interface PassoChecklist { texto: string; done: boolean }
 
 export interface BacklogItem {
   id: string;
@@ -3151,6 +3275,7 @@ export interface BacklogItem {
   status: BacklogStatus;
   /** Posição manual dentro da coluna (migração v20); ausente em linhas antigas. */
   ordem?: number;
+  checklist: PassoChecklist[];
   feito: boolean;
   concluido_em: string | null;
   criado_em: string;
@@ -3168,7 +3293,7 @@ export async function listBacklog(): Promise<BacklogItem[]> {
   return res.json();
 }
 
-export async function createBacklogItem(data: { titulo: string; notas?: string; prioridade: BacklogPrioridade; status?: BacklogStatus }): Promise<BacklogItem> {
+export async function createBacklogItem(data: { titulo: string; notas?: string; prioridade: BacklogPrioridade; status?: BacklogStatus; checklist?: PassoChecklist[] }): Promise<BacklogItem> {
   const res = await apiFetch(`${API}/backlog`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   if (!res.ok) throw await erroDoBacklog(res, "Não foi possível criar o item");
   return res.json();
@@ -3176,7 +3301,7 @@ export async function createBacklogItem(data: { titulo: string; notas?: string; 
 
 export async function updateBacklogItem(
   id: string,
-  data: Partial<{ titulo: string; notas: string; prioridade: BacklogPrioridade; status: BacklogStatus }>,
+  data: Partial<{ titulo: string; notas: string; prioridade: BacklogPrioridade; status: BacklogStatus; checklist: PassoChecklist[] }>,
 ): Promise<BacklogItem> {
   const res = await apiFetch(`${API}/backlog/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   if (!res.ok) throw await erroDoBacklog(res, "Não foi possível atualizar o item");
@@ -3305,6 +3430,10 @@ export interface ProdutoSemanaAgenda {
   dias: { data: string; dia: string; recesso: boolean; itens: ProdutoItemAgenda[] }[];
 }
 
+/** Tipos de link do projeto (prd, discovery e claude vieram na migração v33). */
+export type TipoLinkProjeto = "prd" | "discovery" | "figjam" | "prototipo" | "business_case" | "drive" | "claude";
+export interface LinkProjeto { id: string; tipo: TipoLinkProjeto; url: string }
+
 export interface ProdutoVisao {
   ativo: boolean;
   hoje: string;
@@ -3324,7 +3453,7 @@ export interface ProdutoVisao {
     tec_acessos: string | null;
     tec_lacunas: string | null;
   };
-  links: { id: string; tipo: "figjam" | "prototipo" | "business_case" | "drive"; url: string }[];
+  links: LinkProjeto[];
   semanas: { total: number; usadas: number; livres: number };
   sprints: ProdutoSprint[];
   tasks: Record<string, ProdutoTaskExtra>;
@@ -3374,8 +3503,8 @@ export async function getProdutoDrive(projectId: string, pasta?: string): Promis
 
 // ---- edição da visão de Produto (parte c). Só a gestão; o servidor confere de novo.
 
-async function produtoEnviar<T>(url: string, metodo: string, corpo?: unknown): Promise<T> {
-  const res = await apiFetch(`${API}/produto${url}`, {
+async function produtoEnviar<T>(url: string, metodo: string, corpo?: unknown, base = "/produto"): Promise<T> {
+  const res = await apiFetch(`${API}${base}${url}`, {
     method: metodo,
     headers: corpo === undefined ? undefined : { "Content-Type": "application/json" },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
@@ -3415,7 +3544,7 @@ export const produtoApi = {
     produtoEnviar(`/entregaveis/${encodeURIComponent(funcionalidadeId)}`, "PATCH", campos),
   task: (taskId: string, campos: Partial<{ prazo: string | null; depende_cliente: boolean }>) =>
     produtoEnviar(`/tasks/${encodeURIComponent(taskId)}`, "PATCH", campos),
-  definirLink: (projectId: string, tipo: ProdutoVisao["links"][number]["tipo"], url: string) =>
+  definirLink: (projectId: string, tipo: TipoLinkProjeto, url: string) =>
     produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/links`, "PUT", { tipo, url }),
   apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE"),
   criar: (lista: "eventos" | "combinados" | "sistemas" | "atencao", projectId: string, corpo: Record<string, unknown>) =>
@@ -3429,6 +3558,183 @@ export const produtoApi = {
     produtoEnviar(`/tasks/${encodeURIComponent(taskId)}/responsaveis`, "PUT", { operacionais }),
   /** Fecha a sprint de Produto (sem Avaliação) e trava a pontuação. */
   fecharSprint: (sprintId: string) => produtoEnviar(`/sprints/${encodeURIComponent(sprintId)}/fechar`, "POST"),
+};
+
+// Aba Onboarding: o que Produto cadastrou, visível em qualquer subárea.
+// ---------------------------------------------------------------------------
+
+export interface Onboarding {
+  /** false: o banco ainda não tem as tabelas de Produto (v30). */
+  ativo: boolean;
+  links: LinkProjeto[];
+  decisor: string | null;
+  pontos_focais: string | null;
+  pasta_drive: { nome: string | null; url: string } | null;
+}
+
+export async function getOnboarding(projectId: string): Promise<Onboarding> {
+  const res = await apiFetch(`${API}/onboarding/projetos/${encodeURIComponent(projectId)}`);
+  if (!res.ok) throw new Error("Não foi possível carregar o onboarding");
+  return res.json();
+}
+
+export const onboardingApi = {
+  /** Guarda o texto do arquivo, sem IA. */
+  criarDocumentacaoInicial: async (projectId: string, arquivo: File): Promise<GeneratedDoc> => {
+    const form = new FormData();
+    form.append("modo", "pronto");
+    form.append("arquivos", arquivo);
+    const res = await apiFetch(`${API}/onboarding/projetos/${encodeURIComponent(projectId)}/documentacao-inicial`, { method: "POST", body: form });
+    if (!res.ok) {
+      const detail = ((await res.json().catch(() => ({}))) as { detail?: unknown }).detail;
+      throw new Error(typeof detail === "string" ? detail : "Não foi possível criar a Documentação inicial");
+    }
+    return res.json();
+  },
+  definirLink: (projectId: string, tipo: TipoLinkProjeto, url: string) =>
+    produtoEnviar(`/projetos/${encodeURIComponent(projectId)}/links`, "PUT", { tipo, url }, "/onboarding"),
+  apagarLink: (linkId: string) => produtoEnviar(`/links/${encodeURIComponent(linkId)}`, "DELETE", undefined, "/onboarding"),
+};
+
+// Agenda (aba de Tech e PTA e Meu backlog): espelho do Google Calendar da equipe.
+// ---------------------------------------------------------------------------
+
+/** sem_permissao: conectou a conta, mas ainda não deixou mostrar a agenda. */
+export type EstadoAgenda = "conectado" | "sem_permissao" | "sem_conexao" | "expirada" | "indisponivel";
+
+export interface AgendaMembro {
+  id: string; nome: string; eu: boolean; estado: EstadoAgenda;
+  /** false: sem e-mail no cadastro, não dá para convidar. */
+  recebe_convite: boolean;
+}
+
+/** Horários de Brasília, sem fuso. No dia inteiro, `fim` é o último dia. */
+export interface AgendaEvento {
+  chave: string;
+  /** Só vem em compromisso que a própria pessoa criou. */
+  id: string | null;
+  titulo: string; inicio: string; fim: string; dia_inteiro: boolean;
+  ocupado: boolean;
+  /** Projeto da tela a que o compromisso pertence; null no pessoal. */
+  projeto: string | null;
+  membros: string[]; recorrente: boolean; pode_editar: boolean;
+  origem: "google" | "docudata";
+  descricao: string | null; local: string | null; meet: string | null; link: string | null;
+  convidados: { nome: string; resposta: "accepted" | "declined" | "tentative" | "needsAction" }[];
+  faltam_convites: number;
+}
+
+export interface AgendaProjeto {
+  id: string; nome: string;
+  /** false em Produto, que tem agenda própria, sem o Google. */
+  marca_no_google: boolean;
+}
+
+export interface ContaGoogle { estado: EstadoAgenda; email: string | null }
+
+export interface AgendaEquipe {
+  /** false: faltam as credenciais do Google ou as migrações v34 e v35. */
+  configurado: boolean;
+  conta: ContaGoogle;
+  projetos: AgendaProjeto[];
+  membros: AgendaMembro[];
+  eventos: AgendaEvento[];
+}
+
+export type AgendaEscopo = "esta" | "todas";
+export type AgendaPeriodo = { inicio: string; fim: string; dia_inteiro: boolean };
+export type AgendaMudanca = Partial<AgendaPeriodo & { titulo: string; descricao: string; meet: boolean }>;
+export type AgendaNovo = AgendaPeriodo & {
+  titulo: string; descricao: string | null; meet: boolean;
+  repeticao: string | null; repetir_ate: string | null;
+};
+
+export async function getAgenda(projectId: string, de: string, ate: string): Promise<AgendaEquipe> {
+  const res = await apiFetch(`${API}/agenda/projetos/${encodeURIComponent(projectId)}?de=${de}&ate=${ate}`);
+  if (!res.ok) throw new Error("Não foi possível carregar a agenda");
+  return res.json();
+}
+
+/** Agenda do Meu backlog: só a da pessoa. */
+export async function getMinhaAgenda(de: string, ate: string): Promise<AgendaEquipe> {
+  const res = await apiFetch(`${API}/agenda/minha?de=${de}&ate=${ate}`);
+  if (!res.ok) throw new Error("Não foi possível carregar a agenda");
+  return res.json();
+}
+
+/** Conta do Google conectada, para o Perfil. */
+export async function getContaGoogle(): Promise<{ configurado: boolean; conta: ContaGoogle }> {
+  const res = await apiFetch(`${API}/agenda/google`);
+  if (!res.ok) throw new Error("Não foi possível carregar a conta do Google");
+  return res.json();
+}
+
+export interface ProjetoDoPerfil {
+  id: string;
+  nome: string;
+  area: "tech" | "produto";
+  papeis: string[];
+  finalizado: boolean;
+  /** Já não está no squad. */
+  saiu: boolean;
+}
+
+export interface ConquistaDoPerfil {
+  id: string;
+  total: number;
+  niveis: number[];
+  /** Maior nível alcançado; `null` se ainda não ganhou. */
+  nivel: number | null;
+  proximo: number | null;
+}
+
+/** Conquista cujo aviso a pessoa ainda não viu. */
+export interface ConquistaNova {
+  /** Identifica o aviso; volta em `marcarConquistasVistas`. */
+  chave: string;
+  id: string;
+  nivel: number;
+  /** Nome do projeto, nas peças que contam por projeto. */
+  projeto: string | null;
+}
+
+export interface MinhasConquistas {
+  liberado: boolean;
+  projetos: ProjetoDoPerfil[];
+  conquistas: ConquistaDoPerfil[];
+  novas: ConquistaNova[];
+}
+
+/** Projetos e conquistas da pessoa logada. `liberado` é falso sem a conta Google do CITi conectada. */
+export async function getMinhasConquistas(): Promise<MinhasConquistas> {
+  const res = await apiFetch(`${API}/perfil/conquistas`);
+  if (!res.ok) throw new Error("Não foi possível carregar suas conquistas");
+  return { novas: [], ...(await res.json()) }; // o backend pode subir depois do frontend
+}
+
+/** Guarda que o aviso já apareceu, para não se repetir em outro aparelho. */
+export const marcarConquistasVistas = (chaves: string[]) =>
+  produtoEnviar<void>("/conquistas/vistas", "POST", { chaves }, "/perfil");
+
+const projetoDaAgenda = (projectId: string) => `/projetos/${encodeURIComponent(projectId)}/eventos`;
+
+export const agendaApi = {
+  /** Endereço do Google em que a pessoa autoriza o acesso. */
+  conectar: (voltar: string, liberar: boolean) =>
+    produtoEnviar<{ url: string }>("/google/conectar", "POST", { voltar, liberar }, "/agenda"),
+  permitir: () => produtoEnviar("/google/permissao", "POST", undefined, "/agenda"),
+  retirarPermissao: () => produtoEnviar("/google/permissao", "DELETE", undefined, "/agenda"),
+  desconectar: () => produtoEnviar("/google", "DELETE", undefined, "/agenda"),
+  /** Com projeto, convida a equipe dele; sem, fica só na agenda da pessoa. */
+  criar: (projectId: string | null, evento: AgendaNovo) =>
+    produtoEnviar(projectId ? projetoDaAgenda(projectId) : "/eventos", "POST", evento, "/agenda"),
+  editar: (id: string, mudanca: AgendaMudanca, escopo: AgendaEscopo) =>
+    produtoEnviar(`/eventos/${encodeURIComponent(id)}`, "PATCH", { ...mudanca, escopo }, "/agenda"),
+  apagar: (id: string, escopo: AgendaEscopo) =>
+    produtoEnviar(`/eventos/${encodeURIComponent(id)}?escopo=${escopo}`, "DELETE", undefined, "/agenda"),
+  /** Marca como do projeto e convida quem da equipe ainda não está no evento. */
+  tornarDoProjeto: (projectId: string, id: string) =>
+    produtoEnviar(`${projetoDaAgenda(projectId)}/${encodeURIComponent(id)}/projeto`, "POST", undefined, "/agenda"),
 };
 
 // Área de CS: documentos do CS e sprints de homologação (só líder/owner)
@@ -3531,4 +3837,114 @@ export async function getCandidatosNovoProjeto(): Promise<{ gerentes: CandidatoG
   const res = await apiFetch(`${API}/operacionais/candidatos-novo-projeto`);
   if (!res.ok) throw await erroApi(res, "Não foi possível carregar as pessoas do DocuData");
   return res.json();
+}
+
+// Pedido de salas: operacional → gerente do projeto → diretoria (CTO ou COO)
+
+export interface ProjetoSala {
+  id: string;
+  nome: string;
+  subarea: Subarea;
+  gerentes: string[];
+  vai_direto: boolean;
+}
+
+export interface PedidoSala {
+  id: string;
+  /** null nos três: pedido sem projeto. */
+  projeto_id: string | null;
+  projeto_nome: string | null;
+  subarea: Subarea | null;
+  titulo: string;
+  descricao: string;
+  solicitante: string;
+  meu: boolean;
+  inicio: string;
+  fim: string;
+  alt_inicio: string | null;
+  alt_fim: string | null;
+  urgente: boolean;
+  criado_em: string;
+  status: "aguardando_gerente" | "aguardando_diretoria" | "recusado" | "aprovado" | "cancelado";
+  cancelado_em: string | null;
+  posso_cancelar: boolean;
+  /** Reserva direta: quem pediu é quem reservou (CTO e COO). */
+  reserva_direta: boolean;
+  /** Calculado no servidor, só enquanto a etapa espera resposta. */
+  respondo_como: "gerente" | "diretoria" | null;
+  gerente: { nome: string; em: string } | null;
+  diretoria: { nome: string; em: string } | null;
+  recusado_por: "gerente" | "diretoria" | null;
+  motivo_recusa: string | null;
+  sala: string | null;
+  sala_inicio: string | null;
+  sala_fim: string | null;
+  horario: "sugerido" | "alternativo" | "outro" | null;
+  na_agenda: boolean | null;
+}
+
+export interface PainelSalas {
+  hoje: string;
+  antecedencia_dias: number;
+  max_horas: number;
+  pode_pedir: boolean;
+  /** CTO e COO reservam direto, sem pedido. */
+  pode_reservar: boolean;
+  projetos: ProjetoSala[];
+  pedidos: PedidoSala[];
+  salas_usadas: string[];
+}
+
+export interface NovoPedidoSala {
+  project_id: string | null;
+  titulo: string;
+  descricao: string;
+  inicio: string;
+  fim: string;
+  alt_inicio?: string;
+  alt_fim?: string;
+  urgente: boolean;
+}
+
+async function chamarSalas(caminho: string, erroPadrao: string, init?: RequestInit): Promise<Response> {
+  const res = await apiFetch(`${API}/salas${caminho}`, init);
+  if (!res.ok) {
+    const { detail } = (await res.json().catch(() => ({}))) as { detail?: string | { codigo?: string; mensagem?: string } };
+    const mensagem = typeof detail === "string" ? detail : detail?.mensagem ?? erroPadrao;
+    throw Object.assign(new Error(mensagem), { status: res.status, codigo: typeof detail === "object" ? detail?.codigo : undefined });
+  }
+  return res;
+}
+
+export async function getSalas(): Promise<PainelSalas> {
+  return (await chamarSalas("", "Erro ao carregar os pedidos de sala")).json();
+}
+
+export async function pedirSala(pedido: NovoPedidoSala): Promise<PedidoSala> {
+  return (await chamarSalas("/pedidos", "Não foi possível enviar o pedido", comCorpo("POST", pedido))).json();
+}
+
+export async function reservarSala(
+  reserva: { titulo: string; sala: string; inicio: string; fim: string; descricao?: string },
+): Promise<PedidoSala> {
+  return (await chamarSalas("/reservas", "Não foi possível reservar a sala", comCorpo("POST", reserva))).json();
+}
+
+export async function encaminharPedidoSala(id: string): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/encaminhar`, "Não foi possível encaminhar o pedido", { method: "POST" })).json();
+}
+
+export async function recusarPedidoSala(id: string, motivo: string): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/recusar`, "Não foi possível recusar o pedido", comCorpo("POST", { motivo }))).json();
+}
+
+export async function aprovarPedidoSala(
+  id: string,
+  reserva: { sala: string; inicio: string; fim: string },
+): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/aprovar`, "Não foi possível aprovar o pedido", comCorpo("POST", reserva))).json();
+}
+
+export async function cancelarPedidoSala(id: string): Promise<PedidoSala> {
+  return (await chamarSalas(`/pedidos/${id}/cancelar`, "Não foi possível cancelar o pedido", { method: "POST" })).json();
 }

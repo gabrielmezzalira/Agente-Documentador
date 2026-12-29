@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getMetricasSpi, updateContrato, type BlocoD, type SpiPoint, type PainelData, type Project } from "../../lib/api";
+import { useSomenteLeitura } from "../AuthGuard";
 import { ds } from "../../lib/ds";
 import { Button, ErrorNotice, Field, InfoTip, Input, ProgressBar, Select } from "../ds";
 import { BigNumber, CardTextAction, Metric, Muted, PanelCard, fmtNum } from "./PanelCard";
@@ -43,6 +44,7 @@ export function TempoEscopoCard({
   project: Project;
   onSaved?: (updated: Project) => void;
 }) {
+  const somenteLeitura = useSomenteLeitura();
   const [editing, setEditing] = useState(false);
   const [dataInicio, setDataInicio] = useState(project.data_inicio ?? "");
   const [dataFim, setDataFim] = useState(project.data_fim_contratada ?? "");
@@ -72,7 +74,7 @@ export function TempoEscopoCard({
     }
   }
 
-  const action = (editing || !bloco.sem_dados)
+  const action = !somenteLeitura && (editing || !bloco.sem_dados)
     ? <CardTextAction expanded={editing} onClick={() => { setEditing((v) => !v); setErr(""); }}>{editing ? "Cancelar" : "Editar"}</CardTextAction>
     : undefined;
 
@@ -106,10 +108,16 @@ export function TempoEscopoCard({
         </form>
       ) : bloco.sem_dados ? (
         <>
-          <Muted>Defina as datas do contrato para comparar o prazo consumido com o escopo aprovado pelo cliente.</Muted>
-          <div>
-            <Button variant="secondary" onClick={() => setEditing(true)}>Configurar datas</Button>
-          </div>
+          {somenteLeitura ? (
+            <Muted>As datas do contrato ainda não foram cadastradas, então não há como comparar prazo e escopo.</Muted>
+          ) : (
+            <>
+              <Muted>Defina as datas do contrato para comparar o prazo consumido com o escopo aprovado pelo cliente.</Muted>
+              <div>
+                <Button variant="secondary" onClick={() => setEditing(true)}>Configurar datas</Button>
+              </div>
+            </>
+          )}
         </>
       ) : (
         <>

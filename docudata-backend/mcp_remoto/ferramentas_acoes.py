@@ -138,7 +138,7 @@ async def registrar_ata(projeto: str, sprint: int, texto: str, titulo: str = "at
 async def gerar_documento(projeto: str, tipo_doc: str, sprint: int | None = None, observacoes: str | None = None,
                           ingestion_id: str | None = None) -> dict:
     """Gera um documento. tipo_doc: repasse_semanal | retrospectiva | log_decisoes | documentacao_final |
-    ata_reuniao | onboarding | planning | daily | review.
+    ata_reuniao | onboarding (Passagem de Projeto) | planning | daily | review.
     Exigem sprint: repasse_semanal, retrospectiva, review.
     Exigem ingestion_id (o id vem da ferramenta `documentacao`): ata_reuniao, planning, daily."""
     pessoa, p = await _ctx(projeto)

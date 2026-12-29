@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { chaveFoto, deleteFoto, fotoCompletaSrc, fotoSrc, listFotos, uploadFoto, TASK_ANEXO_TIPOS } from "../lib/api";
 import { ds } from "../lib/ds";
 import { initialsOf } from "./shell/navItems";
+import { useAuth } from "./AuthGuard";
+import { ehObservador } from "../lib/cargos";
 
 interface FotosCtx { versoes: Record<string, string>; recarregar: () => Promise<void> }
 
@@ -120,6 +122,7 @@ export function AvatarEditavel({ nome, size = 36, onErro }: { nome: string; size
   const temFoto = Boolean(versoes[chave]);
   const [ocupado, setOcupado] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const auth = useAuth();
 
   async function trocar(arquivo: File | undefined) {
     if (!arquivo) return;
@@ -146,6 +149,9 @@ export function AvatarEditavel({ nome, size = 36, onErro }: { nome: string; size
       setOcupado(false);
     }
   }
+
+  // Quem só observa troca apenas a própria foto.
+  if (auth && ehObservador(auth.cargo) && chave !== chaveFoto(auth.nome)) return <Avatar nome={nome} size={size} />;
 
   return (
     <span style={{ position: "relative", display: "inline-block", width: size, height: size, flexShrink: 0, opacity: ocupado ? 0.5 : 1 }}>

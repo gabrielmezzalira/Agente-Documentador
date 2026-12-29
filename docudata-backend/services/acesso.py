@@ -1,7 +1,9 @@
 """
 Regra central de acesso por projeto.
 
-owner/lider enxergam todos os projetos; gerente só os vinculados em
+owner/lider enxergam todos os projetos; cto/coo, todos fora do PTA; operacoes, só os liberados em
+`operacoes_projetos` (também fora do PTA). Esses três são observadores: leem e não alteram.
+Gerente só os vinculados em
 `projeto_gerentes`; operacional só aqueles em que consta (por e-mail) em
 `operacionais`. Antes da migração v16 (tabela ausente) o gerente é tratado
 como antes: vê tudo, com um aviso no log.
@@ -15,6 +17,10 @@ logger = logging.getLogger(__name__)
 # Marca, na pessoa da requisição, que a rota é de gestão (posta por services.auth). A pessoa é
 # montada de novo a cada requisição, então a marca não vaza.
 EXIGE_GESTAO = "_exige_gestao"
+
+OBSERVADORES = ("cto", "coo", "operacoes")
+DIRETORIA = ("cto", "coo")
+GESTAO = ("gerente", "lider", "owner")
 
 SEM_ACESSO = "Você não tem acesso a este projeto"
 SEM_GESTAO = "Você participa deste projeto como operacional: só o gerente dele faz isso"
@@ -58,11 +64,45 @@ def _ids_vinculados_gerente(client, pessoa_id: str) -> set[str] | None:
     return {r["project_id"] for r in (resp.data or [])}
 
 
+def tabela_operacoes_ausente(exc: Exception) -> bool:
+    texto = str(exc)
+    return "operacoes_projetos" in texto and any(m in texto for m in ("PGRST205", "42P01", "does not exist"))
+
+
+def _liberados_operacoes(client, pessoa_id: str, project_id: str | None = None) -> set[str]:
+    """Antes da migração v40 ninguém de Operações vê nada (e não tudo)."""
+    try:
+        query = client.table("operacoes_projetos").select("project_id").eq("pessoa_id", pessoa_id)
+        if project_id:
+            query = query.eq("project_id", project_id)
+        linhas = query.execute().data or []
+    except Exception as exc:
+        if not tabela_operacoes_ausente(exc):
+            raise
+        logger.warning("Tabela operacoes_projetos ausente: Operações não vê projetos até a migração v40.")
+        return set()
+    return {r["project_id"] for r in linhas}
+
+
+def _fora_do_pta(client, ids: set[str] | None = None) -> set[str]:
+    """Projetos (todos, ou os de `ids`) que não são do PTA. Sem subárea conta como CITi."""
+    if ids is not None and not ids:
+        return set()
+    query = client.table("projects").select("id, subarea")
+    if ids is not None:
+        query = query.in_("id", sorted(ids))
+    return {p["id"] for p in query.execute().data or [] if p.get("subarea") != "pta"}
+
+
 def projetos_visiveis(client, pessoa: dict) -> set[str] | None:
     """None = todos os projetos."""
     cargo = pessoa.get("cargo")
     if cargo in ("owner", "lider"):
         return None
+    if cargo in DIRETORIA:
+        return _fora_do_pta(client)
+    if cargo == "operacoes":
+        return _fora_do_pta(client, _liberados_operacoes(client, pessoa["id"]))
     vinculados: set[str] = set()
     if cargo == "gerente":
         vinculados = _ids_vinculados_gerente(client, pessoa["id"])
@@ -93,6 +133,10 @@ def papel_no_projeto(client, pessoa: dict, project_id: str) -> str:
 
 
 def tem_acesso(client, pessoa: dict, project_id: str) -> bool:
+    if pessoa.get("cargo") in DIRETORIA:
+        return bool(_fora_do_pta(client, {project_id}))
+    if pessoa.get("cargo") == "operacoes":
+        return bool(_fora_do_pta(client, _liberados_operacoes(client, pessoa["id"], project_id)))
     if pessoa.get("cargo") == "operacional":
         # consulta pontual: mesma query de sempre, sem varrer todos os vínculos
         check = (
@@ -114,6 +158,31 @@ def exigir_acesso(client, pessoa: dict, project_id: str) -> None:
         if pessoa.get(EXIGE_GESTAO):
             raise HTTPException(status_code=403, detail=SEM_GESTAO)
         pessoa["cargo"] = "operacional"  # só nesta requisição: as regras de operacional passam a valer
+
+
+def visiveis_do_observador(client, pessoa: dict) -> set[str] | None:
+    """Filtro extra das rotas que os cargos antigos leem sem checar projeto. None = não filtra."""
+    return projetos_visiveis(client, pessoa) if pessoa.get("cargo") in OBSERVADORES else None
+
+
+def exigir_acesso_observador(client, pessoa: dict, project_id: str) -> None:
+    if pessoa.get("cargo") in OBSERVADORES:
+        exigir_acesso(client, pessoa, project_id)
+
+
+def emails_observadores(client) -> set[str]:
+    linhas = client.table("pessoa").select("email, cargo").in_("cargo", list(OBSERVADORES)).execute().data or []
+    return {(p.get("email") or "").strip().lower() for p in linhas if p.get("cargo") in OBSERVADORES} - {""}
+
+
+def exigir_fora_dos_observadores(client, emails) -> None:
+    """Quem só observa não entra em squad."""
+    pedidos = {(e or "").strip().lower() for e in emails} - {""}
+    if pedidos and pedidos & emails_observadores(client):
+        raise HTTPException(
+            status_code=409,
+            detail="Esta conta só acompanha os projetos (CTO, COO ou Operações) e não entra em squad.",
+        )
 
 
 def project_id_de(client, entidade: str, objeto_id: str) -> str:

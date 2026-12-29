@@ -16,17 +16,16 @@ test("page.tsx decide a visão de Produto pelo projeto do servidor, num ponto s�
   assert.match(PAGE, /aba=\{ehAbaProduto\(activeTab\) \? activeTab : null\}/);
 });
 
-test("cabeçalho de Produto: Cliente · Ver descrição · Decisor · Ponto focal; LINKS abaixo da descrição", () => {
+test("cabeçalho de Produto: Cliente · Ver descrição · Decisor · Ponto focal, sem links", () => {
   const cab = COMPONENTES.find(([n]) => n === "Cabecalho.tsx")[1];
-  for (const slot of ["SLOT_SPRINT", "SLOT_PESSOAS", "SLOT_LINKS"]) assert.match(PAGE, new RegExp(`id=\\{${slot}\\}`));
-  // a fileira de links vem depois do parágrafo da descrição
-  assert.ok(PAGE.indexOf("id={SLOT_LINKS}") > PAGE.indexOf("{project.description}</p>"));
+  for (const slot of ["SLOT_SPRINT", "SLOT_PESSOAS"]) assert.match(PAGE, new RegExp(`id=\\{${slot}\\}`));
+  // os links do projeto ficam só na aba Links
+  assert.doesNotMatch(PAGE + cab, /SLOT_LINKS|visao\.links/);
   // ordem da linha: Cliente · Ver descrição · Decisor · Ponto focal
   assert.ok(PAGE.indexOf("Cliente <b") < PAGE.indexOf("Ver descrição"));
   assert.ok(PAGE.indexOf("Ver descrição") < PAGE.indexOf("id={SLOT_PESSOAS}"));
   assert.ok(cab.indexOf("Decisor") < cab.indexOf("rotuloPontosFocais(p.pontos_focais)"));
   assert.doesNotMatch(cab, /Gerente/);
-  assert.match(cab, /LINKS/);
   assert.match(cab, /produtoApi\.projeto\(projectId, \{ decisor: v \}\)/);
 });
 
@@ -58,7 +57,7 @@ test("componentes de Produto não fazem fetch direto", () => {
 test("abas de Produto: as do documento mais Escopo, sem Planning/Review", () => {
   const perfil = COMPONENTES.find(([n]) => n === "perfil.ts")[1];
   const rotulos = [...perfil.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rotulos, ["Visão geral", "Sprints", "Escopo", "Tasks", "Agenda", "Métricas", "Tecnologias", "Documentos", "Configurações"]);
+  assert.deepEqual(rotulos, ["Visão geral", "Sprints", "Escopo", "Tasks", "Agenda", "Métricas", "Tecnologias", "Documentos", "Links", "Configurações"]);
 });
 
 test("campo vazio aparece como [a preencher] tracejado", () => {

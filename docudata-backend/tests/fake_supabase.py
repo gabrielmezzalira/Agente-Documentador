@@ -53,11 +53,22 @@ class _Query:
         self._filtros.append(lambda r: r.get(col) is not None and str(r.get(col)) >= str(val))
         return self
 
+    def lte(self, col, val):
+        """Comparação lexicográfica de strings ISO (os testes usam o mesmo formato nos dois lados)."""
+        self._filtros.append(lambda r: r.get(col) is not None and str(r.get(col)) <= str(val))
+        return self
+
     def is_(self, col, val):
         """Só o caso `.is_(col, "null")` (IS NULL), usado pelo compare-and-swap da reserva de análise."""
         if val != "null":
             raise NotImplementedError("FakeClient.is_ só suporta 'null'")
         self._filtros.append(lambda r: r.get(col) is None)
+        return self
+
+    def ilike(self, col, padrao):
+        """Sem curingas: só o caso de igualdade sem diferenciar maiúsculas, com `%` e `_` escapados."""
+        alvo = padrao.replace("\\_", "_").replace("\\%", "%").replace("\\\\", "\\").lower()
+        self._filtros.append(lambda r: str(r.get(col) or "").lower() == alvo)
         return self
 
     def in_(self, col, vals):

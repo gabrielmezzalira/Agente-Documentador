@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAtualizacaoAutomatica } from "../lib/useAtualizacaoAutomatica";
 import TutorialBanner from "./TutorialBanner";
+import { useAuth } from "./AuthGuard";
 import {
   getPainel,
   listFuncionalidades,
@@ -41,6 +42,8 @@ interface Props {
 }
 
 export default function PainelTab({ projectId, sprints, project, operacionais, onProjectUpdated }: Props) {
+  // Operações vê o painel, mas não as avaliações de quem está no squad.
+  const semAvaliacoes = useAuth()?.cargo === "operacoes";
   const [data, setData] = useState<PainelData | null>(null);
   const [funcionalidades, setFuncionalidades] = useState<FuncionalidadeResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -135,11 +138,11 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
   };
   const funcsNotInSprint = funcionalidades.filter((f) => !sfByFuncId.has(f.id));
 
-  async function handleDrop(targetStatus: "nao_iniciada" | "em_andamento" | "concluida") {
-    if (!dragFuncId) { setDragFuncId(null); return; }
-    const contagem = taskCountsByFuncId.get(dragFuncId);
-    const sf = sfByFuncId.get(dragFuncId);
-    const f = funcionalidades.find((fn) => fn.id === dragFuncId);
+  async function handleDrop(targetStatus: "nao_iniciada" | "em_andamento" | "concluida", funcId = dragFuncId) {
+    if (!funcId) { setDragFuncId(null); return; }
+    const contagem = taskCountsByFuncId.get(funcId);
+    const sf = sfByFuncId.get(funcId);
+    const f = funcionalidades.find((fn) => fn.id === funcId);
     const atual = f ? coluna(f, sf?.status) : undefined;
     if (!f || atual === targetStatus) { setDragFuncId(null); return; }
     if (contagem && contagem.total > 0 && targetStatus !== "concluida") {
@@ -274,7 +277,8 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
         saving={kanbanSaving}
         onDragStart={setDragFuncId}
         onDragEnd={() => setDragFuncId(null)}
-        onDrop={handleDrop}
+        onDrop={(status) => void handleDrop(status)}
+        onMover={(funcId, status) => void handleDrop(status, funcId)}
         adding={addingFunc}
         addFuncId={addFuncId}
         funcsDisponiveis={funcsNotInSprint}
@@ -289,9 +293,9 @@ export default function PainelTab({ projectId, sprints, project, operacionais, o
         <TempoPorFaseCard bloco={data.bloco_d} />
       </div>
 
-      <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1.3fr", gap: 16, alignItems: "start" }}>
+      <div className="ds-painel-grid" style={{ display: "grid", gridTemplateColumns: semAvaliacoes ? "1fr" : "1fr 1.3fr", gap: 16, alignItems: "start" }}>
         <ExtratoPontosCard operacionais={operacionais} sprints={sprints} />
-        <ElegibilidadeCard sprints={sprints} />
+        {!semAvaliacoes && <ElegibilidadeCard sprints={sprints} />}
       </div>
     </div>
   );

@@ -25,12 +25,15 @@ function migalhas(pathname: string, subarea: SubareaSlug): { rotulo: string; hre
 }
 
 /** Barra superior: migalhas, busca rápida (⌘K), tema e ação primária. */
-export default function Topbar({ subarea, area, cargo, onBuscar }: { subarea: SubareaSlug; area: AreaSlug; cargo?: Cargo; onBuscar: () => void }) {
+export default function Topbar({ subarea, area, cargo, onBuscar, menuAberto, onMenu }: { subarea: SubareaSlug; area: AreaSlug; cargo?: Cargo; onBuscar: () => void; menuAberto: boolean; onMenu: () => void }) {
   const pathname = usePathname();
   const trilha = migalhas(pathname, subarea);
 
   return (
     <header className={styles.topbar}>
+      <button type="button" className={`${styles.iconBtn} ${styles.menuBtn}`} onClick={onMenu} aria-label="Abrir menu" aria-expanded={menuAberto} aria-controls="menu-lateral">
+        <Icon name="menu" size={20} />
+      </button>
       <Link href="/" className={styles.mobileLogo} aria-label="DocuData — início">
         <Brand />
       </Link>
@@ -49,12 +52,12 @@ export default function Topbar({ subarea, area, cargo, onBuscar }: { subarea: Su
 
       <div className={styles.spacer} />
 
-      {/* Em telas estreitas a lateral some; o seletor de subárea passa para cá. */}
+      {/* No tablet a lateral vira menu; o seletor de subárea aparece aqui. No celular ele fica só no menu. */}
       {!pathname.startsWith("/acompanhamento") && (
         <AreaSwitch area={area} cargo={cargo} className={styles.segMobile} />
       )}
 
-      <button type="button" className={styles.searchBtn} onClick={onBuscar}>
+      <button type="button" className={styles.searchBtn} onClick={onBuscar} aria-label="Buscar projeto, tecnologia ou tela">
         <Icon name="search" size={15} />
         <span>Buscar projeto, tecnologia ou tela</span>
         <kbd className={styles.kbd}>⌘K</kbd>

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const KANBAN = readFileSync(new URL("../app/components/TasksKanbanTab.tsx", import.meta.url), "utf-8");
+const KANBAN = readFileSync(new URL("../app/components/TasksKanbanTab.tsx", import.meta.url), "utf-8").replaceAll("\r\n", "\n");
 
 test("edição só envia operacional_id quando mudou, e nunca em Pull", () => {
   assert.match(KANBAN, /const operacionalMudou = modoTrabalho !== "PULL" && operacionalId !== \(task\?\.operacional_id \?\? ""\);/);

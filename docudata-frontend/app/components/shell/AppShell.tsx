@@ -1,13 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { MeResponse } from "../../lib/api";
 import ChooserHeader from "./ChooserHeader";
 import Palette from "./Palette";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { SUBAREAS, isCsPath, subareaFromPath, type AreaSlug, type SubareaSlug } from "./navItems";
+import { ehObservador } from "../../lib/cargos";
 import styles from "./shell.module.css";
 
 const CHAVE_SUBAREA = "docudata:subarea";
@@ -21,10 +22,16 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
   const daUrl = subareaFromPath(pathname);
   // Telas sem subárea na URL (Performance, Avaliações…) mantêm a última subárea usada, em vez de cair em Dados.
   const [ultima, setUltima] = useState<SubareaSlug>("dados");
-  const subarea = daUrl ?? ultima;
+  const escolhida = daUrl ?? ultima;
+  // A última subárea usada pode ser a PTA de outra sessão: observadores não a veem.
+  const subarea: SubareaSlug = escolhida === "pta" && ehObservador(pessoa.cargo) ? "dados" : escolhida;
   const area: AreaSlug = isCsPath(pathname) ? "cs" : subarea;
   const isChooser = pathname === "/";
   const [buscando, setBuscando] = useState(false);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const fecharMenu = useCallback(() => setMenuAberto(false), []);
+
+  useEffect(() => { setMenuAberto(false); }, [pathname]);
 
   useEffect(() => {
     if (daUrl) {
@@ -61,9 +68,9 @@ export default function AppShell({ pessoa, children }: { pessoa: MeResponse; chi
 
   return (
     <div className={styles.root}>
-      <Sidebar pessoa={pessoa} subarea={subarea} area={area} includeProjects />
+      <Sidebar pessoa={pessoa} subarea={subarea} area={area} includeProjects aberta={menuAberto} onFechar={fecharMenu} />
       <div className={styles.main}>
-        <Topbar subarea={subarea} area={area} cargo={pessoa.cargo} onBuscar={() => setBuscando(true)} />
+        <Topbar subarea={subarea} area={area} cargo={pessoa.cargo} onBuscar={() => setBuscando(true)} menuAberto={menuAberto} onMenu={() => setMenuAberto(true)} />
         <main className={styles.content}>{children}</main>
       </div>
       <Palette aberta={buscando} onFechar={() => setBuscando(false)} cargo={pessoa.cargo} subarea={subarea} />

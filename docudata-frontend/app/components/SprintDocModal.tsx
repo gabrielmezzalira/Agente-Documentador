@@ -1,5 +1,6 @@
 "use client";
 
+import LinhaForm from "./LinhaForm";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ds } from "../lib/ds";
 import { Modal, buttonStyle } from "./ds";
@@ -436,7 +437,7 @@ export default function SprintDocModal({
               </div>
             )}
 
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
               <button type="button" style={ghostBtn} onClick={onClose} disabled={enriching}>
                 Cancelar
               </button>
@@ -506,13 +507,13 @@ export default function SprintDocModal({
                   Itens do backlog
                   <AiBadge field="itens_backlog" />
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 80px 2fr auto", gap: 6, marginBottom: 4 }}>
+                <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 80px 2fr auto", gap: 6, marginBottom: 4 }}>
                   {["Tarefa", "Responsável", "Prazo", "Critério de pronto", ""].map((h, i) => (
                     <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                   ))}
                 </div>
                 {itens.map((row, idx) => (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 80px 2fr auto", gap: 6, marginBottom: 6 }}>
+                  <LinhaForm key={idx} colunas="2fr 1fr 80px 2fr auto" rotulos={["Tarefa", "Responsável", "Prazo", "Critério de pronto"]}>
                     <input style={inputStyle} value={row.item} placeholder={`Item ${idx + 1}`}
                       onChange={(e) => { const n = [...itens]; n[idx] = { ...n[idx], item: e.target.value }; setItens(n); }} />
                     <input style={inputStyle} value={row.responsavel} placeholder="Ex: Gabriel"
@@ -524,7 +525,7 @@ export default function SprintDocModal({
                     {itens.length > 1 && (
                       <button type="button" style={ghostBtn} onClick={() => setItens(itens.filter((_, i) => i !== idx))}>−</button>
                     )}
-                  </div>
+                  </LinhaForm>
                 ))}
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }}
                   onClick={() => setItens([...itens, { item: "", responsavel: "", prazo: "", criterio: "" }])}>
@@ -559,13 +560,13 @@ export default function SprintDocModal({
                   Dependências do cliente
                   <AiBadge field="dependencias" />
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 80px 2fr 100px auto", gap: 6, marginBottom: 4 }}>
+                <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "2fr 80px 2fr 100px auto", gap: 6, marginBottom: 4 }}>
                   {["O que precisa entregar", "Prazo", "Consequência se atrasar", "Confiança", ""].map((h, i) => (
                     <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                   ))}
                 </div>
                 {dependencias.map((row, idx) => (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "2fr 80px 2fr 100px auto", gap: 6, marginBottom: 6 }}>
+                  <LinhaForm key={idx} colunas="2fr 80px 2fr 100px auto" rotulos={["O que precisa entregar", "Prazo", "Consequência se atrasar", "Confiança"]}>
                     <input style={inputStyle} value={row.item} placeholder="Ex: Acesso ao banco"
                       onChange={(e) => { const n = [...dependencias]; n[idx] = { ...n[idx], item: e.target.value }; setDependencias(n); }} />
                     <input style={inputStyle} value={row.prazo} placeholder="15/08"
@@ -582,7 +583,7 @@ export default function SprintDocModal({
                     {dependencias.length > 1 && (
                       <button type="button" style={ghostBtn} onClick={() => setDependencias(dependencias.filter((_, i) => i !== idx))}>−</button>
                     )}
-                  </div>
+                  </LinhaForm>
                 ))}
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }}
                   onClick={() => setDependencias([...dependencias, { item: "", prazo: "", consequencia: "", confianca: "" }])}
@@ -598,13 +599,13 @@ export default function SprintDocModal({
                   Riscos identificados
                   <AiBadge field="riscos" />
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 2fr auto", gap: 6, marginBottom: 4 }}>
+                <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "2fr 2fr auto", gap: 6, marginBottom: 4 }}>
                   {["O que pode dar errado", "Consequência se acontecer", ""].map((h, i) => (
                     <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                   ))}
                 </div>
                 {riscos.map((row, idx) => (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "2fr 2fr auto", gap: 6, marginBottom: 6 }}>
+                  <LinhaForm key={idx} colunas="2fr 2fr auto" rotulos={["O que pode dar errado", "Consequência se acontecer"]}>
                     <input style={inputStyle} value={row.risco} placeholder="Ex: Atraso no dado do cliente"
                       onChange={(e) => { const n = [...riscos]; n[idx] = { ...n[idx], risco: e.target.value }; setRiscos(n); }} />
                     <input style={inputStyle} value={row.consequencia} placeholder="Ex: Sprint comprometida"
@@ -612,7 +613,7 @@ export default function SprintDocModal({
                     {riscos.length > 1 && (
                       <button type="button" style={ghostBtn} onClick={() => setRiscos(riscos.filter((_, i) => i !== idx))}>−</button>
                     )}
-                  </div>
+                  </LinhaForm>
                 ))}
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }}
                   onClick={() => setRiscos([...riscos, { risco: "", consequencia: "" }])}
@@ -628,13 +629,13 @@ export default function SprintDocModal({
                   Carry-over da sprint anterior
                   <AiBadge field="carryOver" />
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "3fr 80px auto", gap: 6, marginBottom: 4 }}>
+                <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "3fr 80px auto", gap: 6, marginBottom: 4 }}>
                   {["Item pendente", "Causa raiz (nº)", ""].map((h, i) => (
                     <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                   ))}
                 </div>
                 {carryOverItems.map((row, idx) => (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "3fr 80px auto", gap: 6, marginBottom: 6 }}>
+                  <LinhaForm key={idx} colunas="3fr 80px auto" rotulos={["Item pendente", "Causa raiz (nº)"]}>
                     <input style={inputStyle} value={row.item} placeholder="Ex: Integração com API do cliente"
                       onChange={(e) => { const n = [...carryOverItems]; n[idx] = { ...n[idx], item: e.target.value }; setCarryOverItems(n); }} />
                     <input style={inputStyle} value={row.causa_raiz} placeholder="1–7"
@@ -642,7 +643,7 @@ export default function SprintDocModal({
                     {carryOverItems.length > 1 && (
                       <button type="button" style={ghostBtn} onClick={() => setCarryOverItems(carryOverItems.filter((_, i) => i !== idx))}>−</button>
                     )}
-                  </div>
+                  </LinhaForm>
                 ))}
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }}
                   onClick={() => setCarryOverItems([...carryOverItems, { item: "", causa_raiz: "" }])}
@@ -762,13 +763,13 @@ export default function SprintDocModal({
                     {carregandoPlanejadoEntregue ? "— calculando a partir do kanban…" : "— calculado a partir do kanban, ajuste se necessário"}
                   </span>
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "3fr 60px 2fr 80px auto", gap: 6, marginBottom: 4 }}>
+                <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "3fr 60px 2fr 80px auto", gap: 6, marginBottom: 4 }}>
                   {["Item", "Entregue", "Motivo se não", "Causa raiz", ""].map((h, i) => (
                     <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                   ))}
                 </div>
                 {itensPlanejadasEntregues.map((row, idx) => (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "3fr 60px 2fr 80px auto", gap: 6, marginBottom: 6 }}>
+                  <LinhaForm key={idx} colunas="3fr 60px 2fr 80px auto" rotulos={["Item", "Entregue", "Motivo se não", "Causa raiz"]}>
                     <input style={inputStyle} value={row.item} placeholder={`Item ${idx + 1}`}
                       onChange={(e) => { const n = [...itensPlanejadasEntregues]; n[idx] = { ...n[idx], item: e.target.value }; setItensPlanejadasEntregues(n); }} />
                     <select style={{ ...inputStyle, cursor: "pointer" }} value={row.entregue}
@@ -784,7 +785,7 @@ export default function SprintDocModal({
                     {itensPlanejadasEntregues.length > 1 && (
                       <button type="button" style={ghostBtn} onClick={() => setItensPlanejadasEntregues(itensPlanejadasEntregues.filter((_, i) => i !== idx))}>−</button>
                     )}
-                  </div>
+                  </LinhaForm>
                 ))}
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }}
                   onClick={() => setItensPlanejadasEntregues([...itensPlanejadasEntregues, { item: "", entregue: "", motivo_nao: "", causa_raiz_num: "" }])}>
@@ -802,13 +803,13 @@ export default function SprintDocModal({
                   Pedidos fora do escopo (tabela)
                   <AiBadge field="pedidosItens" />
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "80px 3fr 2fr auto", gap: 6, marginBottom: 4 }}>
+                <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "80px 3fr 2fr auto", gap: 6, marginBottom: 4 }}>
                   {["Data", "Descrição do pedido", "Insistência ou sugestão", ""].map((h, i) => (
                     <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                   ))}
                 </div>
                 {pedidosForaEscopoItens.map((row, idx) => (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "80px 3fr 2fr auto", gap: 6, marginBottom: 6 }}>
+                  <LinhaForm key={idx} colunas="80px 3fr 2fr auto" rotulos={["Data", "Descrição do pedido", "Insistência ou sugestão"]}>
                     <input style={inputStyle} value={row.data} placeholder="DD/MM"
                       onChange={(e) => { const n = [...pedidosForaEscopoItens]; n[idx] = { ...n[idx], data: e.target.value }; setPedidosForaEscopoItens(n); }} />
                     <input style={inputStyle} value={row.descricao} placeholder="Ex: Relatório PDF"
@@ -822,7 +823,7 @@ export default function SprintDocModal({
                     {pedidosForaEscopoItens.length > 1 && (
                       <button type="button" style={ghostBtn} onClick={() => setPedidosForaEscopoItens(pedidosForaEscopoItens.filter((_, i) => i !== idx))}>−</button>
                     )}
-                  </div>
+                  </LinhaForm>
                 ))}
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }}
                   onClick={() => setPedidosForaEscopoItens([...pedidosForaEscopoItens, { data: "", descricao: "", status: "" }])}
@@ -838,13 +839,13 @@ export default function SprintDocModal({
                   Itens para a próxima sprint
                   <AiBadge field="itensProxima" />
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "3fr 80px auto", gap: 6, marginBottom: 4 }}>
+                <div className="ds-linha-cabecalho" style={{ display: "grid", gridTemplateColumns: "3fr 80px auto", gap: 6, marginBottom: 4 }}>
                   {["Item pendente", "Causa raiz (nº)", ""].map((h, i) => (
                     <span key={i} style={{ fontSize: 11, color: ds.muted, fontWeight: 600 }}>{h}</span>
                   ))}
                 </div>
                 {itensProximaSprint.map((row, idx) => (
-                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "3fr 80px auto", gap: 6, marginBottom: 6 }}>
+                  <LinhaForm key={idx} colunas="3fr 80px auto" rotulos={["Item pendente", "Causa raiz (nº)"]}>
                     <input style={inputStyle} value={row.item} placeholder="Ex: Integração com API"
                       onChange={(e) => { const n = [...itensProximaSprint]; n[idx] = { ...n[idx], item: e.target.value }; setItensProximaSprint(n); }} />
                     <input style={inputStyle} value={row.causa_raiz_num} placeholder="1–7"
@@ -852,7 +853,7 @@ export default function SprintDocModal({
                     {itensProximaSprint.length > 1 && (
                       <button type="button" style={ghostBtn} onClick={() => setItensProximaSprint(itensProximaSprint.filter((_, i) => i !== idx))}>−</button>
                     )}
-                  </div>
+                  </LinhaForm>
                 ))}
                 <button type="button" style={{ ...ghostBtn, marginTop: 4 }}
                   onClick={() => setItensProximaSprint([...itensProximaSprint, { item: "", causa_raiz_num: "" }])}
@@ -913,7 +914,7 @@ export default function SprintDocModal({
               </div>
             )}
 
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "flex-end", marginTop: 22 }}>
               <button type="button" style={ghostBtn} onClick={() => { setError(null); setValidationErr(null); setStep("input"); }} disabled={submitting}>
                 Voltar
               </button>

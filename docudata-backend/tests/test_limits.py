@@ -187,6 +187,7 @@ def test_apenas_endpoints_de_ia_e_autenticacao_tem_rate_limit():
         "routers.auth.reset_password",
         "routers.ingest.ingest",
         "routers.generate.generate",
+        "routers.onboarding.criar_documentacao_inicial",
         "routers.enrich.enrich",
         "routers.enrich.enrich_planning_com_correlacoes",
         "routers.commit_ingest.ingest_commit",

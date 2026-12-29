@@ -23,7 +23,7 @@ export default function Sprints({ visao }: { visao: ProdutoVisao }) {
   if (!visao.sprints.length) return <p style={{ color: "var(--ds-muted)", fontSize: 13 }}>Este projeto ainda não tem sprints.</p>;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 300px) 1fr", gap: 16, alignItems: "start" }}>
+    <div className="ds-duas-colunas" style={{ display: "grid", gridTemplateColumns: "minmax(220px, 300px) minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
       <aside style={{ display: "flex", flexDirection: "column", gap: 8 }} aria-label="Sprints do projeto">
         <p style={{ ...rotuloSecao, margin: "2px 0 4px" }}>
           {visao.semanas.total ? `${visao.semanas.usadas} de ${visao.semanas.total} semanas usadas` : <>Semanas do contrato <APreencher /></>}
@@ -116,7 +116,7 @@ function Detalhe({ s, visao }: { s: ProdutoSprint; visao: ProdutoVisao }) {
       </header>
 
       <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <p style={rotuloSecao}>Semanas da sprint</p>
           {pode && (
             <span style={{ display: "inline-flex", gap: 6 }}>

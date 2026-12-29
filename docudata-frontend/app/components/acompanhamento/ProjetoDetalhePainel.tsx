@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Chip, Drawer, ErrorNotice, ProgressBar, StatusDot } from "../ds";
 import Tabs from "../Tabs";
 import DefinirMetaModal from "../DefinirMetaModal";
@@ -9,6 +9,7 @@ import { ds, labelStyle } from "../../lib/ds";
 import { nomeCurto } from "../../lib/nome";
 import Avatar from "../Avatar";
 import { getDetalheProjeto, getEventosMeta, type AcompDetalheResponse, type AcompTaskSprint, type MetaEvento } from "../../lib/api";
+import { useSomenteLeitura } from "../AuthGuard";
 
 const mono: CSSProperties = { fontFamily: ds.fontMono };
 const apagado: CSSProperties = { fontSize: 13, color: ds.muted };
@@ -179,32 +180,33 @@ function Planejamento({ d }: { d: AcompDetalheResponse }) {
   );
 }
 
+function LinhaTask({ t }: { t: AcompTaskSprint }) {
+  const col = COLUNAS_KANBAN.find((x) => x.chave === t.coluna) ?? COLUNAS_KANBAN[0];
+  return (
+    <li style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 12, alignItems: "center", padding: "9px 0", borderTop: `1px solid ${ds.border}` }}>
+      <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+        <span style={{ fontSize: 13.5, color: t.coluna === "concluida" ? ds.muted : ds.text, overflowWrap: "anywhere" }}>{t.titulo ?? "(sem título)"}</span>
+        <span style={{ fontSize: 12, color: ds.muted }}>
+          {t.responsavel ? <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Avatar nome={t.responsavel} size={16} />{nomeCurto(t.responsavel)}</span> : <span style={{ color: ds.amber }}>sem responsável</span>}
+          {t.funcionalidade ? ` · ${t.funcionalidade}` : ""} · {pts(t.pontos)} pt{t.pontos === 1 ? "" : "s"}{t.extra ? " · extra" : ""}
+        </span>
+      </span>
+      <span style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap" }}>
+        {t.travada && <Chip tone="red">travada</Chip>}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: ds.text2, whiteSpace: "nowrap" }}>
+          <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.cor }} />{col.nome}
+        </span>
+      </span>
+    </li>
+  );
+}
+
 function TasksDaSprint({ tasks }: { tasks: AcompTaskSprint[] }) {
   const [verConcluidas, setVerConcluidas] = useState(false);
   if (tasks.length === 0) return <p style={{ margin: 0, ...apagado }}>Nenhuma task nesta sprint.</p>;
   const abertas = tasks.filter((t) => t.coluna !== "concluida");
   const concluidas = tasks.filter((t) => t.coluna === "concluida");
-  const nomeColuna = (c: string) => COLUNAS_KANBAN.find((x) => x.chave === c) ?? COLUNAS_KANBAN[0];
-  const linha = (t: AcompTaskSprint) => {
-    const col = nomeColuna(t.coluna);
-    return (
-      <li key={t.id} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 12, alignItems: "center", padding: "9px 0", borderTop: `1px solid ${ds.border}` }}>
-        <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-          <span style={{ fontSize: 13.5, color: t.coluna === "concluida" ? ds.muted : ds.text, overflowWrap: "anywhere" }}>{t.titulo ?? "(sem título)"}</span>
-          <span style={{ fontSize: 12, color: ds.muted }}>
-            {t.responsavel ? <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Avatar nome={t.responsavel} size={16} />{nomeCurto(t.responsavel)}</span> : <span style={{ color: ds.amber }}>sem responsável</span>}
-            {t.funcionalidade ? ` · ${t.funcionalidade}` : ""} · {pts(t.pontos)} pt{t.pontos === 1 ? "" : "s"}{t.extra ? " · extra" : ""}
-          </span>
-        </span>
-        <span style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap" }}>
-          {t.travada && <Chip tone="red">travada</Chip>}
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: ds.text2, whiteSpace: "nowrap" }}>
-            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: col.cor }} />{col.nome}
-          </span>
-        </span>
-      </li>
-    );
-  };
+  const linha = (t: AcompTaskSprint) => <LinhaTask key={t.id} t={t} />;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {abertas.length === 0
@@ -222,12 +224,64 @@ function TasksDaSprint({ tasks }: { tasks: AcompTaskSprint[] }) {
   );
 }
 
+type PessoaTime = AcompDetalheResponse["time"]["pessoas"][number];
+
+const estiloLinhaTime: CSSProperties = { padding: "8px 0", borderTop: `1px solid ${ds.border}`, fontSize: 14, color: ds.text2 };
+
+/** Botão que abre as tasks de uma linha do time. */
+function VerTasks({ aberto, quem, onClick, controla }: { aberto: boolean; quem: string; onClick: () => void; controla: string }) {
+  return (
+    <button type="button" aria-expanded={aberto} aria-controls={controla} aria-label={`${aberto ? "Esconder" : "Ver"} as tasks de ${quem}`} onClick={onClick}
+      style={{ background: "none", border: "none", padding: 0, minHeight: 44, cursor: "pointer", fontFamily: "inherit", fontSize: 13, color: ds.text2, textDecoration: "underline", textUnderlineOffset: 2 }}>
+      {aberto ? "Esconder tasks" : "Ver tasks"}
+    </button>
+  );
+}
+
+function LinhaTime({ p, tasks }: { p: PessoaTime; tasks: AcompTaskSprint[] }) {
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  const nome = p.nome ? nomeCurto(p.nome) : "Sem nome";
+  return (
+    <li style={estiloLinhaTime}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600, color: ds.white }} title={p.nome ?? undefined}>{p.nome && <Avatar nome={p.nome} size={26} />}{nome}</span>
+        <span style={{ ...mono, marginLeft: "auto", color: ds.muted }}>{num(p.realizado, 1)} de {num(p.previsto, 1)} pts · {p.tasks_concluidas}/{p.tasks_total} tasks</span>
+        {p.piso == null
+          ? <span style={{ fontSize: 12.5, color: ds.muted }}>sem histórico para o piso</span>
+          : p.abaixo == null
+          ? <span style={{ fontSize: 12.5, color: ds.muted }}>piso {num(p.piso, 1)} · sprint em andamento</span>
+          : p.abaixo ? <Chip tone="red">abaixo do piso ({num(p.piso, 1)})</Chip> : <Chip tone="green">acima</Chip>}
+        {tasks.length > 0 && <VerTasks aberto={aberto} quem={nome} controla={id} onClick={() => setAberto((a) => !a)} />}
+      </div>
+      {aberto && <ul id={id} style={{ listStyle: "none", margin: 0, padding: "0 0 0 12px" }}>{tasks.map((t) => <LinhaTask key={t.id} t={t} />)}</ul>}
+    </li>
+  );
+}
+
+function LinhaSemResponsavel({ tasks }: { tasks: AcompTaskSprint[] }) {
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  const concluidas = tasks.filter((t) => t.coluna === "concluida").length;
+  return (
+    <li style={estiloLinhaTime}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontWeight: 600, color: ds.amber }}>Sem responsável</span>
+        <span style={{ ...mono, marginLeft: "auto", color: ds.muted }}>{concluidas}/{tasks.length} tasks</span>
+        <VerTasks aberto={aberto} quem="ninguém (sem responsável)" controla={id} onClick={() => setAberto((a) => !a)} />
+      </div>
+      {aberto && <ul id={id} style={{ listStyle: "none", margin: 0, padding: "0 0 0 12px" }}>{tasks.map((t) => <LinhaTask key={t.id} t={t} />)}</ul>}
+    </li>
+  );
+}
+
 /** Detalhe de um projeto do acompanhamento: o que está pendente, quanto da sprint foi feito, o planejado, meta, histórico e time. */
 export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMetaSalva }: { projetoId: string; subarea?: string; onClose: () => void; onMetaSalva: () => void }) {
   const [aba, setAba] = useState<"resumo" | "tasks" | "time">("resumo");
   const [d, setD] = useState<AcompDetalheResponse | null>(null);
   const [erro, setErro] = useState("");
   const [definindo, setDefinindo] = useState(false);
+  const somenteLeitura = useSomenteLeitura();
   const [versao, setVersao] = useState(0);
   const pedido = useRef(0);
 
@@ -249,6 +303,7 @@ export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMe
 
   const titulo = d ? `${d.projeto.nome ?? "Projeto"} · ${d.projeto.gerente ? nomeCurto(d.projeto.gerente) : "sem gerente"}` : "Detalhe do projeto";
   const atual = d?.sprint_atual ?? null;
+  const semResponsavel = d?.tasks.filter((t) => !t.operacional_id) ?? [];
   const metaTexto = d && d.meta.total > 0 && atual ? `Meta da Sprint ${atual.numero}: ${d.meta.entregues} de ${d.meta.total} entregue${d.meta.total === 1 ? "" : "s"}` : null;
 
   return (
@@ -277,10 +332,10 @@ export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMe
             tabs={[{ id: "resumo", label: "Resumo" }, { id: "tasks", label: "Tasks", badge: d.tasks.length || undefined }, { id: "time", label: "Time" }]}
           />
         ) : undefined}
-        footer={d ? (
+        footer={d && (subarea || !somenteLeitura) ? (
           <>
             {subarea && <a href={`/${subarea}/projects/${d.projeto.id}`} className="ds-btn ds-btn-secondary" style={{ display: "inline-flex", alignItems: "center", height: 36, padding: "0 14px", borderRadius: 10, border: `1px solid ${ds.border}`, color: ds.text, fontSize: 13.5, fontWeight: 600, textDecoration: "none" }}>Abrir projeto</a>}
-            <Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>
+            {!somenteLeitura && <Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>}
           </>
         ) : undefined}
       >
@@ -341,7 +396,7 @@ export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMe
 
             <Secao
               titulo={metaTexto ?? "Meta da sprint"}
-              extra={<Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>}
+              extra={somenteLeitura ? undefined : <Button variant="primary" size="sm" onClick={() => setDefinindo(true)}>Definir meta</Button>}
             >
               {!metaTexto || d.meta.funcionalidades.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 14, color: ds.muted }}>Sem meta nesta sprint.</p>
@@ -389,21 +444,12 @@ export default function ProjetoDetalhePainel({ projetoId, subarea, onClose, onMe
 
             {aba === "time" && (
             <Secao titulo={d.time.sprint_numero != null ? `Time · Sprint ${d.time.sprint_numero}` : "Time"}>
-              {d.time.pessoas.length === 0 ? (
+              {d.time.pessoas.length === 0 && semResponsavel.length === 0 ? (
                 <p style={{ margin: 0, fontSize: 14, color: ds.muted }}>Ninguém com task nesta sprint.</p>
               ) : (
                 <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column" }}>
-                  {d.time.pessoas.map((p) => (
-                    <li key={p.operacional_id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 0", borderTop: `1px solid ${ds.border}`, fontSize: 14, color: ds.text2 }}>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600, color: ds.white }} title={p.nome ?? undefined}>{p.nome && <Avatar nome={p.nome} size={26} />}{p.nome ? nomeCurto(p.nome) : "Sem nome"}</span>
-                      <span style={{ ...mono, marginLeft: "auto", color: ds.muted }}>{num(p.realizado, 1)} pts</span>
-                      {p.piso == null
-                        ? <span style={{ fontSize: 12.5, color: ds.muted }}>sem histórico para o piso</span>
-                        : p.abaixo == null
-                        ? <span style={{ fontSize: 12.5, color: ds.muted }}>piso {num(p.piso, 1)} · sprint em andamento</span>
-                        : p.abaixo ? <Chip tone="red">abaixo do piso ({num(p.piso, 1)})</Chip> : <Chip tone="green">acima</Chip>}
-                    </li>
-                  ))}
+                  {d.time.pessoas.map((p) => <LinhaTime key={p.operacional_id} p={p} tasks={d.tasks.filter((t) => t.operacional_id === p.operacional_id)} />)}
+                  {semResponsavel.length > 0 && <LinhaSemResponsavel tasks={semResponsavel} />}
                 </ul>
               )}
             </Secao>

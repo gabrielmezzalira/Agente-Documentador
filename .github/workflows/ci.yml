@@ -46,7 +46,9 @@ jobs:
       - name: pip-audit
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt
+          # Pillow: sem versão corrigida e só afeta o ImageMath, que não usamos (test_pillow_imagemath.py).
+          # Remover a exceção quando sair uma versão acima da 13.0.0. Ver docs/develop.md.
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   frontend:
     name: Frontend — build, testes e npm audit

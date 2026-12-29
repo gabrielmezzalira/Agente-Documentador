@@ -5,6 +5,7 @@ import { useState } from "react";
 import { produtoApi, type ProdutoVisao, type TaskKanbanResponse } from "../../lib/api";
 import { Adicionar, botao, botaoLink, botaoPrimario, entrada, useEdicao } from "./edicao";
 import type { AbaProduto } from "./perfil";
+import { useAuth } from "../AuthGuard";
 import { APreencher, Etiqueta, caixa, dm, dsem, nSemanas, rotuloSecao, type TomEtiqueta } from "./ui";
 
 const TAG: Record<string, [string, TomEtiqueta]> = {
@@ -19,6 +20,7 @@ const COR_EVENTO: Record<string, string> = {
 
 export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; tasks: TaskKanbanResponse[]; onAba: (a: AbaProduto) => void }) {
   const { pode, executar } = useEdicao();
+  const semAgenda = useAuth()?.cargo === "operacoes"; // Operações não abre a agenda do projeto
   const atual = visao.sprints.find((s) => s.status === "atual") ?? null;
   const pe = visao.proxima_entrega;
   const todos = visao.sprints.flatMap((s) => s.entregaveis);
@@ -132,7 +134,7 @@ export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; task
         </div>
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: 16 }}>
         <section style={caixa} aria-label="Precisa de atenção">
           <p style={rotuloSecao}>Precisa de atenção · {atencao.length} {atencao.length === 1 ? "item" : "itens"}</p>
           {atencao.length === 0 && <p style={{ margin: 0, fontSize: 13, color: "var(--ds-muted)" }}>Nada pedindo atenção agora.</p>}
@@ -175,9 +177,11 @@ export default function VisaoGeral({ visao, onAba }: { visao: ProdutoVisao; task
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => onAba("p_agenda")} style={{ marginTop: 6, background: "none", border: 0, padding: 0, color: "var(--ds-green)", cursor: "pointer", fontSize: 12.5, fontFamily: "inherit" }}>
-            Abrir a agenda →
-          </button>
+          {!semAgenda && (
+            <button type="button" onClick={() => onAba("p_agenda")} style={{ marginTop: 6, background: "none", border: 0, padding: 0, color: "var(--ds-green)", cursor: "pointer", fontSize: 12.5, fontFamily: "inherit" }}>
+              Abrir a agenda →
+            </button>
+          )}
         </section>
       </div>
     </div>

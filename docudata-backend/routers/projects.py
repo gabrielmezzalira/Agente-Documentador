@@ -20,12 +20,12 @@ from models.schemas import (
     GerenteVinculoCreate,
 )
 from core.observability import falha_externa
-from services.acesso import _tabela_ausente, papel_no_projeto, emails_da_gerencia, projetos_visiveis, tem_acesso, vincular_gerente, gerentes_por_projeto
+from services.acesso import GESTAO, OBSERVADORES, exigir_fora_dos_observadores, _tabela_ausente, papel_no_projeto, emails_da_gerencia, projetos_visiveis, tem_acesso, vincular_gerente, gerentes_por_projeto
 from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa, require_not_operacional, require_project_access, require_role
 from services.discovery_promocao import promover_validados_do_projeto
 from services.discovery_requisitos import RegraRequisitoErro
-from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, validar_origem
+from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, registrar_mudanca_de_area, validar_origem
 from services.email_service import email_modo_pull_ativado, send_email
 from services.paralelo import em_paralelo
 from services.supabase_client import get_client
@@ -60,7 +60,7 @@ def _sanitize(row: dict) -> dict:
 def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pessoa)):
     """Create a new project. Returns the inserted row with its generated UUID.
     O criador (gerente/líder/owner) já nasce vinculado como gerente do projeto."""
-    if pessoa["cargo"] == "operacional":
+    if pessoa["cargo"] not in GESTAO:
         raise HTTPException(status_code=403, detail="Operacional não cria projeto")
     client = get_client()
 
@@ -85,6 +85,8 @@ def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pesso
             "github_login": (op.github_login or "").strip() or None,
             "github_email": (op.github_email or "").strip().lower() or None,
         })
+
+    exigir_fora_dos_observadores(client, [o["email"] for o in squad])
 
     payload = {
         "name": data.name,
@@ -143,7 +145,7 @@ def list_projects(
     if pessoa["cargo"] == "operacional":
         response, ids_permitidos = em_paralelo(_projetos, _ids_do_operacional)
         rows = [r for r in (response.data or []) if r["id"] in ids_permitidos]
-    elif pessoa["cargo"] == "gerente":
+    elif pessoa["cargo"] == "gerente" or pessoa["cargo"] in OBSERVADORES:
         response, visiveis = em_paralelo(_projetos, lambda: projetos_visiveis(client, pessoa))
         rows = response.data or []
         if visiveis is not None:
@@ -340,6 +342,11 @@ async def update_project_subarea(
         )
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to update project subarea")
+    origem = check.data[0].get("subarea") or "dados"
+    if origem != data.subarea:
+        registrar_mudanca_de_area(
+            client, project_id=project_id, origem=origem, destino=data.subarea, autor_email=pessoa["email"],
+        )
     return _sanitize(response.data[0])
 
 

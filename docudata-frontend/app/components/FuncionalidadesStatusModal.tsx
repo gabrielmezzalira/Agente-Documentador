@@ -199,7 +199,7 @@ export default function FuncionalidadesStatusModal({
           <p style={{ color: "var(--ds-red)", fontSize: 13, marginTop: 12 }}>{error}</p>
         )}
 
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
           <button className={buttonClass("secondary")} style={btnSecondary} onClick={onClose}>Pular</button>
           {items.length > 0 && (
             <button

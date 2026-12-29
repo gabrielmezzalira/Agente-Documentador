@@ -1985,3 +1985,403 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --  WHERE table_schema = 'public' AND table_name = 'produto_projetos' AND column_name = 'decisor';
 --
 -- Rollback: ALTER TABLE produto_projetos DROP COLUMN IF EXISTS decisor;
+
+-- ===== v32 — Checklist nos itens do Meu backlog (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Requer a v18. Aditiva e idempotente.
+-- Mesmo formato do checklist das tasks: [{"texto": "...", "done": false}].
+-- Itens que já existem ficam com lista vazia; nenhum outro dado muda.
+-- Sem ela o Meu backlog funciona como antes; só salvar checklist responde 503.
+--
+-- Preflight (somente leitura): a 1ª deve voltar o nome da tabela (v18 aplicada) e a 2ª, 0.
+-- SELECT to_regclass('public.backlog_pessoal');
+-- SELECT count(*) FROM information_schema.columns
+--  WHERE table_schema = 'public' AND table_name = 'backlog_pessoal' AND column_name = 'checklist';
+--
+-- ALTER TABLE backlog_pessoal ADD COLUMN IF NOT EXISTS checklist jsonb NOT NULL DEFAULT '[]';
+--
+-- Conferir (deve voltar jsonb | NO):
+-- SELECT data_type, is_nullable FROM information_schema.columns
+--  WHERE table_schema = 'public' AND table_name = 'backlog_pessoal' AND column_name = 'checklist';
+--
+-- Rollback (apaga os checklists salvos): ALTER TABLE backlog_pessoal DROP COLUMN IF EXISTS checklist;
+
+-- ===== v33 — Links do Onboarding: PRD, Discovery e projeto do Claude (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Requer a v30. Idempotente; nenhuma linha muda.
+-- Só amplia a lista de tipos aceitos em produto_links. Os links são do projeto, então
+-- continuam nele quando passa de Produto para Tech, na aba Onboarding.
+-- Sem ela a aba abre e os tipos antigos funcionam; salvar um dos três novos responde 503.
+-- Se voltar o backend para antes desta entrega, rode também o DELETE do rollback: o código
+-- antigo não conhece os tipos novos e a tela de Produto do projeto deixa de carregar.
+--
+-- Preflight (somente leitura): a 1ª deve voltar o nome da tabela (v30 aplicada); a 2ª, só
+-- figjam, prototipo, business_case e drive (ou nenhuma linha).
+-- SELECT to_regclass('public.produto_links');
+-- SELECT tipo, count(*) FROM produto_links GROUP BY tipo;
+--
+-- ALTER TABLE produto_links
+--     DROP CONSTRAINT IF EXISTS produto_links_tipo_check,
+--     ADD CONSTRAINT produto_links_tipo_check CHECK (tipo IN
+--         ('prd', 'discovery', 'figjam', 'prototipo', 'business_case', 'drive', 'claude'));
+--
+-- Conferir (a definição deve citar os sete tipos):
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint
+--  WHERE conrelid = 'public.produto_links'::regclass AND conname = 'produto_links_tipo_check';
+--
+-- Rollback (apaga os links dos três tipos novos; copie-os antes):
+-- DELETE FROM produto_links WHERE tipo IN ('prd', 'discovery', 'claude');
+-- ALTER TABLE produto_links
+--     DROP CONSTRAINT IF EXISTS produto_links_tipo_check,
+--     ADD CONSTRAINT produto_links_tipo_check CHECK (tipo IN ('figjam', 'prototipo', 'business_case', 'drive'));
+
+-- ===== v34 — Google Calendar por pessoa na aba Agenda (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Aditiva e idempotente; nenhum dado existente muda.
+-- Guarda só a conexão de cada pessoa (e-mail do Google e a chave de acesso, criptografada com
+-- DOCUDATA_SECRETS_KEY). Os compromissos não ficam aqui: são lidos do Google a cada abertura.
+-- Sem ela a aba Agenda abre sem o Google, e conectar a conta responde 503.
+--
+-- Preflight (somente leitura): a 1ª deve voltar pessoa e a 2ª, vazio.
+-- SELECT to_regclass('public.pessoa');
+-- SELECT to_regclass('public.google_agenda_conexoes');
+--
+-- CREATE TABLE IF NOT EXISTS google_agenda_conexoes (
+--     pessoa_id     uuid        PRIMARY KEY REFERENCES pessoa(id) ON DELETE CASCADE,
+--     google_email  text        NOT NULL,
+--     token_cifrado text        NOT NULL,
+--     conectado_em  timestamptz NOT NULL DEFAULT now(),
+--     expirada_em   timestamptz
+-- );
+-- ALTER TABLE google_agenda_conexoes ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON google_agenda_conexoes FROM PUBLIC, anon, authenticated;
+--
+-- Conferir (deve voltar true):
+-- SELECT relrowsecurity FROM pg_class WHERE oid = 'public.google_agenda_conexoes'::regclass;
+--
+-- Rollback (todos precisam conectar a conta de novo; os eventos no Google não mudam):
+-- DROP TABLE IF EXISTS google_agenda_conexoes;
+
+-- ===== v35 — Permissão para mostrar a agenda do Google à equipe (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v34. Aditiva e idempotente.
+-- Conectar a conta (no Perfil) não mostra nada a ninguém: a agenda só aparece para os colegas
+-- depois que a pessoa permite. Vazio = não permitiu; quem conectou antes precisa permitir.
+-- Sem ela, a Agenda abre sem o Google, e conectar a conta responde 503.
+--
+-- Preflight (somente leitura): a 1ª deve voltar google_agenda_conexoes e a 2ª, vazio.
+-- SELECT to_regclass('public.google_agenda_conexoes');
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'google_agenda_conexoes' AND column_name = 'agenda_liberada_em';
+--
+-- ALTER TABLE google_agenda_conexoes ADD COLUMN IF NOT EXISTS agenda_liberada_em timestamptz;
+--
+-- Conferir (deve voltar timestamp with time zone):
+-- SELECT data_type FROM information_schema.columns WHERE table_name = 'google_agenda_conexoes' AND column_name = 'agenda_liberada_em';
+--
+-- Rollback (apaga as permissões dadas; as contas continuam conectadas):
+-- ALTER TABLE google_agenda_conexoes DROP COLUMN IF EXISTS agenda_liberada_em;
+
+-- ===== v36 — Meu backlog fechado para as chaves públicas (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase. Requer a v18. Idempotente; nenhuma linha muda.
+-- Sem ela, a página funciona igual, mas quem tiver a chave anon do projeto lê o backlog de todos.
+-- O backend usa a service_role, que não é afetada.
+--
+-- Preflight (somente leitura): deve voltar backlog_pessoal.
+-- SELECT to_regclass('public.backlog_pessoal');
+--
+-- ALTER TABLE backlog_pessoal ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON backlog_pessoal FROM PUBLIC, anon, authenticated;
+--
+-- Conferir (deve voltar true | false):
+-- SELECT relrowsecurity, has_table_privilege('anon', oid, 'select') FROM pg_class WHERE oid = 'public.backlog_pessoal'::regclass;
+--
+-- Rollback (volta a expor a tabela às chaves públicas):
+-- ALTER TABLE backlog_pessoal DISABLE ROW LEVEL SECURITY;
+-- GRANT ALL ON backlog_pessoal TO anon, authenticated;
+
+-- ===== v37 — Fecha todas as tabelas para as chaves públicas (2026-12-26) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v36. Idempotente; nenhuma linha muda.
+-- Sem ela, quem tiver a chave anon do projeto lê e altera quase tudo, inclusive `pessoa`.
+-- O DocuData só usa a service_role, no backend, que ignora a RLS e mantém os acessos dela.
+-- Tabela nova: já nasce sem acesso público; ligar a RLS na própria migração.
+--
+-- Antes de rodar: confirmar que a SUPABASE_SERVICE_KEY do backend é a service_role (ou sb_secret_), e que
+-- nenhum outro sistema lê este banco com a chave anon ou com login do Supabase. Se algum ler, ele para.
+--
+-- Preflight (somente leitura):
+-- 1) O que está aberto hoje. Guardar o resultado: é a lista do que o rollback reabriria.
+-- SELECT relname, relkind, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace
+--   AND relkind IN ('r','v','m','p','f') AND (has_table_privilege('anon', oid, 'select') OR has_table_privilege('authenticated', oid, 'select')) ORDER BY 1;
+-- 2) Deve voltar vazio. Uma política aqui indica que alguém usa as chaves públicas: investigar antes.
+-- SELECT tablename, policyname, roles FROM pg_policies WHERE schemaname = 'public';
+-- 3) Deve voltar vazio. Se voltar algo, a service_role perderia acesso: não rodar.
+-- SELECT relname FROM pg_class c WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','v','m','p','f')
+--   AND NOT EXISTS (SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee = 'service_role'::regrole AND a.privilege_type = 'SELECT');
+--
+-- BEGIN;
+-- SET LOCAL lock_timeout = '5s';
+-- ALTER TABLE IF EXISTS audit_log ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS avaliacoes_gerente ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS avaliacoes_gerente_edicoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS baseline_evolucao ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS boletins_aceite ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS classificador_parametros ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS classificador_parametros_hist ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS commit_qualidade ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS configuracao_historico ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS eventos_pontuacao_tardios ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS execucoes_aceite ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS funcionalidades ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS generated_docs ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS github_connection_sessions ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS github_webhook_deliveries ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS ingestions ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS migracoes_modo ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS operacionais ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pesos_arquetipo ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pessoa ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS planning_rascunhos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pontuacao_eventos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS pontuacao_operacional_sprint ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS project_repositories ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projects ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projects_subarea_backup_v22 ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projeto_encaminhamentos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS projeto_gerentes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS propostas_melhoria ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS revisoes_diarias ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS solicitacoes_task ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_funcionalidades ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_meta_eventos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_meta_funcionalidades ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprint_notifications ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS sprints ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_aprendizado ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_classificacoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_embeddings ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_reaberturas ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_sugestoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_transicoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS task_travamentos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS tasks ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE IF EXISTS transicoes_status ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+-- REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+-- REVOKE ALL ON FUNCTION buscar_tasks_parecidas(vector, integer) FROM PUBLIC, anon, authenticated;
+-- ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+-- ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+-- COMMIT;
+--
+-- Conferir (as duas devem voltar vazio; a 1ª também mostra tabela que existe só na produção e ficou sem RLS):
+-- SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','p') AND NOT relrowsecurity;
+-- SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','v','m','p','f')
+--   AND (has_table_privilege('anon', oid, 'select') OR has_table_privilege('authenticated', oid, 'select') OR NOT has_table_privilege('service_role', oid, 'select'));
+-- Depois, entrar no DocuData e abrir um projeto.
+--
+-- Rollback, só para a tabela que outro sistema precisar (volta a expô-la):
+-- ALTER TABLE <tabela> DISABLE ROW LEVEL SECURITY;
+-- GRANT SELECT ON <tabela> TO anon;
+
+-- ===== v38 — Tech lead e builder experiente no squad (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase. Aditiva e idempotente; ninguém começa marcado.
+-- O gerente marca a função no squad do projeto, e ela aparece como medalha no perfil da pessoa.
+-- Sem ela, o perfil funciona sem essas duas medalhas, e marcar a função responde 503.
+-- A passagem de Produto para Tech é gravada em `projeto_encaminhamentos`, da v8: conferir se ela existe.
+-- Sem a tabela da v8, a troca de área funciona, mas as medalhas de Tech e Produto não a enxergam.
+--
+-- Preflight (somente leitura): a 1ª deve voltar projeto_encaminhamentos e a 2ª, vazio.
+-- SELECT to_regclass('public.projeto_encaminhamentos');
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'operacionais' AND column_name IN ('tech_lead', 'builder_experiente');
+--
+-- ALTER TABLE operacionais ADD COLUMN IF NOT EXISTS tech_lead boolean NOT NULL DEFAULT false;
+-- ALTER TABLE operacionais ADD COLUMN IF NOT EXISTS builder_experiente boolean NOT NULL DEFAULT false;
+--
+-- Conferir (deve voltar duas linhas):
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'operacionais' AND column_name IN ('tech_lead', 'builder_experiente');
+--
+-- Rollback (apaga as marcações feitas):
+-- ALTER TABLE operacionais DROP COLUMN IF EXISTS tech_lead, DROP COLUMN IF EXISTS builder_experiente;
+
+-- ===== v39 — Conquistas que a pessoa já viu (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente.
+-- Cada linha é um aviso de conquista já mostrado, para ele aparecer uma única vez por pessoa. A `chave` leva o projeto
+-- (`projeto-finalizado:<id>`) ou o nível (`task-limpa-30`) quando a peça conta por projeto ou por nível.
+-- `conquistas_iniciadas_em` fica vazia para quem já tem conta: no primeiro acesso, o servidor marca como visto tudo o que
+-- a pessoa já ganhou e preenche a data. Conta criada depois já nasce com a data e recebe todos os avisos.
+-- Sem ela, o perfil funciona e nenhum aviso aparece.
+--
+-- Preflight (somente leitura): deve voltar nulo e depois vazio.
+-- SELECT to_regclass('public.conquistas_vistas');
+-- SELECT column_name FROM information_schema.columns WHERE table_name = 'pessoa' AND column_name = 'conquistas_iniciadas_em';
+--
+-- CREATE TABLE IF NOT EXISTS conquistas_vistas (
+--     pessoa_id  uuid        NOT NULL REFERENCES pessoa(id) ON DELETE CASCADE,
+--     chave      text        NOT NULL,
+--     vista_em   timestamptz NOT NULL DEFAULT now(),
+--     PRIMARY KEY (pessoa_id, chave)
+-- );
+-- ALTER TABLE conquistas_vistas ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE pessoa ADD COLUMN IF NOT EXISTS conquistas_iniciadas_em timestamptz;
+-- ALTER TABLE pessoa ALTER COLUMN conquistas_iniciadas_em SET DEFAULT now();
+--
+-- Conferir (todas as contas atuais vazias: os dois números devem ser iguais):
+-- SELECT count(*), count(*) FILTER (WHERE conquistas_iniciadas_em IS NULL) FROM pessoa;
+--
+-- Rollback (apaga o registro do que já foi visto; ao refazer, todos recomeçam sem avisos antigos):
+-- DROP TABLE IF EXISTS conquistas_vistas;
+-- ALTER TABLE pessoa DROP COLUMN IF EXISTS conquistas_iniciadas_em;
+
+-- ===== v40 — CTO, COO e Operações: perfis que só acompanham (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente.
+-- Os cargos `cto`, `coo` e `operacoes` leem e não alteram projeto. `operacoes_projetos` guarda o que cada pessoa de
+-- Operações acompanha; ela nunca vira linha em `operacionais`.
+-- Sem ela, o que existe hoje funciona; a aba Operações e a troca para um cargo novo respondem 503.
+--
+-- Preflight (somente leitura): deve voltar nulo e depois a regra com os quatro cargos atuais.
+-- SELECT to_regclass('public.operacoes_projetos');
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'pessoa_cargo_check';
+--
+-- BEGIN;
+-- ALTER TABLE pessoa DROP CONSTRAINT IF EXISTS pessoa_cargo_check;
+-- ALTER TABLE pessoa ADD CONSTRAINT pessoa_cargo_check
+--     CHECK (cargo IN ('owner','lider','gerente','operacional','cto','coo','operacoes'));
+-- CREATE TABLE IF NOT EXISTS operacoes_projetos (
+--     pessoa_id   uuid        NOT NULL REFERENCES pessoa(id) ON DELETE CASCADE,
+--     project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     criado_por  uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     criado_em   timestamptz NOT NULL DEFAULT now(),
+--     PRIMARY KEY (pessoa_id, project_id)
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_operacoes_projetos_projeto ON operacoes_projetos (project_id);
+-- ALTER TABLE operacoes_projetos ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE operacoes_projetos FROM PUBLIC, anon, authenticated;
+-- COMMIT;
+--
+-- Conferir (a regra com sete cargos e a tabela vazia):
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'pessoa_cargo_check';
+-- SELECT count(*) FROM operacoes_projetos;
+--
+-- Rollback. ATENÇÃO: quem estiver como CTO, COO ou Operações vira `operacional` (perde o acesso de acompanhamento) e os
+-- projetos liberados a Operações são apagados. Anote antes: SELECT email, cargo FROM pessoa WHERE cargo IN ('cto','coo','operacoes');
+-- BEGIN;
+-- UPDATE pessoa SET cargo = 'operacional' WHERE cargo IN ('cto','coo','operacoes');
+-- ALTER TABLE pessoa DROP CONSTRAINT IF EXISTS pessoa_cargo_check;
+-- ALTER TABLE pessoa ADD CONSTRAINT pessoa_cargo_check CHECK (cargo IN ('owner','lider','gerente','operacional'));
+-- DROP TABLE IF EXISTS operacoes_projetos;
+-- COMMIT;
+
+-- ===== v41 — Pedido de salas (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente.
+-- Cada linha é um pedido de sala de um projeto de Tech ou Produto: gerente do projeto, depois CTO ou COO.
+-- Os horários são `timestamp` sem fuso, em horário de Brasília.
+-- Sem ela, o que existe hoje funciona; a tela Salas responde 503.
+--
+-- Preflight (somente leitura): deve voltar nulo.
+-- SELECT to_regclass('public.pedidos_sala');
+--
+-- BEGIN;
+-- CREATE TABLE IF NOT EXISTS pedidos_sala (
+--     id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id      uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     solicitante_id  uuid        NOT NULL REFERENCES pessoa(id) ON DELETE CASCADE,
+--     titulo          text        NOT NULL,
+--     descricao       text        NOT NULL,
+--     inicio          timestamp   NOT NULL,
+--     fim             timestamp   NOT NULL,
+--     alt_inicio      timestamp,
+--     alt_fim         timestamp,
+--     urgente         boolean     NOT NULL DEFAULT false,
+--     status          text        NOT NULL
+--                     CHECK (status IN ('aguardando_gerente','aguardando_diretoria','recusado','aprovado')),
+--     gerente_id      uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     gerente_em      timestamptz,
+--     diretoria_id    uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     diretoria_em    timestamptz,
+--     motivo_recusa   text,
+--     sala            text,
+--     sala_inicio     timestamp,
+--     sala_fim        timestamp,
+--     na_agenda       boolean,
+--     criado_em       timestamptz NOT NULL DEFAULT now(),
+--     CONSTRAINT pedidos_sala_periodo_check CHECK (fim > inicio),
+--     CONSTRAINT pedidos_sala_alternativo_check CHECK (
+--         (alt_inicio IS NULL AND alt_fim IS NULL)
+--         OR (alt_inicio IS NOT NULL AND alt_fim IS NOT NULL AND alt_fim > alt_inicio)),
+--     CONSTRAINT pedidos_sala_reserva_check CHECK (
+--         (sala_inicio IS NULL AND sala_fim IS NULL)
+--         OR (sala_inicio IS NOT NULL AND sala_fim IS NOT NULL AND sala_fim > sala_inicio)),
+--     CONSTRAINT pedidos_sala_aprovado_check CHECK (
+--         status <> 'aprovado' OR (sala IS NOT NULL AND sala_inicio IS NOT NULL AND sala_fim IS NOT NULL)),
+--     CONSTRAINT pedidos_sala_recusado_check CHECK (status <> 'recusado' OR motivo_recusa IS NOT NULL)
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_pedidos_sala_status ON pedidos_sala (status);
+-- CREATE INDEX IF NOT EXISTS idx_pedidos_sala_projeto ON pedidos_sala (project_id);
+-- CREATE INDEX IF NOT EXISTS idx_pedidos_sala_solicitante ON pedidos_sala (solicitante_id);
+-- ALTER TABLE pedidos_sala ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE pedidos_sala FROM PUBLIC, anon, authenticated;
+-- COMMIT;
+--
+-- Conferir (a tabela vazia e a RLS ligada):
+-- SELECT count(*) FROM pedidos_sala;
+-- SELECT relrowsecurity FROM pg_class WHERE oid = 'public.pedidos_sala'::regclass;
+--
+-- Rollback. ATENÇÃO: apaga todos os pedidos e reservas registrados. Os compromissos já criados no Google ficam.
+-- DROP TABLE IF EXISTS pedidos_sala;
+
+-- ===== v42 — Salas: projeto opcional, cancelamento e uma reserva por sala (2026-12-27) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v41 e antes de publicar o código. Idempotente.
+-- O pedido pode não ter projeto; quem pediu pode cancelar; o banco impede duas reservas aprovadas
+-- da mesma sala em horários que se cruzam (encostar não conta).
+-- Sem ela, a tela Salas responde 503; o resto funciona.
+--
+-- Preflight (somente leitura): pares aprovados em choque. Deve voltar zero linhas.
+-- Se voltar algum, troque a sala ou o horário de um dos dois antes de continuar.
+-- WITH a AS (
+--     SELECT id, sala, sala_inicio, sala_fim,
+--            translate(lower(btrim(regexp_replace(sala, '\s+', ' ', 'g'))),
+--                      'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn') AS chave
+--     FROM pedidos_sala WHERE status = 'aprovado'
+-- )
+-- SELECT x.id, y.id, x.sala, x.sala_inicio, x.sala_fim, y.sala_inicio, y.sala_fim
+-- FROM a x JOIN a y ON x.chave = y.chave AND x.id < y.id
+--     AND x.sala_inicio < y.sala_fim AND x.sala_fim > y.sala_inicio;
+--
+-- BEGIN;
+-- CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
+-- ALTER TABLE pedidos_sala ALTER COLUMN project_id DROP NOT NULL;
+-- ALTER TABLE pedidos_sala ADD COLUMN IF NOT EXISTS cancelado_em timestamptz;
+-- ALTER TABLE pedidos_sala ADD COLUMN IF NOT EXISTS evento_id text;
+-- ALTER TABLE pedidos_sala ADD COLUMN IF NOT EXISTS sala_chave text;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_status_check;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_status_check
+--     CHECK (status IN ('aguardando_gerente','aguardando_diretoria','recusado','aprovado','cancelado'));
+-- UPDATE pedidos_sala
+--     SET sala_chave = translate(lower(btrim(regexp_replace(sala, '\s+', ' ', 'g'))),
+--                                'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')
+--     WHERE status = 'aprovado' AND sala_chave IS NULL;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_chave_check;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_chave_check
+--     CHECK (status <> 'aprovado' OR sala_chave IS NOT NULL);
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_sem_choque;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_sem_choque
+--     EXCLUDE USING gist (sala_chave WITH =, tsrange(sala_inicio, sala_fim) WITH &&)
+--     WHERE (status = 'aprovado');
+-- COMMIT;
+--
+-- Conferir (devem aparecer as três restrições e project_id aceitando nulo):
+-- SELECT conname FROM pg_constraint WHERE conrelid = 'public.pedidos_sala'::regclass
+--     AND conname IN ('pedidos_sala_status_check','pedidos_sala_chave_check','pedidos_sala_sem_choque');
+-- SELECT is_nullable FROM information_schema.columns
+--     WHERE table_name = 'pedidos_sala' AND column_name = 'project_id';
+--
+-- Rollback. ATENÇÃO: não há como voltar o NOT NULL com pedidos sem projeto nem a situação antiga com
+-- pedidos cancelados, então os dois são APAGADOS. Também se perdem os identificadores dos eventos do
+-- Google. Volte o código junto. A extensão btree_gist fica instalada.
+-- BEGIN;
+-- DELETE FROM pedidos_sala WHERE project_id IS NULL OR status = 'cancelado';
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_sem_choque;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_chave_check;
+-- ALTER TABLE pedidos_sala DROP CONSTRAINT IF EXISTS pedidos_sala_status_check;
+-- ALTER TABLE pedidos_sala ADD CONSTRAINT pedidos_sala_status_check
+--     CHECK (status IN ('aguardando_gerente','aguardando_diretoria','recusado','aprovado'));
+-- ALTER TABLE pedidos_sala ALTER COLUMN project_id SET NOT NULL;
+-- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS sala_chave;
+-- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS evento_id;
+-- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS cancelado_em;
+-- COMMIT;

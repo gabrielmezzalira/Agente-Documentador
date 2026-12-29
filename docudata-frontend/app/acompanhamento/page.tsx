@@ -3,8 +3,10 @@ import Avatar from "../components/Avatar";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAuth } from "../components/AuthGuard";
+import { ehObservador, veLideranca } from "../lib/cargos";
 import Indicadores from "../components/acompanhamento/Indicadores";
 import ProjetoDetalhePainel from "../components/acompanhamento/ProjetoDetalhePainel";
+import PorOperacional from "../components/acompanhamento/PorOperacional";
 import {
   ORDEM_STATUS, PENDENCIAS, STATUS_INFO, TOM_STATUS, corDoSpi, num, proximaAcao, pts,
 } from "../components/acompanhamento/visual";
@@ -13,10 +15,11 @@ import Icon from "../components/shell/Icon";
 import { cardStyle, ds, labelStyle, toneColors, type Tone } from "../lib/ds";
 import { nomeCurto } from "../lib/nome";
 import {
-  getAcompanhamento, type AcompanhamentoResponse, type AcompGerente, type AcompProjetoStatus, type AcompSinal, type AcompStatus, type Subarea,
+  getAcompanhamento, type AcompanhamentoResponse, type AcompGerente, type AcompProjetoStatus, type AcompSinal, type AcompStatus, type AcompSubarea,
 } from "../lib/api";
 
-const SUBAREAS: { value: Subarea; label: string }[] = [
+const SUBAREAS: { value: AcompSubarea; label: string }[] = [
+  { value: "todos", label: "Todos" },
   { value: "dados", label: "Tech" },
   { value: "dev", label: "Produto" },
   { value: "pta", label: "PTA" },
@@ -149,7 +152,9 @@ function CelulaRitmo({ p }: { p: AcompProjetoStatus }) {
   );
 }
 
-function ProjetoLinha({ p, onAbrir }: { p: AcompProjetoStatus; onAbrir: () => void }) {
+const nomeSubarea = (s: string) => SUBAREAS.find((x) => x.value === s)?.label;
+
+function ProjetoLinha({ p, mostrarSubarea, onAbrir }: { p: AcompProjetoStatus; mostrarSubarea: boolean; onAbrir: () => void }) {
   return (
     <li>
       <button type="button" onClick={onAbrir} className="acomp-cols acomp-linha" aria-label={`Abrir ${p.nome ?? "projeto"}: ${STATUS_INFO[p.status].nome}`}>
@@ -160,6 +165,7 @@ function ProjetoLinha({ p, onAbrir }: { p: AcompProjetoStatus; onAbrir: () => vo
             <span style={legenda}>
               {p.gerente && p.gerente !== "Sem gerente" ? <span style={{ display: "inline-flex", alignItems: "center", gap: 5, verticalAlign: "middle" }}><Avatar nome={p.gerente} size={16} />{nomeCurto(p.gerente)}</span> : "sem gerente"}
               {p.cliente ? ` · ${p.cliente}` : ""}
+              {mostrarSubarea && p.subarea ? ` · ${nomeSubarea(p.subarea)}` : ""}
             </span>
           </span>
         </span>
@@ -329,6 +335,7 @@ const CSS = `
 .acomp-legenda summary::-webkit-details-marker{display:none}
 .acomp-legenda summary::before{content:"";width:6px;height:6px;border-right:1.5px solid ${ds.muted};border-bottom:1.5px solid ${ds.muted};transform:rotate(-45deg);transition:transform .15s}
 .acomp-legenda[open] summary::before{transform:rotate(45deg)}
+@media (max-width: 700px){.acomp-tabs{flex-wrap:wrap}.acomp-tile{min-height:44px}.acomp-gerente{width:100% !important;height:44px !important}}
 @media (max-width: 900px){
   .acomp-cabecalho{display:none !important}
   .acomp-linha{grid-template-columns:1fr 1fr;row-gap:14px;column-gap:20px;padding:16px 20px}
@@ -338,11 +345,13 @@ const CSS = `
 
 export default function AcompanhamentoPage() {
   const auth = useAuth();
-  const permitido = !auth || auth.cargo === "lider" || auth.cargo === "owner";
-  const [subarea, setSubarea] = useState<Subarea>("dados");
+  const permitido = !auth || veLideranca(auth.cargo) || auth.cargo === "operacoes";
+  const somenteLeitura = ehObservador(auth?.cargo);
+  const subareas = somenteLeitura ? SUBAREAS.filter((s) => s.value !== "pta") : SUBAREAS;
+  const [subarea, setSubarea] = useState<AcompSubarea>("todos");
   const [gerente, setGerente] = useState(""); // "" = todos; "sem" = sem gerente; senão, e-mail
   const [statusFiltro, setStatusFiltro] = useState<AcompStatus | null>(null);
-  const [visao, setVisao] = useState<"projetos" | "indicadores" | "gerentes">("projetos");
+  const [visao, setVisao] = useState<"projetos" | "indicadores" | "gerentes" | "operacionais">("projetos");
   const [acaoFiltro, setAcaoFiltro] = useState<string | null>(null);
   const [dados, setDados] = useState<AcompanhamentoResponse | null>(null);
   const [gerentes, setGerentes] = useState<AcompGerente[]>([]); // sobrevive ao recarregar, para o select não esvaziar
@@ -401,7 +410,9 @@ export default function AcompanhamentoPage() {
 
   if (!permitido) return <ErrorNotice>Acesso restrito a Líder e Owner.</ErrorNotice>;
 
-  const mudarSubarea = (s: Subarea) => { setSubarea(s); setGerente(""); setStatusFiltro(null); setGerentes([]); setDados(null); setProjetoAberto(null); };
+  // "Abrir projeto" precisa da subárea do próprio projeto, nunca "todos".
+  const subareaDoAberto = dados?.projetos.find((p) => p.id === projetoAberto)?.subarea ?? (subarea === "todos" ? undefined : subarea);
+  const mudarSubarea = (s: AcompSubarea) => { setSubarea(s); setGerente(""); setStatusFiltro(null); setGerentes([]); setDados(null); setProjetoAberto(null); };
   const filtrarPorGerente = (nome: string) => {
     const g = gerentes.find((x) => x.nome === nome);
     setGerente(g?.email ?? "sem");
@@ -438,7 +449,7 @@ export default function AcompanhamentoPage() {
         {([
           ["Com você", [["sem_meta", "Definir meta", carteira.semMeta, true], ["sem_gerente", "Vincular gerente", projetos.filter(porAcao.sem_gerente).length, true]]],
           ["Com os gerentes", [["travadas", "Destravar tasks", carteira.travadas, false], ["sem_planejamento", "Fazer planning", projetos.filter(porAcao.sem_planejamento).length, false], ["sem_datas", "Preencher datas", projetos.filter(porAcao.sem_datas).length, false], ["aprovar", "Aprovar tasks", carteira.aguardando, false]]],
-        ] as const).map(([titulo, tiles]) => (
+        ] as const).filter(([titulo]) => !(somenteLeitura && titulo === "Com você")).map(([titulo, tiles]) => (
           <div key={titulo} className="acomp-pend-g">
             <span style={labelStyle}>{titulo}</span>
             <div className="acomp-pend-row">
@@ -460,13 +471,15 @@ export default function AcompanhamentoPage() {
     <>
       <style>{CSS}</style>
       <PageHeader
-        eyebrow="Liderança"
+        eyebrow={somenteLeitura ? "Somente leitura" : "Liderança"}
         title="Acompanhamento dos projetos"
-        subtitle="O que precisa de você hoje, quanto cada projeto já fez da sprint atual e como está o prazo."
+        subtitle={somenteLeitura
+          ? "Quanto cada projeto já fez da sprint atual, o que está pendente e como está o prazo."
+          : "O que precisa de você hoje, quanto cada projeto já fez da sprint atual e como está o prazo."}
         actions={
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-            <SegmentedControl label="Subárea" options={SUBAREAS} value={subarea} onChange={mudarSubarea} />
-            <Select aria-label="Gerente" value={gerente} onChange={(e) => { setGerente(e.target.value); setStatusFiltro(null); setDados(null); setProjetoAberto(null); }} style={{ width: "auto", minWidth: 190 }}>
+            <div className="ds-filtro-seg"><SegmentedControl label="Subárea" options={subareas} value={subarea} onChange={mudarSubarea} /></div>
+            <Select aria-label="Gerente" className="ds-control acomp-gerente" value={gerente} onChange={(e) => { setGerente(e.target.value); setStatusFiltro(null); setDados(null); setProjetoAberto(null); }} style={{ width: "auto", minWidth: 190 }}>
               <option value="">Todos os gerentes</option>
               {gerentes.filter((g) => g.email).map((g) => <option key={g.email} value={g.email!}>{g.nome}</option>)}
               <option value="sem">Sem gerente</option>
@@ -483,11 +496,13 @@ export default function AcompanhamentoPage() {
         k.projetos === 0 ? <EmptyState>{gerente ? "Nenhum projeto com este filtro." : "Nenhum projeto nesta subárea."}</EmptyState> : (
           <>
             <div role="tablist" aria-label="Visão" className="acomp-tabs">
-              {([["projetos", "Projetos"], ["indicadores", "Indicadores e metas"], ["gerentes", "Por gerente"]] as const).map(([v, r]) => (
+              {([["projetos", "Projetos"], ["indicadores", "Indicadores e metas"], ["gerentes", "Por gerente"], ["operacionais", "Por operacional"]] as const).map(([v, r]) => (
                 <button key={v} type="button" role="tab" aria-selected={visao === v} className="acomp-tab" onClick={() => setVisao(v)}>{r}</button>
               ))}
             </div>
-            {visao === "indicadores" ? <Indicadores dados={dados} projetos={projetos} onAbrir={setProjetoAberto} /> : visao === "gerentes" ? (
+            {visao === "indicadores" ? <Indicadores dados={dados} projetos={projetos} onAbrir={setProjetoAberto} /> : visao === "operacionais" ? (
+              <PorOperacional subarea={subarea} gerente={gerente} onAbrir={setProjetoAberto} />
+            ) : visao === "gerentes" ? (
               <section aria-labelledby="acomp-por-gerente" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <h2 id="acomp-por-gerente" style={{ margin: 0, fontSize: 17, fontWeight: 600, color: ds.white }}>Por gerente</h2>
                 <PorGerente projetos={projetos} onFiltrar={filtrarPorGerente} />
@@ -512,7 +527,7 @@ export default function AcompanhamentoPage() {
                   <li aria-hidden="true" className="acomp-cols acomp-cabecalho">
                     <span>Projeto</span><span>Sprint atual</span><span>Escopo × prazo</span><span>Ritmo</span><span>Próxima ação</span>
                   </li>
-                  {visiveis.map((p) => <ProjetoLinha key={p.id} p={p} onAbrir={() => setProjetoAberto(p.id)} />)}
+                  {visiveis.map((p) => <ProjetoLinha key={p.id} p={p} mostrarSubarea={subarea === "todos"} onAbrir={() => setProjetoAberto(p.id)} />)}
                 </ul>
               )}
             </section>
@@ -524,7 +539,7 @@ export default function AcompanhamentoPage() {
         )
       )}
 
-      {projetoAberto && <ProjetoDetalhePainel projetoId={projetoAberto} subarea={subarea} onClose={() => setProjetoAberto(null)} onMetaSalva={() => { void carregar(); }} />}
+      {projetoAberto && <ProjetoDetalhePainel projetoId={projetoAberto} subarea={subareaDoAberto} onClose={() => setProjetoAberto(null)} onMetaSalva={() => { void carregar(); }} />}
     </>
   );
 }

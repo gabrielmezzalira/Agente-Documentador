@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../components/AuthGuard";
+import { ehObservador } from "../lib/cargos";
 import { Button, Card, EmptyState, ErrorNotice, PageHeader, SectionLabel, SegmentedControl } from "../components/ds";
 import { ds } from "../lib/ds";
 import { desconectarClaude, listarConexoesClaude, type ConexaoClaude } from "../lib/api";
@@ -19,6 +20,7 @@ const EXEMPLOS: Record<string, string[]> = {
   operacional: ["quais tasks estão comigo?", "move a task X para em andamento", "o que foi feito na daily de ontem do projeto Y?"],
   gerente: ["registra a daily de hoje do projeto Y com isto: …", "quem ainda não foi avaliado nesta sprint?",
     "quais tasks estão aguardando aprovação no projeto Y?"],
+  observador: ["quais tasks estão aguardando aprovação no projeto Y?", "como está o ritmo da sprint atual do projeto Y?", "quais tasks estão travadas?"],
 };
 
 /** O mesmo passo a passo do vídeo, por escrito, para quem prefere ler ou copiar. */
@@ -80,7 +82,8 @@ export default function ConexoesClaudePage() {
     URL.revokeObjectURL(url);
   }
 
-  const exemplos = pessoa?.cargo === "operacional" ? EXEMPLOS.operacional : [...EXEMPLOS.gerente, ...EXEMPLOS.operacional.slice(0, 1)];
+  const exemplos = ehObservador(pessoa?.cargo) ? EXEMPLOS.observador
+    : pessoa?.cargo === "operacional" ? EXEMPLOS.operacional : [...EXEMPLOS.gerente, ...EXEMPLOS.operacional.slice(0, 1)];
   const passo = { color: ds.text2, lineHeight: 1.7 } as const;
 
   const cenasComputador = [

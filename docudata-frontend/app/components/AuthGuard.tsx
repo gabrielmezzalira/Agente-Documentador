@@ -3,8 +3,10 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getMe, type MeResponse } from "../lib/api";
+import { ehObservador } from "../lib/cargos";
 import AppShell from "./shell/AppShell";
 import { FotosProvider } from "./Avatar";
+import { AvisoConquistasProvider } from "./conquistas/AvisoConquista";
 
 // Rotas que quem está deslogado precisa abrir — inclui o fluxo de senha,
 // senão o guard manda de volta pro /login e o link parece não fazer nada.
@@ -14,6 +16,11 @@ const AuthContext = createContext<MeResponse | null>(null);
 
 export function useAuth(): MeResponse | null {
   return useContext(AuthContext);
+}
+
+/** CTO, COO e Operações veem as telas sem os controles de alteração. */
+export function useSomenteLeitura(): boolean {
+  return ehObservador(useContext(AuthContext)?.cargo);
 }
 
 /** Dentro de um projeto, o cargo efetivo é o papel da pessoa nele (gerente só onde está vinculado). */
@@ -54,7 +61,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={pessoa}>
-      {pessoa ? <FotosProvider><AppShell pessoa={pessoa}>{children}</AppShell></FotosProvider> : children}
+      {pessoa ? <FotosProvider><AvisoConquistasProvider email={pessoa.email}><AppShell pessoa={pessoa}>{children}</AppShell></AvisoConquistasProvider></FotosProvider> : children}
     </AuthContext.Provider>
   );
 }

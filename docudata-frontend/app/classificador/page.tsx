@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { useAuth } from "../components/AuthGuard";
+import { useAuth, useSomenteLeitura } from "../components/AuthGuard";
+import { veLideranca } from "../lib/cargos";
 import Tabs from "../components/Tabs";
 import { Button, Card, Chip, EmptyState, ErrorNotice, Field, Modal, PageHeader, Select, SegmentedControl, TabSectionHead, Textarea } from "../components/ds";
 import { ds, labelStyle } from "../lib/ds";
@@ -137,6 +138,7 @@ function ExclusaoModal({ titulo, onClose, onConfirm }: { titulo: string; onClose
 
 /** Detalhe de uma task da fila de revisão: as três leituras, sinais, parecidas, combinado e ajuste. */
 function RevisaoModal({ item, onClose, onFeito }: { item: ClassificadorRevisaoItem; onClose: () => void; onFeito: () => void }) {
+  const somenteLeitura = useSomenteLeitura();
   const [det, setDet] = useState<ClassificadorTaskDetalhe | null>(null);
   const [erro, setErro] = useState("");
   const [nivel, setNivel] = useState<number>(NIVEIS[0]);
@@ -174,7 +176,7 @@ function RevisaoModal({ item, onClose, onFeito }: { item: ClassificadorRevisaoIt
       title={item.titulo ?? "Task sem título"}
       width={760}
       onClose={onClose}
-      footer={<Button variant="secondary" disabled={ocupado} onClick={() => executar(() => reclassificarTask(item.task_id))}>Reclassificar</Button>}
+      footer={somenteLeitura ? undefined : <Button variant="secondary" disabled={ocupado} onClick={() => executar(() => reclassificarTask(item.task_id))}>Reclassificar</Button>}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         {erro && <ErrorNotice>{erro}</ErrorNotice>}
@@ -253,7 +255,7 @@ function RevisaoModal({ item, onClose, onFeito }: { item: ClassificadorRevisaoIt
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 16, borderTop: `1px solid ${ds.border}` }}>
+            {!somenteLeitura && <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 16, borderTop: `1px solid ${ds.border}` }}>
               <Subtitulo>Resolver</Subtitulo>
               <Field label="Nível" htmlFor="resolver-nivel">
                 <Select id="resolver-nivel" value={nivel} onChange={(e) => setNivel(Number(e.target.value))}>
@@ -266,7 +268,7 @@ function RevisaoModal({ item, onClose, onFeito }: { item: ClassificadorRevisaoIt
               <div>
                 <Button variant="primary" disabled={ocupado || motivo.trim().length < 3} onClick={() => executar(() => resolverRevisaoNivel(item.task_id, nivel, motivo.trim()))}>Resolver</Button>
               </div>
-            </div>
+            </div>}
           </>
         )}
       </div>
@@ -299,7 +301,8 @@ function TabelaOpinioes({ titulo, linhas }: { titulo: string; linhas: Classifica
 
 export default function ClassificadorPage() {
   const auth = useAuth();
-  const permitido = !auth || auth.cargo === "lider" || auth.cargo === "owner";
+  const permitido = !auth || veLideranca(auth.cargo);
+  const somenteLeitura = useSomenteLeitura();
 
   const [periodo, setPeriodo] = useState<Periodo>("tudo");
   const [gerenteId, setGerenteId] = useState("");
@@ -431,14 +434,14 @@ export default function ClassificadorPage() {
           {tab === "alertas" && (
           <Bloco
             titulo="Tasks em alerta"
-            descricao="Tasks concluídas com tempo muito distante da média do nível. Tirar da contagem evita que distorçam as médias."
+            descricao={somenteLeitura ? "Tasks concluídas com tempo muito distante da média do nível." : "Tasks concluídas com tempo muito distante da média do nível. Tirar da contagem evita que distorçam as médias."}
             actions={<SegmentedControl label="Lista" value={aba} onChange={setAba} options={[{ value: "alertas", label: `Em alerta (${alertas.length})` }, { value: "excluidas", label: `Excluídas (${resumo.excluidas.length})` }]} />}
           >
             {aba === "alertas" ? (
               alertas.length === 0 ? <EmptyState>Nenhuma task em alerta.</EmptyState> : (
                 <Card style={{ padding: 8 }}>
                   <Tabela minWidth={760}>
-                    <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Operacional</th><th style={th}>Tempo</th><th style={th}>Média do nível</th><th style={th}>Ações</th></tr></thead>
+                    <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Operacional</th><th style={th}>Tempo</th><th style={th}>Média do nível</th>{!somenteLeitura && <th style={th}>Ações</th>}</tr></thead>
                     <tbody>
                       {alertas.map((a) => (
                         <tr key={a.task_id}>
@@ -447,12 +450,12 @@ export default function ClassificadorPage() {
                           <td style={td}>{a.operacional ?? "—"}</td>
                           <td style={{ ...td, ...mono }}>{duracao(a.tempo_normalizado_s)}</td>
                           <td style={{ ...td, ...mono }}>{duracao(a.media_nivel_s)}</td>
-                          <td style={td}>
+                          {!somenteLeitura && <td style={td}>
                             <div style={{ display: "flex", gap: 8 }}>
                               <Button size="sm" variant="danger" onClick={() => setExcluindo({ id: a.task_id, titulo: a.titulo ?? "Task sem título" })}>Tirar da contagem</Button>
                               <Button size="sm" variant="ghost" onClick={() => setMantidas((s) => new Set(s).add(a.task_id))}>Manter</Button>
                             </div>
-                          </td>
+                          </td>}
                         </tr>
                       ))}
                     </tbody>
@@ -463,14 +466,14 @@ export default function ClassificadorPage() {
               resumo.excluidas.length === 0 ? <EmptyState>Nenhuma task excluída da contagem.</EmptyState> : (
                 <Card style={{ padding: 8 }}>
                   <Tabela minWidth={620}>
-                    <thead><tr><th style={th}>Task</th><th style={th}>Motivo</th><th style={th}>Excluída em</th><th style={th}>Ação</th></tr></thead>
+                    <thead><tr><th style={th}>Task</th><th style={th}>Motivo</th><th style={th}>Excluída em</th>{!somenteLeitura && <th style={th}>Ação</th>}</tr></thead>
                     <tbody>
                       {resumo.excluidas.map((e) => (
                         <tr key={e.task_id}>
                           <td style={td}>{e.titulo ?? "—"}</td>
                           <td style={td}>{e.motivo_exclusao ?? "—"}</td>
                           <td style={{ ...td, ...mono }}>{dataCurta(e.excluida_em)}</td>
-                          <td style={td}><Button size="sm" variant="secondary" onClick={() => devolver(e.task_id)}>Devolver à contagem</Button></td>
+                          {!somenteLeitura && <td style={td}><Button size="sm" variant="secondary" onClick={() => devolver(e.task_id)}>Devolver à contagem</Button></td>}
                         </tr>
                       ))}
                     </tbody>
@@ -505,7 +508,7 @@ export default function ClassificadorPage() {
                   <Numero label="Erro médio (degraus)" valor={num(ac.erro_medio_degraus)} />
                   <Numero label="Tasks" valor={String(ac.n)} />
                 </Card>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 16 }}>
                   <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
                     <Subtitulo>Matriz de confusão</Subtitulo>
                     <Tabela minWidth={320}>
@@ -558,7 +561,7 @@ export default function ClassificadorPage() {
           {tab === "parametros" && (
           <Bloco titulo="Por que o classificador decide assim" descricao="Parâmetros que o classificador aprendeu com as tasks concluídas.">
             <p role="note" style={{ margin: 0, fontSize: 13.5, color: ds.amber }}>Ajuste interno, não é nota de desempenho.</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 16 }}>
               <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
                 <Subtitulo>Pesos dos sinais</Subtitulo>
                 {resumo.pesos_sinais.length === 0 ? <span style={{ fontSize: 13, color: ds.muted }}>Ainda sem pesos aprendidos.</span> : (
@@ -604,7 +607,7 @@ export default function ClassificadorPage() {
                 )}
               </Card>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: 16 }}>
               <Card style={{ padding: 20 }}><TabelaOpinioes titulo="Opiniões dos gerentes" linhas={resumo.opinioes.gerentes} /></Card>
               <Card style={{ padding: 20 }}><TabelaOpinioes titulo="Opiniões dos operacionais" linhas={resumo.opinioes.operacionais} /></Card>
             </div>
@@ -625,9 +628,9 @@ export default function ClassificadorPage() {
                 <Subtitulo>{g.titulo}</Subtitulo>
                 <Chip tone={g.status === "em_revisao" ? "amber" : "neutral"}>{g.itens.length}</Chip>
               </div>
-              <Button size="sm" variant="secondary" disabled={reclassificando !== null} onClick={() => reclassificarGrupo(g)}>
+              {!somenteLeitura && <Button size="sm" variant="secondary" disabled={reclassificando !== null} onClick={() => reclassificarGrupo(g)}>
                 {reclassificando === g.chave ? "Reclassificando..." : `Reclassificar todos (${g.itens.length})`}
-              </Button>
+              </Button>}
             </div>
             <Tabela minWidth={620}>
               <thead><tr><th style={th}>Task</th><th style={th}>Projeto</th><th style={th}>Nível</th><th style={th}>Ação</th></tr></thead>
@@ -652,7 +655,9 @@ export default function ClassificadorPage() {
                 <Chip tone="neutral">{baixaConfianca.length}</Chip>
               </div>
               <p style={{ margin: "4px 0 0", fontSize: 12.5, color: ds.muted }}>
-                O nível já vale e não bloqueia ninguém. As leituras divergiram um pouco: confira por amostragem antes da task começar.
+                {somenteLeitura
+                  ? "O nível já vale e não bloqueia ninguém. As leituras divergiram um pouco."
+                  : "O nível já vale e não bloqueia ninguém. As leituras divergiram um pouco: confira por amostragem antes da task começar."}
               </p>
             </div>
             <Tabela minWidth={620}>

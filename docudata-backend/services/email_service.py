@@ -1,4 +1,6 @@
 import os
+from html import escape
+
 import resend
 
 resend.api_key = os.environ.get("RESEND_API_KEY", "")
@@ -180,3 +182,116 @@ def email_esqueci_senha(nome: str, link_redefinicao: str) -> tuple[str, str]:
     """
     rodape = "Este email foi enviado porque alguém solicitou a redefinição de senha desta conta no DocuData."
     return subject, _base_template("Redefinir sua senha", corpo, badge="Segurança", rodape=rodape)
+
+
+_RODAPE_SALAS = "Este email foi enviado automaticamente pelo DocuData por causa de um pedido ou de uma reserva de sala."
+_AGENDA_DA_SALA = {
+    "ok": "A reserva já está na sua agenda do Google.",
+    "sem_conta": "A reserva não foi para a sua agenda: conecte sua conta do Google em Meu perfil e permita o acesso "
+                 "à agenda para as próximas reservas. Desta vez, anote o horário.",
+    "falha": "Não foi possível colocar a reserva na sua agenda do Google. Anote o horário.",
+}
+
+
+def _assunto(texto: str) -> str:
+    return " ".join(texto.split())
+
+
+def _sala_email(titulo: str, linhas: list[str], link: str, badge: str) -> str:
+    corpo = "".join(f"<p>{linha}</p>" for linha in linhas)
+    corpo += f'<p><a class="btn" href="{escape(link)}">Abrir Salas</a></p>'
+    return _base_template(titulo, corpo, badge=badge, rodape=_RODAPE_SALAS)
+
+
+def _dados_do_pedido(projeto, solicitante, titulo, descricao, quando, alternativo) -> list[str]:
+    onde = f"no projeto <strong>{escape(projeto)}</strong>" if projeto else "sem projeto"
+    linhas = [
+        f"<strong>{escape(solicitante)}</strong> pediu uma sala {onde}.",
+        f"<strong>{escape(titulo)}</strong><br>{escape(descricao)}",
+        f"Horário sugerido: {escape(quando)}",
+    ]
+    if alternativo:
+        linhas.append(f"Horário alternativo: {escape(alternativo)}")
+    return linhas
+
+
+def _sala_pendente(cabecalho, pedido_de, projeto, solicitante, titulo, descricao, quando, alternativo, urgente, link):
+    marca = "Urgente: " if urgente else ""
+    subject = _assunto(f"[DocuData] {marca}{pedido_de} de {solicitante}: {titulo}")
+    linhas = _dados_do_pedido(projeto, solicitante, titulo, descricao, quando, alternativo)
+    return subject, _sala_email(cabecalho, linhas, link, "Urgente" if urgente else "Salas")
+
+
+def email_sala_para_gerente(*, projeto, solicitante, titulo, descricao, quando, alternativo, urgente, link):
+    return _sala_pendente("Pedido de sala para você responder", "Pedido de sala", projeto, solicitante, titulo,
+                          descricao, quando, alternativo, urgente, link)
+
+
+def email_sala_para_diretoria(*, projeto, solicitante, titulo, descricao, quando, alternativo, urgente, link):
+    return _sala_pendente("Pedido de sala esperando reserva", "Sala para reservar", projeto, solicitante, titulo,
+                          descricao, quando, alternativo, urgente, link)
+
+
+def email_sala_recusada(titulo: str, quem: str, motivo: str, link: str) -> tuple[str, str]:
+    linhas = [
+        f"<strong>{escape(quem)}</strong> recusou o seu pedido de sala <strong>{escape(titulo)}</strong>.",
+        f"<strong>Motivo:</strong><br>{escape(motivo)}",
+    ]
+    return _assunto(f"[DocuData] Pedido de sala recusado: {titulo}"), _sala_email(
+        "Pedido de sala recusado", linhas, link, "Salas")
+
+
+def email_sala_resultado(titulo: str, solicitante: str, quem: str, resultado: str, detalhe: str, link: str):
+    """Confirmação para quem respondeu. `resultado`: aprovado ou recusado."""
+    linhas = [
+        f"<strong>{escape(quem)}</strong> respondeu o pedido de sala <strong>{escape(titulo)}</strong>, "
+        f"de <strong>{escape(solicitante)}</strong>.",
+        f"<strong>Resultado:</strong> pedido {resultado}.",
+        escape(detalhe),
+    ]
+    return _assunto(f"[DocuData] Pedido de sala {resultado}: {titulo}"), _sala_email(
+        f"Pedido de sala {resultado}", linhas, link, "Salas")
+
+
+def email_sala_cancelada(titulo: str, solicitante: str, projeto: str | None, quando: str, sala: str | None,
+                         saiu_da_agenda: bool | None, link: str):
+    """`sala`: só quando havia reserva. `saiu_da_agenda`: None quando não havia o que tirar."""
+    onde = f"no projeto <strong>{escape(projeto)}</strong>" if projeto else "sem projeto"
+    linhas = [
+        f"<strong>{escape(solicitante)}</strong> cancelou o pedido de sala <strong>{escape(titulo)}</strong>, {onde}.",
+        f"Horário: {escape(quando)}",
+    ]
+    if sala:
+        linhas.append(f"A sala <strong>{escape(sala)}</strong> está livre neste horário.")
+    if saiu_da_agenda is not None:
+        linhas.append("O compromisso saiu da agenda do Google de quem pediu." if saiu_da_agenda else
+                      "Não foi possível confirmar a retirada do compromisso da agenda do Google de quem pediu.")
+    return _assunto(f"[DocuData] Pedido de sala cancelado: {titulo}"), _sala_email(
+        "Pedido de sala cancelado", linhas, link, "Salas")
+
+
+def _sala_e_quando(sala: str, quando: str) -> str:
+    return f"<strong>Sala:</strong> {escape(sala)}<br><strong>Quando:</strong> {escape(quando)}"
+
+
+def email_sala_reservada(titulo: str, sala: str, quando: str, agenda: str, link: str) -> tuple[str, str]:
+    """Reserva direta: confirmação para quem reservou. `agenda`: ok, sem_conta ou falha."""
+    linhas = [f"A sala foi reservada: <strong>{escape(titulo)}</strong>.", _sala_e_quando(sala, quando),
+              _AGENDA_DA_SALA[agenda]]
+    return _assunto(f"[DocuData] Sala reservada: {titulo}"), _sala_email("Sala reservada", linhas, link, "Salas")
+
+
+def email_sala_aprovada(titulo: str, sala: str, quando: str, horario: str, agenda: str, link: str) -> tuple[str, str]:
+    """`horario`: sugerido, alternativo ou outro. `agenda`: ok, sem_conta ou falha."""
+    mudou = {
+        "sugerido": "É o horário que você sugeriu.",
+        "alternativo": "O horário mudou: ficou o seu alternativo.",
+        "outro": "O horário mudou: é diferente dos que você sugeriu.",
+    }[horario]
+    linhas = [
+        f"Seu pedido <strong>{escape(titulo)}</strong> foi aprovado.",
+        _sala_e_quando(sala, quando),
+        mudou,
+        _AGENDA_DA_SALA[agenda],
+    ]
+    return _assunto(f"[DocuData] Sala reservada: {titulo}"), _sala_email("Sala reservada", linhas, link, "Salas")

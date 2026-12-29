@@ -9,8 +9,11 @@ import {
   type Project, type SprintWithStatus, type TaskKanbanResponse,
 } from "../../lib/api";
 import { ErrorNotice } from "../ds";
+import { useSomenteLeitura } from "../AuthGuard";
 import Agenda from "./Agenda";
 import Documentos from "./Documentos";
+import DocumentacaoInicial from "../DocumentacaoInicial";
+import ListaLinks from "./ListaLinks";
 import Sprints from "./Sprints";
 import TasksProduto from "./TasksProduto";
 import Tecnologias from "./Tecnologias";
@@ -33,6 +36,7 @@ export interface ProdutoProjetoProps {
   docs: GeneratedDoc[];
   /** Linha de documento gerado da tela de sempre (abrir, editar, exportar, PDF). */
   renderDoc: (doc: GeneratedDoc) => ReactNode;
+  onDocCriado: (doc: GeneratedDoc) => void;
   /** Gestão do projeto (gerente vinculado, líder, owner). */
   podeGerir: boolean;
 }
@@ -43,11 +47,12 @@ function hojeLocal(): string {
 }
 
 export default function ProdutoProjeto(props: ProdutoProjetoProps) {
-  const { project, aba, sprintNumero, onAba, sprints, funcionalidades, operacionais, docs, renderDoc, podeGerir } = props;
+  const { project, aba, sprintNumero, onAba, sprints, funcionalidades, operacionais, docs, renderDoc, onDocCriado, podeGerir } = props;
   const [visao, setVisao] = useState<ProdutoVisao | null>(null);
   const [tasks, setTasks] = useState<TaskKanbanResponse[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const somenteLeitura = useSomenteLeitura();
 
   const carregar = useCallback(async () => {
     setErro(null);
@@ -69,14 +74,14 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
 
   const edicao = useMemo<Edicao>(() => ({
     pode: podeGerir && !!visao?.ativo,
-    ativo: !!visao?.ativo,
+    ativo: !!visao?.ativo && !somenteLeitura,
     projectId: project.id,
     executar: async (fn) => {
       setErro(null);
       try { await fn(); await carregar(); return true; }
       catch (e) { setErro((e as Error).message || "Não foi possível salvar"); return false; }
     },
-  }), [podeGerir, visao?.ativo, project.id, carregar]);
+  }), [podeGerir, visao?.ativo, somenteLeitura, project.id, carregar]);
 
   if (carregando) return aba ? <p style={{ color: "var(--ds-muted)", fontSize: 13 }}>Carregando…</p> : null;
   if (!visao) return aba ? <ErrorNotice>{erro ?? "Não foi possível carregar o projeto."}</ErrorNotice> : null;
@@ -103,6 +108,10 @@ export default function ProdutoProjeto(props: ProdutoProjetoProps) {
       {aba === "p_agenda" && <Agenda visao={visao} />}
       {aba === "p_tecnologias" && <Tecnologias visao={visao} clienteNome={project.client} />}
       {aba === "p_documentos" && <Documentos visao={visao} projectId={project.id} projectName={project.name} docs={docs} renderDoc={renderDoc} />}
+      {aba === "p_links" && (
+        <ListaLinks links={visao.links} documento={<DocumentacaoInicial projectId={project.id} docs={docs} renderDoc={renderDoc} onCriado={onDocCriado} podeGerir={podeGerir} />}
+          definir={(tipo, url) => produtoApi.definirLink(project.id, tipo, url)} apagar={produtoApi.apagarLink} />
+      )}
     </div>
     </EdicaoContexto.Provider>
   );

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { listOperacionaisSemConta, signupClaim, signupNovo, type OperacionalSemConta } from "../lib/api";
+import { getEmailConfirmado, listOperacionaisSemConta, signupClaim, signupNovo, type OperacionalSemConta } from "../lib/api";
 import AuthBrand from "../components/shell/AuthBrand";
+import BotaoGoogle from "../components/BotaoGoogle";
 
 export default function CadastroPage() {
   const router = useRouter();
@@ -11,6 +12,8 @@ export default function CadastroPage() {
   const [operacionais, setOperacionais] = useState<OperacionalSemConta[]>([]);
   const [selecionado, setSelecionado] = useState<OperacionalSemConta | null>(null);
   const [nome, setNome] = useState("");
+  // Confirmado no Google (opcional): undefined = ainda buscando; null = a pessoa digita o e-mail.
+  const [confirmado, setConfirmado] = useState<string | null>();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [githubLogin, setGithubLogin] = useState("");
@@ -19,6 +22,10 @@ export default function CadastroPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    getEmailConfirmado().then((c) => {
+      setConfirmado(c?.email ?? null);
+      if (c) setNome(c.nome);
+    }).catch(() => setConfirmado(null));
     listOperacionaisSemConta().then(setOperacionais).catch(() => setOperacionais([]));
   }, []);
 
@@ -28,7 +35,7 @@ export default function CadastroPage() {
     setLoading(true);
     setErr("");
     try {
-      await signupClaim(selecionado.operacional_id, email, senha, githubLogin, githubEmail);
+      await signupClaim(selecionado.operacional_id, confirmado ? undefined : email, senha, githubLogin, githubEmail);
       router.push("/");
       router.refresh();
     } catch (e) {
@@ -43,7 +50,7 @@ export default function CadastroPage() {
     setLoading(true);
     setErr("");
     try {
-      await signupNovo(nome, email, senha, githubLogin, githubEmail);
+      await signupNovo(nome, confirmado ? undefined : email, senha, githubLogin, githubEmail);
       router.push("/");
       router.refresh();
     } catch (e) {
@@ -59,8 +66,16 @@ export default function CadastroPage() {
         <AuthBrand title="Criar conta" />
 
         <div style={cardStyle}>
-          {modo === "lista" && (
+          {confirmado !== undefined && modo === "lista" && (
             <div>
+              {!confirmado && (
+                <>
+                  <BotaoGoogle>Continuar com o Google do CITi</BotaoGoogle>
+                  <p style={{ fontSize: 12.5, color: "var(--ds-muted)", lineHeight: 1.5, margin: "10px 0 18px" }}>
+                    É opcional. Sem e-mail do CITi, como no processo seletivo, siga abaixo com o seu e-mail.
+                  </p>
+                </>
+              )}
               <p style={{ fontSize: 13, color: "var(--ds-muted)", marginBottom: 14 }}>Você já é operacional em algum projeto?</p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 260, overflowY: "auto" }}>
                 {operacionais.map((op) => (
@@ -90,11 +105,15 @@ export default function CadastroPage() {
               </p>
               <div>
                 <label style={labelStyle}>Seu email</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inputStyle} />
+                <input
+                  type="email" autoComplete="username" required value={confirmado ?? email} readOnly={!!confirmado}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={confirmado ? { ...inputStyle, color: "var(--ds-muted)" } : inputStyle}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Crie uma senha</label>
-                <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={6} style={inputStyle} />
+                <input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={6} style={inputStyle} />
               </div>
               <div>
                 <label style={labelStyle}>Usuário do GitHub</label>
@@ -104,8 +123,8 @@ export default function CadastroPage() {
                 <label style={labelStyle}>Email do GitHub</label>
                 <input type="email" value={githubEmail} onChange={(e) => setGithubEmail(e.target.value)} required style={inputStyle} placeholder="pode ser diferente do email de login" />
                 <p style={{ marginTop: 6, fontSize: 12, color: "var(--ds-dim)", lineHeight: 1.5 }}>
-                  Você pode criar a conta com qualquer email. O que conta para reconhecer seus
-                  commits é o email que o Git usa no seu computador, informado aqui.
+                  O que conta para reconhecer seus commits é o email que o Git usa no seu
+                  computador, informado aqui.
                 </p>
               </div>
               {err && <p style={{ color: "var(--ds-red)", fontSize: 13 }}>{err}</p>}
@@ -122,11 +141,15 @@ export default function CadastroPage() {
               </div>
               <div>
                 <label style={labelStyle}>Seu email</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inputStyle} />
+                <input
+                  type="email" autoComplete="username" required value={confirmado ?? email} readOnly={!!confirmado}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={confirmado ? { ...inputStyle, color: "var(--ds-muted)" } : inputStyle}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Crie uma senha</label>
-                <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={6} style={inputStyle} />
+                <input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={6} style={inputStyle} />
               </div>
               <div>
                 <label style={labelStyle}>Usuário do GitHub</label>
@@ -136,8 +159,8 @@ export default function CadastroPage() {
                 <label style={labelStyle}>Email do GitHub</label>
                 <input type="email" value={githubEmail} onChange={(e) => setGithubEmail(e.target.value)} required style={inputStyle} placeholder="pode ser diferente do email de login" />
                 <p style={{ marginTop: 6, fontSize: 12, color: "var(--ds-dim)", lineHeight: 1.5 }}>
-                  Você pode criar a conta com qualquer email. O que conta para reconhecer seus
-                  commits é o email que o Git usa no seu computador, informado aqui.
+                  O que conta para reconhecer seus commits é o email que o Git usa no seu
+                  computador, informado aqui.
                 </p>
               </div>
               {err && <p style={{ color: "var(--ds-red)", fontSize: 13 }}>{err}</p>}

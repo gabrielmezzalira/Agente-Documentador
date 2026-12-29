@@ -1,16 +1,16 @@
-"""Backlog pessoal (gerente, líder e owner): quadro de coisas a fazer que só a própria pessoa enxerga.
+"""Backlog pessoal (todos os cargos): quadro de coisas a fazer que só a própria pessoa enxerga.
 
-Além do cargo, toda consulta filtra pelo id de quem está logado — outro Owner
+Toda consulta filtra pelo id de quem está logado — outro Owner
 (se existir) não vê nem altera a lista alheia.
 """
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from core.observability import falha_externa
-from services.auth import require_not_operacional
+from services.auth import get_current_pessoa
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/backlog", tags=["backlog"])
@@ -19,11 +19,28 @@ Prioridade = Literal["alta", "media", "baixa"]
 Status = Literal["planejado", "andamento", "concluido"]
 
 
+MAX_PASSOS = 50
+
+
+class PassoChecklist(BaseModel):
+    """Um passo do item. Mesmo formato do checklist das tasks de projeto."""
+    texto: str = Field(..., max_length=300)
+    done: bool = False
+
+    @field_validator("texto")
+    @classmethod
+    def _texto_preenchido(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("O passo do checklist não pode ficar vazio")
+        return v.strip()
+
+
 class BacklogCreate(BaseModel):
     titulo: str = Field(..., min_length=1, max_length=200)
     notas: Optional[str] = Field(default=None, max_length=5000)
     prioridade: Prioridade = "media"
     status: Status = "planejado"
+    checklist: list[PassoChecklist] = Field(default_factory=list, max_length=MAX_PASSOS)
 
 
 class BacklogReordenar(BaseModel):
@@ -37,17 +54,24 @@ class BacklogUpdate(BaseModel):
     notas: Optional[str] = Field(default=None, max_length=5000)
     prioridade: Optional[Prioridade] = None
     status: Optional[Status] = None
+    # A lista inteira, na ordem final; vazia apaga o checklist.
+    checklist: Optional[list[PassoChecklist]] = Field(default=None, max_length=MAX_PASSOS)
 
 
 def _com_status(linha: dict) -> dict:
-    """Linhas anteriores à migração v19 não têm status: deriva de `feito`."""
+    """Linhas anteriores à migração v19 não têm status: deriva de `feito`.
+    Antes da v32 não há checklist: devolve lista vazia."""
     linha = dict(linha)
+    linha["checklist"] = linha.get("checklist") or []
     linha["status"] = linha.get("status") or ("concluido" if linha.get("feito") else "planejado")
     return linha
 
 
 def _erro(exc: Exception, acao: str):
     texto = str(exc)
+    # Antes da checagem da v18: a mensagem de coluna ausente também cita a tabela.
+    if "checklist" in texto and any(m in texto for m in ("PGRST204", "42703")):
+        return HTTPException(status_code=503, detail="Checklist indisponível: aplique a migração v32.")
     if "backlog_pessoal" in texto and any(m in texto for m in ("PGRST205", "42P01", "does not exist")):
         return HTTPException(status_code=503, detail="Backlog indisponível: aplique a migração v18.")
     if "ordem" in texto and any(m in texto for m in ("PGRST204", "42703", "does not exist", "schema cache")):
@@ -67,7 +91,7 @@ def _campos_de_status(status: str) -> dict:
 
 
 @router.get("")
-def listar(pessoa: dict = Depends(require_not_operacional)):
+def listar(pessoa: dict = Depends(get_current_pessoa)):
     try:
         linhas = (
             get_client().table("backlog_pessoal").select("*").eq("pessoa_id", pessoa["id"])
@@ -79,7 +103,7 @@ def listar(pessoa: dict = Depends(require_not_operacional)):
 
 
 @router.post("/reordenar")
-def reordenar(data: BacklogReordenar, pessoa: dict = Depends(require_not_operacional)):
+def reordenar(data: BacklogReordenar, pessoa: dict = Depends(get_current_pessoa)):
     """Grava a ordem de uma coluna; um card vindo de outra coluna muda de status junto."""
     client = get_client()
     try:
@@ -104,7 +128,7 @@ def reordenar(data: BacklogReordenar, pessoa: dict = Depends(require_not_operaci
 
 
 @router.post("", status_code=201)
-def criar(data: BacklogCreate, pessoa: dict = Depends(require_not_operacional)):
+def criar(data: BacklogCreate, pessoa: dict = Depends(get_current_pessoa)):
     titulo = data.titulo.strip()
     if not titulo:
         raise HTTPException(status_code=422, detail="Dê um título ao item")
@@ -112,6 +136,8 @@ def criar(data: BacklogCreate, pessoa: dict = Depends(require_not_operacional)):
         resp = get_client().table("backlog_pessoal").insert({
             "pessoa_id": pessoa["id"], "titulo": titulo, "notas": (data.notas or "").strip() or None,
             "prioridade": data.prioridade, **_campos_de_status(data.status),
+            # Só vai quando há passos: sem a v32, criar item sem checklist continua funcionando.
+            **({"checklist": [p.model_dump() for p in data.checklist]} if data.checklist else {}),
         }).execute()
     except Exception as exc:
         raise _erro(exc, "criar o item")
@@ -119,7 +145,7 @@ def criar(data: BacklogCreate, pessoa: dict = Depends(require_not_operacional)):
 
 
 @router.patch("/{item_id}")
-def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(require_not_operacional)):
+def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(get_current_pessoa)):
     client = get_client()
     campos: dict = {}
     if data.titulo is not None:
@@ -130,6 +156,8 @@ def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(require_
         campos["notas"] = data.notas.strip() or None
     if data.prioridade is not None:
         campos["prioridade"] = data.prioridade
+    if data.checklist is not None:
+        campos["checklist"] = [p.model_dump() for p in data.checklist]
     if data.status is not None:
         campos.update(_campos_de_status(data.status))
     try:
@@ -150,7 +178,7 @@ def atualizar(item_id: str, data: BacklogUpdate, pessoa: dict = Depends(require_
 
 
 @router.delete("/{item_id}", status_code=204)
-def apagar(item_id: str, pessoa: dict = Depends(require_not_operacional)):
+def apagar(item_id: str, pessoa: dict = Depends(get_current_pessoa)):
     try:
         get_client().table("backlog_pessoal").delete().eq("id", item_id).eq("pessoa_id", pessoa["id"]).execute()
     except Exception as exc:

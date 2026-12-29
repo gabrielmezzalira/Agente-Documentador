@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AvatarEditavel } from "../Avatar";
 import { logout, type MeResponse } from "../../lib/api";
 import Brand from "./Brand";
@@ -11,13 +11,35 @@ import AreaSwitch from "./AreaSwitch";
 import { CARGO_LABEL, navGroupsFor, navItemsFor, subareaFromPath, type AreaSlug, type SubareaSlug } from "./navItems";
 import styles from "./shell.module.css";
 
-/** Menu lateral de 244px: marca, subárea, navegação por seção e cartão do usuário no rodapé. */
-export default function Sidebar({ pessoa, subarea, area, includeProjects }: { pessoa: MeResponse; subarea: SubareaSlug; area: AreaSlug; includeProjects: boolean }) {
+/**
+ * Menu lateral de 244px: marca, subárea, navegação por seção e cartão do usuário no rodapé.
+ * Abaixo de 1024px fica escondido e abre por cima da tela, pelo botão da barra superior.
+ */
+export default function Sidebar({ pessoa, subarea, area, includeProjects, aberta, onFechar }: { pessoa: MeResponse; subarea: SubareaSlug; area: AreaSlug; includeProjects: boolean; aberta: boolean; onFechar: () => void }) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
   const grupos = navGroupsFor(navItemsFor(pessoa.cargo, subarea, includeProjects, area));
   // O Acompanhamento tem seletor de subárea próprio; o da lateral levaria para a lista de projetos.
   const seletorProprio = pathname.startsWith("/acompanhamento");
+
+  const fecharRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!aberta) return;
+    const antes = document.activeElement as HTMLElement | null;
+    fecharRef.current?.focus();
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onFechar(); };
+    // Girar o tablet para a largura em que o menu é fixo não pode deixar a página travada.
+    const larga = window.matchMedia("(min-width: 1024px)");
+    larga.addEventListener("change", onFechar);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      larga.removeEventListener("change", onFechar);
+      window.removeEventListener("keydown", onKey);
+      antes?.focus();
+    };
+  }, [aberta, onFechar]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -30,10 +52,18 @@ export default function Sidebar({ pessoa, subarea, area, includeProjects }: { pe
   }
 
   return (
-    <aside className={styles.sidebar} aria-label="Menu lateral">
-      <Link href="/" className={styles.brandLink} aria-label="DocuData — início">
-        <Brand />
-      </Link>
+    <>
+    {aberta && <div className={styles.menuScrim} onClick={onFechar} aria-hidden="true" />}
+    <aside id="menu-lateral" className={`${styles.sidebar} ${aberta ? styles.sidebarAberta : ""}`} aria-label="Menu lateral"
+      onClick={(e) => { if ((e.target as HTMLElement).closest("a")) onFechar(); }}>
+      <div className={styles.sidebarTopo}>
+        <Link href="/" className={styles.brandLink} aria-label="DocuData — início">
+          <Brand />
+        </Link>
+        <button ref={fecharRef} type="button" className={`${styles.iconBtn} ${styles.menuBtn}`} onClick={onFechar} aria-label="Fechar menu">
+          <Icon name="close" size={20} />
+        </button>
+      </div>
 
       {!seletorProprio && <AreaSwitch area={area} cargo={pessoa.cargo} />}
 
@@ -57,15 +87,17 @@ export default function Sidebar({ pessoa, subarea, area, includeProjects }: { pe
 
       <div className={styles.me}>
         <AvatarEditavel nome={pessoa.nome} onErro={(m) => alert(m)} />
-        <div className={styles.meWho}>
+        <Link href="/perfil" className={styles.meWho} title="Abrir meu perfil">
           <b>{pessoa.nome}</b>
           <small>{CARGO_LABEL[pessoa.cargo] ?? pessoa.cargo}</small>
-        </div>
+          <small style={{ color: "var(--ds-green)" }}>Meu perfil</small>
+        </Link>
         <button type="button" className={styles.iconBtn} onClick={handleLogout} disabled={loggingOut} aria-label="Sair" title="Sair e trocar de conta">
           <Icon name="logout" size={15} />
         </button>
       </div>
     </aside>
+    </>
   );
 }
 

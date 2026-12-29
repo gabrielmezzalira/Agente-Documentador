@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import TutorialBanner from "./TutorialBanner";
-import { useAuth } from "./AuthGuard";
+import { useAuth, useSomenteLeitura } from "./AuthGuard";
+import { podeGerir } from "../lib/cargos";
 import { Button, Card, Chip, EmptyState, ErrorNotice, Field, Input, Select, TabSectionHead, Textarea } from "./ds";
 import { ds, labelStyle, type Tone } from "../lib/ds";
 import {
@@ -84,7 +85,8 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [funcList, setFuncList] = useState<FuncionalidadeResponse[]>(funcionalidades);
   const auth = useAuth();
-  const podeAprovar = !!auth?.cargo && auth.cargo !== "operacional";
+  const podeAprovar = podeGerir(auth?.cargo);
+  const somenteLeitura = useSomenteLeitura();
   const [aprovandoId, setAprovandoId] = useState<string | null>(null);
   const [erroAprov, setErroAprov] = useState("");
 
@@ -306,8 +308,10 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
       <TabSectionHead
         title="Planejamento"
         count={`${funcionalidades.length} ${funcionalidades.length === 1 ? "funcionalidade" : "funcionalidades"}`}
-        description="Lista de funcionalidades do projeto. Importe direto do texto do contrato ou da proposta: a IA extrai e propõe cada item para você confirmar."
-        actions={step === "idle" ? (
+        description={somenteLeitura
+          ? "Lista de funcionalidades do projeto."
+          : "Lista de funcionalidades do projeto. Importe direto do texto do contrato ou da proposta: a IA extrai e propõe cada item para você confirmar."}
+        actions={step === "idle" && !somenteLeitura ? (
           <>
             <Button variant="secondary" onClick={() => { setStep("manual"); setErro(""); setForm(emptyForm); }}>+ Adicionar manualmente</Button>
             <Button variant="primary" onClick={() => setStep("input")}>+ Importar do contrato</Button>
@@ -593,7 +597,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
       {/* Lista existente */}
       {funcList.length === 0 && step === "idle" ? (
         <EmptyState>
-          Nenhuma funcionalidade cadastrada. Clique em + Importar do contrato para extrair as funcionalidades automaticamente.
+          {somenteLeitura ? "Nenhuma funcionalidade cadastrada." : "Nenhuma funcionalidade cadastrada. Clique em + Importar do contrato para extrair as funcionalidades automaticamente."}
         </EmptyState>
       ) : (
         step !== "review" && step !== "loading" && step !== "saving" && funcExibidas.length > 0 && (
@@ -610,7 +614,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                     <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}><Chip tone={statusTone(f.status)}>{STATUS_LABEL[f.status] ?? f.status}</Chip>{(f.meta_sprints ?? []).map((n) => (
                       <Chip key={`meta-${n}`} tone="violet">meta da sprint {n}</Chip>
                     ))}</span>
-                    <span style={{ display: "flex", alignItems: "baseline", gap: 10, minWidth: 0 }}>
+                    <span style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "4px 10px", minWidth: 0 }}>
                       <span style={{ fontSize: 15, fontWeight: 500, color: ds.white, overflow: "hidden", textOverflow: "ellipsis" }}>{f.titulo}</span>
                       {f.sprint_alvo && <span style={{ fontFamily: ds.fontMono, fontSize: 11.5, color: ds.muted, flexShrink: 0 }}>Sprint {f.sprint_alvo}</span>}
                       {f.status === "concluida" && (f.aprovada_em ? (
@@ -637,7 +641,8 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                       ))}
                     </span>
                     {!editando ? (
-                      <div style={{ display: "flex", gap: 2 }}>
+                      <div className="ds-func-acoes" style={{ display: "flex", gap: 2 }}>
+                        {!somenteLeitura && (<>
                         <button type="button" className="ds-text-btn" style={linkBtn} onClick={() => { startEdit(f); setExpanded(f.id); }}>Editar</button>
                         <button
                           type="button"
@@ -647,6 +652,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                         >
                           {deletingId === f.id ? "Excluindo..." : "Excluir"}
                         </button>
+                        </>)}
                         <button
                           type="button"
                           className="ds-text-btn"
@@ -663,7 +669,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
 
                   {/* Formulário de edição inline */}
                   {editando && (
-                    <div style={{ padding: "4px 22px 22px 82px", display: "flex", flexDirection: "column", gap: 14 }}>
+                    <div className="ds-func-detalhe" style={{ padding: "4px 22px 22px 82px", display: "flex", flexDirection: "column", gap: 14 }}>
                       {([
                         { label: "ID funcional", key: "id_funcional" as const, placeholder: "F01", required: false },
                         { label: "Título", key: "titulo" as const, placeholder: "Título da funcionalidade", required: true },
@@ -674,7 +680,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                           <Input id={`edit-${f.id}-${key}`} value={editForm[key]} onChange={(e) => setEditForm((ef) => ({ ...ef, [key]: e.target.value }))} placeholder={placeholder} />
                         </Field>
                       ))}
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
+                      <div className="ds-tres-campos" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 14 }}>
                         <Field label="Status" htmlFor={`edit-${f.id}-status`} hint={f.tem_tasks ? "Vem das tasks; para concluir, arraste no Kanban de Sprint do Painel." : undefined}>
                           <Select id={`edit-${f.id}-status`} value={editForm.status} disabled={f.tem_tasks} onChange={(e) => setEditForm((ef) => ({ ...ef, status: e.target.value }))}>
                             <option value="nao_iniciada">Não iniciada</option>
@@ -707,7 +713,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
 
                   {/* Detalhes expandidos (só quando não está editando) */}
                   {aberta && !editando && (
-                    <div style={{ padding: "0 22px 18px 82px", display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div className="ds-func-detalhe" style={{ padding: "0 22px 18px 82px", display: "flex", flexDirection: "column", gap: 12 }}>
                       {f.descricao && <p style={{ margin: 0, fontSize: 13.5, color: ds.text2, lineHeight: 1.6 }}>{f.descricao}</p>}
                       {f.criterios_aceite.length > 0 && (
                         <div>

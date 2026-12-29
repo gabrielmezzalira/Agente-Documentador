@@ -49,12 +49,12 @@ test("configurações permitem mover o projeto preservando seu id", () => {
 });
 
 test("casca recolhe o menu lateral em telas estreitas e as abas rolam sem sobreposição", () => {
-  // O seletor (CS + subáreas) é compartilhado com a lateral e aparece na barra superior no celular.
+  // O seletor (CS + subáreas) é compartilhado com a lateral e aparece na barra superior no tablet; no celular, só no menu.
   assert.ok(TOPBAR.includes("<AreaSwitch") && TOPBAR.includes("styles.segMobile"));
-  assert.ok(AREA_SWITCH.includes("SUBAREAS.map"));
+  assert.ok(AREA_SWITCH.includes("subareasDe("));
   assert.ok(AREA_SWITCH.includes('aria-label="Área"'));
   assert.ok(STYLES.includes("@media (max-width: 1023px)"));
-  assert.ok(STYLES.includes(".sidebar { display: none; }"));
+  assert.ok(STYLES.includes("transform: translateX(-100%)") && STYLES.includes(".sidebarAberta"));
   assert.ok(TABS.includes('overflowX: "auto"'));
   assert.ok(TABS.includes('flex: "0 0 auto"'));
   assert.ok(TABS.includes('role="tablist"'));

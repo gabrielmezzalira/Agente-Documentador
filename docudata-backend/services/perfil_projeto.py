@@ -12,10 +12,10 @@ from typing import Literal
 Visao = Literal["tech", "produto", "pta"]
 
 ABAS_PADRAO: tuple[str, ...] = (
-    "sprints", "escopo", "painel", "tasks", "metricas", "tecnologias", "documentos", "config",
+    "sprints", "onboarding", "escopo", "painel", "tasks", "metricas", "tecnologias", "documentos", "config",
 )
 ABAS_PRODUTO: tuple[str, ...] = (
-    "visao", "sprints", "escopo", "tasks", "agenda", "metricas", "tecnologias", "documentos", "config",
+    "visao", "sprints", "escopo", "tasks", "agenda", "metricas", "tecnologias", "documentos", "links", "config",
 )
 
 

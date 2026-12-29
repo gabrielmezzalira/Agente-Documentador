@@ -6,8 +6,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel, field_validator
 
-from services.acesso import exigir_acesso
-from services.auth import get_current_pessoa
+from services.acesso import OBSERVADORES, exigir_acesso
+from services.auth import SO_ACOMPANHA, get_current_pessoa
 from services.gemini_key import get_gemini_api_key
 from services.previsto_sprint import tasks_da_planning
 from services.supabase_client import get_client
@@ -111,6 +111,8 @@ def calcular_throughput_ref(
 @router.get("/rascunho/{project_id}/{sprint_numero}", response_model=RascunhoResponse)
 def get_rascunho(project_id: str, sprint_numero: int, pessoa: dict = Depends(get_current_pessoa)):
     exigir_acesso(get_client(), pessoa, project_id)
+    if pessoa["cargo"] in OBSERVADORES:  # abrir o rascunho já o cria: é tela de quem planeja
+        raise HTTPException(status_code=403, detail=SO_ACOMPANHA)
     step = "init"
     try:
         client = get_client()

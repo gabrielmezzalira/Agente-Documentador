@@ -5,6 +5,7 @@ import { Button, Chip, Field, Input, PageHeader } from "../components/ds";
 import { PanelCard } from "../components/painel/PanelCard";
 import { ds } from "../lib/ds";
 import { useAuth } from "../components/AuthGuard";
+import { ehObservador, veLideranca } from "../lib/cargos";
 import {
   getGeminiApiKeyStatus,
   updateGeminiApiKey,
@@ -13,7 +14,8 @@ import {
 
 export default function SettingsPage() {
   const auth = useAuth();
-  const restrito = auth != null && auth.cargo !== "owner" && auth.cargo !== "lider";
+  const restrito = auth != null && !veLideranca(auth.cargo);
+  const somenteLeitura = ehObservador(auth?.cargo);
   const [status, setStatus] = useState<GeminiApiKeyStatus | null>(null);
   const [newKey, setNewKey] = useState("");
   const [editing, setEditing] = useState(false);
@@ -84,7 +86,7 @@ export default function SettingsPage() {
                 </div>
               )}
 
-              {showForm ? (
+              {somenteLeitura ? null : showForm ? (
                 <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   <Field label="Nova chave Gemini" htmlFor="gemini-new-key" required>
                     <Input

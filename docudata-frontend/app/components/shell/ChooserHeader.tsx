@@ -10,7 +10,7 @@ import Brand from "./Brand";
 import ThemeToggle from "./ThemeToggle";
 import { CARGO_LABEL, navItemsFor } from "./navItems";
 
-const ORDEM_CHOOSER = ["/metodologia", "/pessoas", "/performance", "/avaliacoes", "/settings", "/backlog"];
+const ORDEM_CHOOSER = ["/metodologia", "/operacoes", "/pessoas", "/performance", "/avaliacoes", "/settings", "/backlog", "/salas"];
 
 /** Cabeçalho da escolha de subárea: logo, acessos globais e identificação do usuário. */
 export default function ChooserHeader({ pessoa }: { pessoa: MeResponse }) {
@@ -44,7 +44,7 @@ export default function ChooserHeader({ pessoa }: { pessoa: MeResponse }) {
       <ThemeToggle />
       <div style={{ ...cardStyle, boxShadow: "none", borderRadius: 999, display: "flex", alignItems: "center", gap: 10, padding: "6px 6px 6px 14px" }}>
         <Avatar nome={pessoa.nome} size={26} />
-        <span style={{ fontSize: 13.5, color: ds.text, fontWeight: 600 }}>{pessoa.nome}</span>
+        <Link href="/perfil" title="Abrir meu perfil" style={{ fontSize: 13.5, color: ds.text, fontWeight: 600 }}>{pessoa.nome}</Link>
         <Chip tone="green">{CARGO_LABEL[pessoa.cargo] ?? pessoa.cargo}</Chip>
         <button
           type="button"

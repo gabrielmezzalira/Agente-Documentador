@@ -21,9 +21,12 @@ test("performance: escopo CITi/PTA vai da tela até a API", () => {
   assert.ok(api.includes('escopo: EscopoPerformance = "citi", regua: ReguaPerformance = "A",'));
   assert.ok(api.includes("`${API}/performance?escopo=${escopo}&regua=${regua}`"));
   const pagina = ler("app/performance/page.tsx");
-  assert.ok(pagina.includes('label="Escopo do ranking"'));
-  assert.ok(pagina.includes('{ value: "citi", label: "CITi" }'));
-  assert.ok(pagina.includes('{ value: "pta", label: "PTA" }'));
+  // O seletor CITi/PTA virou o componente comum de Performance e Avaliações.
+  assert.ok(pagina.includes("<FiltroSubarea") && pagina.includes('rotuloEscopo="Escopo do ranking"'));
+  const filtro = ler("app/components/FiltroSubarea.tsx");
+  assert.ok(filtro.includes('{ value: "citi", label: "CITi" }'));
+  assert.ok(filtro.includes('{ value: "pta", label: "PTA" }'));
+  assert.ok(filtro.includes("!semPta &&"));
   assert.ok(pagina.includes("getPerformance(escopo, visao)"));
 });
 
@@ -43,7 +46,7 @@ test("criação: gerente define o nível e a opinião some", () => {
   assert.ok(k.includes("nivel_gerente: Number(nivelGerente)"));
   assert.ok(k.includes("Escolha o nível da task."));
   assert.match(k, /\{mode === "create" && !nivelProprio && \(/);
-  assert.ok(k.includes('const ehGerente = !!auth && auth.cargo !== "operacional";'));
+  assert.ok(k.includes('const ehGerente = podeGerir(auth?.cargo);'));
 });
 
 test("task aberta: Mudar nível e selos do gerente", () => {

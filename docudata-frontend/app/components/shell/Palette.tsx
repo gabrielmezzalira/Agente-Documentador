@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { listProjects, type Cargo, type Project } from "../../lib/api";
 import Icon, { type IconName } from "./Icon";
 import { SUBAREAS, navItemsFor, type SubareaSlug } from "./navItems";
+import { ehObservador } from "../../lib/cargos";
 import styles from "./shell.module.css";
 
 interface Entrada { rotulo: string; href: string; icone: IconName; grupo: string; detalhe?: string }
@@ -28,7 +29,7 @@ export default function Palette({ aberta, onFechar, cargo, subarea }: { aberta: 
 
   const entradas = useMemo(() => {
     const telas: Entrada[] = navItemsFor(cargo, subarea, true).map((i) => ({ rotulo: i.label, href: i.href, icone: i.icon, grupo: "Telas" }));
-    const projs: Entrada[] = projetos.map((p) => ({ rotulo: p.name, href: `/${p.subarea}/projects/${p.id}`, icone: "folder", grupo: "Projetos", detalhe: p.client }));
+    const projs: Entrada[] = projetos.filter((p) => p.subarea !== "pta" || !ehObservador(cargo)).map((p) => ({ rotulo: p.name, href: `/${p.subarea}/projects/${p.id}`, icone: "folder", grupo: "Projetos", detalhe: p.client }));
     const termo = q.trim().toLowerCase();
     const todas = [...projs, ...telas].filter((e) => !termo || e.rotulo.toLowerCase().includes(termo) || e.detalhe?.toLowerCase().includes(termo));
     if (termo) todas.push({ rotulo: `Buscar a tecnologia “${q.trim()}”`, href: `/${subarea}?q=${encodeURIComponent(q.trim())}`, icone: "search", grupo: "Busca" });
