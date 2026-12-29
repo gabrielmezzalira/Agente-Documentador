@@ -28,7 +28,7 @@ Resposta: conferido na produção em 2026-12-29, só com leitura. Faltam dois ca
 **2. Algum outro sistema lê este banco direto, com a chave anon ou com login do Supabase?**
 A v37 fecha esse acesso. Se algum sistema usar, ele para de funcionar e precisa ser tratado antes. Quem usa a API do
 DocuData não é afetado.
-Resposta: _sem resposta_
+Resposta: não que o time saiba (2026-12-29). O Painel do Projeto CITi lê pela API. A v37 não foi aplicada e fica para depois.
 
 **3. A `SUPABASE_SERVICE_KEY` da Railway é a `service_role` (ou `sb_secret_`)?**
 Se for a chave pública, o DocuData inteiro para ao aplicar a v37.
@@ -53,12 +53,13 @@ da Vercel está certa. Falta Gabriel conferir o `FRONTEND_URL` na Railway.
 
 **7. As variáveis `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET` já estão na Railway?**
 Sem elas, a Agenda abre sem o Google, e login e cadastro funcionam só com e-mail e senha.
-Resposta: _sem resposta_
+Resposta: ainda não (2026-12-29). Antonio decidiu publicar antes: até Gabriel colocá-las, o login pelo Google e a Agenda ficam sem
+funcionar, e login e cadastro seguem com e-mail e senha.
 
 **8. A produção já tem uma `DOCUDATA_SECRETS_KEY` própria, diferente da usada nos testes locais?**
 Ela protege a chave Gemini e passa a proteger o acesso às agendas. Se já existe e é própria, **não trocar**: a chave
 Gemini teria de ser cadastrada de novo, e todos teriam de reconectar o Google.
-Resposta: _sem resposta_
+Resposta: a conferir com Gabriel ao colocar as variáveis do Google; só afeta a conexão com o Google. Não trocar se já existir.
 
 ## Acesso e privacidade
 
@@ -75,12 +76,12 @@ opcional e segue exigido só na Agenda e nas conquistas do perfil.
 
 **11. Quem vai conferir as contas que já existem na produção, e quando?**
 Elas foram criadas sem confirmar o e-mail. A conferência é na tela **Pessoas**.
-Resposta: _sem resposta_
+Resposta: Gabriel, na tela **Pessoas**, depois da publicação (2026-12-29, definido por Antonio).
 
 **12. Algum outro site chama a API do DocuData pelo navegador, usando a sessão da pessoa?**
 O cookie de sessão passou de `SameSite=None` para `Lax`. Um site em outro domínio deixaria de funcionar. Integrações
 entre servidores não são afetadas.
-Resposta: _sem resposta_
+Resposta: o sistema conhecido é o Painel do Projeto CITi, que usa a chave própria `X-Painel-Key`, não a sessão. Não é afetado.
 
 **13. Você aprova o que a Agenda mostra aos outros?**
 Quem permitir o acesso mostra o título e o horário dos compromissos, inclusive pessoais, aos colegas dos mesmos
@@ -102,7 +103,7 @@ Resposta: sim (2026-12-29, Antonio, por delegação).
 **16. Você aceita a exceção do `pillow` na auditoria do CI?**
 O CI ignora só a CVE-2026-137940, que não tem versão corrigida. O nosso código não usa a parte afetada, e um teste
 garante isso. Também entra uma dependência nova no frontend: `@fullcalendar/*` 6 (licença MIT).
-Resposta: _sem resposta_
+Resposta: sim, por enquanto (2026-12-29, Antonio, por delegação).
 
 **19. Você aprova as conquistas do Meu perfil, em especial a Top performance?**
 A metodologia (seção 2) diz que a posição no ranking nunca é divulgada. A medalha conta à própria pessoa quantas vezes
@@ -145,9 +146,9 @@ Resposta: sim (2026-12-29, Antonio, por delegação). As migrações v41 e v42 j
 Ordem: migrações, variáveis, merge e teste na produção (login com senha, login com Google, cadastro, abrir um projeto,
 Agenda e Salas), inclusive em um celular de verdade, de preferência também em um iPhone: até aqui o celular só foi testado
 em simulação. O backend e o frontend precisam subir juntos, porque o cadastro mudou nos dois.
-Resposta: _sem resposta_
+Resposta: 2026-12-29, com Antonio acompanhando.
 
 **18. Se der errado, quem decide voltar atrás?**
 Voltar o código para antes da v33 exige rodar o `DELETE` do rollback dela (e copiar os links antes); sem isso, a tela
 de Produto dos projetos com links novos não carrega.
-Resposta: _sem resposta_
+Resposta: Antonio.
