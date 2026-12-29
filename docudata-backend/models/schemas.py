@@ -822,6 +822,7 @@ class OperacionalSemContaResponse(BaseModel):
 
 class SignupClaimRequest(BaseModel):
     operacional_id: str
+    email: Optional[str] = None  # dispensado quando o Google já confirmou o e-mail
     senha: str = Field(..., min_length=6)
     github_login: str = Field(..., min_length=1)
     github_email: str = Field(..., min_length=1)
@@ -829,6 +830,7 @@ class SignupClaimRequest(BaseModel):
 
 class SignupNovoRequest(BaseModel):
     nome: str
+    email: Optional[str] = None  # dispensado quando o Google já confirmou o e-mail
     senha: str = Field(..., min_length=6)
     github_login: str = Field(..., min_length=1)
     github_email: str = Field(..., min_length=1)

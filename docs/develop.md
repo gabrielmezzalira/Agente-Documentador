@@ -217,10 +217,9 @@ convites são de verdade.
 - **Login:** "Entrar com o Google do CITi" abre a escolha de contas do navegador. E-mail e senha continuam. Entra
   quem já tem conta com aquele e-mail; quem não tem vai para o cadastro. Não dá acesso ao Calendar: isso segue sendo
   pedido no perfil ou na Agenda.
-- **Cadastro:** exige confirmar o e-mail pelo Google do CITi. Quem não tem conta do CITi não consegue se cadastrar.
-  **Sem as credenciais do Google no servidor, ninguém cria conta:** na produção, configurar antes de publicar.
+- **Cadastro:** exigia confirmar o e-mail pelo Google do CITi. **Mudou em 2026-12-29:** ver "Cadastro sem exigir o Google".
 - **API:** `GET /auth/google/entrar`, `GET /auth/google/callback` e `GET /auth/google/cadastro`. As rotas de cadastro
-  não recebem mais `email`.
+  não recebiam mais `email` (voltaram a receber em 2026-12-29).
 
 **Segurança das credenciais do Google**
 
@@ -231,7 +230,7 @@ convites são de verdade.
 | Alcance | **Reduzido** de `calendar.events` para `calendar.events.owned`: só agendas da própria pessoa. Quem conectou antes precisa desconectar e conectar para reduzir |
 | Contas aceitas | **Reforçado:** confere o Workspace (`hd`) no token do Google, além do final do e-mail |
 | Sessão | **Corrigido:** o cookie ia em pedidos de outros sites (`SameSite=None`), que poderiam liberar a agenda de alguém logado. Agora é `Lax` |
-| Cadastro com o e-mail de outra pessoa | **Corrigido:** exige confirmação pelo Google. A lista de operacionais sem conta também deixou de ser pública |
+| Cadastro com o e-mail de outra pessoa | **Em aberto por decisão de 2026-12-29:** o Google voltou a ser opcional no cadastro |
 
 Pendente, antes da produção:
 
@@ -387,6 +386,16 @@ Pendente, antes da produção:
 - **Limite:** reservas aprovadas antes da v42 não têm o evento registrado; ao cancelar, o
   compromisso fica na agenda.
 
+### Cadastro sem exigir o Google (2026-12-29)
+
+- **Branch:** `feat/cadastro-sem-google`. **Migração:** nenhuma.
+- **Por quê:** candidatos do PTA não têm conta do CITi. Decisão tomada pelo time, com as decisões delegadas por Gabriel.
+- **O que muda:** dá para criar conta com e-mail e senha, como já era na produção. O Google do CITi continua como opção
+  e, nela, o e-mail vem confirmado e não pode ser trocado.
+- **Onde o Google continua obrigatório:** na conexão com a Agenda (projeto e Meu backlog) e nas conquistas do perfil.
+- **Sem as credenciais do Google no servidor:** login e cadastro funcionam com e-mail e senha.
+- **Limite aceito:** o e-mail digitado não é confirmado, e a lista de operacionais sem conta volta a aparecer antes do login.
+- **API:** `POST /auth/signup/claim` e `/auth/signup/novo` aceitam `email`; o confirmado no Google vale sobre o enviado.
 
 ## Para depois
 

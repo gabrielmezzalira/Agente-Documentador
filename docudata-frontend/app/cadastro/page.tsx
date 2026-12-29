@@ -12,8 +12,9 @@ export default function CadastroPage() {
   const [operacionais, setOperacionais] = useState<OperacionalSemConta[]>([]);
   const [selecionado, setSelecionado] = useState<OperacionalSemConta | null>(null);
   const [nome, setNome] = useState("");
-  // Vem do Google, que comprova que o e-mail é da pessoa. undefined = ainda buscando; null = falta confirmar.
-  const [email, setEmail] = useState<string | null>();
+  // Confirmado no Google (opcional): undefined = ainda buscando; null = a pessoa digita o e-mail.
+  const [confirmado, setConfirmado] = useState<string | null>();
+  const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [githubLogin, setGithubLogin] = useState("");
   const [githubEmail, setGithubEmail] = useState("");
@@ -22,11 +23,10 @@ export default function CadastroPage() {
 
   useEffect(() => {
     getEmailConfirmado().then((c) => {
-      setEmail(c?.email ?? null);
-      if (!c) return;
-      setNome(c.nome);
-      listOperacionaisSemConta().then(setOperacionais).catch(() => setOperacionais([]));
-    }).catch((e: Error) => { setEmail(null); setErr(e.message); });
+      setConfirmado(c?.email ?? null);
+      if (c) setNome(c.nome);
+    }).catch(() => setConfirmado(null));
+    listOperacionaisSemConta().then(setOperacionais).catch(() => setOperacionais([]));
   }, []);
 
   async function handleClaim(e: React.FormEvent) {
@@ -35,7 +35,7 @@ export default function CadastroPage() {
     setLoading(true);
     setErr("");
     try {
-      await signupClaim(selecionado.operacional_id, senha, githubLogin, githubEmail);
+      await signupClaim(selecionado.operacional_id, confirmado ? undefined : email, senha, githubLogin, githubEmail);
       router.push("/");
       router.refresh();
     } catch (e) {
@@ -50,7 +50,7 @@ export default function CadastroPage() {
     setLoading(true);
     setErr("");
     try {
-      await signupNovo(nome, senha, githubLogin, githubEmail);
+      await signupNovo(nome, confirmado ? undefined : email, senha, githubLogin, githubEmail);
       router.push("/");
       router.refresh();
     } catch (e) {
@@ -66,18 +66,16 @@ export default function CadastroPage() {
         <AuthBrand title="Criar conta" />
 
         <div style={cardStyle}>
-          {email === null && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <p style={{ fontSize: 13, color: "var(--ds-text-2)", lineHeight: 1.5 }}>
-                Para criar a conta, confirme seu e-mail do CITi pelo Google. Se você já tiver conta, entra direto.
-              </p>
-              <BotaoGoogle>Continuar com o Google do CITi</BotaoGoogle>
-              {err && <p style={{ color: "var(--ds-red)", fontSize: 13 }}>{err}</p>}
-            </div>
-          )}
-
-          {email && modo === "lista" && (
+          {confirmado !== undefined && modo === "lista" && (
             <div>
+              {!confirmado && (
+                <>
+                  <BotaoGoogle>Continuar com o Google do CITi</BotaoGoogle>
+                  <p style={{ fontSize: 12.5, color: "var(--ds-muted)", lineHeight: 1.5, margin: "10px 0 18px" }}>
+                    É opcional. Sem e-mail do CITi, como no processo seletivo, siga abaixo com o seu e-mail.
+                  </p>
+                </>
+              )}
               <p style={{ fontSize: 13, color: "var(--ds-muted)", marginBottom: 14 }}>Você já é operacional em algum projeto?</p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 260, overflowY: "auto" }}>
                 {operacionais.map((op) => (
@@ -100,14 +98,18 @@ export default function CadastroPage() {
             </div>
           )}
 
-          {email && modo === "claim" && selecionado && (
+          {modo === "claim" && selecionado && (
             <form onSubmit={handleClaim} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <p style={{ fontSize: 13, color: "var(--ds-text-2)" }}>
                 Criando conta para <strong>{selecionado.nome}</strong> no projeto <strong>{selecionado.project_name}</strong>
               </p>
               <div>
                 <label style={labelStyle}>Seu email</label>
-                <input type="email" value={email} readOnly style={{ ...inputStyle, color: "var(--ds-muted)" }} />
+                <input
+                  type="email" autoComplete="username" required value={confirmado ?? email} readOnly={!!confirmado}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={confirmado ? { ...inputStyle, color: "var(--ds-muted)" } : inputStyle}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Crie uma senha</label>
@@ -131,7 +133,7 @@ export default function CadastroPage() {
             </form>
           )}
 
-          {email && modo === "novo" && (
+          {modo === "novo" && (
             <form onSubmit={handleNovo} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
                 <label style={labelStyle}>Seu nome</label>
@@ -139,7 +141,11 @@ export default function CadastroPage() {
               </div>
               <div>
                 <label style={labelStyle}>Seu email</label>
-                <input type="email" value={email} readOnly style={{ ...inputStyle, color: "var(--ds-muted)" }} />
+                <input
+                  type="email" autoComplete="username" required value={confirmado ?? email} readOnly={!!confirmado}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={confirmado ? { ...inputStyle, color: "var(--ds-muted)" } : inputStyle}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Crie uma senha</label>

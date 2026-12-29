@@ -14,12 +14,16 @@ na Vercel.
 6. Com tudo respondido, mostre o resumo das respostas e peça a confirmação final do merge.
 7. Rodar SQL na produção e mudar variáveis da Railway, da Vercel ou do Google é com Gabriel, não com o Claude.
 
+> **2026-12-29:** segundo o time, Gabriel delegou a Antonio as decisões e a junção na `main`. As respostas abaixo indicam
+> quem decidiu. O merge só acontece com o aval de Antonio.
+
 ## Banco de dados
 
 **1. As migrações até a v31 já estão todas na produção?**
 A v32 em diante depende delas (em especial v18, v19, v20 e v30). Conferir com o preflight de cada bloco em
 `docudata-backend/supabase_schema.sql`. Se faltar alguma, ela vem antes.
-Resposta: _sem resposta_
+Resposta: conferido na produção em 2026-12-29, só com leitura. Faltam dois campos: `generated_docs.title` (v27) e
+`solicitacoes_task.sugestao` (2026-09-09). Entram junto com a v32.
 
 **2. Algum outro sistema lê este banco direto, com a chave anon ou com login do Supabase?**
 A v37 fecha esse acesso. Se algum sistema usar, ele para de funcionar e precisa ser tratado antes. Quem usa a API do
@@ -47,7 +51,7 @@ precisa ser esse mesmo endereço, e a `NEXT_PUBLIC_API_URL` precisa estar na Ver
 Resposta: _sem resposta_
 
 **7. As variáveis `GOOGLE_CALENDAR_CLIENT_ID` e `GOOGLE_CALENDAR_CLIENT_SECRET` já estão na Railway?**
-Sem elas, **ninguém consegue criar conta**, e a Agenda abre sem o Google. O login com senha continua.
+Sem elas, a Agenda abre sem o Google, e login e cadastro funcionam só com e-mail e senha.
 Resposta: _sem resposta_
 
 **8. A produção já tem uma `DOCUDATA_SECRETS_KEY` própria, diferente da usada nos testes locais?**
@@ -65,7 +69,8 @@ Resposta: _sem resposta_
 **10. Tudo bem o cadastro exigir uma conta Google do CITi?**
 Isso impede que alguém se cadastre com o e-mail de outra pessoa. Em troca, um candidato do PTA sem e-mail do CITi não
 consegue criar conta.
-Resposta: _sem resposta_
+Resposta: **não** (2026-12-29, decisão do time, delegada por Gabriel). O cadastro com e-mail e senha voltou; o Google é
+opcional e segue exigido só na Agenda e nas conquistas do perfil.
 
 **11. Quem vai conferir as contas que já existem na produção, e quando?**
 Elas foram criadas sem confirmar o e-mail. A conferência é na tela **Pessoas**.
