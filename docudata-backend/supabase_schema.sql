@@ -2466,4 +2466,78 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE funcionalidades DROP COLUMN IF EXISTS origem_documento_id;
 -- ALTER TABLE funcionalidades DROP COLUMN IF EXISTS origem;
 -- DROP TABLE IF EXISTS projeto_documentos_contrato;
+-- ===== v44 — Ritos dos projetos de Tech pela agenda (2026-12-31) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente. Não depende da v43.
+-- Guarda só as reuniões do projeto lidas do Google Calendar (com a marca do DocuData ou o código no título) e o
+-- registro que o gerente faz de cada uma, e o relatório que ele escreve por sprint (`sprint_relatorios`: a sprint e
+-- cada pessoa). `codigo_agenda` é o código do título, como em "[VENDAS] Daily".
+-- Sem ela, tudo o que existe funciona; as telas de ritos não aparecem e as rotas respondem 503.
+--
+-- Preflight (somente leitura): deve voltar nulos e zero linhas.
+-- SELECT to_regclass('public.projeto_ritos'), to_regclass('public.sprint_relatorios');
+-- SELECT column_name FROM information_schema.columns
+--     WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'codigo_agenda';
+--
+-- BEGIN;
+-- CREATE TABLE IF NOT EXISTS projeto_ritos (
+--     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id       uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     chave            text        NOT NULL,
+--     serie            text,
+--     titulo           text        NOT NULL,
+--     tipo             text        NOT NULL DEFAULT 'outro'
+--         CHECK (tipo IN ('planning','review','working_day','cliente','daily','outro')),
+--     tipo_manual      boolean     NOT NULL DEFAULT false,
+--     inicio           timestamptz NOT NULL,
+--     fim              timestamptz NOT NULL,
+--     dia_inteiro      boolean     NOT NULL DEFAULT false,
+--     online           boolean     NOT NULL DEFAULT false,
+--     cancelado        boolean     NOT NULL DEFAULT false,
+--     situacao         text        CHECK (situacao IS NULL OR situacao IN ('online','presencial','nao_aconteceu')),
+--     registro         text,
+--     sem_transcricao  boolean     NOT NULL DEFAULT false,
+--     ingestion_id     uuid        REFERENCES ingestions(id) ON DELETE SET NULL,
+--     registrado_por   uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     registrado_em    timestamptz,
+--     avisos           smallint    NOT NULL DEFAULT 0,
+--     created_at       timestamptz NOT NULL DEFAULT now(),
+--     updated_at       timestamptz NOT NULL DEFAULT now(),
+--     UNIQUE (project_id, chave)
+-- );
+-- ALTER TABLE projeto_ritos ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE projeto_ritos FROM PUBLIC, anon, authenticated;
+-- CREATE TABLE IF NOT EXISTS sprint_relatorios (
+--     id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     sprint_number  integer     NOT NULL,
+--     texto          text        NOT NULL DEFAULT '',
+--     pessoas        jsonb       NOT NULL DEFAULT '[]'::jsonb,
+--     escrito_por    uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     created_at     timestamptz NOT NULL DEFAULT now(),
+--     updated_at     timestamptz NOT NULL DEFAULT now(),
+--     UNIQUE (project_id, sprint_number)
+-- );
+-- -- O que foi enviado a cada um fica separado do rascunho (texto e pessoas).
+-- ALTER TABLE sprint_relatorios ADD COLUMN IF NOT EXISTS lideranca jsonb;
+-- ALTER TABLE sprint_relatorios ADD COLUMN IF NOT EXISTS enviado_lideranca_em timestamptz;
+-- ALTER TABLE sprint_relatorios ADD COLUMN IF NOT EXISTS operacionais jsonb;
+-- ALTER TABLE sprint_relatorios ADD COLUMN IF NOT EXISTS enviado_operacional_em timestamptz;
+-- ALTER TABLE sprint_relatorios ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE sprint_relatorios FROM PUBLIC, anon, authenticated;
+-- ALTER TABLE projects ADD COLUMN IF NOT EXISTS codigo_agenda text
+--     CHECK (codigo_agenda IS NULL OR codigo_agenda ~ '^[A-Z0-9-]{2,20}$');
+-- CREATE UNIQUE INDEX IF NOT EXISTS uq_projects_codigo_agenda ON projects (codigo_agenda) WHERE codigo_agenda IS NOT NULL;
+-- NOTIFY pgrst, 'reload schema';
+-- COMMIT;
+--
+-- Conferir (duas linhas, as duas com true):
+-- SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('projeto_ritos', 'sprint_relatorios');
+--
+-- Rollback. ATENÇÃO: apaga o registro de todas as reuniões, os relatórios das sprints e os códigos dos projetos. As atas geradas e os eventos
+-- do Google não mudam. Volte o código antes.
+-- BEGIN;
+-- DROP TABLE IF EXISTS projeto_ritos;
+-- DROP TABLE IF EXISTS sprint_relatorios;
+-- DROP INDEX IF EXISTS uq_projects_codigo_agenda;
+-- ALTER TABLE projects DROP COLUMN IF EXISTS codigo_agenda;
 -- COMMIT;

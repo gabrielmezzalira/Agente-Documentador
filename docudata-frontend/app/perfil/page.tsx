@@ -6,14 +6,17 @@ import { useAuth } from "../components/AuthGuard";
 import { AvatarEditavel } from "../components/Avatar";
 import { useAvisarConquistas } from "../components/conquistas/AvisoConquista";
 import Conquistas from "../components/conquistas/Conquistas";
+import MeusRelatorios from "../components/ritos/MeusRelatorios";
 import { Card, Chip, EmptyState, ErrorNotice, PageHeader, SegmentedControl } from "../components/ds";
 import { CARGO_LABEL } from "../components/shell/navItems";
 import { getContaGoogle, getMinhasConquistas } from "../lib/api";
 import { ds } from "../lib/ds";
 
-const ABAS = [
-  { value: "conquistas" as const, label: "Projetos e conquistas" },
-  { value: "certificados" as const, label: "Certificados · em breve", disabled: true },
+type Aba = "conquistas" | "relatorios" | "certificados";
+const ABAS: { value: Aba; label: string; disabled?: boolean }[] = [
+  { value: "conquistas", label: "Projetos e conquistas" },
+  { value: "relatorios", label: "Relatórios das sprints" },
+  { value: "certificados", label: "Certificados · em breve", disabled: true },
 ];
 
 export default function PerfilPage() {
@@ -22,6 +25,7 @@ export default function PerfilPage() {
   const [perfil, setPerfil] = useState<Awaited<ReturnType<typeof getMinhasConquistas>> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [erroConquistas, setErroConquistas] = useState<string | null>(null);
+  const [aba, setAba] = useState<Aba>("conquistas");
   const retorno = useRetornoGoogle();
   const avisar = useAvisarConquistas();
 
@@ -34,10 +38,13 @@ export default function PerfilPage() {
   }, [avisar]);
   useEffect(() => { void carregar(); }, [carregar]);
 
+  // Link do e-mail do relatório da sprint.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("aba") === "relatorios") setAba("relatorios"); }, []);
+
   if (!pessoa) return null;
   return (
     <>
-      <PageHeader eyebrow="Sua conta" title="Meu perfil" subtitle="Sua foto, a conta Google do CITi e suas conquistas." />
+      <PageHeader eyebrow="Sua conta" title="Meu perfil" subtitle="Sua foto, a conta Google do CITi, suas conquistas e os relatórios das sprints." />
       {retorno && <ErrorNotice>{retorno}</ErrorNotice>}
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
       <Card>
@@ -51,12 +58,14 @@ export default function PerfilPage() {
         </div>
       </Card>
       {google && <ContaGooglePerfil configurado={google.configurado} conta={google.conta} onMudou={() => void carregar()} />}
-      <SegmentedControl label="Seções do perfil" options={ABAS} value="conquistas" onChange={() => {}} />
+      <SegmentedControl label="Seções do perfil" options={ABAS} value={aba} onChange={setAba} />
+      {aba === "relatorios" ? <MeusRelatorios /> : <>
       {erroConquistas && <ErrorNotice>{erroConquistas}</ErrorNotice>}
       {!perfil && !erroConquistas && <p role="status" style={{ margin: 0, color: ds.muted }}>Carregando suas conquistas…</p>}
       {perfil && !erroConquistas && (perfil.liberado
         ? <Conquistas projetos={perfil.projetos} conquistas={perfil.conquistas} />
         : <EmptyState>Conecte sua conta Google do CITi para ver seus projetos, troféus e medalhas.</EmptyState>)}
+      </>}
     </>
   );
 }
