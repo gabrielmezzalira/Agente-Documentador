@@ -322,14 +322,12 @@ Pendente, antes da produção:
 
 - **Branch:** `feat/perfis-diretoria-operacoes`. **Migração:** v40.
 - **O que faz:** três cargos que acompanham sem alterar nada. `cto` e `coo` leem o que o líder lê em Tech e Produto,
-  inclusive CS. `operacoes` lê só os projetos que a COO liberar: situação, escopo, métricas, tasks e notas. Nenhum dos três vê o
+  inclusive CS. `operacoes` lê todos os projetos de Tech e Produto (desde 2026-12-31): situação, escopo, métricas, tasks e notas. Nenhum dos três vê o
   PTA. Operacional, gerente, líder e owner não mudam.
 - **Trava de escrita:** fica em `services/auth.py` (`get_current_pessoa`). Qualquer método que não seja leitura responde
   403 para esses cargos, salvo a lista `ESCRITAS_DE_OBSERVADOR` (backlog e foto próprios, avisos de conquista, a própria
-  conta Google e compromissos pessoais, conexões do Claude e a aba Operações). Rota nova nasce bloqueada.
-- **Aba Operações:** `/operacoes`, só para a COO e o Owner. A COO troca apenas entre operacional e Operações. Quem está no
-  squad de um projeto não entregue precisa sair dele antes.
-- **Quem gerencia cargos:** o Owner define qualquer um em Pessoas.
+  conta Google e compromissos pessoais, conexões do Claude). Rota nova nasce bloqueada.
+- **Quem gerencia cargos:** só o Owner, em Pessoas. Quem está no squad de um projeto não entregue sai dele antes de ir para Operações.
 - **Hierarquia:** operacional → gerente do projeto → líder → CTO. Só conta como operacional quem está em algum projeto.
 - **Troca de cargo:** vale quando a pessoa recarrega a página (`GET /auth/me` renova a sessão).
 
@@ -382,7 +380,7 @@ Pendente, antes da produção:
   começar. Os demais cargos seguem pelo pedido. Rota `POST /salas/reservas`; `GET /salas` devolve `pode_reservar`; o pedido
   traz `reserva_direta` (quem pediu é quem respondeu pela diretoria, o que inclui o Owner que aprova o próprio pedido).
   `reservas` e `cancelar` entram em `ESCRITAS_DE_OBSERVADOR`.
-- **Telas:** botão "Tirar de Operações" em vermelho, com confirmação; evolução da nota em gráfico de barras.
+- **Telas:** evolução da nota em gráfico de barras.
 - **Limite:** reservas aprovadas antes da v42 não têm o evento registrado; ao cancelar, o
   compromisso fica na agenda.
 
@@ -396,6 +394,14 @@ Pendente, antes da produção:
 - **Sem as credenciais do Google no servidor:** login e cadastro funcionam com e-mail e senha.
 - **Limite aceito:** o e-mail digitado não é confirmado, e a lista de operacionais sem conta volta a aparecer antes do login.
 - **API:** `POST /auth/signup/claim` e `/auth/signup/novo` aceitam `email`; o confirmado no Google vale sobre o enviado.
+
+### Operações vê tudo, sem aba própria (2026-12-31)
+
+- **Branch:** `feat/operacoes-ve-tudo`. **Migração:** nenhuma.
+- **O que faz:** a aba Operações e as rotas `/operacoes` saíram. Quem tem o cargo Operações lê todas as pessoas e projetos de
+  Tech e Produto, sem escolher projeto por pessoa. Continua sem alterar nada e sem ver o PTA. Decisão de Gabriel.
+- **Consequência:** a COO não coloca nem tira mais ninguém de Operações; só o Owner, em Pessoas.
+- **Banco:** a tabela `operacoes_projetos` (v40) fica sem uso e não é apagada, para permitir voltar atrás.
 
 ## Para depois
 

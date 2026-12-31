@@ -21,7 +21,7 @@ const CARGOS: { valor: Cargo; label: string; descricao: string }[] = [
   { valor: "operacional", label: "Operacional", descricao: "Só os projetos em que está" },
   { valor: "cto", label: "CTO", descricao: "Vê o que o líder vê, menos PTA, sem alterar nada" },
   { valor: "coo", label: "COO", descricao: "Vê como o CTO e decide quem está em Operações" },
-  { valor: "operacoes", label: "Operações", descricao: "Só os projetos liberados, sem alterar nada" },
+  { valor: "operacoes", label: "Operações", descricao: "Todos os projetos e pessoas fora do PTA, sem alterar nada" },
 ];
 
 const CARGO_TOM: Record<Cargo, Tone> = {

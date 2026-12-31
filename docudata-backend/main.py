@@ -28,7 +28,6 @@ from routers import produto
 from routers import agenda
 from routers import onboarding
 from routers import perfil
-from routers import operacoes
 from routers import salas
 from services.gemini_key import (
     GeminiApiKeyInvalid,
@@ -237,7 +236,6 @@ app.include_router(metodologia.router, dependencies=authenticated)
 app.include_router(solicitacoes.router, dependencies=authenticated)
 app.include_router(propostas.router, dependencies=authenticated)
 app.include_router(pessoas.router, dependencies=authenticated)
-app.include_router(operacoes.router, dependencies=authenticated)
 app.include_router(salas.router, dependencies=authenticated)
 app.include_router(settings.router, dependencies=restricted)
 app.include_router(github_integration.router, dependencies=restricted)

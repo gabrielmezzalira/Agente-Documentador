@@ -110,10 +110,10 @@ Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, m
 | Cargo | O que lê |
 |---|---|
 | **CTO** | Tudo o que o Líder lê nas subáreas Tech e Produto, inclusive a área de CS |
-| **COO** | O mesmo que o CTO, mais a aba **Operações**, onde cuida de quem é de Operações |
-| **Operações** | Só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas. Não abre Avaliações, Pessoas, Classificador, CS, Configurações, os documentos restritos nem a agenda do projeto. No Acompanhamento e na Performance, os números são calculados só sobre os projetos liberados |
+| **COO** | O mesmo que o CTO |
+| **Operações** | Todos os projetos e pessoas de Tech e Produto: situação, escopo, métricas, tasks, documentos e notas. Não abre Avaliações, Pessoas, Classificador, CS, Configurações, os documentos restritos nem a agenda do projeto. |
 
-**Aba Operações.** Só a COO e o Owner abrem. Nela se coloca uma pessoa em Operações (a partir de uma conta de operacional), se escolhe quais projetos ela acompanha e se devolve a pessoa a operacional, o que apaga os projetos liberados. Quem está no squad de um projeto não entregue precisa sair dele antes. Quem é de Operações, CTO ou COO não entra em squad, ranking, avaliação nem convite de agenda.
+**Quem entra em Operações.** O Owner define na tela Pessoas. Quem está no squad de um projeto não entregue precisa sair dele antes. Quem é de Operações, CTO ou COO não entra em squad, ranking, avaliação nem convite de agenda.
 
 **Hierarquia.** Operacional, depois o gerente do projeto, depois o líder, depois o CTO. Só conta como operacional quem está em algum projeto. O caso do operacional sem projeto não é tratado.
 
@@ -250,7 +250,7 @@ Reúne as abas de trabalho do projeto (seção 1.6).
 
 #### Acompanhamento
 
-Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Aberto a Líder, Owner, CTO, COO e Operações (os três últimos sem o PTA; Operações só com os projetos liberados). O seletor **Todos · Tech · Produto · PTA** abre em Todos (Tech e Produto juntos; o PTA nunca entra), e a aba **Por operacional** mostra o que cada pessoa fez na sprint atual (seção 2.9.4).
+Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Aberto a Líder, Owner, CTO, COO e Operações (os três últimos sem o PTA). O seletor **Todos · Tech · Produto · PTA** abre em Todos (Tech e Produto juntos; o PTA nunca entra), e a aba **Por operacional** mostra o que cada pessoa fez na sprint atual (seção 2.9.4).
 
 #### Avaliações
 
@@ -262,13 +262,13 @@ Mostra como o classificador de nível de task se comporta em comparação com o 
 
 #### Performance
 
-Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Em CITi dá para ver Todos, Tech ou Produto, e os filtros de projeto, gerente e operacional não mudam a posição de ninguém. Clicar no nome abre a evolução da pessoa no projeto; clicar na nota abre a conta (seção 5.4.4). Uma dimensão sem dado aparece como indisponível e nunca como zero. Visível para Líder, Owner, CTO, COO e Operações: os três últimos sem o PTA, e Operações só com os projetos liberados.
+Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Em CITi dá para ver Todos, Tech ou Produto, e os filtros de projeto, gerente e operacional não mudam a posição de ninguém. Clicar no nome abre a evolução da pessoa no projeto; clicar na nota abre a conta (seção 5.4.4). Uma dimensão sem dado aparece como indisponível e nunca como zero. Visível para Líder, Owner, CTO, COO e Operações: os três últimos sem o PTA.
 
 #### Pessoas
 
 Painel de quem tem acesso ao sistema, visível para Owner e Líder. Lista nome, e-mail, cargo, data de criação e os projetos de cada pessoa. O vínculo com projetos considera tanto os operacionais cadastrados nos projetos quanto os gerentes vinculados a eles. Pessoas com foto de perfil aparecem com a foto.
 
-O CTO e a COO também leem essa lista, sem os projetos do PTA. O Owner define qualquer cargo; a COO só troca entre operacional e Operações, na aba Operações. Cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
+O CTO e a COO também leem essa lista, sem os projetos do PTA. Só o Owner define cargos. Cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
 
 #### Backlog
 
@@ -895,7 +895,7 @@ A **meta é batida** somente quando **100%** das funcionalidades dela estão ent
 
 ### 2.9 Tela de Acompanhamento
 
-A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento** e é visível para **líder e owner**, além de CTO, COO e Operações, que só leem (sem o PTA; Operações vê apenas os projetos liberados, e todos os números são calculados só sobre eles).
+A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento** e é visível para **líder e owner**, além de CTO, COO e Operações, que só leem (sem o PTA).
 
 #### 2.9.1 Como a tela é organizada
 
