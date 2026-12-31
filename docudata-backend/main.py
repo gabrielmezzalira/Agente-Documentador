@@ -30,12 +30,15 @@ from routers import onboarding
 from routers import perfil
 from routers import operacoes
 from routers import salas
+from routers import ritos
+from routers import relatorios
 from services.gemini_key import (
     GeminiApiKeyInvalid,
     GeminiApiKeyNotConfigured,
     GeminiApiKeyStorageError,
 )
 from services.notification_checker import check_and_send_notifications
+from services.ritos_avisos import verificar_ritos
 from services.classificador_aprendizado import recalcular_diario
 from services.classificador_ciclo import reclassificar_provisorias
 from services.travamento_checker import check_travamento_automatico
@@ -53,6 +56,7 @@ _scheduler = AsyncIOScheduler()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _scheduler.add_job(check_and_send_notifications, "interval", hours=1, id="sprint_notifications")
+    _scheduler.add_job(verificar_ritos, "interval", hours=1, id="ritos_da_agenda")
     _scheduler.add_job(check_travamento_automatico, "interval", hours=24, id="task_travamento_check")
     _scheduler.add_job(reclassificar_provisorias, "interval", minutes=10, id="classificador_provisorias")
     _scheduler.add_job(recalcular_diario, "interval", hours=24, id="classificador_recalculo_diario")
@@ -197,6 +201,8 @@ painel_service = [Depends(require_painel_key)]
 app.include_router(auth.router)
 app.include_router(painel_leitura.router, dependencies=painel_service)
 app.include_router(projects.router, dependencies=authenticated)
+app.include_router(ritos.router, dependencies=authenticated)
+app.include_router(relatorios.router, dependencies=authenticated)
 app.include_router(sprints.router, dependencies=authenticated)
 app.include_router(sprint_docs.router, dependencies=authenticated)
 app.include_router(ingest.router, dependencies=authenticated)

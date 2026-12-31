@@ -3948,3 +3948,171 @@ export async function aprovarPedidoSala(
 export async function cancelarPedidoSala(id: string): Promise<PedidoSala> {
   return (await chamarSalas(`/pedidos/${id}/cancelar`, "Não foi possível cancelar o pedido", { method: "POST" })).json();
 }
+
+// ── Ritos do projeto pela agenda (só Tech) ──
+
+export type TipoRito = "planning" | "review" | "working_day" | "cliente" | "daily" | "outro";
+export type StatusRito = "nao_marcado" | "marcado" | "pendente" | "atrasado" | "feito" | "nao_aconteceu" | "opcional" | "no_fim";
+export type SituacaoRito = "online" | "presencial" | "nao_aconteceu";
+
+export interface Rito {
+  id: string;
+  titulo: string;
+  tipo: TipoRito;
+  tipo_nome: string;
+  inicio: string;
+  fim: string;
+  dia_inteiro: boolean;
+  online: boolean;
+  recorrente: boolean;
+  status: StatusRito;
+  situacao: SituacaoRito | null;
+  registro: string | null;
+  sem_transcricao: boolean;
+  registrado_por_nome: string | null;
+}
+
+export interface ItemDaSprint {
+  tipo: TipoRito | "ata_sprint" | "avaliacao" | "relatorio" | "devolutiva";
+  /** Só nos itens de fim de sprint; pode ser a anterior, se ficou devendo. */
+  sprint?: number;
+  nome: string;
+  status: StatusRito;
+  detalhe: string | null;
+  quando?: string;
+}
+
+export interface ResumoRitos {
+  sprint: number | null;
+  itens: ItemDaSprint[];
+  sem_registro: number;
+  /** Dos últimos 30 dias, sem a daily. null quando nada venceu ainda. */
+  no_prazo_pct: number | null;
+  tres_semanas: boolean;
+}
+
+export interface RitosDoProjeto extends ResumoRitos {
+  codigo: string | null;
+  /** Quem é da equipe e o DocuData não conseguiu ler agora. */
+  sem_acesso: string[];
+  google_falhou: boolean;
+  ritos: Rito[];
+}
+
+export interface RitosNoPainel extends ResumoRitos {
+  id: string;
+  nome: string;
+  gerentes: string[];
+  /** O mais recente já enviado. null também para quem não pode ler. */
+  relatorio: { sprint: number; enviado_em: string; texto: string; pessoas: PessoaRelatorio[] } | null;
+}
+
+export type DestinoRelatorio = "lideranca" | "operacional";
+export interface IndicadorSprint { nome: string; valor: number | null; maximo: number; /** null com menos de 5 pessoas. */ media: number | null }
+
+export interface PessoaRelatorio {
+  id: string;
+  nome: string;
+  forte: string;
+  melhorar: string;
+  acao: string;
+  /** Nunca chega ao operacional. */
+  lideranca: string;
+  indicadores: IndicadorSprint[];
+  divergencia: string | null;
+}
+
+export interface RelatorioSprint {
+  sprint: number;
+  pode_escrever: boolean;
+  /** Avaliação semanal confirmada: já há números travados. */
+  avaliada: boolean;
+  enviado_lideranca_em: string | null;
+  enviado_operacional_em: string | null;
+  texto: string;
+  pessoas: PessoaRelatorio[];
+}
+
+export interface MeuRelatorio {
+  projeto: string;
+  sprint: number;
+  enviado_em: string;
+  forte: string;
+  melhorar: string;
+  acao: string;
+  indicadores: IndicadorSprint[];
+  tasks: { titulo: string; o_que: string; efeito: string | null; tom: string }[];
+}
+
+const ritosDe = (projectId: string) => `${API}/projects/${encodeURIComponent(projectId)}/ritos`;
+
+export async function getRitos(projectId: string, sincronizar = false): Promise<RitosDoProjeto> {
+  const res = await apiFetch(`${ritosDe(projectId)}${sincronizar ? "?sincronizar=true" : ""}`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar os ritos");
+  return res.json();
+}
+
+export async function definirCodigoRitos(projectId: string, codigo: string | null): Promise<void> {
+  const res = await apiFetch(`${ritosDe(projectId)}/codigo`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo }),
+  });
+  if (!res.ok) throw await erroApi(res, "Use de 2 a 20 letras, números ou hífen");
+}
+
+export async function mudarTipoRito(projectId: string, ritoId: string, tipo: TipoRito): Promise<void> {
+  const res = await apiFetch(`${ritosDe(projectId)}/${encodeURIComponent(ritoId)}/tipo`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível mudar o tipo");
+}
+
+/** Lança `ValidationError` quando o arquivo não parece uma reunião; aí dá para repetir com `force`. */
+export async function registrarRito(projectId: string, ritoId: string, d: {
+  situacao: SituacaoRito; registro: string; semTranscricao: boolean; arquivo: File | null; force?: boolean;
+}): Promise<{ documento_id: string | null }> {
+  const form = new FormData();
+  form.append("situacao", d.situacao);
+  form.append("registro", d.registro);
+  if (d.semTranscricao) form.append("sem_transcricao", "true");
+  if (d.arquivo) form.append("arquivo", d.arquivo);
+  if (d.force) form.append("force", "true");
+  const res = await apiFetch(`${ritosDe(projectId)}/${encodeURIComponent(ritoId)}/registro`, { method: "POST", body: form });
+  if (!res.ok) {
+    const err = await res.clone().json().catch(() => null);
+    if (res.status === 422 && err?.detail?.tipo_detectado !== undefined) throw new ValidationError(err.detail as ValidationError422);
+    throw await erroApi(res, "Não foi possível registrar a reunião");
+  }
+  return res.json();
+}
+
+const relatorioDe = (projectId: string, sprint: number) => `${API}/projects/${encodeURIComponent(projectId)}/sprints/${sprint}/relatorio`;
+
+export async function getRelatorioSprint(projectId: string, sprint: number): Promise<RelatorioSprint> {
+  const res = await apiFetch(relatorioDe(projectId, sprint));
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar o relatório");
+  return res.json();
+}
+
+/** Salva o rascunho; com `enviar`, também manda para a liderança ou para cada operacional. */
+export async function salvarRelatorioSprint(
+  projectId: string, sprint: number, d: RelatorioSprint, enviar: DestinoRelatorio | null,
+): Promise<{ avisados: number; sem_email: string[] }> {
+  const res = await apiFetch(relatorioDe(projectId, sprint), {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ texto: d.texto, enviar, pessoas: d.pessoas.map(({ id, forte, melhorar, acao, lideranca }) => ({ id, forte, melhorar, acao, lideranca })) }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível salvar o relatório");
+  return res.json();
+}
+
+export async function getMeusRelatorios(): Promise<{ relatorios: MeuRelatorio[] }> {
+  const res = await apiFetch(`${API}/perfil/relatorios`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar seus relatórios");
+  return res.json();
+}
+
+export async function getPainelRitos(): Promise<{ projetos: RitosNoPainel[] }> {
+  const res = await apiFetch(`${API}/acompanhamento/ritos`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar os ritos");
+  return res.json();
+}

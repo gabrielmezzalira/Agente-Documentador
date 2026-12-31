@@ -365,7 +365,17 @@ Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia,
 - **Pedir sala:** abre o pedido de sala já com o projeto escolhido, para operacional, gerente, líder e Owner (também na agenda de Produto; nunca no PTA). O acompanhamento fica na tela **Salas** (seção 1.5).
 - **Quem entrou depois:** quem criou o compromisso clica nele e em **Convidar quem falta**.
 
-**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para parar de mostrar a agenda quando quiser.
+**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, com exceção das reuniões dos projetos de Tech (veja Ritos do projeto), e dá para parar de mostrar a agenda quando quiser.
+
+**Ritos do projeto (só Tech).** No topo da aba, gerentes e liderança veem o que a sprint atual pede e a situação de cada item: não marcado, marcado, pendente, atrasado, feito ou não aconteceu.
+
+- **O que conta:** planning, review e um working day presencial a cada sprint, e ata de cada reunião com cliente. No fim da sprint, em até 24 horas: avaliação semanal, relatório para a liderança e ata da sprint para o cliente (o Repasse Semanal). O relatório para o operacional tem 7 dias. O que faltou na sprint anterior continua aparecendo. A **daily é opcional**: se estiver na agenda, dá para registrar; se não teve, nada é cobrado.
+- **Quais reuniões entram:** as marcadas como do projeto e as que têm o código do projeto no começo do título, como `[VENDAS] Review`. O gerente define o código em **Definir código**. As demais não entram nem são guardadas.
+- **Tipo da reunião:** vem do título e pode ser trocado; em reunião que se repete, a troca vale para todas.
+- **Registrar, em até 24 horas:** se foi **online**, anexe a transcrição e o DocuData gera a ata; se foi **presencial**, escreva o que foi decidido ou anexe as anotações; se **não aconteceu**, escreva o motivo.
+- **Relatório da sprint:** o gerente escreve o boletim da sprint e, de cada pessoa, o que foi bem, o que melhorar, a próxima ação e, se quiser, um recado só para a liderança. **Enviar para a liderança** manda antes da call de ondas; **Enviar para o operacional**, depois. Dá para editar e enviar de novo. Não muda nota nem ranking.
+- **O que o operacional recebe:** um e-mail com o link para **Meu perfil > Relatórios das sprints**, onde lê só o próprio relatório, com Entrega, Qualidade, a média da avaliação do gerente e as tasks que explicam os números. Não vê o boletim, o recado para a liderança, a nota final, o ranking nem dados de colegas.
+- **Avisos:** o gerente recebe um e-mail depois da reunião e outro se passar do prazo. A liderança acompanha todos os projetos em **Acompanhamento > Ritos**.
 
 As tasks não têm prazo em Tech e PTA e não aparecem aqui. Quando o projeto vem de Produto, os eventos cadastrados lá aparecem só para leitura. Produto tem a própria agenda, montada pelas semanas do contrato.
 
@@ -2721,7 +2731,7 @@ Ao reabrir, o sistema apaga as linhas travadas da sprint **e o extrato de pontos
 
 - O Gerente produz o insumo (as seis notas) e vê a entrega consolidada do projeto, mas **nunca vê o score final nem a posição de ninguém**.
 - Cada abertura da tela de Performance é **registrada em auditoria**: quem abriu e quando.
-- Pesos, fórmulas e notas individuais **não são divulgados ao time**. O documento público "Como sua contribuição é acompanhada" descreve só as direções, sem números. Os detalhes de política estão no documento de metodologia de performance.
+- Pesos, fórmulas, nota final e ranking **não são divulgados ao time**. Em Tech, cada pessoa recebe do gerente, no relatório da sprint, só os próprios números de Entrega e Qualidade e a média da avaliação dele. O documento público "Como sua contribuição é acompanhada" descreve só as direções, sem números. Os detalhes de política estão no documento de metodologia de performance.
 
 #### Proteções contra manipulação
 

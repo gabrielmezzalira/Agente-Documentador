@@ -6,11 +6,9 @@ só para leitura.
 """
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Annotated, Optional
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator
@@ -20,6 +18,7 @@ from services import agenda_equipe as agenda
 from services import google_agenda as google
 from services.acesso import DIRETORIA, OBSERVADORES, _ids_vinculados_gerente
 from services.auth import SO_ACOMPANHA, get_current_pessoa, require_project_access
+from services.agenda_leitura import codigos_da_agenda, FALHAS_GOOGLE as _FALHAS_GOOGLE, equipes as _equipes, ler_calendarios as _ler_calendarios
 from services.google_login import caminho_interno
 from services.produto.dados import MARCAS_TABELA_AUSENTE, tabela_ausente
 from services.supabase_client import get_client
@@ -60,38 +59,9 @@ def _erro_google(exc: Exception) -> HTTPException:
     return falha_externa("google.agenda", exc, "O Google Calendar não respondeu como esperado. Tente de novo.")
 
 
-_FALHAS_GOOGLE = (google.NaoConfigurado, google.ConexaoExpirada, google.ErroGoogle, httpx.HTTPError)
 
 
 # ------------------------------------------------------------------ equipe
-
-def _equipes(client, ids: list[str]) -> dict[str, list[dict]]:
-    """Projeto -> operacionais ativos e gerentes dele, uma linha por pessoa."""
-    if not ids:
-        return {}
-    operacionais = client.table("operacionais").select("id, project_id, nome, email").in_("project_id", ids).eq("ativo", True).execute().data or []
-    try:
-        gerentes = client.table("projeto_gerentes").select("project_id, pessoa_id").in_("project_id", ids).execute().data or []
-    except Exception as exc:  # noqa: BLE001
-        if not any(m in str(exc) for m in MARCAS_TABELA_AUSENTE):  # sem a v16 não há vínculo de gerente
-            raise
-        gerentes = []
-    emails = {e for o in operacionais if o.get("email") for e in (o["email"].strip(), o["email"].strip().lower())}
-    contas = client.table("pessoa").select("id, nome, email").in_("email", sorted(emails)).execute().data or [] if emails else []
-    por_email = {c["email"].lower(): c for c in contas}
-    ids_gerentes = sorted({g["pessoa_id"] for g in gerentes})
-    por_id = {p["id"]: p for p in client.table("pessoa").select("id, nome, email").in_("id", ids_gerentes).execute().data or []} if ids_gerentes else {}
-    membros: dict[str, dict[str, dict]] = {i: {} for i in ids}
-    for g in gerentes:
-        if p := por_id.get(g["pessoa_id"]):
-            membros[g["project_id"]][p["id"]] = {"id": p["id"], "nome": p["nome"], "email": p["email"].lower(), "tem_conta": True}
-    for o in operacionais:
-        email = (o.get("email") or "").strip().lower()
-        conta = por_email.get(email)
-        chave = conta["id"] if conta else o["id"]
-        membros[o["project_id"]].setdefault(chave, {"id": chave, "nome": o["nome"], "email": email or None, "tem_conta": bool(conta)})
-    return {i: sorted(m.values(), key=lambda x: x["nome"].lower()) for i, m in membros.items()}
-
 
 def _projeto(client, project_id: str) -> dict:
     linhas = client.table("projects").select("id, name, subarea").eq("id", project_id).limit(1).execute().data
@@ -244,34 +214,6 @@ def _eventos_de_produto(client, ids: list[str], de: date, ate: date) -> list[dic
     return [agenda.evento_de_produto(e) for e in linhas]
 
 
-def _ler_calendarios(client, conexoes: dict[str, dict], de: date, ate: date) -> tuple[dict[str, list[dict]], dict[str, str]]:
-    """Eventos e estado da conexão de cada pessoa. Um calendário com problema não derruba os
-    outros: a tela diz de quem é."""
-    calendarios, estados = {}, {}
-    if not conexoes:
-        return calendarios, estados
-    limites = agenda.limites(de, ate)
-
-    def ler(item: tuple[str, dict]):
-        try:
-            return item[0], google.listar(item[1], *limites)
-        except _FALHAS_GOOGLE as exc:
-            return item[0], exc
-
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        for pid, r in executor.map(ler, conexoes.items()):
-            if isinstance(r, list):
-                calendarios[pid], estados[pid] = r, "conectado"
-            elif isinstance(r, google.ConexaoExpirada):
-                estados[pid] = "expirada"
-                if not conexoes[pid].get("expirada_em"):
-                    google.marcar_expirada(client, pid)
-            else:
-                registrar_falha_externa("google.agenda.listar", r, 200)
-                estados[pid] = "indisponivel"
-    return calendarios, estados
-
-
 def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, *, pessoal: bool) -> dict:
     """`pessoal` (Meu backlog): só o calendário de quem pede é lido, por inteiro."""
     if not 0 <= (ate - de).days <= MAX_DIAS:
@@ -301,7 +243,7 @@ def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, 
         return estados.get(pid) or _estado_da_conta(conexoes.get(pid))
 
     convites = {pid: _emails_de_convite(lista, conexoes) for pid, lista in equipes.items()}
-    eventos += agenda.montar(calendarios, eu["id"], set(membros), convites)
+    eventos += agenda.montar(calendarios, eu["id"], set(membros), convites, codigos_da_agenda(client, ids))
     return {
         "configurado": configurado,
         "conta": {"estado": estado(eu["id"]), "email": (conexoes.get(eu["id"]) or {}).get("google_email")},

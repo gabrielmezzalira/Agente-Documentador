@@ -45,6 +45,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v43**.
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
+| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | pendente |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -396,6 +397,33 @@ Pendente, antes da produção:
 - **Sem as credenciais do Google no servidor:** login e cadastro funcionam com e-mail e senha.
 - **Limite aceito:** o e-mail digitado não é confirmado, e a lista de operacionais sem conta volta a aparecer antes do login.
 - **API:** `POST /auth/signup/claim` e `/auth/signup/novo` aceitam `email`; o confirmado no Google vale sobre o enviado.
+
+### Ritos dos projetos de Tech pela agenda (2026-12-31)
+
+- **Branch:** `feat/ritos-projeto`. **Migração:** v44. Só Tech (`subarea = 'dados'`); Produto e PTA não mudam.
+- **O que entra:** evento do Google com a marca do projeto (marcado no DocuData ou em "É deste projeto") ou com o código do
+  projeto no começo do título, como `[VENDAS] Daily`, na agenda de alguém da equipe. O resto é descartado e não é guardado.
+- **Quando lê:** ao abrir a aba Agenda e de hora em hora, de 7 dias atrás a 30 à frente. Rito passado não some se apagarem o
+  evento; rito futuro desmarcado some só quando a agenda de toda a equipe foi lida.
+- **Itens cobrados por sprint:** planning, review, working day presencial, ata das reuniões com cliente e, em até 24 h do fim da
+  sprint, avaliação semanal, relatório para a liderança e ata da sprint para o cliente (o repasse semanal); em até 7
+  dias, relatório para o operacional. O que faltou na sprint
+  anterior continua aparecendo depois que a seguinte começa. Retrospectiva não é cobrada. **Daily é opcional:** não gera cobrança nem aviso.
+- **Registro (24 h):** online pede a transcrição e gera a Ata de Reunião pelo mesmo caminho da tela Sprints; presencial pede um
+  resumo ou arquivo; não aconteceu pede o motivo. Sem transcrição, vale um resumo, sinalizado. Planning e review só
+  contam como feitas com o documento gerado.
+- **Relatório da sprint:** o gerente escreve o boletim e, de cada pessoa, o que foi bem, o que melhorar, a próxima ação e um
+  recado só para a liderança. Dois botões: **Enviar para a liderança** (antes da call de ondas) e **Enviar para o
+  operacional** (depois; exige a avaliação semanal confirmada). Cada envio guarda a sua versão, e editar não muda o que já
+  foi enviado. O operacional lê em **Meu perfil > Relatórios das sprints** só o que é dele, com Entrega, Qualidade, média
+  da avaliação do gerente e as tasks; nunca boletim, recado, nota final, ranking ou dado de colega. A média da Tech só
+  aparece com 5 pessoas ou mais. Para a liderança há um alerta quando Entrega e avaliação do gerente divergem (80 ou mais
+  com média abaixo de 3, ou menos de 60 com média 4 ou mais). Os e-mails levam só o link. Operações não lê.
+- **Avisos:** e-mail aos gerentes do projeto uma hora depois da reunião e outro quando passa de 24 h, no máximo dois.
+- **Liderança:** visão **Ritos** no Acompanhamento, com destaque para reunião sem registro há mais de 3 semanas.
+- **API:** `GET /projects/{id}/ritos?sincronizar=`, `PUT .../ritos/codigo`, `PATCH .../ritos/{rito}/tipo`,
+  `POST .../ritos/{rito}/registro`, `GET` e `PUT /projects/{id}/sprints/{numero}/relatorio`, `GET /perfil/relatorios` e `GET /acompanhamento/ritos`.
+- **Limite:** reunião que só está na agenda de quem não permitiu o acesso não aparece; a tela diz de quem falta.
 
 ## Para depois
 

@@ -23,6 +23,7 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 MARCA = "docudata_projeto"
 OCUPADO = "Ocupado"
 SEM_TITULO = "(sem título)"
+_CODIGO = re.compile(r"\s*\[([^\]]{2,20})\]")
 
 Titulo = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Escopo = Literal["esta", "todas"]
@@ -204,8 +205,13 @@ def corpo_convite(ev: dict, project_id: str, meu_email: str, equipe: list[str]) 
     return {"extendedProperties": {"shared": {MARCA: project_id}}, "attendees": convidados}
 
 
-def projeto_do(ev: dict) -> str | None:
-    return ((ev.get("extendedProperties") or {}).get("shared") or {}).get(MARCA)
+def projeto_do(ev: dict, codigos: dict[str, str] | None = None) -> str | None:
+    """Pela marca escondida ou, sem ela, pelo código no começo do título: "[VENDAS] Daily"."""
+    marca = ((ev.get("extendedProperties") or {}).get("shared") or {}).get(MARCA)
+    if marca or not codigos:
+        return marca
+    m = _CODIGO.match(ev.get("summary") or "")
+    return codigos.get(m[1].strip().upper()) if m else None
 
 
 def sou_dono(ev: dict) -> bool:
@@ -226,7 +232,8 @@ def _recusou(ev: dict) -> bool:
     return any(c.get("self") and c.get("responseStatus") == "declined" for c in ev.get("attendees") or [])
 
 
-def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], equipes: dict[str, list[str]]) -> list[dict]:
+def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], equipes: dict[str, list[str]],
+           codigos: dict[str, str] | None = None) -> list[dict]:
     """`calendarios`: pessoa -> eventos dela. `equipes`: projeto -> e-mails de convite; compromisso de
     projeto fora daqui conta como pessoal. `eu` pode não ser da equipe (líder, owner): aí só entram,
     da agenda dele, os compromissos desses projetos."""
@@ -235,7 +242,7 @@ def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], equip
         for ev in eventos:
             if ev.get("status") == "cancelled" or not ev.get("start") or not ev.get("end") or _recusou(ev):
                 continue
-            if pessoa not in membros and projeto_do(ev) not in equipes:
+            if pessoa not in membros and projeto_do(ev, codigos) not in equipes:
                 continue
             repeticao = ev.get("originalStartTime") or {}
             chave = f"{ev.get('iCalUID') or ev['id']}|{repeticao.get('dateTime') or repeticao.get('date') or ''}"
@@ -250,7 +257,7 @@ def montar(calendarios: dict[str, list[dict]], eu: str, membros: set[str], equip
     for chave, g in grupos.items():
         meu = g["meu"]
         ev = meu or g["copias"][0]
-        projeto = next((p for p in map(projeto_do, g["copias"]) if p in equipes), None)
+        projeto = next((p for p in (projeto_do(c, codigos) for c in g["copias"]) if p in equipes), None)
         particular = any(c.get("visibility") in ("private", "confidential") for c in g["copias"])
         ocupado = particular and not meu
         detalhes = bool(meu) or (projeto is not None and not particular)

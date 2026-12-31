@@ -490,40 +490,14 @@ async def submit_daily(
     )
 
 
-@router.post("/ata", response_model=SprintDocResponse, status_code=201)
-@limiter.limit(GEMINI_RATE_LIMIT)
-async def submit_ata_with_upload(
-    request: Request,
-    response: Response,
-    projeto_id: str = Form(...),
-    sprint_numero: int = Form(...),
-    anexo: UploadFile = File(...),
-    force: bool = Form(False),
-    pessoa: dict = Depends(get_current_pessoa),
-):
-    """Gera Ata de Reunião a partir de uma transcrição em PDF (upload + extração + geração em uma chamada).
-
-    Diferente de planning/daily/review (que recebem campos estruturados), a ata depende
-    SEMPRE de uma transcrição — o PDF é obrigatório. A ingestão resultante fica com
-    tipo_documentacao=NULL (é um insumo livre, não conta como mínimo obrigatório).
-    """
-    project = _project_or_404(projeto_id, pessoa)
-    api_key = get_gemini_api_key()
-    ensure_sprint_row(get_client(), projeto_id, sprint_numero)
-
-    mime_ata = mime_efetivo(anexo.filename, anexo.content_type)
-    if mime_ata != _PDF_MIME and mime_ata != "text/markdown":
-        raise HTTPException(
-            status_code=422,
-            detail=f"Transcrição da ata deve ser PDF ou Markdown. Recebido: {anexo.content_type}",
-        )
-
+async def gerar_ata(project: dict, sprint_numero: int, nome: str, mime: str, dados: bytes, force: bool) -> dict:
+    """Transcrição -> ingestão + Ata de Reunião. Devolve o documento gerado, com `ingestion_id`."""
+    projeto_id, api_key = project["id"], get_gemini_api_key()
     # Roda extraction_graph — ele já cria a ingestion intermediária
-    file_bytes = await anexo.read()
     state: ExtractionState = {
-        "arquivo_bytes": file_bytes,
-        "arquivo_nome": anexo.filename or "transcricao.pdf",
-        "mime_type": mime_ata,
+        "arquivo_bytes": dados,
+        "arquivo_nome": nome,
+        "mime_type": mime,
         "sprint_numero": sprint_numero,
         "projeto_id": projeto_id,
         "api_key": api_key,
@@ -572,8 +546,39 @@ async def submit_ata_with_upload(
         ingestion_id=ingestion_id,
         api_key=api_key,
     )
+    return {**doc, "ingestion_id": ingestion_id}
+
+
+@router.post("/ata", response_model=SprintDocResponse, status_code=201)
+@limiter.limit(GEMINI_RATE_LIMIT)
+async def submit_ata_with_upload(
+    request: Request,
+    response: Response,
+    projeto_id: str = Form(...),
+    sprint_numero: int = Form(...),
+    anexo: UploadFile = File(...),
+    force: bool = Form(False),
+    pessoa: dict = Depends(get_current_pessoa),
+):
+    """Gera Ata de Reunião a partir de uma transcrição em PDF (upload + extração + geração em uma chamada).
+
+    Diferente de planning/daily/review (que recebem campos estruturados), a ata depende
+    SEMPRE de uma transcrição — o PDF é obrigatório. A ingestão resultante fica com
+    tipo_documentacao=NULL (é um insumo livre, não conta como mínimo obrigatório).
+    """
+    project = _project_or_404(projeto_id, pessoa)
+    ensure_sprint_row(get_client(), projeto_id, sprint_numero)
+
+    mime_ata = mime_efetivo(anexo.filename, anexo.content_type)
+    if mime_ata != _PDF_MIME and mime_ata != "text/markdown":
+        raise HTTPException(
+            status_code=422,
+            detail=f"Transcrição da ata deve ser PDF ou Markdown. Recebido: {anexo.content_type}",
+        )
+
+    doc = await gerar_ata(project, sprint_numero, anexo.filename or "transcricao.pdf", mime_ata, await anexo.read(), force)
     return SprintDocResponse(
-        ingestion_id=ingestion_id,
+        ingestion_id=doc["ingestion_id"],
         doc_id=doc["id"],
         doc_type="ata_reuniao",
         sprint_number=sprint_numero,

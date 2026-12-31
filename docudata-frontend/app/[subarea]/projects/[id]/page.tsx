@@ -121,6 +121,9 @@ const TasksKanbanTab = dynamic(() => import("../../../components/TasksKanbanTab"
 const OnboardingTab = dynamic(() => import("../../../components/OnboardingTab"), {
   loading: abaCarregando,
 });
+const RitosProjeto = dynamic(() => import("../../../components/ritos/RitosProjeto"));
+const RelatorioModal = dynamic(() => import("../../../components/ritos/RelatorioModal"));
+const AvisoRitos = dynamic(() => import("../../../components/ritos/AvisoRitos"));
 const Agenda = dynamic(() => import("../../../components/agenda/Agenda"), {
   loading: abaCarregando,
 });
@@ -1030,6 +1033,8 @@ export default function ProjectDashboard() {
 
   // ---------- modal planning (novo fluxo) ----------
   const [planningModal, setPlanningModal] = useState<{ sprint: SprintWithStatus } | null>(null);
+  /** Tech: logo depois de confirmar a avaliação, o relatório da mesma sprint. */
+  const [relatorioSprint, setRelatorioSprint] = useState<number | null>(null);
   const [avaliacaoModal, setAvaliacaoModal] = useState<{ sprintId: string; sprintNumero: number } | null>(null);
 
   // ---------- resumo semanal ----------
@@ -1711,6 +1716,10 @@ export default function ProjectDashboard() {
         />
       )}
 
+      {project?.subarea === "dados" && podeGerir(cargo) && activeTab !== "agenda" && (
+        <AvisoRitos projectId={project.id} onVer={() => setActiveTab("agenda")} />
+      )}
+
       {!somenteLeitura && githubVisible && githubRepositories.every((repo) => !repo.active) && activeTab !== "config" && (
         <div style={{
           display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16,
@@ -1882,7 +1891,10 @@ export default function ProjectDashboard() {
 
       {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
       {activeTab === "agenda" && project && !visaoProduto && (
-        <Agenda projectId={project.id} pedirSala={project.subarea === "dados" && !somenteLeitura} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          {project.subarea === "dados" && (podeGerir(cargo) || somenteLeitura) && <RitosProjeto projectId={project.id} pode={podeGerir(cargo)} />}
+          <Agenda projectId={project.id} pedirSala={project.subarea === "dados" && !somenteLeitura} abrirNoProjeto={project.subarea === "dados"} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
+        </div>
       )}
 
       {/* ABA: TECNOLOGIAS */}
@@ -2299,6 +2311,10 @@ export default function ProjectDashboard() {
         />
       )}
 
+      {relatorioSprint !== null && project && (
+        <RelatorioModal projectId={project.id} sprint={relatorioSprint} onClose={() => setRelatorioSprint(null)} />
+      )}
+
       {/* MODAL Avaliação Semanal */}
       {avaliacaoModal && (
         <AvaliacaoSemanalModal
@@ -2318,6 +2334,7 @@ export default function ProjectDashboard() {
               )
             );
             refreshSprints();
+            if (project?.subarea === "dados") setRelatorioSprint(avaliacaoModal.sprintNumero);
           }}
         />
       )}
