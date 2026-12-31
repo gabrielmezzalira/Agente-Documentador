@@ -223,6 +223,8 @@ export interface PerfilProjeto {
   tem_semanas_de_sprint: boolean;
   /** GitHub: commits no contexto. Produto não tem repositório. Ausente em backend antigo. */
   tem_repositorios?: boolean;
+  /** Contrato e PRD exigidos nesta área. Ausente em backend antigo: nada é cobrado. */
+  documentos_obrigatorios?: TipoDocumentoContrato[];
 }
 
 export interface GeminiApiKeyStatus {
@@ -699,6 +701,67 @@ export async function createProject(data: {
   });
   if (!res.ok) throw await erroApi(res, "Erro ao criar projeto");
   return res.json();
+}
+
+// ---------------------------------------------------------------------------
+// Contrato e PRD do projeto
+// ---------------------------------------------------------------------------
+
+export type TipoDocumentoContrato = "contrato" | "prd";
+
+export interface DocumentoContrato {
+  id: string;
+  tipo: TipoDocumentoContrato;
+  nome_original: string;
+  extensao: string;
+  tamanho: number;
+  atual: boolean;
+  substituido_por?: string | null;
+  criado_por_nome?: string | null;
+  created_at?: string | null;
+}
+
+function formDocumento(tipo: TipoDocumentoContrato, arquivo: File): FormData {
+  const form = new FormData();
+  form.append("tipo", tipo);
+  form.append("arquivo", arquivo);
+  return form;
+}
+
+/** Sobe um arquivo antes de o projeto existir; o id devolvido vai em `createProjectComDocumentos`. */
+export async function enviarDocumentoRascunho(tipo: TipoDocumentoContrato, arquivo: File): Promise<{ id: string }> {
+  const res = await apiFetch(`${API}/projects/documentos-rascunho`, { method: "POST", body: formDocumento(tipo, arquivo) });
+  if (!res.ok) throw await erroApi(res, "Não foi possível enviar o arquivo");
+  return res.json();
+}
+
+export async function createProjectComDocumentos(
+  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string },
+): Promise<Project> {
+  const res = await apiFetch(`${API}/projects/com-documentos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw await erroApi(res, "Erro ao criar projeto");
+  return res.json();
+}
+
+/** Versões atuais e anteriores, da mais nova para a mais antiga. */
+export async function listDocumentosContrato(projectId: string): Promise<DocumentoContrato[]> {
+  const res = await apiFetch(`${API}/projects/${projectId}/documentos-contrato`);
+  if (!res.ok) throw await erroApi(res, "Erro ao buscar o contrato e o PRD");
+  return res.json();
+}
+
+export async function anexarDocumentoContrato(projectId: string, tipo: TipoDocumentoContrato, arquivo: File): Promise<DocumentoContrato> {
+  const res = await apiFetch(`${API}/projects/${projectId}/documentos-contrato`, { method: "POST", body: formDocumento(tipo, arquivo) });
+  if (!res.ok) throw await erroApi(res, "Não foi possível anexar o documento");
+  return res.json();
+}
+
+export function documentoContratoUrl(projectId: string, docId: string): string {
+  return `${API}/projects/${projectId}/documentos-contrato/${docId}/arquivo`;
 }
 
 async function githubError(res: Response, fallback: string): Promise<Error> {
@@ -1420,6 +1483,9 @@ export interface FuncionalidadeResponse {
   aprovada_em?: string | null;
   aprovada_por?: string | null;
   aprovada_por_nome?: string | null;
+  /** Nula nas funcionalidades antigas: origem desconhecida. */
+  origem?: "importada_contrato" | "manual" | null;
+  origem_documento_id?: string | null;
   created_at: string;
 }
 
@@ -1494,12 +1560,37 @@ export interface FuncionalidadeProposta {
   descricao?: string;
   criterios_aceite: string[];
   prioridade: string;
+  /** Contrato ou PRD de onde a proposta veio; o servidor confere de novo ao confirmar. */
+  origem_documento_id?: string | null;
+}
+
+export interface ResultadoImportacao {
+  propostas: FuncionalidadeProposta[];
+  /** Vazio quando o texto foi colado ou o servidor ainda não guarda os documentos. */
+  documentos: { id: string; tipo: TipoDocumentoContrato; nome_original: string }[];
+  aviso: string | null;
+}
+
+async function resultadoImportacao(res: Response): Promise<ResultadoImportacao> {
+  const data = await res.json();
+  return { propostas: data.propostas, documentos: data.documentos ?? [], aviso: data.aviso ?? null };
+}
+
+/** Lê o contrato e o PRD já anexados ao projeto: nenhum arquivo é enviado. */
+export async function importarFuncionalidadesAnexo(projectId: string): Promise<ResultadoImportacao> {
+  const res = await apiFetch(`${API}/funcionalidades/importar/anexo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ project_id: projectId }),
+  });
+  if (!res.ok) throw await erroApi(res, "Erro ao importar dos documentos anexados");
+  return resultadoImportacao(res);
 }
 
 export async function importarFuncionalidades(
   projectId: string,
   textoContrato: string,
-): Promise<FuncionalidadeProposta[]> {
+): Promise<ResultadoImportacao> {
   const res = await apiFetch(`${API}/funcionalidades/importar`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1509,24 +1600,24 @@ export async function importarFuncionalidades(
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail ?? "Erro ao importar funcionalidades");
   }
-  const data = await res.json();
-  return data.propostas as FuncionalidadeProposta[];
+  return resultadoImportacao(res);
 }
 
 export async function importarFuncionalidadesArquivo(
   projectId: string,
   arquivo: File,
-): Promise<FuncionalidadeProposta[]> {
+  tipo: TipoDocumentoContrato = "contrato",
+): Promise<ResultadoImportacao> {
   const form = new FormData();
   form.append("project_id", projectId);
   form.append("arquivo", arquivo);
+  form.append("tipo", tipo);
   const res = await apiFetch(`${API}/funcionalidades/importar/arquivo`, { method: "POST", body: form });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail ?? "Erro ao importar arquivo");
   }
-  const data = await res.json();
-  return data.propostas as FuncionalidadeProposta[];
+  return resultadoImportacao(res);
 }
 
 export async function updateFuncionalidade(

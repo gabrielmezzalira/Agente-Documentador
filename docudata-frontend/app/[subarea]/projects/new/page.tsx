@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  createProject, getCandidatosNovoProjeto,
-  type CandidatoGerente, type OperacionalDisponivel, type OperacionalNovoProjeto, type Subarea,
+  createProject, createProjectComDocumentos, enviarDocumentoRascunho, getCandidatosNovoProjeto,
+  type CandidatoGerente, type OperacionalDisponivel, type OperacionalNovoProjeto, type Subarea, type TipoDocumentoContrato,
 } from "../../../lib/api";
+import { OBRIGATORIOS_NA_CRIACAO, ROTULO_CONTRATO, TIPOS_CONTRATO } from "../../../lib/contrato";
 import { ds } from "../../../lib/ds";
 import { useAuth } from "../../../components/AuthGuard";
 import BuscaPessoa, { normalizar } from "../../../components/BuscaPessoa";
+import CampoArquivo from "../../../components/CampoArquivo";
 import { Button, Card, Chip, ErrorNotice, Field, Input, Textarea } from "../../../components/ds";
 
 const LABEL: Record<Subarea, string> = { dados: "Tech", dev: "Produto", pta: "PTA" };
@@ -30,6 +32,13 @@ export default function NewProject() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [tentou, setTentou] = useState(false);
+  const [arquivos, setArquivos] = useState<Partial<Record<TipoDocumentoContrato, File>>>({});
+  const [errosArquivo, setErrosArquivo] = useState<Partial<Record<TipoDocumentoContrato, string>>>({});
+  const [etapa, setEtapa] = useState("");
+  // Arquivo que já subiu: se a criação falhar, tentar de novo não reenvia.
+  const enviados = useRef<Partial<Record<TipoDocumentoContrato, { arquivo: File; id: string }>>>({});
+  const obrigatorios = OBRIGATORIOS_NA_CRIACAO[subarea] ?? [];
+  const pedeDocumentos = obrigatorios.length > 0;
   const subareaLabel = LABEL[subarea] ?? "Tech";
 
   useEffect(() => {
@@ -60,17 +69,37 @@ export default function NewProject() {
 
   const faltaGerente = !gerente;
   const faltaSquad = squad.length === 0;
+  const faltaDocumento = (t: TipoDocumentoContrato) => obrigatorios.includes(t) && !arquivos[t];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setTentou(true);
     setError("");
-    if (faltaGerente || faltaSquad) return;
+    if (faltaGerente || faltaSquad || TIPOS_CONTRATO.some(faltaDocumento)) return;
     setLoading(true);
     try {
-      const project = await createProject({ name, client, subarea, description, gerente_pessoa_id: gerente!.pessoa_id, operacionais: squad });
+      const dados = { name, client, subarea, description, gerente_pessoa_id: gerente!.pessoa_id, operacionais: squad };
+      const ids: Partial<Record<TipoDocumentoContrato, string>> = {};
+      if (pedeDocumentos) {
+        // Um por vez: os dois juntos podem passar do limite do proxy.
+        for (const t of TIPOS_CONTRATO) {
+          const arquivo = arquivos[t];
+          if (!arquivo) continue;
+          if (enviados.current[t]?.arquivo !== arquivo) {
+            setEtapa(`Enviando ${t === "prd" ? "PRD" : "contrato"}…`);
+            enviados.current[t] = { arquivo, id: (await enviarDocumentoRascunho(t, arquivo)).id };
+          }
+          ids[t] = enviados.current[t]!.id;
+        }
+      }
+      setEtapa("Criando…");
+      const project = pedeDocumentos
+        ? await createProjectComDocumentos({ ...dados, contrato_id: ids.contrato, prd_id: ids.prd })
+        : await createProject(dados);
       router.push(`/${subarea}/projects/${project.id}`);
     } catch (err) {
+      // 409: o rascunho venceu ou já foi usado; a próxima tentativa envia os arquivos de novo.
+      if ((err as { status?: number }).status === 409) enviados.current = {};
       setError(err instanceof Error ? err.message : "Erro ao criar projeto");
     } finally {
       setLoading(false);
@@ -140,6 +169,23 @@ export default function NewProject() {
             {tentou && faltaSquad && <p role="alert" style={{ margin: "6px 0 0", fontSize: 12, color: "var(--ds-red)" }}>Escolha pelo menos uma pessoa do squad.</p>}
           </Field>
 
+          {pedeDocumentos && (
+            <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+              <legend style={{ padding: 0, marginBottom: 6, fontSize: 15, fontWeight: 700, color: ds.white }}>Contrato e PRD</legend>
+              <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: ds.muted }}>
+                Ficam guardados no projeto e servem para importar as funcionalidades. Operacionais não têm acesso.
+              </p>
+              {TIPOS_CONTRATO.map((t) => (
+                <Field key={t} label={obrigatorios.includes(t) ? ROTULO_CONTRATO[t] : `${ROTULO_CONTRATO[t]} (opcional)`} htmlFor={`np-${t}`} required={obrigatorios.includes(t)}
+                  error={errosArquivo[t] || (tentou && faltaDocumento(t) ? `Anexe o ${t === "prd" ? "PRD" : "contrato"} do projeto.` : null)}>
+                  <CampoArquivo id={`np-${t}`} rotulo={ROTULO_CONTRATO[t]} compacto disabled={loading} arquivo={arquivos[t] ?? null}
+                    onArquivo={(f) => setArquivos((a) => ({ ...a, [t]: f }))}
+                    onErro={(m) => setErrosArquivo((e) => ({ ...e, [t]: m }))} />
+                </Field>
+              ))}
+            </fieldset>
+          )}
+
           <Field label="Descrição (opcional)" htmlFor="np-desc">
             <Textarea id="np-desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Breve descrição do escopo…" />
           </Field>
@@ -147,7 +193,7 @@ export default function NewProject() {
           {error && <ErrorNotice>{error}</ErrorNotice>}
 
           <div>
-            <Button type="submit" variant="primary" disabled={loading}>{loading ? "Criando…" : "Criar projeto"}</Button>
+            <Button type="submit" variant="primary" disabled={loading}>{loading ? etapa || "Criando…" : "Criar projeto"}</Button>
           </div>
         </form>
       </Card>

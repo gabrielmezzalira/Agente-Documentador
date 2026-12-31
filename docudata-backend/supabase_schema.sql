@@ -2385,3 +2385,85 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS evento_id;
 -- ALTER TABLE pedidos_sala DROP COLUMN IF EXISTS cancelado_em;
 -- COMMIT;
+
+-- ===== v43 — Contrato e PRD do projeto e origem das funcionalidades (2026-12-31) =====
+-- Rodar à mão no SQL Editor do Supabase, antes de publicar o código. Aditiva e idempotente.
+-- Guarda os arquivos de contrato e PRD com histórico de versões. `project_id` nulo é rascunho: o arquivo sobe antes
+-- de o projeto existir e a função liga os dois. `texto` é o texto extraído, sem segredos conhecidos (nulo em PDF
+-- escaneado). `funcionalidades.origem` nula significa desconhecida: as linhas antigas não são preenchidas.
+-- O bucket `projeto-contratos` (privado) é criado pelo backend no primeiro envio.
+-- Sem ela, o que existe hoje funciona; as rotas de contrato e PRD e a criação pelo formulário novo respondem 503.
+--
+-- Preflight (somente leitura): deve voltar nulo, nulo e zero linhas.
+-- SELECT to_regclass('public.projeto_documentos_contrato'), to_regproc('public.vincular_documentos_contrato');
+-- SELECT column_name FROM information_schema.columns
+--     WHERE table_schema = 'public' AND table_name = 'funcionalidades' AND column_name IN ('origem','origem_documento_id');
+--
+-- BEGIN;
+-- CREATE TABLE IF NOT EXISTS projeto_documentos_contrato (
+--     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id       uuid        REFERENCES projects(id) ON DELETE CASCADE,
+--     tipo             text        NOT NULL CHECK (tipo IN ('contrato','prd')),
+--     nome_original    text        NOT NULL,
+--     extensao         text        NOT NULL CHECK (extensao IN ('pdf','docx','txt','md')),
+--     tamanho          integer     NOT NULL,
+--     caminho          text        NOT NULL,
+--     sha256           text        NOT NULL,
+--     texto            text,
+--     atual            boolean     NOT NULL DEFAULT false,
+--     substituido_por  uuid        REFERENCES projeto_documentos_contrato(id) ON DELETE SET NULL,
+--     criado_por       uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     created_at       timestamptz NOT NULL DEFAULT now(),
+--     CONSTRAINT projeto_documentos_contrato_rascunho_check CHECK (project_id IS NOT NULL OR NOT atual)
+-- );
+-- CREATE UNIQUE INDEX IF NOT EXISTS uq_projeto_documentos_contrato_atual
+--     ON projeto_documentos_contrato (project_id, tipo) WHERE atual;
+-- CREATE INDEX IF NOT EXISTS idx_projeto_documentos_contrato_projeto
+--     ON projeto_documentos_contrato (project_id, created_at DESC);
+-- ALTER TABLE projeto_documentos_contrato ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE projeto_documentos_contrato FROM PUBLIC, anon, authenticated;
+-- ALTER TABLE funcionalidades ADD COLUMN IF NOT EXISTS origem text
+--     CHECK (origem IS NULL OR origem IN ('importada_contrato','manual'));
+-- ALTER TABLE funcionalidades ADD COLUMN IF NOT EXISTS origem_documento_id uuid
+--     REFERENCES projeto_documentos_contrato(id) ON DELETE SET NULL;
+-- CREATE OR REPLACE FUNCTION vincular_documentos_contrato(
+--   p_project_id uuid, p_doc_ids uuid[], p_pessoa_id uuid
+-- ) RETURNS int
+-- LANGUAGE plpgsql AS $$
+-- DECLARE v_doc record; v_total int := 0;
+-- BEGIN
+--   PERFORM 1 FROM projects WHERE id = p_project_id FOR UPDATE;
+--   IF NOT FOUND THEN RAISE EXCEPTION 'projeto_inexistente'; END IF;
+--   FOR v_doc IN
+--     SELECT id, tipo FROM projeto_documentos_contrato
+--     WHERE id = ANY(p_doc_ids) AND project_id IS NULL AND criado_por = p_pessoa_id
+--     FOR UPDATE
+--   LOOP
+--     UPDATE projeto_documentos_contrato SET atual = false, substituido_por = v_doc.id
+--       WHERE project_id = p_project_id AND tipo = v_doc.tipo AND atual;
+--     UPDATE projeto_documentos_contrato SET project_id = p_project_id, atual = true, created_at = now()
+--       WHERE id = v_doc.id;
+--     v_total := v_total + 1;
+--   END LOOP;
+--   IF v_total <> cardinality(p_doc_ids) THEN RAISE EXCEPTION 'rascunho_indisponivel'; END IF;
+--   RETURN v_total;
+-- END $$;
+-- Só o backend (service role) chama a função:
+-- REVOKE EXECUTE ON FUNCTION vincular_documentos_contrato(uuid, uuid[], uuid) FROM PUBLIC, anon, authenticated;
+-- GRANT EXECUTE ON FUNCTION vincular_documentos_contrato(uuid, uuid[], uuid) TO service_role;
+-- NOTIFY pgrst, 'reload schema';
+-- COMMIT;
+--
+-- Conferir (tabela vazia, RLS ligada e todas as funcionalidades antigas sem origem):
+-- SELECT count(*) FROM projeto_documentos_contrato;
+-- SELECT relrowsecurity FROM pg_class WHERE oid = 'public.projeto_documentos_contrato'::regclass;
+-- SELECT count(*), count(*) FILTER (WHERE origem IS NULL) FROM funcionalidades;
+--
+-- Rollback. ATENÇÃO: apaga o registro e o texto de todos os contratos e PRDs e a origem das funcionalidades. Volte o
+-- código antes. Os arquivos continuam no bucket `projeto-contratos`: baixe o que precisar e apague pelo painel.
+-- BEGIN;
+-- DROP FUNCTION IF EXISTS vincular_documentos_contrato(uuid, uuid[], uuid);
+-- ALTER TABLE funcionalidades DROP COLUMN IF EXISTS origem_documento_id;
+-- ALTER TABLE funcionalidades DROP COLUMN IF EXISTS origem;
+-- DROP TABLE IF EXISTS projeto_documentos_contrato;
+-- COMMIT;

@@ -17,6 +17,7 @@ import {
   updateProjectSubarea,
   listIngestions,
   listDocs,
+  listDocumentosContrato,
   listSprints,
   createSprint,
   iniciarSprint,
@@ -50,6 +51,7 @@ import {
   type OperacionalDisponivel,
   updateOperacional,
   deleteOperacional,
+  type DocumentoContrato,
   type Project,
   type Subarea,
   type Ingestion,
@@ -74,6 +76,8 @@ import {
 } from "../../../lib/api";
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
+import ContratoPrd, { AvisoContratoPendente } from "../../../components/ContratoPrd";
+import { documentosPendentes } from "../../../lib/contrato";
 import BuscaPessoa from "../../../components/BuscaPessoa";
 import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios, SLOT_PESSOAS, SLOT_SPRINT } from "../../../components/produto/perfil";
 import Icon from "../../../components/shell/Icon";
@@ -1006,6 +1010,18 @@ export default function ProjectDashboard() {
   // Papel NESTE projeto: o gerente só age como gerente onde está vinculado.
   const cargo = project?.meu_papel ?? auth?.cargo ?? "lider";
   const somenteLeitura = ehObservador(cargo);
+  // Contrato e PRD: operacional não busca (o servidor também recusa). Nulo = carregando ou não ativado.
+  const [docsContrato, setDocsContrato] = useState<DocumentoContrato[] | null>(null);
+  const podeVerContrato = !!project && (podeGerir(cargo) || ehObservador(cargo));
+  const recarregarContrato = useCallback(async () => {
+    try {
+      setDocsContrato(await listDocumentosContrato(id));
+    } catch (e) {
+      // Falha passageira ao recarregar não some com a seção; 503 é a migração v43 pendente.
+      if ((e as { status?: number }).status === 503) setDocsContrato(null);
+    }
+  }, [id]);
+  useEffect(() => { if (podeVerContrato) void recarregarContrato(); }, [podeVerContrato, recarregarContrato]);
   const [descOpen, setDescOpen] = useState(false);
   const [docSubTab, setDocSubTab] = useState<"cross_sprint" | "por_sprint">("por_sprint");
   const [docTypeSel, setDocTypeSel] = useState<DocTypeKey | null>(null);
@@ -1686,6 +1702,23 @@ export default function ProjectDashboard() {
         onChange={(t) => setActiveTab(t as TabId)}
       />
 
+      {project && podeGerir(cargo) && (
+        <AvisoContratoPendente
+          pendentes={documentosPendentes(project, docsContrato)}
+          onAnexar={() => setActiveTab(visaoProduto ? "p_documentos" : "documentos")}
+        />
+      )}
+
+      {project && podeVerContrato && docsContrato && (activeTab === "documentos" || activeTab === "p_documentos") && (
+        <ContratoPrd
+          projectId={project.id}
+          documentos={docsContrato}
+          obrigatorios={project.perfil?.documentos_obrigatorios ?? []}
+          podeAnexar={podeGerir(cargo)}
+          onMudou={recarregarContrato}
+        />
+      )}
+
       {project && visaoProduto && (
         <ProdutoProjeto
           project={project}
@@ -2259,6 +2292,8 @@ export default function ProjectDashboard() {
           onDeleted={(deletedId) => setFuncionalidades((prev) => prev.filter((f) => f.id !== deletedId))}
           onUpdated={(f) => { setFuncionalidades((prev) => prev.map((x) => (x.id === f.id ? f : x))); refreshSprints(); }}
           filtroInicial={escopoFiltro}
+          docsContrato={docsContrato}
+          onDocsContratoMudou={() => void recarregarContrato()}
           key={escopoFiltro ?? "todas"}
         />
       )}

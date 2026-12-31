@@ -4,13 +4,19 @@ import { useState, useEffect } from "react";
 import TutorialBanner from "./TutorialBanner";
 import { useAuth, useSomenteLeitura } from "./AuthGuard";
 import { podeGerir } from "../lib/cargos";
+import { ROTULO_CONTRATO } from "../lib/contrato";
+import CampoArquivo from "./CampoArquivo";
 import { Button, Card, Chip, EmptyState, ErrorNotice, Field, Input, Select, TabSectionHead, Textarea } from "./ds";
 import { ds, labelStyle, type Tone } from "../lib/ds";
 import {
   FuncionalidadeResponse,
   FuncionalidadeProposta,
+  type DocumentoContrato,
+  type ResultadoImportacao,
+  type TipoDocumentoContrato,
   importarFuncionalidades,
   importarFuncionalidadesArquivo,
+  importarFuncionalidadesAnexo,
   confirmarImportacao,
   createFuncionalidade,
   updateFuncionalidade,
@@ -54,7 +60,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 type Step = "idle" | "input" | "loading" | "review" | "saving" | "manual";
-type InputMode = "texto" | "arquivo";
+type InputMode = "anexo" | "texto" | "arquivo";
 
 interface Props {
   projectId: string;
@@ -64,14 +70,24 @@ interface Props {
   onUpdated?: (f: FuncionalidadeResponse) => void;
   /** Filtro de sprint ao abrir a aba ("sem_sprint" vem do aviso de planejamento incompleto). */
   filtroInicial?: string;
+  /** Contrato e PRD do projeto; nulo enquanto carrega ou se o servidor ainda não guarda os documentos. */
+  docsContrato?: DocumentoContrato[] | null;
+  /** O upload daqui guarda uma nova versão: a tela recarrega a lista. */
+  onDocsContratoMudou?: () => void;
 }
 
-export default function EscopoTab({ projectId, funcionalidades, onImported, onDeleted, onUpdated, filtroInicial }: Props) {
+export default function EscopoTab({ projectId, funcionalidades, onImported, onDeleted, onUpdated, filtroInicial, docsContrato = null, onDocsContratoMudou }: Props) {
   const [step, setStep] = useState<Step>("idle");
-  const [inputMode, setInputMode] = useState<InputMode>("arquivo");
+  const [modoEscolhido, setInputMode] = useState<InputMode | null>(null);
+  const [tipoArquivo, setTipoArquivo] = useState<TipoDocumentoContrato>("contrato");
+  const [lidos, setLidos] = useState<ResultadoImportacao["documentos"]>([]);
+  const [avisoLeitura, setAvisoLeitura] = useState<string | null>(null);
+  // PRD primeiro: é a ordem em que a importação lê.
+  const anexos = (docsContrato ?? []).filter((d) => d.atual).sort((a, b) => b.tipo.localeCompare(a.tipo));
+  const modos: InputMode[] = anexos.length ? ["anexo", "arquivo", "texto"] : ["arquivo", "texto"];
+  const inputMode = modoEscolhido && modos.includes(modoEscolhido) ? modoEscolhido : modos[0];
   const [texto, setTexto] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [propostas, setPropostas] = useState<FuncionalidadeProposta[]>([]);
   const [selecionadas, setSelecionadas] = useState<Set<number>>(new Set());
   const [sprintsAlvo, setSprintsAlvo] = useState<Record<number, string>>({});
@@ -190,35 +206,31 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
     }
   }
 
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-    const ok = file.name.endsWith(".pdf") || file.name.endsWith(".docx") || file.name.endsWith(".txt") || file.name.endsWith(".md");
-    if (!ok) { setErro("Formato não suportado. Use PDF, DOCX, TXT ou MD."); return; }
-    setErro("");
-    setArquivo(file);
-  }
-
   async function handleAnalisar() {
     setErro("");
     setStep("loading");
     try {
-      let resultado: FuncionalidadeProposta[];
-      if (inputMode === "arquivo") {
+      let resultado: ResultadoImportacao;
+      if (inputMode === "anexo") {
+        resultado = await importarFuncionalidadesAnexo(projectId);
+      } else if (inputMode === "arquivo") {
         if (!arquivo) { setErro("Selecione um arquivo antes de continuar."); setStep("input"); return; }
-        resultado = await importarFuncionalidadesArquivo(projectId, arquivo);
+        resultado = await importarFuncionalidadesArquivo(projectId, arquivo, tipoArquivo);
       } else {
         if (texto.trim().length < 20) { setErro("Cole o texto do contrato antes de continuar."); setStep("input"); return; }
         resultado = await importarFuncionalidades(projectId, texto);
       }
-      setPropostas(resultado);
-      setSelecionadas(new Set(resultado.map((_, i) => i)));
+      setPropostas(resultado.propostas);
+      setLidos(resultado.documentos);
+      setAvisoLeitura(resultado.aviso);
+      setSelecionadas(new Set(resultado.propostas.map((_, i) => i)));
       setStep("review");
     } catch (e: unknown) {
       setErro((e as Error).message);
       setStep("input");
+    } finally {
+      // Mesmo com falha na análise, o arquivo enviado já ficou guardado.
+      if (inputMode === "arquivo" && arquivo) onDocsContratoMudou?.();
     }
   }
 
@@ -285,7 +297,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
 
   const escopoSteps = [
     { title: "O que são funcionalidades", body: "São as entregas de alto nível do projeto — ex: 'Tela de Login', 'Dashboard', 'Relatório mensal'. Cada funcionalidade representa um entregável para o cliente, diferente das tasks (que são o trabalho técnico interno)." },
-    { title: "Importar do contrato", body: "Clique em 'Importar funcionalidades' e faça upload do PDF ou documento do contrato/proposta. O DocuData usa IA para extrair automaticamente as funcionalidades listadas. Você revisa antes de confirmar." },
+    { title: "Importar do contrato", body: "Clique em '+ Importar do contrato'. Se o projeto já tem contrato ou PRD anexado, a IA lê esses arquivos; senão, envie o arquivo (ele fica guardado no projeto) ou cole o texto. O DocuData usa IA para extrair automaticamente as funcionalidades listadas. Você revisa antes de confirmar." },
     { title: "Adicionar manualmente", body: "Clique em '+ Adicionar manualmente' para criar uma funcionalidade sem IA. Preencha o nome, a prioridade (Must/Should/Could/Won't — metodologia MoSCoW) e a categoria." },
     { title: "Prioridades MoSCoW", body: "Must = obrigatório para entrega. Should = importante, mas não bloqueia. Could = desejável se houver tempo. Won't = fora do escopo desta versão. Use para alinhar expectativas com o cliente." },
     { title: "Status das funcionalidades", body: "Cada funcionalidade passa por Não iniciada → Em andamento → Concluída. Com tasks, ela anda sozinha até Em andamento; Concluída é só quando o gerente arrasta para Concluído no Kanban de Sprint do Painel, mesmo com todas as tasks prontas. Arrastar já aprova e conta no 'Escopo concluído'. Task nova ou reaberta não tira de Concluída: para reabrir, arraste de volta." },
@@ -324,8 +336,8 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
         <Card>
           <div style={{ padding: "26px 28px", display: "flex", flexDirection: "column", gap: 18 }}>
             <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: ds.white }}>Importar do contrato</h3>
-            <div role="group" aria-label="Forma de importar" style={{ display: "flex", padding: 4, gap: 2, borderRadius: 12, background: "rgb(var(--ds-fg-rgb) / 0.04)", border: `1px solid ${ds.border}`, width: "fit-content" }}>
-              {(["arquivo", "texto"] as InputMode[]).map((mode) => (
+            <div role="group" aria-label="Forma de importar" style={{ display: "flex", padding: 4, gap: 2, borderRadius: 12, background: "rgb(var(--ds-fg-rgb) / 0.04)", border: `1px solid ${ds.border}`, width: "fit-content", flexWrap: "wrap" }}>
+              {modos.map((mode) => (
                 <button
                   key={mode}
                   type="button"
@@ -338,50 +350,44 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                     color: inputMode === mode ? ds.green : ds.muted,
                   }}
                 >
-                  {mode === "arquivo" ? "Upload de arquivo" : "Colar texto"}
+                  {mode === "anexo" ? "Usar contrato e PRD anexados" : mode === "arquivo" ? "Upload de arquivo" : "Colar texto"}
                 </button>
               ))}
             </div>
 
-            {inputMode === "arquivo" ? (
+            {inputMode === "anexo" ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 13.5, color: ds.muted, lineHeight: 1.55 }}>A IA lê os arquivos já guardados no projeto. Não precisa enviar de novo.</p>
+                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+                  {anexos.map((d) => (
+                    <li key={d.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", borderRadius: 12, border: `1px solid ${ds.greenLine}`, background: ds.greenSoft }}>
+                      <Chip tone="green">{ROTULO_CONTRATO[d.tipo]}</Chip>
+                      <span style={{ fontSize: 14, color: ds.white, minWidth: 0, overflowWrap: "anywhere" }}>{d.nome_original}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : inputMode === "arquivo" ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <p style={{ margin: 0, fontSize: 13.5, color: ds.muted, lineHeight: 1.55 }}>
                   Faça upload do contrato ou proposta. Aceita PDF (com ou sem texto), DOCX, TXT e MD.
                 </p>
-                <label
-                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={handleDrop}
-                  style={{
-                    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6,
-                    border: `1.5px dashed ${dragging || arquivo ? ds.greenLine : ds.borderStrong}`,
-                    borderRadius: 12, padding: "40px 24px", cursor: "pointer",
-                    background: dragging || arquivo ? ds.greenSoft : ds.inner,
-                    transition: "background 0.15s, border-color 0.15s",
-                  }}
-                >
-                  <input
-                    type="file"
-                    accept=".pdf,.docx,.txt,.md"
-                    style={{ display: "none" }}
-                    onChange={(e) => { setErro(""); setArquivo(e.target.files?.[0] ?? null); }}
-                  />
-                  {dragging ? (
-                    <span style={{ fontSize: 14, fontWeight: 600, color: ds.green }}>Solte aqui</span>
-                  ) : arquivo ? (
-                    <>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: ds.green }}>✓ {arquivo.name}</span>
-                      <span style={{ fontFamily: ds.fontMono, fontSize: 12, color: ds.muted }}>
-                        {(arquivo.size / 1024).toFixed(0)} KB · clique ou arraste para trocar
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: ds.text2 }}>Arraste o arquivo aqui</span>
-                      <span style={{ fontSize: 12.5, color: ds.muted }}>ou clique para selecionar · PDF, DOCX, TXT ou MD</span>
-                    </>
-                  )}
-                </label>
+                {docsContrato && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    <Field label="Este arquivo é" htmlFor="import-tipo">
+                      <Select id="import-tipo" value={tipoArquivo} onChange={(e) => setTipoArquivo(e.target.value as TipoDocumentoContrato)} style={{ maxWidth: 220 }}>
+                        <option value="contrato">Contrato</option>
+                        <option value="prd">PRD</option>
+                      </Select>
+                    </Field>
+                    <p style={{ margin: 0, fontSize: 13, color: ds.text2, lineHeight: 1.55 }}>
+                      {anexos.some((d) => d.tipo === tipoArquivo)
+                        ? `O arquivo enviado passa a ser a versão atual do ${tipoArquivo === "prd" ? "PRD" : "contrato"} do projeto. A anterior continua no histórico.`
+                        : `O arquivo enviado fica guardado como ${tipoArquivo === "prd" ? "PRD" : "contrato"} do projeto, na aba Documentos.`}
+                    </p>
+                  </div>
+                )}
+                <CampoArquivo rotulo="Arquivo para importar" arquivo={arquivo} onArquivo={setArquivo} onErro={setErro} />
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -411,7 +417,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
         <Card>
           <div role="status" style={{ padding: 40, textAlign: "center" }}>
             <p style={{ margin: 0, fontSize: 14, color: ds.text2 }}>Analisando o contrato e extraindo funcionalidades...</p>
-            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: ds.muted }}>Isso pode levar alguns segundos</p>
+            <p style={{ margin: "8px 0 0", fontSize: 12.5, color: ds.muted }}>O documento inteiro é lido em partes. Se for longo ou escaneado, pode levar até dois minutos.</p>
           </div>
         </Card>
       )}
@@ -435,6 +441,11 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
             </div>
 
             {erro && <ErrorNotice>{erro}</ErrorNotice>}
+            {avisoLeitura && (
+              <div role="status" style={{ fontSize: 13, lineHeight: 1.5, color: ds.text, background: ds.amberSoft, border: `1px solid ${ds.amberLine}`, borderRadius: 12, padding: "12px 16px" }}>
+                {avisoLeitura}
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
               <Field label="Sprint alvo para todas" htmlFor="import-sprint-todas">
@@ -461,6 +472,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {propostas.map((p, i) => {
                 const marcada = selecionadas.has(i);
+                const origem = lidos.find((d) => d.id === p.origem_documento_id);
                 return (
                   <label
                     key={i}
@@ -482,6 +494,11 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
                         <span style={{ fontFamily: ds.fontMono, fontSize: 11, color: PRIORIDADE_COLOR[p.prioridade] ?? ds.muted, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                           {PRIORIDADE_LABEL[p.prioridade] ?? p.prioridade}
                         </span>
+                        {lidos.length > 0 && (
+                          <span title={origem?.nome_original} style={{ fontSize: 12, color: ds.muted }}>
+                            {origem ? `Veio do ${origem.tipo === "prd" ? "PRD" : "contrato"}` : "Documento de origem não identificado"}
+                          </span>
+                        )}
                       </div>
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginTop: 4 }}>
                         <p style={{ margin: 0, fontSize: 15, fontWeight: 500, color: ds.white }}>{p.titulo}</p>
