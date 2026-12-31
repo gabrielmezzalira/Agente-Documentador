@@ -25,7 +25,6 @@ def _banco(foto=True, **extra):
     f = {"prevista_no_inicio": foto}
     tabelas = {
         "projects": projetos,
-        "operacoes_projetos": [{"pessoa_id": "id-operacoes", "project_id": TECH}],
         "sprints": [{"id": f"s{n}-{p}", "project_id": p, "numero": n, "iniciada": True, "avaliacao_completa_em": None}
                     for p in (TECH, PROD, PTA) for n in (1, 2)],
         "operacionais": [
@@ -118,14 +117,11 @@ def test_soma_das_pessoas_fecha_com_o_total_do_projeto(monkeypatch, foto):
         "t1": "a-tech", "t2": "a-tech", "t3": "b-tech", "t4": None, "t5": "e-tech", "t6": "b-tech", "t7": "b-tech"}
 
 
-def test_operacoes_so_ve_o_liberado(monkeypatch):
-    banco = ligar(monkeypatch, _banco())
+def test_operacoes_ve_todas_as_pessoas_fora_do_pta(monkeypatch):
+    ligar(monkeypatch, _banco())
     pessoas = _pessoas(cliente("operacoes"))
-    # Ana também está no Beta, não liberado: nada dele aparece, nem a chave.
-    assert sorted(pessoas) == ["a-tech", "b-tech", "e-tech", "f-tech"]
-    assert {pr["projeto_id"] for p in pessoas.values() for pr in p["projetos"]} == {TECH}
-    banco.tabelas["operacoes_projetos"] = []
-    assert _pessoas(cliente("operacoes")) == {}
+    assert pessoas == _pessoas(cliente("coo"))
+    assert {pr["projeto_id"] for p in pessoas.values() for pr in p["projetos"]} == {TECH, PROD}
 
 
 def test_operacionais_acesso(monkeypatch):
@@ -151,7 +147,7 @@ def test_acompanhamento_todos_sem_pta(monkeypatch):
     corpo = cliente("lider").get("/acompanhamento?subarea=todos").json()
     assert corpo["subarea"] == "todos"
     assert [(p["nome"], p["subarea"]) for p in corpo["projetos"]] == [("Alfa", "dados"), ("Beta", "dev")]
-    assert [p["subarea"] for p in cliente("operacoes").get("/acompanhamento?subarea=todos").json()["projetos"]] == ["dados"]
+    assert [p["subarea"] for p in cliente("operacoes").get("/acompanhamento?subarea=todos").json()["projetos"]] == ["dados", "dev"]
 
 
 def test_performance_traz_subarea_e_gerentes(monkeypatch):

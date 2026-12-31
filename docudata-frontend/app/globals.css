@@ -369,4 +369,3 @@ input[type="file"]::file-selector-button:hover { background: rgb(var(--ds-fg-rgb
 .ds-sala-horario > :first-child { flex-basis: 170px; }
 
 /* Busca da tela de Operações: alvo de toque de 44 px */
-.ds-op-busca input { height: 44px !important; }

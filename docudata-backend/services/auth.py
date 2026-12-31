@@ -30,7 +30,7 @@ _EQUIVALE = {"cto": "lider", "coo": "lider", "operacoes": "operacional"}
 
 SO_ACOMPANHA = "Seu perfil só acompanha os projetos, sem alterar nada."
 
-# Únicas escritas de um observador: coisas da própria pessoa, a aba Operações e a resposta da
+# Únicas escritas de um observador: coisas da própria pessoa e a resposta da
 # diretoria a pedidos de sala, a reserva direta dela e o cancelamento (a rota ainda confere o cargo). Método e caminho exatos; rota nova nasce bloqueada.
 _ID = r"[^/]+"
 ESCRITAS_DE_OBSERVADOR = [
@@ -52,9 +52,6 @@ ESCRITAS_DE_OBSERVADOR = [
         ("POST", r"/mcp-oauth/consentir"),
         ("POST", r"/mcp-oauth/recusar"),
         ("DELETE", rf"/mcp-oauth/conexoes/{_ID}"),
-        ("POST", r"/operacoes/pessoas"),
-        ("DELETE", rf"/operacoes/pessoas/{_ID}"),
-        ("PUT", rf"/operacoes/pessoas/{_ID}/projetos"),
         ("POST", rf"/salas/pedidos/{_ID}/recusar"),
         ("POST", rf"/salas/pedidos/{_ID}/aprovar"),
         ("POST", rf"/salas/pedidos/{_ID}/cancelar"),
@@ -167,7 +164,7 @@ async def require_leitura_gestao(pessoa: dict = Depends(get_current_pessoa)) -> 
 
 
 async def require_lideranca_ou_operacoes(pessoa: dict = Depends(get_current_pessoa)) -> dict:
-    """Leitura de liderança que Operações também faz, filtrada pelos projetos liberados."""
+    """Leitura de liderança que Operações também faz, sem o PTA."""
     if pessoa["cargo"] not in ("lider", "owner", "operacoes") + DIRETORIA:
         raise HTTPException(status_code=403, detail="Acesso restrito a lider")
     pessoa[EXIGE_GESTAO] = True

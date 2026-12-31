@@ -31,9 +31,6 @@ LIBERADAS = {
     ("POST", "/mcp-oauth/consentir"),
     ("POST", "/mcp-oauth/recusar"),
     ("DELETE", "/mcp-oauth/conexoes/{client_id}"),
-    ("POST", "/operacoes/pessoas"),
-    ("DELETE", "/operacoes/pessoas/{pessoa_id}"),
-    ("PUT", "/operacoes/pessoas/{pessoa_id}/projetos"),
     ("POST", "/salas/pedidos/{pedido_id}/recusar"),
     ("POST", "/salas/pedidos/{pedido_id}/aprovar"),
     ("POST", "/salas/pedidos/{pedido_id}/cancelar"),
@@ -102,8 +99,6 @@ def _banco(**extra):
     ]
     tabelas = {
         "projects": projetos,
-        "operacoes_projetos": [{"pessoa_id": "id-operacoes", "project_id": "tech"},
-                               {"pessoa_id": "id-operacoes", "project_id": "pta"}],
         "tasks": [{"id": f"t-{p['id']}", "project_id": p["id"], "titulo": f"task {p['id']}", "pontos": 1,
                    "coluna_kanban": "planejado", "bloqueado": False, "ordem": 0, **DATAS} for p in projetos],
         "sprints": [{"id": f"s-{p['id']}", "project_id": p["id"], "numero": 1, "iniciada": True, **DATAS}
@@ -118,23 +113,16 @@ def _banco(**extra):
 
 def test_quem_ve_o_que():
     banco = _banco()
-    for cargo in ("cto", "coo"):
+    for cargo in OBSERVADORES:
         pessoa = {"id": f"id-{cargo}", "email": "x", "cargo": cargo}
         assert acesso.projetos_visiveis(banco, pessoa) == {"tech", "prod"}
         assert acesso.tem_acesso(banco, pessoa, "prod") and not acesso.tem_acesso(banco, pessoa, "pta")
-    ops = {"id": "id-operacoes", "email": "x", "cargo": "operacoes"}
-    assert acesso.projetos_visiveis(banco, ops) == {"tech"}  # o PTA liberado por engano não conta
-    assert acesso.tem_acesso(banco, ops, "tech")
-    assert not acesso.tem_acesso(banco, ops, "prod") and not acesso.tem_acesso(banco, ops, "pta")
-    sem_v40 = Banco(banco.tabelas, ausentes={"operacoes_projetos"})
-    assert acesso.projetos_visiveis(sem_v40, ops) == set()
-    assert not acesso.tem_acesso(sem_v40, ops, "tech")
     for cargo in ("lider", "owner"):
         assert acesso.projetos_visiveis(banco, {"id": "x", "email": "x", "cargo": cargo}) is None
 
 
 @pytest.mark.parametrize("cargo,esperado", [("cto", ["prod", "tech"]), ("coo", ["prod", "tech"]),
-                                            ("operacoes", ["tech"]), ("lider", ["prod", "pta", "tech"])])
+                                            ("operacoes", ["prod", "tech"]), ("lider", ["prod", "pta", "tech"])])
 def test_lista_e_id_direto(monkeypatch, cargo, esperado):
     ligar(monkeypatch, _banco())
     tc = cliente(cargo)
@@ -172,14 +160,14 @@ def test_operacoes_nao_abre_as_telas_de_gestao(monkeypatch):
         assert tc.get(url).status_code == 403, url
     assert "performance" not in [d["slug"] for d in tc.get("/metodologia").json()]
     assert tc.get("/projects/tech/spi").status_code == 200
-    assert tc.get("/projects/prod/spi").status_code == 403
-    assert tc.get("/operacionais/o-prod/extrato").status_code == 403
+    assert tc.get("/projects/pta/spi").status_code == 403
+    assert tc.get("/operacionais/o-pta/extrato").status_code == 403
     # O detalhe do Acompanhamento mostra o histórico da meta.
     assert tc.get("/sprints/s-tech/meta/eventos").status_code == 200
-    assert tc.get("/sprints/s-prod/meta/eventos").status_code == 403
+    assert tc.get("/sprints/s-pta/meta/eventos").status_code == 403
 
 
-def test_acompanhamento_recalcula_so_sobre_o_liberado(monkeypatch):
+def test_acompanhamento_de_quem_so_observa(monkeypatch):
     ligar(monkeypatch, _banco(projeto_gerentes=[{"project_id": p, "pessoa_id": f"g-{p}", "criado_em": "2026"}
                                                 for p in ("tech", "prod")],
                               pessoa=[{"id": f"g-{p}", "nome": f"Gerente {p}", "email": f"{p}@citi.org.br"}
@@ -188,7 +176,7 @@ def test_acompanhamento_recalcula_so_sobre_o_liberado(monkeypatch):
     corpo = tc.get("/acompanhamento?subarea=dados").json()
     assert corpo["kpis"]["projetos"] == 1
     assert [g["email"] for g in corpo["gerentes"]] == ["tech@citi.org.br"]
-    assert tc.get("/acompanhamento?subarea=dev").json()["kpis"]["projetos"] == 0
+    assert tc.get("/acompanhamento?subarea=dev").json()["kpis"]["projetos"] == 1
     assert tc.get("/acompanhamento/projetos/prod".replace("prod", "00000000-0000-0000-0000-000000000000")).status_code == 403
     for cargo in OBSERVADORES:
         assert cliente(cargo).get("/acompanhamento?subarea=pta").status_code == 403
@@ -205,14 +193,13 @@ def test_performance_filtra_antes_de_calcular(monkeypatch):
     calculados = []
     monkeypatch.setattr(rota, "calcular_por_sprint",
                         lambda _c, pessoa, *_a: calculados.extend(pessoa["operacional_ids"]) or {})
-    for cargo, esperado in (("operacoes", ["o-tech"]), ("coo", ["o-prod", "o-tech"]), ("lider", ["o-prod", "o-tech"])):
+    for cargo, esperado in (("operacoes", ["o-prod", "o-tech"]), ("coo", ["o-prod", "o-tech"]), ("lider", ["o-prod", "o-tech"])):
         calculados.clear()
         assert cliente(cargo).get("/performance").status_code == 200
         assert sorted(calculados) == esperado
     url = "/performance/{0}/historico?operacional_ids=o-{0}"
     for cargo in OBSERVADORES:
         assert cliente(cargo).get(url.format("pta")).status_code == 403
-    assert cliente("operacoes").get(url.format("prod")).status_code == 403
 
 
 def test_diretoria_nao_alcanca_o_pta_nas_telas_de_lideranca(monkeypatch):

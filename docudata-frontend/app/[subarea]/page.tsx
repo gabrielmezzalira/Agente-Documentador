@@ -7,7 +7,7 @@ import { listProjects, searchStack, type Project, type StackSearchResult, type S
 import { ds, innerStyle } from "../lib/ds";
 import { ButtonLink, Card, EmptyState, ErrorNotice, PageHeader, StatusDot } from "../components/ds";
 import Icon from "../components/shell/Icon";
-import { useAuth, useSomenteLeitura } from "../components/AuthGuard";
+import { useSomenteLeitura } from "../components/AuthGuard";
 import ProjectListCard, { ProjectMiniRow, isStale } from "../components/projects/ProjectListCard";
 
 const SUBAREA_COPY: Record<Subarea, { label: string; description: string }> = {
@@ -23,7 +23,6 @@ function SubareaHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const somenteLeitura = useSomenteLeitura();
-  const emOperacoes = useAuth()?.cargo === "operacoes";
 
   const [searchQuery, setSearchQuery] = useState(queryFromUrl);
   const [searchResults, setSearchResults] = useState<StackSearchResult[] | null>(null);
@@ -177,7 +176,7 @@ function SubareaHome() {
 
       {loading && <p style={{ color: ds.muted }}>Carregando…</p>}
       {error && <ErrorNotice>{error}</ErrorNotice>}
-      {!loading && !error && projects.length === 0 && <EmptyState>{emOperacoes ? "Nenhum projeto liberado para você nesta subárea." : somenteLeitura ? "Nenhum projeto nesta subárea ainda." : "Nenhum projeto ainda. Crie o primeiro projeto para começar."}</EmptyState>}
+      {!loading && !error && projects.length === 0 && <EmptyState>{somenteLeitura ? "Nenhum projeto nesta subárea ainda." : "Nenhum projeto ainda. Crie o primeiro projeto para começar."}</EmptyState>}
 
       {ativos.length > 0 && (
         <section style={{ display: "flex", flexDirection: "column", gap: 12 }} aria-label="Projetos em andamento">

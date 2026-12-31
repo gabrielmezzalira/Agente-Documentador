@@ -22,9 +22,9 @@ test("nenhuma tela trata 'não é operacional' como gestão", () => {
   for (const p of arquivos) assert.doesNotMatch(ler(p), /cargo !== "operacional"/, p);
 });
 
-test("menu: Operações só para COO e Owner, nomes dos cargos e PTA fora para observadores", () => {
+test("menu: sem aba Operações, nomes dos cargos e PTA fora para observadores", () => {
   const nav = ler("components/shell/navItems.ts");
-  assert.match(nav, /cargo === "coo" \|\| cargo === "owner"\) items\.push\(\{ href: "\/operacoes"/);
+  assert.doesNotMatch(nav, /\/operacoes/);
   for (const s of ['cto: "CTO"', 'coo: "COO"', 'operacoes: "Operações"']) assert.ok(nav.includes(s), s);
   assert.match(nav, /s\.slug !== "pta" \|\| !ehObservador\(cargo\)/);
   assert.match(ler("components/shell/AreaSwitch.tsx"), /subareasDe\(/);
@@ -49,30 +49,9 @@ test("projeto: Operações não tem Agenda e ganha painel, escopo e métricas", 
   assert.match(p, /a !== "p_agenda"\)\.concat\("p_visao", "escopo", "metricas"\)/);
 });
 
-test("tela de Operações: busca, grupos, salvar explícito e confirmação no Modal", () => {
-  const p = ler("operacoes/page.tsx");
-  for (const s of ["<BuscaPessoa", "<Modal", "Salvar projetos", "Tirar de Operações", "projetos_ativos", 'titulo: "Tech"', 'titulo: "Produto"',
-                   "Ninguém em Operações ainda", "Carregando...", "<ErrorNotice"]) assert.ok(p.includes(s), s);
-  assert.match(p, /auth\?\.cargo === "coo" \|\| auth\?\.cargo === "owner"/);
-  assert.doesNotMatch(p, /confirm\(/);
-  assert.match(p, /minHeight: 44/);
-});
-
-test("api de Operações segue o contrato", () => {
-  const api = ler("lib/api.ts");
-  for (const s of ["getOperacoes", "listCandidatosOperacoes", "adicionarPessoaOperacoes", "removerPessoaOperacoes", "salvarProjetosOperacoes",
-                   "`${API}/operacoes${caminho}`", "/candidatos", "pessoa_id", "project_ids"]) assert.ok(api.includes(s), s);
-});
-
 test("Pessoas: busca por nome e cargos novos; agenda cita CTO e COO", () => {
   const p = ler("pessoas/page.tsx");
   assert.ok(p.includes('aria-label="Buscar pessoa pelo nome"'));
   for (const s of ['valor: "cto"', 'valor: "coo"', 'valor: "operacoes"']) assert.ok(p.includes(s), s);
   assert.ok(ler("components/agenda/ContaGoogle.tsx").includes("líderes, CTO, COO e owners"));
-});
-
-test("tirar de Operações: botão em vermelho e pergunta antes de tirar", () => {
-  const pagina = readFileSync(new URL("../app/operacoes/page.tsx", import.meta.url), "utf8");
-  assert.match(pagina, /variant="danger" onClick=\{onTirar\}[^>]*background: ds\.redSoft/);
-  assert.ok(pagina.includes("Quer mesmo tirar {tirando.nome} de Operações?"));
 });

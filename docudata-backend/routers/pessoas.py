@@ -1,7 +1,6 @@
 """Painel de pessoas com acesso ao sistema.
 
-Quem enxerga a lista é Líder e Owner (CTO e COO leem, sem o PTA); quem muda cargo é o Owner
-(a COO só troca operacional e Operações, em routers/operacoes.py). A separação
+Quem enxerga a lista é Líder e Owner (CTO e COO leem, sem o PTA); quem muda cargo é o Owner. A separação
 existe porque cargo define acesso a score e ranking, então promover alguém é uma
 decisão de dono do sistema, não de operação do dia a dia.
 """
@@ -92,16 +91,12 @@ def alterar_cargo(
 
     anterior = alvo.data[0].get("cargo")
     if data.cargo == "operacoes" and anterior != "operacoes":
-        operacoes.exigir_v40(client)
         email = client.table("pessoa").select("email").eq("id", pessoa_id).execute().data[0].get("email")
         operacoes.exigir_fora_do_squad(client, email)
 
     resp = operacoes.gravar_cargo(client, pessoa_id, data.cargo)
     if not resp.data:
         raise HTTPException(status_code=500, detail="Falha ao alterar o cargo")
-
-    if anterior == "operacoes" and data.cargo != "operacoes":
-        operacoes.apagar_vinculos(client, pessoa_id)
 
     registrar_auditoria(solicitante, f"/pessoas/{pessoa_id}/cargo", f"cargo -> {data.cargo}")
     return {**resp.data[0], "projetos": []}

@@ -1,4 +1,4 @@
-"""Acompanhamento dos projetos por gerente (Rodada B1). Líder/owner; CTO e COO sem o PTA; Operações só o liberado."""
+"""Acompanhamento dos projetos por gerente (Rodada B1). Líder/owner; CTO, COO e Operações sem o PTA."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
