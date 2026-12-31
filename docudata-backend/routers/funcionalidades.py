@@ -1,8 +1,8 @@
-import json
 from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from core.rate_limit import GEMINI_RATE_LIMIT, limiter
@@ -20,6 +20,8 @@ from models.schemas import (
 from services.aprovacao_funcionalidade import aprovar, com_tem_tasks, desfazer_aprovacao, nomes_dos_aprovadores, revogar_se_aprovada
 from services.acesso import exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa, require_not_operacional
+from services import importacao_escopo, projeto_contrato
+from services.discovery_redacao import redigir_segredos
 from services.status_funcionalidade import concluir_pelo_gerente, reabrir_pelo_gerente, registrar_transicao_status, status_derivado, tasks_da_funcionalidade
 from services.sprints import planejar_sprints_do_escopo
 from services.supabase_client import get_client
@@ -34,50 +36,45 @@ class ImportarRequest(BaseModel):
     texto_contrato: str
 
 
-@router.post("/importar", response_model=ImportPropostaResponse)
-@limiter.limit(GEMINI_RATE_LIMIT)
-async def importar_funcionalidades(request: Request, response: Response, data: ImportarRequest, pessoa: dict = Depends(require_not_operacional)):
-    """Propõe funcionalidades a partir do texto do contrato via IA. Não salva nada."""
-    from graphs.import_graph import import_graph
+class ImportarAnexoRequest(BaseModel):
+    project_id: str
 
-    texto = data.texto_contrato[:50000]
-    if len(texto.strip()) < 20:
-        raise HTTPException(status_code=422, detail="Texto do contrato muito curto para análise")
 
-    client = get_client()
-    exigir_acesso(client, pessoa, data.project_id)
-    proj = client.table("projects").select("id").eq("id", data.project_id).execute()
-    if not proj.data:
+def _exigir_projeto(client, pessoa: dict, project_id: str) -> None:
+    exigir_acesso(client, pessoa, project_id)
+    if not client.table("projects").select("id").eq("id", project_id).execute().data:
         raise HTTPException(status_code=404, detail="Project not found")
-    api_key = get_gemini_api_key()
 
-    state = await import_graph.ainvoke({
-        "texto_contrato": texto,
-        "projeto_id": data.project_id,
-        "api_key": api_key,
-        "proposta": None,
-        "valido": False,
-        "tentativas": 0,
-        "erro": None,
-    })
 
-    if not state.get("valido") or not state.get("proposta"):
-        raise HTTPException(
-            status_code=502,
-            detail="Não foi possível extrair funcionalidades do contrato",
-        )
-
+async def _propor(project_id: str, partes: list, docs: list[dict], falha: str) -> ImportPropostaResponse:
+    """Lê todas as partes e devolve as propostas. `docs`: documentos guardados que foram lidos."""
+    itens, aviso = await importacao_escopo.extrair(partes, project_id, get_gemini_api_key(), falha)
     propostas = []
-    for item in state["proposta"]:
+    for item in itens:
         try:
             propostas.append(FuncionalidadeProposta(**item))
         except Exception:
             pass
-
     if not propostas:
         raise HTTPException(status_code=502, detail="Gemini retornou lista sem itens válidos")
+    return ImportPropostaResponse(
+        propostas=propostas,
+        documentos=[{"id": d["id"], "tipo": d["tipo"], "nome_original": d["nome_original"]} for d in docs],
+        aviso=aviso,
+    )
 
-    return ImportPropostaResponse(propostas=propostas)
+
+@router.post("/importar", response_model=ImportPropostaResponse)
+@limiter.limit(GEMINI_RATE_LIMIT)
+async def importar_funcionalidades(request: Request, response: Response, data: ImportarRequest, pessoa: dict = Depends(require_not_operacional)):
+    """Propõe funcionalidades a partir do texto colado do contrato via IA. Não salva nada."""
+    if len(data.texto_contrato.strip()) < 20:
+        raise HTTPException(status_code=422, detail="Texto do contrato muito curto para análise")
+    _exigir_projeto(get_client(), pessoa, data.project_id)
+    if len(data.texto_contrato) > projeto_contrato.MAX_TEXTO:
+        raise HTTPException(status_code=422, detail="Texto do contrato grande demais")
+    partes = importacao_escopo.partes_de_texto("contrato", None, redigir_segredos(data.texto_contrato)[0])
+    return await _propor(data.project_id, partes, [], "Não foi possível extrair funcionalidades do contrato")
 
 
 @router.post("/importar/arquivo", response_model=ImportPropostaResponse)
@@ -87,110 +84,57 @@ async def importar_funcionalidades_arquivo(
     response: Response,
     project_id: str = Form(...),
     arquivo: UploadFile = File(...),
+    tipo: str = Form("contrato"),
     pessoa: dict = Depends(require_not_operacional),
 ):
-    """Propõe funcionalidades extraindo texto de PDF, DOCX ou TXT. Não salva nada."""
-    from graphs.import_graph import import_graph
-    from services.file_parser import ArquivoInvalido, parse_pdf, parse_docx, parse_txt
-    from langchain_google_genai import ChatGoogleGenerativeAI
-    from langchain_core.messages import HumanMessage, SystemMessage
-
+    """Guarda o arquivo como nova versão do contrato (ou do PRD) e propõe funcionalidades a partir dele."""
     client = get_client()
-    exigir_acesso(client, pessoa, project_id)
-    proj = client.table("projects").select("id").eq("id", project_id).execute()
-    if not proj.data:
-        raise HTTPException(status_code=404, detail="Project not found")
-    api_key = get_gemini_api_key()
+    _exigir_projeto(client, pessoa, project_id)
+    # um byte a mais que o limite: arquivo maior é recusado sem carregar tudo na memória
+    dados = await arquivo.read(projeto_contrato.MAX_BYTES + 1)
 
-    content_type = arquivo.content_type or ""
-    file_bytes = await arquivo.read()
+    def _guardar() -> tuple[list, list[dict]]:
+        doc = projeto_contrato.validar(tipo, dados, arquivo.filename)
+        if projeto_contrato.ativado(client):
+            salvo = projeto_contrato.nova_versao(client, project_id, doc, dados, pessoa["id"])
+            return projeto_contrato.partes_para_importar(client, [salvo], {salvo["id"]: dados}), [salvo]
+        # Antes da migração v43 a importação segue como era: lê e não guarda.
+        return projeto_contrato.partes_para_importar(client, [{**doc, "id": "sem-registro"}], {"sem-registro": dados}), []
 
-    texto: str = ""
-    b64_image: str | None = None
+    partes, docs = await run_in_threadpool(_guardar)
+    return await _propor(project_id, partes, docs, "Não foi possível extrair funcionalidades do arquivo")
 
-    if content_type == "application/pdf" or arquivo.filename.endswith(".pdf"):
-        result = parse_pdf(file_bytes)
-        if result["is_scanned"]:
-            b64_image = result["b64"]
-        else:
-            texto = result["text"]
-    elif content_type in ("application/vnd.openxmlformats-officedocument.wordprocessingml.document",) or arquivo.filename.endswith(".docx"):
-        try:
-            texto = parse_docx(file_bytes)
-        except ArquivoInvalido:
-            raise HTTPException(status_code=422, detail="DOCX inválido ou corrompido")
-    else:
-        texto = parse_txt(file_bytes)
 
-    # PDF escaneado: enviar imagem diretamente ao Gemini
-    if b64_image:
-        from graphs.import_graph import _IMPORT_SYSTEM_PROMPT, _HARDENED_SUFFIX
-        import json
+@router.post("/importar/anexo", response_model=ImportPropostaResponse)
+@limiter.limit(GEMINI_RATE_LIMIT)
+async def importar_funcionalidades_anexo(
+    request: Request, response: Response, data: ImportarAnexoRequest, pessoa: dict = Depends(require_not_operacional),
+):
+    """Propõe funcionalidades a partir do contrato e do PRD já anexados ao projeto."""
+    client = get_client()
+    _exigir_projeto(client, pessoa, data.project_id)
 
-        proposta_raw = None
-        for tentativa in range(2):
-            suffix = _HARDENED_SUFFIX if tentativa > 0 else ""
-            try:
-                llm = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", max_tokens=4096, google_api_key=api_key)
-                messages = [
-                    SystemMessage(_IMPORT_SYSTEM_PROMPT),
-                    HumanMessage(content=[
-                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64_image}"}},
-                        {"type": "text", "text": f"Extraia as funcionalidades deste documento.{suffix}"},
-                    ]),
-                ]
-                raw = (await llm.ainvoke(messages)).content
-                if isinstance(raw, list):
-                    raw = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in raw)
-                parsed = json.loads(raw.strip())
-                proposta_raw = parsed.get("funcionalidades", [])
-                if proposta_raw:
-                    break
-            except Exception:
-                continue
+    def _ler() -> tuple[list, list[dict]]:
+        docs = list(projeto_contrato.documentos_atuais(client, data.project_id).values())
+        if not docs:
+            raise HTTPException(status_code=409, detail="Este projeto ainda não tem contrato nem PRD anexados.")
+        return projeto_contrato.partes_para_importar(client, docs), docs
 
-        if not proposta_raw:
-            raise HTTPException(status_code=502, detail="Não foi possível extrair funcionalidades do PDF escaneado")
+    partes, docs = await run_in_threadpool(_ler)
+    return await _propor(data.project_id, partes, docs, "Não foi possível extrair funcionalidades dos anexos")
 
-        propostas = []
-        for item in proposta_raw:
-            try:
-                propostas.append(FuncionalidadeProposta(**item))
-            except Exception:
-                pass
-        if not propostas:
-            raise HTTPException(status_code=502, detail="Gemini retornou lista sem itens válidos")
-        return ImportPropostaResponse(propostas=propostas)
 
-    # PDF com texto ou DOCX/TXT
-    if len(texto.strip()) < 20:
-        raise HTTPException(status_code=422, detail="Não foi possível extrair texto do arquivo")
-
-    state = await import_graph.ainvoke({
-        "texto_contrato": texto[:50000],
-        "projeto_id": project_id,
-        "api_key": api_key,
-        "proposta": None,
-        "valido": False,
-        "tentativas": 0,
-        "erro": None,
-    })
-
-    if not state.get("valido") or not state.get("proposta"):
-        raise HTTPException(
-            status_code=502,
-            detail="Não foi possível extrair funcionalidades do arquivo",
-        )
-
-    propostas = []
-    for item in state["proposta"]:
-        try:
-            propostas.append(FuncionalidadeProposta(**item))
-        except Exception:
-            pass
-    if not propostas:
-        raise HTTPException(status_code=502, detail="Gemini retornou lista sem itens válidos")
-    return ImportPropostaResponse(propostas=propostas)
+def _inserir_funcionalidade(client, payload: dict, origem: str, documento_id: str | None = None):
+    completo = {**payload, "origem": origem}
+    if documento_id:
+        completo["origem_documento_id"] = documento_id
+    try:
+        return client.table("funcionalidades").insert(completo).execute()
+    except Exception as exc:
+        if not projeto_contrato.coluna_origem_ausente(exc):
+            raise
+        # Antes da migração v43: a funcionalidade é criada como sempre, sem a origem.
+        return client.table("funcionalidades").insert(payload).execute()
 
 
 @router.post("/importar/confirmar", response_model=list[FuncionalidadeResponse], status_code=201)
@@ -212,6 +156,9 @@ def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(re
         except ValueError:
             raise HTTPException(status_code=422, detail=f"Informe a sprint alvo de \"{item.proposta.titulo}\".")
 
+    projeto_contrato.conferir_do_projeto(
+        client, data.project_id, {i.proposta.origem_documento_id for i in confirmadas if i.proposta.origem_documento_id})
+
     criadas = []
     for item, sprint_alvo in zip(confirmadas, sprints_alvo):
         prop = item.proposta
@@ -225,7 +172,7 @@ def confirmar_importacao(data: ImportConfirmarRequest, pessoa: dict = Depends(re
         }
         if prop.descricao:
             payload["descricao"] = prop.descricao
-        resp = client.table("funcionalidades").insert(payload).execute()
+        resp = _inserir_funcionalidade(client, payload, "importada_contrato", prop.origem_documento_id)
         if resp.data:
             criadas.append(resp.data[0])
 
@@ -249,7 +196,7 @@ def create_funcionalidade(data: FuncionalidadeCreate, pessoa: dict = Depends(req
     if data.responsavel is not None:
         payload["responsavel"] = data.responsavel
     payload["sprint_alvo"] = data.sprint_alvo
-    response = client.table("funcionalidades").insert(payload).execute()
+    response = _inserir_funcionalidade(client, payload, "manual")
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to create funcionalidade")
     planejar_sprints_do_escopo(client, data.project_id)

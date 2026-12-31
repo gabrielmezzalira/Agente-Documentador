@@ -30,7 +30,7 @@ const TABS = readFileSync(
 
 test("cadastro deriva e envia a subárea presente na rota", () => {
   assert.ok(NEW_PROJECT.includes("useParams<{ subarea: Subarea }>()"));
-  assert.ok(NEW_PROJECT.includes("createProject({ name, client, subarea,"));
+  assert.ok(NEW_PROJECT.includes("const dados = { name, client, subarea,"));
   assert.ok(NEW_PROJECT.includes("Novo projeto de {subareaLabel}"));
   assert.ok(NEW_PROJECT.includes("será cadastrado automaticamente em ${subareaLabel}"));
 });

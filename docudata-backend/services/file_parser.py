@@ -126,18 +126,20 @@ def parse_txt(file_bytes: bytes) -> str:
     return file_bytes.decode("utf-8", errors="replace")
 
 
-def parse_pdf(file_bytes: bytes) -> dict:
-    """Returns {"text": str, "is_scanned": bool, "b64": Optional[str]}."""
+def textos_das_paginas(file_bytes: bytes) -> list[str]:
+    """Texto de cada página do PDF; vazio nas escaneadas."""
     import pdfplumber
 
     try:
         with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            pages_text = [page.extract_text() or "" for page in pdf.pages]
-    except ArquivoInvalido:
-        raise
+            return [page.extract_text() or "" for page in pdf.pages]
     except Exception as exc:
         raise ArquivoInvalido("PDF inválido ou corrompido") from exc
 
+
+def parse_pdf(file_bytes: bytes) -> dict:
+    """Returns {"text": str, "is_scanned": bool, "b64": Optional[str]}. Em PDF escaneado, `b64` é só a primeira página."""
+    pages_text = textos_das_paginas(file_bytes)
     all_text = "\n".join(pages_text)
 
     if len(all_text.strip()) == 0:
@@ -148,18 +150,29 @@ def parse_pdf(file_bytes: bytes) -> dict:
 
 
 def _pdf_page_to_base64(file_bytes: bytes) -> str:
+    # 100 DPI: A4 fica ~827×1170px → 20 tiles → 5.160 tokens
+    # vs 200 DPI padrão: ~1654×2339px → 72 tiles → 18.576 tokens
+    return next(iter(_rasterizar(file_bytes, 1, 1, dpi=100, max_dim=_MAX_IMAGE_DIM)), "")
+
+
+def paginas_para_base64(file_bytes: bytes, primeira: int, ultima: int) -> list[str]:
+    """Páginas de um contrato escaneado, com mais resolução: letra miúda some nos 1024 px do padrão."""
+    return _rasterizar(file_bytes, primeira, ultima, dpi=150, max_dim=1600, size=1600)
+
+
+def _rasterizar(file_bytes: bytes, primeira: int, ultima: int, dpi: int, max_dim: int, size: int | None = None) -> list[str]:
+    """`size` limita o lado maior já no Poppler: página gigante não chega a ocupar memória."""
     from pdf2image import convert_from_bytes
     from pdf2image.exceptions import PDFPopplerTimeoutError
 
-    # 100 DPI: A4 fica ~827×1170px → 20 tiles → 5.160 tokens
-    # vs 200 DPI padrão: ~1654×2339px → 72 tiles → 18.576 tokens
     timeout = poppler_timeout_seconds()
     try:
         images = convert_from_bytes(
             file_bytes,
-            first_page=1,
-            last_page=1,
-            dpi=100,
+            first_page=primeira,
+            last_page=ultima,
+            dpi=dpi,
+            size=size,
             timeout=timeout,
         )
     except PDFPopplerTimeoutError as exc:
@@ -173,9 +186,7 @@ def _pdf_page_to_base64(file_bytes: bytes) -> str:
         _LOG.warning("poppler_falhou exc=%s", type(exc).__name__)
         raise ArquivoInvalido("Não foi possível converter o PDF em imagem") from exc
 
-    if not images:
-        return ""
-    return _pil_to_base64(_resize_pil(images[0]))
+    return [_pil_to_base64(_resize_pil(img, max_dim)) for img in images]
 
 
 def parse_image(file_bytes: bytes) -> str:
@@ -228,7 +239,7 @@ def _validar_pixels(largura: int, altura: int, limite: int) -> None:
         raise ArquivoExcedeLimite(_MENSAGEM_PIXELS)
 
 
-def _resize_pil(img):
+def _resize_pil(img, max_dim: int = _MAX_IMAGE_DIM):
     from PIL import Image
 
     w, h = img.size
@@ -238,10 +249,10 @@ def _resize_pil(img):
     if img.mode not in ("RGB", "L"):
         img = img.convert("RGB")
 
-    if max(w, h) <= _MAX_IMAGE_DIM:
+    if max(w, h) <= max_dim:
         return img
 
-    scale = _MAX_IMAGE_DIM / max(w, h)
+    scale = max_dim / max(w, h)
     new_w, new_h = int(w * scale), int(h * scale)
     _LOG.info(
         "redimensionando_imagem de=%sx%s para=%sx%s tiles=%s->%s",

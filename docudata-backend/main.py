@@ -30,6 +30,7 @@ from routers import onboarding
 from routers import perfil
 from routers import operacoes
 from routers import salas
+from routers import projeto_contrato
 from services.gemini_key import (
     GeminiApiKeyInvalid,
     GeminiApiKeyNotConfigured,
@@ -197,6 +198,7 @@ painel_service = [Depends(require_painel_key)]
 app.include_router(auth.router)
 app.include_router(painel_leitura.router, dependencies=painel_service)
 app.include_router(projects.router, dependencies=authenticated)
+app.include_router(projeto_contrato.router, dependencies=authenticated)
 app.include_router(sprints.router, dependencies=authenticated)
 app.include_router(sprint_docs.router, dependencies=authenticated)
 app.include_router(ingest.router, dependencies=authenticated)

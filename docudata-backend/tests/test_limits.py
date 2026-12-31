@@ -195,6 +195,7 @@ def test_apenas_endpoints_de_ia_e_autenticacao_tem_rate_limit():
         "routers.composer.gerar_planning",
         "routers.funcionalidades.importar_funcionalidades",
         "routers.funcionalidades.importar_funcionalidades_arquivo",
+        "routers.funcionalidades.importar_funcionalidades_anexo",
         "routers.sprint_docs.submit_planning",
         "routers.sprint_docs.submit_daily",
         "routers.sprint_docs.submit_ata_with_upload",

@@ -6,7 +6,7 @@ a visão de Produto: segue com a tela padrão.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Literal
 
 Visao = Literal["tech", "produto", "pta"]
@@ -27,18 +27,23 @@ class PerfilProjeto:
     tem_cerimonias: bool
     tem_semanas_de_sprint: bool
     tem_repositorios: bool  # GitHub (commits no contexto). Produto não tem repositório.
+    # Exigidos para criar o projeto pelo formulário. Em Produto o PRD nasce no Discovery, depois da criação.
+    documentos_obrigatorios: tuple[str, ...]
 
     def como_dict(self) -> dict:
         d = asdict(self)
         d["abas"] = list(self.abas)
+        d["documentos_obrigatorios"] = list(self.documentos_obrigatorios)
         return d
 
 
-_TECH = PerfilProjeto("tech", ABAS_PADRAO, False, True, False, True)
-_PTA = PerfilProjeto("pta", ABAS_PADRAO, False, True, False, True)
-_PRODUTO = PerfilProjeto("produto", ABAS_PRODUTO, True, False, True, False)
+_TECH = PerfilProjeto("tech", ABAS_PADRAO, False, True, False, True, ("contrato", "prd"))
+_PTA = PerfilProjeto("pta", ABAS_PADRAO, False, True, False, True, ())
+_PRODUTO = PerfilProjeto("produto", ABAS_PRODUTO, True, False, True, False, ("contrato",))
+# Discovery da Spec 11: tela padrão, mas o PRD também só existe no fim.
+_DISCOVERY = replace(_TECH, documentos_obrigatorios=("contrato",))
 
-_POR_SUBAREA = {"dados": _TECH, "dev": _PRODUTO, "pta": _PTA}
+_POR_SUBAREA = {"dados": _TECH, "dev": _PRODUTO, "pta": _PTA, "produto": _DISCOVERY}
 
 
 def perfil_da_subarea(subarea: str | None) -> PerfilProjeto:

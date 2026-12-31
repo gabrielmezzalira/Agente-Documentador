@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v43**.
+As migrações vão em ordem crescente. A próxima livre é a **v44**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -45,6 +45,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v43**.
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
+| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -396,6 +397,26 @@ Pendente, antes da produção:
 - **Sem as credenciais do Google no servidor:** login e cadastro funcionam com e-mail e senha.
 - **Limite aceito:** o e-mail digitado não é confirmado, e a lista de operacionais sem conta volta a aparecer antes do login.
 - **API:** `POST /auth/signup/claim` e `/auth/signup/novo` aceitam `email`; o confirmado no Google vale sobre o enviado.
+
+### Contrato e PRD do projeto (2026-12-31)
+
+- **Branch:** `feat/contrato-prd-projeto`. **Migração:** v43.
+- **O que faz:** a criação do projeto pede contrato e PRD e guarda os arquivos (bucket privado `projeto-contratos`), com
+  histórico de versões. "Importar do contrato" lê os anexos, e as funcionalidades guardam a origem.
+- **Obrigatório para criar (decisão de Gabriel):** Tech, os dois; Produto, só o contrato; PTA, nada. A regra fica em
+  `documentos_obrigatorios`, em `services/perfil_projeto.py`. Projetos antigos só recebem um aviso.
+- **Envio:** cada arquivo (até 4 MB) sobe antes, como rascunho, e o projeto é criado por último. Rascunho abandonado é apagado
+  no primeiro envio da mesma pessoa depois de 24 h.
+- **Texto extraído:** fica no banco (`texto`), sem segredos conhecidos, e nunca sai nas listagens. PDF escaneado não tem texto;
+  em PDF misto, a página escaneada fica marcada no texto.
+- **Acesso:** anexam gerente, líder e Owner; leem também CTO, COO e Operações (projetos liberados). Operacional, nunca.
+- **API:** `POST /projects/documentos-rascunho`, `POST /projects/com-documentos`, `GET` e `POST /projects/{id}/documentos-contrato`,
+  `GET /projects/{id}/documentos-contrato/{doc_id}/arquivo` e `POST /funcionalidades/importar/anexo`. `POST /projects` continua
+  aceitando criação sem documentos. `POST /funcionalidades/importar/arquivo` passa a guardar o arquivo.
+- **Importação por partes:** contrato e PRD são lidos inteiros, em várias chamadas ao Gemini (30 mil caracteres ou 4 páginas
+  escaneadas cada, 6 ao mesmo tempo), em `services/importacao_escopo.py`. Uma chamada final aponta repetidas. O limite é o tempo:
+  o proxy do Vercel corta em 120 s, então o que não terminar em 85 s sai no aviso da tela.
+- **Ordem:** migração v43, backend e, por último, frontend.
 
 ## Para depois
 
