@@ -15,6 +15,7 @@ import { SecaoDocumentos } from "./DocumentosCs";
 import EditarCliente from "./EditarCliente";
 import { AnaliseDoAgente, Cronologia, DefinicaoDeSucesso, SituacaoDoAgente } from "./PainelAgente";
 import AVista from "./AVista";
+import Oportunidades, { ContratoDoProjeto } from "./Oportunidades";
 import { useAgente, type Agente } from "./useAgente";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 import {
@@ -157,7 +158,10 @@ function VisaoGeral({ dados, hoje, acoes, agente }: { dados: Dados; hoje: Date; 
             </div>
             <DefinicaoDeSucesso projectId={p.id} agente={agente}
               vazio={<Tracejado titulo="Definição de sucesso" texto="Sai da transcrição do onboarding: o que o cliente considera sucesso e como vai medir." fonte="transcrição do onboarding" />} />
+            <ContratoDoProjeto agente={agente} />
           </Painel>
+
+          <Oportunidades agente={agente} />
 
           <Painel titulo="Documentação do squad" fonte={p.gerente_nome ? `Cobrar ${p.gerente_nome}` : undefined}>
             <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>

@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, timedelta
 
 from core.observability import registrar_falha_interna
-from services.cs_agente import anexos, avisos, campos, comum, drive, escopo, extracao, fase, retrato
+from services.cs_agente import anexos, avisos, campos, comum, drive, escopo, extracao, fase, oportunidades, retrato
 from services.cs_agente.gatilhos import agendar, marcar
 from services.cs_agente.modelo import TetoAtingido
 from services.supabase_client import get_client
@@ -20,8 +20,6 @@ RESERVA = timedelta(minutes=30)  # processo que caiu no meio: outro assume depoi
 REPETIR_EM = timedelta(minutes=10)
 MAX_TENTATIVAS = 3
 POR_RODADA = 5
-COLUNAS_PROJETO = ("id, name, client, description, subarea, squad, data_inicio, data_fim_contratada, periodo_garantia_dias, "
-                   "is_delivered, gerente_email, created_at")
 
 
 def _reservar(client, linha: dict, agora: datetime) -> bool:
@@ -78,7 +76,7 @@ def _encerrar(client, linha: dict, erro: str | None) -> None:
 
 def _rodar(client, project_id: str, linha: dict, agora: datetime) -> str | None:
     """Devolve o código do erro, ou None. Um documento que falhou não impede o retrato com o resto."""
-    projeto = client.table("projects").select(COLUNAS_PROJETO).eq("id", project_id).execute().data
+    projeto = client.table("projects").select(comum.COLUNAS_PROJETO).eq("id", project_id).execute().data
     gatilho = linha.get("gatilho") or "rodada_diaria"
     if not projeto or projeto[0].get("subarea") == comum.PTA:
         return None
@@ -119,6 +117,11 @@ def _rodar(client, project_id: str, linha: dict, agora: datetime) -> str | None:
         retrato.gerar(client, projeto, gatilho, agora)
     except TetoAtingido:
         logger.info("cs_agente: teto diário atingido projeto=%s", project_id)
+    try:
+        oportunidades.procurar(client, projeto, agora, manual=gatilho == "manual")
+    except Exception as exc:  # noqa: BLE001
+        # O retrato já saiu: não vira falha na tela nem nova tentativa. O próximo registro procura de novo.
+        registrar_falha_interna("cs_agente.oportunidades", exc)
     return erro or erro_drive
 
 

@@ -37,6 +37,7 @@ class Base:
     itens: list[ItemBase] = field(default_factory=list)
     prazos: list[dict] = field(default_factory=list)
     lacunas: list[str] = field(default_factory=list)
+    contrato: dict | None = None  # como o contrato define o escopo, com a fonte
     incompleta: bool = False  # um documento ainda não foi extraído: conferir agora geraria pergunta à toa
 
     @property
@@ -95,6 +96,9 @@ def fontes_de_escopo(client, projeto: dict) -> Base:
         if not linha or linha["estado"] != "pronto":
             return
         dados = linha.get("extracao") or {}
+        # Vale o primeiro contrato que diz a modalidade; se nenhum diz, o de maior prioridade.
+        if (c := dados.get("contrato")) and (not base.contrato or (base.contrato["modalidade_escopo"] == "nao_identificado" != c["modalidade_escopo"])):
+            base.contrato = {**c, "rotulo": rotulo, "fonte_tipo": origem, "fonte_id": doc_id}
         base.itens += [ItemBase(i["descricao"], prioridade, rotulo, origem, doc_id) for i in dados.get("itens_de_escopo") or [] if i.get("descricao")]
         base.prazos += [{**p, "prioridade": prioridade, "rotulo": rotulo} for p in dados.get("prazos") or [] if p.get("marco")]
 
@@ -186,6 +190,8 @@ def conferir(client, projeto: dict, estado: dict, agora: datetime) -> None:
     base = fontes_de_escopo(client, projeto)
     if not base.itens or base.incompleta:
         return
+    if base.contrato and base.contrato["modalidade_escopo"] == "aberto":
+        return  # as entregas são combinadas ao longo do período: o que é novo não é mudança de escopo
     assinatura = base.assinatura()
     guardados = set(estado.get("escopo_vistos") or [])
     arquivos = {v for v in guardados if v.startswith("arquivo:")}  # classificação de arquivo não depende da base

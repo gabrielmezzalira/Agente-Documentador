@@ -12,7 +12,7 @@ from models import cs_agente as m
 from routers.enrich import ReviewEnrichment
 from services import cs_documentos, projeto_contrato
 from services.produto import drive as pasta_drive, exportar
-from services.cs_agente import anexos, avisos, campos, comum, contato, contexto, drive, escopo, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
+from services.cs_agente import anexos, avisos, campos, comum, contato, contexto, drive, escopo, extracao, fase, fila, gatilhos, modelo, oportunidades, perguntas, retrato
 from tests.fake_banco import cliente, ligar
 from tests.fake_supabase import FakeClient
 
@@ -78,6 +78,7 @@ class Gemini:
             "LeituraImagem": lambda _: m.LeituraImagem(descricao="Print do erro 403 no login.", texto_visivel="Forbidden"),
             "ClassificacaoArquivos": lambda _: m.ClassificacaoArquivos(),
             "ChecagemEscopo": lambda _: m.ChecagemEscopo(),
+            "OportunidadesGeradas": lambda _: m.OportunidadesGeradas(),
             "RetratoGerado": lambda _: m.RetratoGerado(situacao_atual="O projeto segue no ritmo."),
         }
 
@@ -219,7 +220,7 @@ def test_extrai_uma_vez_e_grava_o_custo(amb):
     assert len(amb.gemini.de("ExtracaoTranscricaoOnboarding")) == 1
     linha = amb.tables[comum.EXTRACOES][0]
     assert (linha["estado"], linha["input_tokens"], linha["cost_usd"]) == ("pronto", 1000, 0.0008)
-    assert {c["tipo"] for c in amb.tables[comum.CHAMADAS]} == {"extracao", "retrato"} and all(c["ok"] and c["cost_usd"] for c in amb.tables[comum.CHAMADAS])
+    assert {c["tipo"] for c in amb.tables[comum.CHAMADAS]} == {"extracao", "retrato", "oportunidades"} and all(c["ok"] and c["cost_usd"] for c in amb.tables[comum.CHAMADAS])
 
 
 def test_referencia_outro_entra_no_contexto_mas_nao_na_base(amb):
@@ -741,6 +742,169 @@ def test_produto_nasce_e_termina_com_a_pasta(amb, pasta, monkeypatch):
     assert c.patch(f"/projects/{novo}/delivered").status_code == 200
     amb.tables["produto_projetos"] = []
     assert c.patch(f"/projects/{PROD}/delivered").status_code == 409
+
+
+# ---------------------------------------------------------------- contrato: modalidade do escopo
+
+ABERTO = "contratação de equipe por doze (12) meses, de 05/01/2027 a 2027, com entregas combinadas a cada ciclo"
+
+
+def _ref_contrato(**c):
+    return lambda _: m.ExtracaoReferencia(resumo="Contrato.", tipo_inferido=c.pop("tipo", "contrato"), contrato=m.DadosContrato(**c), itens_de_escopo=[m.ItemEscopo(descricao="Equipe de dados")])
+
+
+def _lido(b):
+    return b.tables[comum.EXTRACOES][0]["extracao"]["contrato"]
+
+
+def test_contrato_aberto_com_trecho_que_existe(amb):
+    _contrato(amb, texto=ABERTO)
+    amb.gemini.respostas["ExtracaoReferencia"] = _ref_contrato(modalidade_escopo="aberto", vigencia_inicio="2027-01-05", vigencia_fim="2027-12-31", duracao_meses=12, trecho_evidencia="entregas combinadas a cada ciclo")
+    _rodar(amb)
+    c = _lido(amb)
+    assert (c["modalidade_escopo"], c["vigencia_inicio"], c["duracao_meses"]) == ("aberto", "2027-01-05", 12)
+    assert c["vigencia_fim"] is None  # 31 não está escrito no contrato
+    assert "aberto (as entregas são combinadas" in amb.gemini.de("RetratoGerado")[0][2]
+
+
+@pytest.mark.parametrize("trecho", ["", "lista fechada de dez entregas"])
+def test_contrato_sem_trecho_que_comprove_fica_nao_identificado(amb, trecho):
+    _contrato(amb, texto=ABERTO)
+    amb.gemini.respostas["ExtracaoReferencia"] = _ref_contrato(modalidade_escopo="fechado", duracao_meses=6, trecho_evidencia=trecho)
+    _rodar(amb)
+    c = _lido(amb)
+    assert c["modalidade_escopo"] == "nao_identificado" and c["duracao_meses"] is None
+    assert any("aberto ou fechado" in l for l in amb.tables[comum.RETRATOS][0]["retrato"]["lacunas"])
+
+
+def test_so_contrato_tem_modalidade(amb):
+    _contrato(amb, texto=ABERTO, tipo="prd")
+    amb.gemini.respostas["ExtracaoReferencia"] = _ref_contrato(tipo="prd", modalidade_escopo="aberto", trecho_evidencia="entregas combinadas")
+    _rodar(amb)
+    assert _lido(amb) is None
+
+
+@pytest.mark.parametrize("modalidade,perguntas_feitas", [("fechado", 1), ("aberto", 0)])
+def test_escopo_aberto_nao_trata_demanda_nova_como_mudanca(amb, modalidade, perguntas_feitas):
+    _contrato(amb, texto=ABERTO)
+    _t(amb, "tasks").append({"id": TASK, "project_id": PID, "titulo": "App mobile", "descricao": "", "funcionalidade_id": None, "created_at": _ha(days=1)})
+    amb.gemini.respostas["ExtracaoReferencia"] = _ref_contrato(modalidade_escopo=modalidade, trecho_evidencia="entregas combinadas a cada ciclo")
+    amb.gemini.respostas["ChecagemEscopo"] = lambda _: m.ChecagemEscopo(itens=[m.ItemConferido(ref="1", corresponde=False)])
+    _rodar(amb)
+    assert len(_t(amb, comum.PERGUNTAS)) == perguntas_feitas
+
+
+# ---------------------------------------------------------------- oportunidades
+
+OUTRO = "0000000a-0000-4000-8000-000000000000"
+
+
+def _oport(titulo="Fechamento único entre as áreas", fontes=("F1",), **extra):
+    return m.OportunidadeGerada(**{"titulo": titulo, "origem": "interpretacao", "padrao": "1", "fatos": [m.FatoGerado(texto="As áreas fecham à mão.", fontes=list(fontes))], "interpretacao": "O processo é o mesmo.",
+                                   "dor": "Retrabalho.", "ganho": "Menos tempo no fechamento.", "oportunidade": "Unificar o fechamento.", "pergunta_ao_cliente": "Quem confere hoje?", "confianca": "media", **extra})
+
+
+def _sugerir(b, *itens, lacunas=()):
+    b.gemini.respostas["OportunidadesGeradas"] = lambda _: m.OportunidadesGeradas(oportunidades=list(itens), lacunas=list(lacunas))
+
+
+@pytest.fixture
+def conta(amb):
+    """Vendas em andamento e um projeto já entregue da mesma cliente, com o nome escrito de outro jeito."""
+    amb.tables["projects"] = [p for p in amb.tables["projects"] if p["id"] != PROD]
+    amb.tables["projects"].append({**_projeto(amb), "id": OUTRO, "name": "Estoque", "client": " ANA ", "is_delivered": True, "data_fim_contratada": _ha(days=200)[:10]})
+    amb.tables["projects"].append({**_projeto(amb), "id": PROD, "name": "Alheio", "client": "Beto", "subarea": "dev"})
+    _doc(amb, ING, pid=OUTRO, tipo="outra", texto="O estoque também fecha em planilha", titulo="Entrevista")
+    return amb
+
+
+def test_cruza_os_projetos_do_cliente_inclusive_os_entregues(conta):
+    _sugerir(conta, _oport(fontes=("F1", "F99")), lacunas=["Falta saber quem usa a planilha."])
+    _rodar(conta)
+    enviado = conta.gemini.de("OportunidadesGeradas")[0][2]
+    assert "projeto Vendas (em andamento)" in enviado and "projeto Estoque (entregue)" in enviado and "Entrevista" in enviado
+    assert "Alheio" not in enviado and "projeto Pta" not in enviado
+    o = conta.tables[comum.OPORTUNIDADES][0]
+    assert o["estado"] == "sugerida" and o["padrao"] == 1 and len(o["fatos"][0]["fontes"]) == 1  # F99 não existe
+    assert o["fatos"][0]["fontes"][0]["rotulo"].startswith("Vendas: ")
+    lacunas = conta.tables[comum.ANALISES][0]["lacunas"]
+    assert "Falta saber quem usa a planilha." in lacunas and any(l.startswith("Estoque: sem contrato lido") for l in lacunas)
+
+
+@pytest.mark.parametrize("ruim", [
+    dict(fontes=("F99",)), dict(fontes=()), dict(ganho=""), dict(pergunta_ao_cliente=" "), dict(ganho="Economia de 73519 reais."),
+])
+def test_sugestao_sem_base_ou_com_numero_inventado_nao_passa(conta, ruim):
+    _sugerir(conta, _oport(**ruim))
+    _rodar(conta)
+    assert not _t(conta, comum.OPORTUNIDADES) and len(conta.tables[comum.ANALISES]) == 1
+
+
+def test_no_maximo_tres_e_titulo_de_oito_palavras(conta):
+    _sugerir(conta, *(_oport(titulo=t) for t in ("Alerta de ruptura", "Portal do fornecedor", "Previsão da demanda", "Conciliação bancária", "a b c d e f g h i j")))
+    _rodar(conta)
+    assert len(conta.tables[comum.OPORTUNIDADES]) == 3
+    _sugerir(conta, _oport(titulo="um título com bem mais do que oito palavras aqui"))
+    _doc(conta, TASK, tipo="outra")
+    _rodar(conta, "manual")
+    assert conta.tables[comum.OPORTUNIDADES][-1]["titulo"] == "um título com bem mais do que oito"
+
+
+def test_descartada_nao_volta_nem_por_outro_projeto_do_cliente(conta):
+    _sugerir(conta, _oport())
+    _rodar(conta)
+    conta.tables[comum.OPORTUNIDADES][0].update(estado="descartada", project_id=OUTRO)
+    _sugerir(conta, _oport(titulo="Fechamento único entre áreas"))
+    _doc(conta, TASK, tipo="outra")
+    _rodar(conta, "manual")
+    assert len(conta.tables[comum.OPORTUNIDADES]) == 1
+    assert "Fechamento único entre as áreas (descartada)" in conta.gemini.de("OportunidadesGeradas")[1][2]
+
+
+def test_uma_analise_automatica_por_dia_e_nenhuma_sem_novidade(conta):
+    _rodar(conta)
+    _doc(conta, TASK, tipo="outra")
+    _rodar(conta)
+    assert len(conta.gemini.de("OportunidadesGeradas")) == 1  # já houve uma hoje
+    _rodar(conta, "manual")
+    _rodar(conta, "manual")
+    assert len(conta.gemini.de("OportunidadesGeradas")) == 2  # a segunda manual não tinha novidade
+
+
+def test_falha_nas_oportunidades_nao_derruba_o_retrato(conta):
+    conta.gemini.respostas["OportunidadesGeradas"] = lambda _: 1 / 0
+    linha = _rodar(conta)
+    assert linha["resultado"] == "pronto" and len(conta.tables[comum.RETRATOS]) == 1 and not _t(conta, comum.ANALISES)
+
+
+def test_produto_de_origem_entra_mesmo_com_outro_nome_de_cliente(conta):
+    exportar.ligar(conta, PID, PROD, LID)
+    assert {p["id"] for p in oportunidades.projetos_do_cliente(conta, _projeto(conta))} == {PID, OUTRO, PROD}
+
+
+def test_projeto_sem_cliente_nao_se_junta_a_outros(conta):
+    for p in conta.tables["projects"]:
+        p["client"] = " "
+    assert [p["id"] for p in oportunidades.projetos_do_cliente(conta, _projeto(conta))] == [PID]
+
+
+def test_rotas_de_oportunidades(conta):
+    _contrato(conta, texto=ABERTO)
+    conta.gemini.respostas["ExtracaoReferencia"] = _ref_contrato(modalidade_escopo="aberto", trecho_evidencia="entregas combinadas a cada ciclo")
+    _sugerir(conta, _oport())
+    _rodar(conta)
+    c = cliente("lider", LID)
+    r = c.get(f"/cs/projetos/{OUTRO}/oportunidades").json()  # a mesma lista, aberta por qualquer projeto do cliente
+    assert [i["projeto"] for i in r["itens"]] == ["Vendas"] and r["contrato"] is None
+    r = c.get(f"/cs/projetos/{PID}/oportunidades").json()
+    assert r["contrato"]["modalidade_escopo"] == "aberto" and r["analisado_em"]
+    oid = r["itens"][0]["id"]
+    assert c.patch(f"/cs/oportunidades/{oid}", json={"estado": "validada", "observacao": "Faz sentido"}).json()["estado"] == "validada"
+    assert conta.tables[comum.OPORTUNIDADES][0]["respondida_por"] == LID
+    assert c.patch(f"/cs/oportunidades/{oid}", json={"estado": "ganha"}).status_code == 422
+    assert c.patch(f"/cs/oportunidades/{TASK}", json={"estado": "validada"}).status_code == 404
+    assert cliente("gerente", GER).get(f"/cs/projetos/{PID}/oportunidades").status_code == 403
+    assert cliente("gerente", GER).patch(f"/cs/oportunidades/{oid}", json={"estado": "descartada"}).status_code == 403
 
 
 # ---------------------------------------------------------------- retrato

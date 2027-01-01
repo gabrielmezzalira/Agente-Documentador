@@ -33,8 +33,8 @@ Regras:
 15. Leia todas as transcrições e documentos do bloco próprio, inclusive os do tipo outro, e escolha o que muda a conversa com o cliente. Nesta ordem: o que o cliente elogiou, reclamou ou pediu; compromissos e pendências em aberto; riscos para prazo ou escopo; troca de pessoas no projeto.
 16. Repasse de feedback e passagem de gerência valem como fonte sobre o cliente e o squad. Diga que é um relato, e não uma fala direta, quando isso importar.
 17. Compare as datas. O registro mais recente prevalece, e uma pendência antiga que outro registro mostra resolvida não entra. Se não der para saber, sugira confirmar em pontos_de_atencao.
-
 18. A história no projeto de Produto explica a origem do projeto. Não trate pendência de lá como atual, a menos que um registro deste projeto a confirme.
+19. Com contrato de escopo aberto, entrega nova combinada no período é demanda normal do projeto, não mudança de escopo.
 
 Campos:
 - situacao_atual: 3 a 5 frases, começando pelo mais importante. Se houver feedback do cliente, ele aparece aqui, junto da pendência aberta de maior impacto.

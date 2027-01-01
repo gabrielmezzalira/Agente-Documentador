@@ -73,3 +73,16 @@ test("Produto exige a pasta do Drive e Tech pode trazer o PRD de Produto", () =>
   assert.match(novo, /!\(t === "prd" && origem\?\.prd\)/);
   assert.doesNotMatch(exportar, /fetch\(/);
 });
+
+const oport = ler("cs/projetos/[id]/Oportunidades.tsx");
+
+test("oportunidade aparece como hipótese, separa fato de interpretação e tem gerente e cliente no caminho", () => {
+  for (const t of ["Hipótese do agente", "O que está registrado", "Interpretação do agente", "Gerente validou", "Cliente confirmou", "Descartar"]) assert.ok(oport.includes(t), t);
+  assert.match(oport, /!somenteLeitura && o\.estado === "sugerida"/);
+  assert.match(pagina, /<Oportunidades agente=\{agente\} \/>/);
+});
+
+test("a modalidade do contrato aparece em Sobre o projeto, com o trecho", () => {
+  assert.match(pagina, /<ContratoDoProjeto agente=\{agente\} \/>/);
+  assert.match(oport, /trecho_evidencia/);
+});

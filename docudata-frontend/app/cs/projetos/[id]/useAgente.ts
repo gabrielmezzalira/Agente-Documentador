@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { csAgente, ErroHttp, type CsCampos, type CsExtracaoResumo, type CsPergunta, type CsSituacao, type CsUltimos } from "../../../lib/api";
+import { csAgente, ErroHttp, type CsCampos, type CsExtracaoResumo, type CsOportunidades, type CsPergunta, type CsSituacao, type CsUltimos } from "../../../lib/api";
 
-export interface DadosAgente { situacao: CsSituacao; campos: CsCampos; perguntas: CsPergunta[]; extracoes: CsExtracaoResumo[] }
+export interface DadosAgente { situacao: CsSituacao; campos: CsCampos; perguntas: CsPergunta[]; extracoes: CsExtracaoResumo[]; oportunidades: CsOportunidades }
 
 /** Trabalhando, confere a cada 8 s; parado, a cada minuto: um registro novo aparece sem recarregar a página. */
 const TRABALHANDO = 8_000, PARADO = 60_000;
@@ -19,10 +19,11 @@ export function useAgente(projectId: string) {
 
   const carregar = useCallback(async () => {
     try {
-      const [situacao, campos, perguntas, extracoes] = await Promise.all([
+      const [situacao, campos, perguntas, extracoes, oportunidades] = await Promise.all([
         csAgente.situacao(projectId), csAgente.campos(projectId), csAgente.perguntas(projectId), csAgente.extracoes(projectId),
+        csAgente.oportunidades(projectId),
       ]);
-      setDados({ situacao, campos, perguntas, extracoes });
+      setDados({ situacao, campos, perguntas, extracoes, oportunidades });
       setErro(null);
     } catch (e) {
       if (e instanceof ErroHttp && [404, 409, 503].includes(e.status)) setInativo(true);

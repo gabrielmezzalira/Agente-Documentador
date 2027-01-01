@@ -18,7 +18,12 @@ RETRATOS = "cs_retratos"
 PERGUNTAS = "cs_perguntas_agente"
 CHAMADAS = "cs_agente_chamadas"
 ESTADO = "cs_agente_estado"
-TABELAS = (EXTRACOES, CAMPOS, RETRATOS, PERGUNTAS, CHAMADAS, ESTADO, "cs_drive_arquivos")
+OPORTUNIDADES = "cs_oportunidades"
+ANALISES = "cs_oportunidades_analises"
+TABELAS = (EXTRACOES, CAMPOS, RETRATOS, PERGUNTAS, CHAMADAS, ESTADO, "cs_drive_arquivos", OPORTUNIDADES, ANALISES)
+
+COLUNAS_PROJETO = ("id, name, client, description, subarea, squad, data_inicio, data_fim_contratada, periodo_garantia_dias, "
+                   "is_delivered, gerente_email, created_at")
 
 NAO_ATIVADO = "O agente da cronologia ainda não foi ativado no servidor (migração v46 pendente)."
 SEM_PTA = "O agente da cronologia não atende projetos de PTA."

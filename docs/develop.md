@@ -48,7 +48,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v47**.
 | v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | no ar: rotas de leitura conferidas em 2027-01-01 |
 | v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | no ar: rotas de leitura conferidas em 2027-01-01 |
 | v45 | `cs_documentos.tipo` aceita `csat` | v29 | Anexar resposta de CSAT/NPS responde erro | Exige apagar ou retipar os anexos de CSAT/NPS antes | pendente | a conferir |
-| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas`, `cs_agente_estado`, `cs_drive_arquivos` e `projeto_origens`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43, v44 e v45 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) as respostas do CS, a leitura da pasta do Drive e a ligação entre projetos de Produto e Tech (os arquivos do Drive ficam) | testada num Postgres descartável em 2027-01-01 | **pendente** |
+| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas`, `cs_agente_estado`, `cs_drive_arquivos`, `projeto_origens`, `cs_oportunidades` e `cs_oportunidades_analises`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43, v44 e v45 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) as respostas do CS, a leitura da pasta do Drive e a ligação entre projetos de Produto e Tech (os arquivos do Drive ficam) | testada num Postgres descartável em 2027-01-01 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -484,6 +484,13 @@ Pendente, antes da produção:
   (tipo novo `repasse_feedback`, com a data da call) ou CSAT/NPS; amarelo com 15 dias, vermelho com 30, aqui e na Carteira.
   Nos últimos 15 dias do projeto, ou depois do prazo, e sem CSAT/NPS respondido nesse período, sugere juntar o contato com a
   reunião de encerramento. A pesquisa do meio do projeto conta como contato, mas não como a final.
+- **Leitura do contrato:** `extracao.contrato` guarda a modalidade do escopo (`fechado`, `aberto` ou `nao_identificado`), vigência, duração e o trecho.
+  O código confere: sem trecho que exista no contrato vira `nao_identificado`, e data ou duração que não está escrita sai. Com escopo aberto, o agente não pergunta
+  se item novo é mudança de escopo.
+- **Oportunidades:** `services/cs_agente/oportunidades.py` cruza todos os projetos do cliente, atuais e entregues (mesma regra de nome da Carteira, mais o projeto
+  de Produto de origem; PTA fora; até 12 projetos). Até 3 sugestões por análise, e a lista vazia é válida. Sugestão sem fonte real, incompleta, com número que não está nos registros ou parecida
+  com uma já conhecida é descartada por código. Roda depois do retrato, uma vez por dia por cliente e só com registro novo; "Atualizar agora" também procura.
+  Estados: `sugerida`, `validada` (gerente), `confirmada` (cliente) e `descartada`, marcados por líder ou owner. `GET /cs/projetos/{id}/oportunidades` e `PATCH /cs/oportunidades/{id}`.
 - **Automático:** nenhum registro depende de clique. A página aberta se atualiza a cada minuto. "Atualizar agora" serve só para não esperar.
 - **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.
 - **Ordem:** migração v46, backend e, por último, frontend.

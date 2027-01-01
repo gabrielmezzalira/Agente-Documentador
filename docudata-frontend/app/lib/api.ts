@@ -3932,6 +3932,34 @@ export type CsItemCronologia = { data: string } & (
   | { tipo: "pergunta"; pergunta: CsPergunta }
 );
 
+export interface CsContrato {
+  modalidade_escopo: "fechado" | "aberto" | "nao_identificado";
+  vigencia_inicio: string | null;
+  vigencia_fim: string | null;
+  duracao_meses: number | null;
+  trecho_evidencia: string;
+}
+export type CsEstadoOportunidade = "sugerida" | "validada" | "confirmada" | "descartada";
+export interface CsOportunidade {
+  id: string;
+  projeto: string | null;
+  titulo: string;
+  origem: "pedido_do_cliente" | "interpretacao";
+  padrao: 1 | 2 | 3 | 4;
+  fatos: { texto: string; fontes: CsFonte[] }[];
+  interpretacao: string;
+  dor: string;
+  ganho: string;
+  oportunidade: string;
+  pergunta_ao_cliente: string;
+  confianca: "alta" | "media" | "baixa";
+  estado: CsEstadoOportunidade;
+  observacao: string | null;
+  created_at: string;
+}
+/** `projetos`: todos os do cliente que entram na análise. */
+export interface CsOportunidades { contrato: CsContrato | null; projetos: string[]; analisado_em: string | null; lacunas: string[]; itens: CsOportunidade[] }
+
 async function csJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: unknown): Promise<T> {
   const res = await apiFetch(`${API}/cs${caminho}`, corpo === undefined
     ? { method: metodo }
@@ -3954,6 +3982,8 @@ export const csAgente = {
   perguntas: (id: string) => csJson<CsPergunta[]>(`/projetos/${id}/perguntas?estado=pendente`, "Erro ao buscar as perguntas do agente"),
   responder: (perguntaId: string, resposta: "confirmada" | "descartada", observacao: string) =>
     csJson<CsPergunta>(`/perguntas/${perguntaId}/responder`, "Não foi possível responder", "POST", { resposta, observacao: observacao || null }),
+  oportunidades: (id: string) => csJson<CsOportunidades>(`/projetos/${id}/oportunidades`, "Erro ao buscar as oportunidades"),
+  responderOportunidade: (id: string, estado: CsEstadoOportunidade) => csJson<CsOportunidade>(`/oportunidades/${id}`, "Não foi possível salvar", "PATCH", { estado }),
   extracoes: (id: string) => csJson<CsExtracaoResumo[]>(`/projetos/${id}/extracoes`, "Erro ao buscar a leitura dos documentos"),
   extracao: (docId: string) => csJson<CsExtracao>(`/documentos/${docId}/extracao`, "Erro ao buscar a leitura do documento"),
 };

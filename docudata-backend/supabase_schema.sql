@@ -2568,11 +2568,12 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- criação já têm o texto na v43, então aqui fica nulo.
 -- Sem ela, tudo o que existe funciona: as rotas do agente respondem 503 e a tela de CS segue como era.
 --
--- Preflight (somente leitura): a primeira deve voltar oito nulos; a segunda, os dois nomes (v43 e v44 aplicadas); a
+-- Preflight (somente leitura): a primeira deve voltar dez nulos; a segunda, os dois nomes (v43 e v44 aplicadas); a
 -- terceira mostra a regra atual de `tipo`; a quarta deve voltar zero linhas (tipos que a regra nova não aceitaria).
 -- SELECT to_regclass('public.cs_extracoes'), to_regclass('public.cs_projeto_campos'), to_regclass('public.cs_retratos'),
 --        to_regclass('public.cs_perguntas_agente'), to_regclass('public.cs_agente_chamadas'), to_regclass('public.cs_agente_estado'),
---        to_regclass('public.cs_drive_arquivos'), to_regclass('public.projeto_origens');
+--        to_regclass('public.cs_drive_arquivos'), to_regclass('public.projeto_origens'),
+--        to_regclass('public.cs_oportunidades'), to_regclass('public.cs_oportunidades_analises');
 -- SELECT to_regclass('public.projeto_documentos_contrato'), to_regclass('public.projeto_ritos');
 -- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
 --     WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
@@ -2658,7 +2659,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- CREATE TABLE IF NOT EXISTS cs_agente_chamadas (
 --     id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
 --     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
---     tipo           text        NOT NULL CHECK (tipo IN ('extracao','classificacao','escopo','retrato')),
+--     tipo           text        NOT NULL CHECK (tipo IN ('extracao','classificacao','escopo','retrato','oportunidades')),
 --     manual         boolean     NOT NULL DEFAULT false,
 --     ok             boolean     NOT NULL DEFAULT false,
 --     modelo         text        NOT NULL,
@@ -2704,6 +2705,46 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     created_at         timestamptz NOT NULL DEFAULT now(),
 --     CHECK (project_id <> origem_project_id)
 -- );
+-- -- Oportunidades sugeridas para o cliente. A lista de um cliente é a soma das de todos os projetos dele.
+-- CREATE TABLE IF NOT EXISTS cs_oportunidades (
+--     id                   uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id           uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     titulo               text        NOT NULL,
+--     origem               text        NOT NULL CHECK (origem IN ('pedido_do_cliente','interpretacao')),
+--     padrao               smallint    NOT NULL CHECK (padrao BETWEEN 1 AND 4),
+--     fatos                jsonb       NOT NULL,
+--     interpretacao        text        NOT NULL,
+--     dor                  text        NOT NULL,
+--     ganho                text        NOT NULL,
+--     oportunidade         text        NOT NULL,
+--     pergunta_ao_cliente  text        NOT NULL,
+--     confianca            text        NOT NULL CHECK (confianca IN ('alta','media','baixa')),
+--     -- validada: o gerente concorda. confirmada: o cliente disse que a dor existe.
+--     estado               text        NOT NULL DEFAULT 'sugerida' CHECK (estado IN ('sugerida','validada','confirmada','descartada')),
+--     observacao           text,
+--     respondida_por       uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     respondida_em        timestamptz,
+--     created_at           timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_projeto ON cs_oportunidades (project_id, created_at DESC);
+-- -- Cada vez que o agente procurou, mesmo sem achar nada.
+-- CREATE TABLE IF NOT EXISTS cs_oportunidades_analises (
+--     id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     gerado_em      timestamptz NOT NULL DEFAULT now(),
+--     hash_entrada   text        NOT NULL,
+--     lacunas        jsonb       NOT NULL DEFAULT '[]'::jsonb,
+--     modelo         text        NOT NULL,
+--     input_tokens   integer     NOT NULL DEFAULT 0,
+--     output_tokens  integer     NOT NULL DEFAULT 0,
+--     cost_usd       numeric(12,6) NOT NULL DEFAULT 0
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_analises_projeto ON cs_oportunidades_analises (project_id, gerado_em DESC);
+-- -- Para quem já rodou uma versão anterior da v46, sem as oportunidades: rodar o bloco de novo completa o que falta.
+-- ALTER TABLE cs_agente_chamadas DROP CONSTRAINT IF EXISTS cs_agente_chamadas_tipo_check;
+-- ALTER TABLE cs_agente_chamadas ADD CONSTRAINT cs_agente_chamadas_tipo_check CHECK (tipo IN ('extracao','classificacao','escopo','retrato','oportunidades'));
+-- ALTER TABLE cs_oportunidades ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cs_oportunidades_analises ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_drive_arquivos ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE projeto_origens ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_extracoes ENABLE ROW LEVEL SECURITY;
@@ -2713,7 +2754,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE cs_agente_chamadas ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_agente_estado ENABLE ROW LEVEL SECURITY;
 -- REVOKE ALL ON TABLE cs_extracoes, cs_projeto_campos, cs_retratos, cs_perguntas_agente, cs_agente_chamadas, cs_agente_estado,
---     cs_drive_arquivos, projeto_origens
+--     cs_drive_arquivos, projeto_origens, cs_oportunidades, cs_oportunidades_analises
 --     FROM PUBLIC, anon, authenticated;
 -- -- Troca da regra de `tipo` por uma mais larga: entram 'prd' e 'repasse_feedback'. O resto fica como na v45.
 -- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
@@ -2722,14 +2763,17 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- NOTIFY pgrst, 'reload schema';
 -- COMMIT;
 --
--- Conferir (oito linhas com true, e a regra com 'prd'):
+-- Conferir (dez linhas com true, e a regra com 'prd'):
 -- SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('cs_extracoes','cs_projeto_campos','cs_retratos',
---     'cs_perguntas_agente','cs_agente_chamadas','cs_agente_estado','cs_drive_arquivos','projeto_origens') AND relkind = 'r';
+--     'cs_perguntas_agente','cs_agente_chamadas','cs_agente_estado','cs_drive_arquivos','projeto_origens',
+--     'cs_oportunidades','cs_oportunidades_analises') AND relkind = 'r';
 -- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'cs_documentos_tipo_check';
 --
--- Rollback. ATENÇÃO: apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada pelo CS) e as respostas.
+-- Rollback. ATENÇÃO: apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada pelo CS) as respostas e as oportunidades.
 -- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd' ou 'repasse_feedback' guardado.
 -- BEGIN;
+-- DROP TABLE IF EXISTS cs_oportunidades_analises;
+-- DROP TABLE IF EXISTS cs_oportunidades;
 -- DROP TABLE IF EXISTS projeto_origens;
 -- DROP TABLE IF EXISTS cs_drive_arquivos;
 -- DROP TABLE IF EXISTS cs_agente_estado;

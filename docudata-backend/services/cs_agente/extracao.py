@@ -10,7 +10,7 @@ import json
 import logging
 import re
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 from uuid import uuid4
 
 from models.cs_agente import ExtracaoOnboarding, ExtracaoReferencia, ExtracaoTranscricao
@@ -65,6 +65,11 @@ _ONBOARDING = """É a reunião de onboarding. Preencha também:
 _REFERENCIA = """O documento é um material de referência do projeto.
 - resumo: o que o documento é e o que diz de importante para o projeto.
 - tipo_inferido: decida pelo conteúdo, não pelo título. repasse_feedback é o documento que resume uma conversa de feedback do CS com o cliente.
+- contrato: só quando o documento é um contrato; nos outros, null. Identifique como ele define o escopo.
+  - modalidade_escopo: "fechado" quando há lista definida de entregas; "aberto" quando contrata período, equipe ou capacidade, e as entregas são combinadas ao longo do tempo; "nao_identificado" quando o texto não permite afirmar.
+  - vigencia_inicio e vigencia_fim: só se as datas estiverem escritas. duracao_meses: só se estiver escrita. Não calcule uma a partir da outra.
+  - trecho_evidencia: cópia literal do trecho que sustenta a modalidade, com até 25 palavras.
+  - Não deduza a modalidade pela quantidade de projetos do cliente. Sem trecho que comprove, use "nao_identificado".
 - itens_de_escopo: cada funcionalidade ou entregável prometido. Só para contrato, proposta ou PRD; nos outros, lista vazia.
 - prazos: marcos com data. Converta para AAAA-MM-DD só se o dia estiver escrito.
 - condicoes_relevantes: garantia, homologação, responsabilidades do cliente e o que mais afetar o acompanhamento.
@@ -248,9 +253,35 @@ def _conferir(extraido, texto: str) -> tuple[dict | None, dict | None]:
         dados["trechos_evidencia"] = _conferir_trechos(dados["trechos_evidencia"], base)
     for item in [*(dados or {}).get("itens_de_escopo", []), *(dados or {}).get("prazos", [])]:
         item["trecho_evidencia"] = next(iter(_conferir_trechos([item["trecho_evidencia"]], base)), "")
+    if dados and dados.get("contrato"):
+        dados["contrato"] = _conferir_contrato(dados["contrato"], base) if dados["tipo_inferido"] == "contrato" else None
     if dados and dados.get("com_cliente") is False:
         dados["sinal_satisfacao"] = None  # conversa interna não mede o cliente
     return dados, onboarding
+
+
+_MESES = ("um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze")
+
+
+def _conferir_contrato(c: dict, texto_normalizado: str) -> dict:
+    """Modalidade sem trecho que exista no contrato vira "não identificado"; data e duração que não estão escritas saem."""
+    c["trecho_evidencia"] = next(iter(_conferir_trechos([c["trecho_evidencia"]], texto_normalizado)), "")
+    if not c["trecho_evidencia"]:
+        c["modalidade_escopo"] = "nao_identificado"
+    palavras = set(texto_normalizado.split())
+    for campo in ("vigencia_inicio", "vigencia_fim"):
+        try:
+            dia = date.fromisoformat(c[campo] or "")
+            escrita = str(dia.year) in palavras and bool({str(dia.day), f"{dia.day:02d}", f"{dia.day}º"} & palavras)
+        except ValueError:
+            escrita = False
+        if not escrita:
+            c[campo] = None
+    n = c["duracao_meses"]
+    nomes = {str(n), f"{n:02d}", *(_MESES[n - 1:n] if n > 0 else ())} if n else set()
+    if not re.search(rf"\b(?:{'|'.join(nomes)})\b(?: \w+)? m[eê]s(?:es)?\b", texto_normalizado) if nomes else True:
+        c["duracao_meses"] = None
+    return c
 
 
 def _extrair(client, projeto: dict, alvo: dict, linha: dict | None, agora: datetime) -> str | None:

@@ -83,9 +83,22 @@ class FeedbackCliente(BaseModel):
     pedidos: list[str] = Field(default_factory=list)
 
 
+ModalidadeEscopo = Literal["fechado", "aberto", "nao_identificado"]
+
+
+class DadosContrato(BaseModel):
+    """Como o contrato define o escopo."""
+    modalidade_escopo: ModalidadeEscopo = "nao_identificado"
+    vigencia_inicio: Optional[str] = Field(default=None, description="AAAA-MM-DD, só se a data estiver escrita")
+    vigencia_fim: Optional[str] = Field(default=None, description="AAAA-MM-DD, só se a data estiver escrita")
+    duracao_meses: Optional[int] = Field(default=None, description="Só se a duração em meses estiver escrita")
+    trecho_evidencia: str = Field(default="", description="Cópia literal do trecho que sustenta a modalidade")
+
+
 class ExtracaoReferencia(BaseModel):
     resumo: str = Field(description="3 a 5 frases")
     tipo_inferido: TipoDocumento = "outro"
+    contrato: Optional[DadosContrato] = Field(default=None, description="Só quando o documento é um contrato")
     itens_de_escopo: list[ItemEscopo] = Field(default_factory=list)
     prazos: list[PrazoDocumento] = Field(default_factory=list)
     condicoes_relevantes: list[str] = Field(default_factory=list)
@@ -121,6 +134,31 @@ class ItemConferido(BaseModel):
 
 class ChecagemEscopo(BaseModel):
     itens: list[ItemConferido] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------- oportunidades: saída do modelo
+
+class FatoGerado(BaseModel):
+    texto: str
+    fontes: list[str] = Field(default_factory=list, description="Códigos das fontes, como F3")
+
+
+class OportunidadeGerada(BaseModel):
+    titulo: str = Field(description="Até 8 palavras")
+    origem: Literal["pedido_do_cliente", "interpretacao"] = "interpretacao"
+    padrao: Literal["1", "2", "3", "4"] = Field(description="1 padrão entre projetos, 2 dor resolvida pela metade, 3 risco não percebido, 4 pedido do cliente")
+    fatos: list[FatoGerado] = Field(default_factory=list)
+    interpretacao: str = ""
+    dor: str = ""
+    ganho: str = ""
+    oportunidade: str = ""
+    pergunta_ao_cliente: str = ""
+    confianca: Confianca = "baixa"
+
+
+class OportunidadesGeradas(BaseModel):
+    oportunidades: list[OportunidadeGerada] = Field(default_factory=list, description="No máximo 3. Lista vazia é uma resposta correta")
+    lacunas: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------- retrato: saída do modelo

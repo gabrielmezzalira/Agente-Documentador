@@ -326,8 +326,22 @@ def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -
     ctx.bloco("transcrições e documentos", itens)
 
     base = escopo.fontes_de_escopo(client, p)
+    if base.contrato:
+        ctx.bloco("contrato", [Item(contrato_em_texto(base.contrato), _fonte(base.contrato["fonte_tipo"], base.contrato["fonte_id"], None, "Contrato"))])
+        if base.contrato["modalidade_escopo"] == "nao_identificado":
+            ctx.lacunas.append("O contrato não deixa claro se o escopo é aberto ou fechado.")
     ctx.lacunas += base.lacunas
     ctx.bloco("prazos prometidos", [Item(f"{x['marco']}: {x.get('data') or 'sem data'} (fonte: {x['rotulo']}).") for x in escopo.prazos(base)[:20]])
+
+
+MODALIDADES = {"fechado": "fechado (há lista definida de entregas)", "aberto": "aberto (as entregas são combinadas ao longo do período)", "nao_identificado": "não identificado"}
+
+
+def contrato_em_texto(c: dict) -> str:
+    vigencia = f" Vigência: {data_br(c.get('vigencia_inicio'), True)} a {data_br(c.get('vigencia_fim'), True)}." if c.get("vigencia_inicio") or c.get("vigencia_fim") else ""
+    duracao = f" Duração: {c['duracao_meses']} meses." if c.get("duracao_meses") else ""
+    trecho = f" Trecho: “{c['trecho_evidencia']}”" if c.get("trecho_evidencia") else ""
+    return f"Modalidade do escopo: {MODALIDADES[c['modalidade_escopo']]}.{vigencia}{duracao}{trecho}"
 
 
 def _pasta_do_drive(ctx: Contexto, client, extracoes: dict) -> list[Item]:
