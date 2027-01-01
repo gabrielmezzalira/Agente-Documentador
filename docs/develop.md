@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v44**.
+As migrações vão em ordem crescente. A próxima livre é a **v46**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -47,6 +47,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v44**.
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | **pendente** |
 | v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | pendente |
+| v45 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas` e `cs_agente_estado`; `cs_documentos.tipo` aceita `prd` e `csat` | v29, v43 e v44 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) e as respostas do CS | testada num Postgres descartável em 2027-01-01 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -449,6 +450,24 @@ Pendente, antes da produção:
 - **API:** `GET /projects/{id}/ritos?sincronizar=`, `PUT .../ritos/codigo`, `PATCH .../ritos/{rito}/tipo`,
   `POST .../ritos/{rito}/registro`, `GET` e `PUT /projects/{id}/sprints/{numero}/relatorio`, `GET /perfil/relatorios` e `GET /acompanhamento/ritos`.
 - **Limite:** reunião que só está na agenda de quem não permitiu o acesso não aparece; a tela diz de quem falta.
+
+### Agente da cronologia do CS (2027-01-01)
+
+- **Branch:** `feat/agente-cronologia-cs`. **Migração:** v45, depois da v43 e da v44. Nenhuma variável nova.
+- **O que faz:** lê o que existe sobre o projeto, preenche a definição de sucesso pelo onboarding, guarda um retrato da
+  situação a cada mudança e pergunta à Head de CS o que parece fora do escopo. Só escreve nas tabelas da v45; a exceção é
+  `cs_documentos.tipo`, quando ela confirma que o tipo está errado.
+- **Decisões (2027-01-01):** PTA não é atendido, nem pelo botão; a fase é calculada só no backend (`GET /cs/projetos/{id}/fase`);
+  o texto das transcrições fica guardado sem segredos conhecidos; os dados de Produto entram no contexto; a agenda pessoal da Head de CS não é lida.
+- **Quando roda:** os gatilhos marcam o projeto em `cs_agente_estado` e uma rotina de um em um minuto processa. Registros próximos
+  (3 min) viram um retrato só. Anexo do CS e "Atualizar agora" rodam na hora. Às 3h17 passa por todos os projetos acompanhados.
+- **Sem mudança, sem custo:** o `hash_entrada` decide. Ele ignora o que muda sozinho com os dias: a porcentagem do prazo conta de 10 em 10.
+- **Limites por projeto e dia:** 10 chamadas automáticas (retrato e escopo) e 5 manuais. Transcrição: 300 mil caracteres.
+- **Custo:** uma linha por chamada em `cs_agente_chamadas`. O preço do modelo fica em `services/cs_agente/modelo.py` e muda junto com ele.
+- **O modelo não decide sozinho:** afirmação sem fonte válida é descartada; fase, faltas, próximas reuniões e divergência de saúde entram por código.
+  A avaliação do gerente só entra como média do squad, com 3 pessoas ou mais.
+- **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.
+- **Ordem:** migração v45, backend e, por último, frontend.
 
 ## Para depois
 
