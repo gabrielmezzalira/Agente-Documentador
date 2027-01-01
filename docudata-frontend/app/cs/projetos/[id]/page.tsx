@@ -7,13 +7,14 @@ import { PENDENCIAS, STATUS_INFO, TOM_STATUS } from "../../../components/acompan
 import { Chip, EmptyState, ErrorNotice } from "../../../components/ds";
 import {
   csAgente, getDetalheProjeto, getProject, listCsDocumentos, listFuncionalidades, listIngestions, listSprints, listSprintsHomologacao, marcarHomologacao,
-  type AcompDetalheResponse, type CsDocumento, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
+  type AcompDetalheResponse, type CsDocumento, type CsReuniao, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
 } from "../../../lib/api";
 import { cardStyle, ds } from "../../../lib/ds";
 import { SUBAREA_LABEL } from "../../useCarteira";
 import { SecaoDocumentos } from "./DocumentosCs";
 import EditarCliente from "./EditarCliente";
-import { AnaliseDoAgente, Cronologia, DefinicaoDeSucesso, PerguntasDoAgente, SituacaoDoAgente } from "./PainelAgente";
+import { AnaliseDoAgente, Cronologia, DefinicaoDeSucesso, SituacaoDoAgente } from "./PainelAgente";
+import AVista from "./AVista";
 import { useAgente, type Agente } from "./useAgente";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 import {
@@ -36,6 +37,8 @@ interface Dados {
   csIndisponivel: boolean;
   /** Calculada no backend, a mesma que o agente usa; "—" se a rota ainda não existe. */
   fase: string;
+  /** null: a rota ainda não existe no servidor. */
+  reuniao: CsReuniao | null;
 }
 
 interface Acoes {
@@ -142,25 +145,7 @@ function VisaoGeral({ dados, hoje, acoes, agente }: { dados: Dados; hoje: Date; 
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
         <div style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-          <Painel titulo="À vista">
-            <Tracejado titulo="Próxima reunião com o cliente" texto="Entra quando o Cronograma do projeto existir: data, pauta e se você deve participar." fonte="Calendário" />
-            <PerguntasDoAgente agente={agente} />
-            {pendencias.length === 0 ? (
-              <span style={muted}>Nada pedindo ação agora.</span>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                {pendencias.map((x, i) => (
-                  <div key={i} style={{ display: "flex", gap: 14, padding: "12px 0", borderTop: i ? `1px solid ${ds.border}` : undefined }}>
-                    <span style={{ ...mono, width: 84, flex: "none", fontSize: 12, color: ds.muted, paddingTop: 2 }}>{x.quando}</span>
-                    <div>
-                      <div style={{ fontWeight: 600, color: ds.white }}>{x.titulo}</div>
-                      {x.detalhe && <div style={muted}>{x.detalhe}</div>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Painel>
+          <AVista agente={agente} reuniao={dados.reuniao} projeto={p} pendencias={pendencias} hoje={hoje} />
 
           <Painel titulo="Sobre o projeto">
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -330,12 +315,13 @@ export default function CsProjetoPage() {
       // As rotas /cs são novas: se o servidor ainda não as tem, a página funciona sem os anexos.
       Promise.all([listCsDocumentos(id), listSprintsHomologacao(id)]).catch(() => null),
       csAgente.fase(id).catch(() => ({ fase: "—" })),
+      csAgente.reuniao(id).catch(() => null),
     ])
-      .then(([projeto, detalhe, sprints, ingestions, funcs, cs, { fase }]) => {
+      .then(([projeto, detalhe, sprints, ingestions, funcs, cs, { fase }, reuniao]) => {
         if (!ativo) return;
         setDados({
           projeto, detalhe, sprints, ingestions, funcs,
-          csDocs: cs?.[0] ?? [], homologMarcadas: (cs?.[1] ?? []).map((x) => x.sprint_numero), csIndisponivel: cs === null, fase,
+          csDocs: cs?.[0] ?? [], homologMarcadas: (cs?.[1] ?? []).map((x) => x.sprint_numero), csIndisponivel: cs === null, fase, reuniao,
         });
       })
       .catch((e: Error) => { if (ativo) setErro(e.message || "Não foi possível abrir o projeto."); });

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { anexarCsDocumento, csAgente, csDocumentoUrl, removerCsDocumento, type CsCategoria, type CsDocumento, type CsExtracao, type CsExtracaoResumo } from "../../../lib/api";
 import { ds } from "../../../lib/ds";
-import { dataBr } from "./visaoCs";
+import { dataBr, DESTAQUES } from "./visaoCs";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 
 export const TIPOS_TRANSCRICAO: { valor: string; rotulo: string }[] = [
@@ -66,9 +66,11 @@ function Leitura({ docId }: { docId: string }) {
   return (
     <div style={{ flexBasis: "100%", display: "flex", flexDirection: "column", gap: 10, padding: 14, borderRadius: 10, background: ds.surface2, fontSize: 13, color: ds.text2 }}>
       <span>{e.resumo}</span>
-      {e.sinal_satisfacao && <span><b style={{ color: ds.white }}>Sinal do cliente:</b> {e.sinal_satisfacao}</span>}
+      {dados.destaques?.sinal_satisfacao && <span><b style={{ color: ds.white }}>Sinal do cliente:</b> {dados.destaques.sinal_satisfacao}</span>}
+      {DESTAQUES.map(([chave, nome]) => <Fragment key={chave}>{lista(nome, dados.destaques?.[chave] ?? [])}</Fragment>)}
       {lista("Compromissos", (e.compromissos ?? []).map((c) => `${c.quem}: ${c.o_que}${c.prazo ? ` (${c.prazo})` : ""}`))}
       {lista("Itens de escopo", (e.itens_de_escopo ?? []).map((i) => i.descricao))}
+      {!!e.imagens_nao_lidas && <span style={{ color: ds.amber }}>Há {e.imagens_nao_lidas} {e.imagens_nao_lidas === 1 ? "imagem" : "imagens"} no arquivo que o agente não lê.</span>}
       {dados.truncado && <span style={{ color: ds.amber }}>O documento é muito longo: só o começo foi lido.</span>}
     </div>
   );

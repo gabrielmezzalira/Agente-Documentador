@@ -45,8 +45,8 @@ As migrações vão em ordem crescente. A próxima livre é a **v46**.
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
-| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | **pendente** |
-| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | pendente |
+| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | no ar: rotas de leitura conferidas em 2027-01-01 |
+| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | no ar: rotas de leitura conferidas em 2027-01-01 |
 | v45 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas` e `cs_agente_estado`; `cs_documentos.tipo` aceita `prd` e `csat` | v29, v43 e v44 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) e as respostas do CS | testada num Postgres descartável em 2027-01-01 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
@@ -466,6 +466,12 @@ Pendente, antes da produção:
 - **Custo:** uma linha por chamada em `cs_agente_chamadas`. O preço do modelo fica em `services/cs_agente/modelo.py` e muda junto com ele.
 - **O modelo não decide sozinho:** afirmação sem fonte válida é descartada; fase, faltas, próximas reuniões e divergência de saúde entram por código.
   A avaliação do gerente só entra como média do squad, com 3 pessoas ou mais.
+- **Tasks paradas ou reabertas:** entram com descrição, orientação do gerente, checklist, funcionalidade e a leitura das imagens anexadas
+  (uma vez por imagem, até 10 por rodada). Parada sem motivo registrado vira lacuna.
+- **Documentos do tipo "outro" e reuniões internas:** repasse de feedback e passagem de gerência rendem o que o cliente elogiou, teme e pediu,
+  riscos, pendências e decisões. Entram no retrato e na cronologia, no dia do fato. Imagem dentro de DOCX e material linkado não são lidos.
+- **À vista:** mostra a próxima reunião com o cliente (`GET /cs/projetos/{id}/reuniao`, sem depender da v45), o que perguntar nela, as
+  perguntas do agente, o que pede ação e as datas seguintes.
 - **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.
 - **Ordem:** migração v45, backend e, por último, frontend.
 

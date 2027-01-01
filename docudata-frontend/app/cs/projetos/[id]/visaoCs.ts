@@ -1,4 +1,4 @@
-import type { AcompDetalheResponse, CsDocumento, CsEstadoEixo, CsFonte, CsItemComFonte, CsItemCronologia, CsRetrato, FuncionalidadeResponse, Ingestion, Project, SprintWithStatus } from "../../../lib/api";
+import type { AcompDetalheResponse, CsDestaques, CsDocumento, CsEstadoEixo, CsFonte, CsItemComFonte, CsItemCronologia, CsRetrato, FuncionalidadeResponse, Ingestion, Project, SprintWithStatus } from "../../../lib/api";
 
 /** Tudo o que a visão de CS do projeto calcula a partir dos registros que já existem no DocuData. */
 
@@ -145,6 +145,7 @@ export function aVista(p: Project, d: AcompDetalheResponse | null, funcs: Funcio
   if (!p.is_delivered) {
     for (const s of d?.sinais ?? []) itens.push({ quando: "agora", titulo: tituloSinal(s.codigo, s.texto) });
   }
+  if (fim && !encerrado && !p.is_delivered) itens.push({ quando: dataBr(fim) ?? "", titulo: "Fim do contrato" });
   const fimGar = fimDaGarantia(p);
   if (fimGar && !p.is_delivered && hoje <= soData(fimGar)) {
     itens.push({ quando: dataBr(fimGar) ?? "", titulo: "Fim da garantia", detalhe: "Bom momento para a conversa de pós-projeto." });
@@ -191,6 +192,18 @@ export const nomeGatilho = (g: string): string => GATILHO[g] ?? g;
 export const EIXOS = [["prazo", "Prazo"], ["escopo", "Escopo"], ["dependencias", "Dependências"], ["relacionamento", "Relacionamento"]] as const;
 export const ROTULO_EIXO: Record<CsEstadoEixo, string> = { verde: "Verde", amarelo: "Amarelo", vermelho: "Vermelho", sem_dados: "Sem dados" };
 
+/** Mesma ordem na leitura do documento e na cronologia: primeiro o que o cliente disse. */
+export const DESTAQUES: readonly [Exclude<keyof CsDestaques, "sinal_satisfacao">, string][] = [
+  ["elogios", "O cliente elogiou"], ["preocupacoes", "O cliente se preocupa com"], ["pedidos", "O cliente pediu"], ["pendencias", "Riscos e pendências"], ["decisoes", "Decisões"],
+];
+
+/** "Hoje", "Amanhã" ou "Em 5 dias", contando por dia e não por hora. */
+export function faltam(iso: string, hoje: Date): string {
+  const quando = iso.length === 10 ? soData(iso) : new Date(iso);
+  const dias = Math.round((soData(isoDe(quando)).getTime() - soData(isoDe(hoje)).getTime()) / DIA);
+  return dias <= 0 ? "Hoje" : dias === 1 ? "Amanhã" : `Em ${dias} dias`;
+}
+
 const fonteMd = (f: CsFonte) => ` _(${f.rotulo}${f.data ? `, ${dataBr(f.data)}` : ""})_`;
 /** O texto vem do modelo e de documentos: nada dele vira título, HTML ou imagem (um endereço escrito por extenso ainda aparece como link). */
 const limpo = (t: string) => t.replace(/\s+/g, " ").replace(/([\\`*_[\]<>#!|])/g, "\\$1");
@@ -210,7 +223,9 @@ export function cronologiaMd(nome: string, itens: CsItemCronologia[]): string {
     if (i.tipo === "retrato") return `## ${diaBr(i.data)} · ${limpo(i.retrato.fase)}\n\n_Retrato: ${nomeGatilho(i.retrato.gatilho)}_\n\n${retratoMd(i.retrato)}`;
     if (i.tipo === "extracao") {
       const e = i.extracao;
-      return `### ${diaBr(e.data_reuniao ?? i.data)} · ${limpo(e.titulo)}\n\n${limpo(e.resumo ?? "")}${e.sinal_satisfacao ? `\n\nSinal do cliente: ${limpo(e.sinal_satisfacao)}` : ""}\n`;
+      const destaques = DESTAQUES.flatMap(([k, nome]) => (e[k].length ? [`**${nome}**\n\n${e[k].map((t) => `- ${limpo(t)}`).join("\n")}`] : []));
+      const sinal = e.sinal_satisfacao ? [`Sinal do cliente: ${limpo(e.sinal_satisfacao)}`] : [];
+      return [`### ${diaBr(i.data)} · ${limpo(e.titulo)}`, limpo(e.resumo ?? ""), ...sinal, ...destaques].join("\n\n") + "\n";
     }
     const p = i.pergunta;
     return `### ${diaBr(i.data)} · Pergunta do agente\n\n${limpo(p.pergunta)}\n\n**Resposta do CS:** ${p.estado === "confirmada" ? "sim" : "não"}${p.observacao ? `. ${limpo(p.observacao)}` : ""}\n`;

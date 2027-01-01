@@ -45,3 +45,11 @@ test("texto do modelo é escapado antes de virar Markdown", () => {
   const limpo = new Function("t", `return ${corpo}`);
   assert.equal(limpo("![x](http://a) <b>\n# T"), "\\!\\[x\\](http://a) \\<b\\> \\# T");
 });
+
+test("À vista mostra a reunião real e explica quando ela pode estar faltando", () => {
+  const vista = ler("cs/projetos/[id]/AVista.tsx");
+  assert.doesNotMatch(pagina, /Cronograma do projeto existir/);
+  assert.match(vista, /cobertura === "sem_codigo"/);
+  const ordem = ["<ProximaReuniao", "O agente precisa da sua resposta", "Pedindo ação agora", "Datas que vêm aí"].map((t) => vista.lastIndexOf(t));
+  assert.deepEqual(ordem, [...ordem].sort((a, b) => a - b));
+});

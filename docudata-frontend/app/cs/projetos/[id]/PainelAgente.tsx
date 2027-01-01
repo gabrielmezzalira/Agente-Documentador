@@ -185,17 +185,14 @@ function Pergunta({ p, onRespondida }: { p: CsPergunta; onRespondida: (id: strin
 
 export function PerguntasDoAgente({ agente }: { agente: Agente }) {
   const perguntas = agente.dados?.perguntas ?? [];
-  if (!perguntas.length) return null;
   const respondida = (id: string) => {
     agente.mudar((a) => ({ ...a, perguntas: a.perguntas.filter((p) => p.id !== id) }));
     void agente.carregar(); // a resposta pode mudar a definição de sucesso ou o tipo de um documento
   };
   return (
-    <Bloco titulo={`Perguntas do agente (${perguntas.length})`}>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {perguntas.map((p) => <Pergunta key={p.id} p={p} onRespondida={respondida} />)}
-      </ul>
-    </Bloco>
+    <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      {perguntas.map((p) => <Pergunta key={p.id} p={p} onRespondida={respondida} />)}
+    </ul>
   );
 }
 

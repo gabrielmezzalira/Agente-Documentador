@@ -3880,18 +3880,23 @@ export interface CsPergunta {
   observacao: string | null;
 }
 export interface CsExtracaoResumo { documento_id: string; estado: "processando" | "pronto" | "falhou" | "sem_texto"; truncado: boolean }
+/** O que vale destacar de uma transcrição ou de um documento, com os mesmos nomes para os dois. */
+export interface CsDestaques { sinal_satisfacao: string | null; elogios: string[]; preocupacoes: string[]; pedidos: string[]; pendencias: string[]; decisoes: string[] }
+/** `cobertura`: "sem_codigo" quando o projeto de Tech ainda não tem o código que liga a agenda a ele. */
+export interface CsReuniao { cobertura: "agenda" | "sem_codigo"; reuniao: { titulo: string; tipo: "cliente" | "review"; inicio: string; online: boolean; dia_inteiro: boolean } | null }
 /** Transcrição e documento de referência dividem a mesma resposta: cada um preenche os seus campos. */
 export interface CsExtracao extends CsExtracaoResumo {
   extracao: {
     resumo: string;
-    sinal_satisfacao?: string | null;
     compromissos?: { quem: string; o_que: string; prazo: string | null }[];
     itens_de_escopo?: { descricao: string }[];
+    imagens_nao_lidas?: number;
   } | null;
+  destaques?: CsDestaques;
 }
 export type CsItemCronologia = { data: string } & (
   | { tipo: "retrato"; retrato: CsRetrato }
-  | { tipo: "extracao"; extracao: { documento_id: string; titulo: string; categoria: CsCategoria; data_reuniao: string | null; resumo: string | null; sinal_satisfacao: string | null } }
+  | { tipo: "extracao"; extracao: { documento_id: string; titulo: string; categoria: CsCategoria; resumo: string | null } & CsDestaques }
   | { tipo: "pergunta"; pergunta: CsPergunta }
 );
 
@@ -3905,6 +3910,7 @@ async function csJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: 
 
 export const csAgente = {
   fase: (id: string) => csJson<{ fase: string }>(`/projetos/${id}/fase`, "Erro ao buscar a fase do projeto"),
+  reuniao: (id: string) => csJson<CsReuniao>(`/projetos/${id}/reuniao`, "Erro ao buscar a próxima reunião"),
   situacao: (id: string) => csJson<CsSituacao>(`/projetos/${id}/situacao`, "Erro ao buscar a situação do projeto"),
   atualizar: (id: string) => csJson<{ estado: CsEstadoAgente }>(`/projetos/${id}/situacao/atualizar`, "Não foi possível atualizar agora", "POST"),
   cronologia: (id: string, inicio: number, limite: number) =>
