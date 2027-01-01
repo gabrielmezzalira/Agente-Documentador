@@ -1,4 +1,4 @@
-"""Último contato do CS com o cliente e último registro do projeto. Só leitura, sem o agente e sem depender da v45."""
+"""Último contato do CS com o cliente e último registro do projeto. Só leitura, sem o agente e sem depender da v46."""
 from __future__ import annotations
 
 from datetime import date

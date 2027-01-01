@@ -20,7 +20,7 @@ MAX_TITULO = 160
 CATEGORIAS = {"transcricao", "referencia"}
 TIPOS = {
     "transcricao": {"onboarding", "review_cliente", "homologacao", "feedback_cs", "outra"},
-    "referencia": {"contrato", "proposta", "prd", "repasse_feedback", "outro"},
+    "referencia": {"contrato", "proposta", "prd", "repasse_feedback", "csat", "outro"},
 }
 
 # extensão -> mime. O tipo é decidido pelo conteúdo, não pelo que o navegador declara.

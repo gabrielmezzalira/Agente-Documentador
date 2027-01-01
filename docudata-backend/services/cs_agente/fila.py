@@ -131,7 +131,7 @@ def rodada_diaria() -> None:
     """De madrugada: marca cada projeto acompanhado. Quem decide se há o que escrever é o hash do contexto."""
     try:
         client = get_client()
-        client.table(comum.ESTADO).select("project_id").limit(1).execute()  # sem a v45, para aqui
+        client.table(comum.ESTADO).select("project_id").limit(1).execute()  # sem a v46, para aqui
         hoje = comum.agora_utc().astimezone(comum.FUSO).date()
         projetos = client.table("projects").select("id, subarea, is_delivered, data_fim_contratada, periodo_garantia_dias").in_("subarea", ["dados", "dev", "produto"]).execute().data or []
         for p in projetos:
@@ -139,6 +139,6 @@ def rodada_diaria() -> None:
                 agendar(client, p["id"], "rodada_diaria", timedelta())
     except Exception as exc:  # noqa: BLE001
         if comum.migracao_ausente(exc):
-            logger.info("agente da cronologia ainda não ativado (migração v45)")
+            logger.info("agente da cronologia ainda não ativado (migração v46)")
             return
         registrar_falha_interna("cs_agente.rodada_diaria", exc)

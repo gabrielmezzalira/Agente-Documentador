@@ -3776,7 +3776,7 @@ export const agendaApi = {
 
 export type CsCategoria = "transcricao" | "referencia";
 export type CsTipoTranscricao = "onboarding" | "review_cliente" | "homologacao" | "feedback_cs" | "outra";
-export type CsTipoReferencia = "contrato" | "proposta" | "prd" | "repasse_feedback" | "outro";
+export type CsTipoReferencia = "contrato" | "proposta" | "prd" | "repasse_feedback" | "csat" | "outro";
 
 export interface CsDocumento {
   id: string;
@@ -3845,7 +3845,7 @@ export async function listSprintsHomologacao(projectId: string): Promise<{ sprin
   return res.json();
 }
 
-// Agente da cronologia do CS. 503: ainda não ativado (v45); 409: projeto de PTA, que ele não atende.
+// Agente da cronologia do CS. 503: ainda não ativado (v46); 409: projeto de PTA, que ele não atende.
 
 export type CsEstadoAgente = "processando" | "pronto" | "falhou";
 export type CsEstadoEixo = "verde" | "amarelo" | "vermelho" | "sem_dados";
@@ -3937,6 +3937,15 @@ export async function marcarHomologacao(sprintId: string, homologacao: boolean):
     body: JSON.stringify({ homologacao }),
   });
   if (!res.ok) throw await erroHttp(res, "Não foi possível marcar a sprint");
+}
+
+export interface CsContato { data: string; origem: "feedback_cs" | "csat" }
+
+/** Último contato de CS por id de projeto. */
+export async function getCsContatos(): Promise<Record<string, CsContato>> {
+  const res = await apiFetch(`${API}/cs/contatos`);
+  if (!res.ok) throw await erroHttp(res, "Erro ao buscar os últimos contatos");
+  return res.json();
 }
 
 /** Corrige o cliente do projeto (o nome da conta na Carteira). Só líder/owner. */

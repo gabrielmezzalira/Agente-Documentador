@@ -20,7 +20,7 @@ CHAMADAS = "cs_agente_chamadas"
 ESTADO = "cs_agente_estado"
 TABELAS = (EXTRACOES, CAMPOS, RETRATOS, PERGUNTAS, CHAMADAS, ESTADO)
 
-NAO_ATIVADO = "O agente da cronologia ainda não foi ativado no servidor (migração v45 pendente)."
+NAO_ATIVADO = "O agente da cronologia ainda não foi ativado no servidor (migração v46 pendente)."
 SEM_PTA = "O agente da cronologia não atende projetos de PTA."
 PTA = "pta"
 

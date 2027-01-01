@@ -18,6 +18,7 @@ export const TIPOS_REFERENCIA: { valor: string; rotulo: string }[] = [
   { valor: "proposta", rotulo: "Proposta comercial" },
   { valor: "prd", rotulo: "PRD" },
   { valor: "repasse_feedback", rotulo: "Repasse de call de feedback" },
+  { valor: "csat", rotulo: "Resposta de CSAT/NPS" },
   { valor: "outro", rotulo: "Outro documento" },
 ];
 const ROTULO_TIPO = Object.fromEntries([...TIPOS_TRANSCRICAO, ...TIPOS_REFERENCIA].map((t) => [t.valor, t.rotulo]));
@@ -86,7 +87,7 @@ function LinhaDocumento({ doc, leitura, onRemovido }: { doc: CsDocumento; leitur
   const [erro, setErro] = useState<string | null>(null);
   const detalhes = [
     doc.tipo ? ROTULO_TIPO[doc.tipo] : null,
-    doc.data_reuniao ? `reunião em ${dataBr(doc.data_reuniao)}` : null,
+    doc.data_reuniao ? `${doc.tipo === "csat" ? "resposta" : "reunião"} em ${dataBr(doc.data_reuniao)}` : null,
     doc.sprint_numero ? `sprint ${doc.sprint_numero}` : null,
     `${doc.extensao.toUpperCase()} · ${tamanho(doc.tamanho)}`,
   ].filter(Boolean).join(" · ");
@@ -144,7 +145,7 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   // O repasse resume uma call: sem a data dela, o último contato do CS contaria o dia do anexo.
-  const pedeData = transcricao || tipo === "repasse_feedback";
+  const pedeData = transcricao || tipo === "repasse_feedback" || tipo === "csat";
   const prefixo = `${categoria}-${projectId}`;
 
   async function enviar(e: FormEvent) {
@@ -183,7 +184,7 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
         </label>
         {pedeData && (
           <label style={rotulo} htmlFor={`${prefixo}-data`}>
-            {transcricao ? "Data da reunião" : "Data da call"}
+            {transcricao ? "Data da reunião" : tipo === "csat" ? "Data da resposta" : "Data da call"}
             <input id={`${prefixo}-data`} type="date" value={data} onChange={(e) => setData(e.target.value)} style={campo} />
           </label>
         )}

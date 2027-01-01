@@ -56,7 +56,7 @@ class Storage:
 
 
 class Ausente(FakeClient):
-    """Sem a v45: as tabelas do agente não existem."""
+    """Sem a v46: as tabelas do agente não existem."""
     def table(self, name):
         if name in comum.TABELAS:
             raise Exception(f"PGRST205: Could not find the table 'public.{name}'")
@@ -159,9 +159,9 @@ def test_escala_de_satisfacao_e_a_mesma_da_review():
     assert len(get_args(m.SinalSatisfacao)) == 6
 
 
-def test_v45_comentada_com_preflight_rollback_e_sem_tocar_na_operacao():
+def test_v46_comentada_com_preflight_rollback_e_sem_tocar_na_operacao():
     schema = (Path(__file__).resolve().parent.parent / "supabase_schema.sql").read_text(encoding="utf-8")
-    bloco = schema.split("-- ===== v45")[1]
+    bloco = schema.split("-- ===== v46")[1]
     assert all(l.startswith("--") for l in bloco.splitlines()[1:] if l.strip())
     assert "-- Preflight (somente leitura)" in bloco and "-- Rollback. ATENÇÃO" in bloco
     for tabela in ("projects", "sprints", "tasks", "funcionalidades", "ingestions", "projeto_documentos_contrato", "projeto_ritos", "sprint_relatorios"):
@@ -649,14 +649,14 @@ def test_pta_nunca_chama_o_modelo(amb):
     assert c.get(f"/cs/projetos/{PTA}/fase").status_code == 200
 
 
-def test_sem_a_v45_a_operacao_segue_e_as_rotas_avisam(amb, monkeypatch):
+def test_sem_a_v46_a_operacao_segue_e_as_rotas_avisam(amb, monkeypatch):
     b = Ausente({"projects": amb.tables["projects"]})
     ligar(monkeypatch, b)
     gatilhos.agendar(b, PID, "rito_registrado")
     fila.processar_fila()
     fila.rodada_diaria()
     r = cliente("lider").get(f"/cs/projetos/{PID}/situacao")
-    assert r.status_code == 503 and "v45" in r.json()["detail"]
+    assert r.status_code == 503 and "v46" in r.json()["detail"]
 
 
 # ---------------------------------------------------------------- escopo

@@ -44,7 +44,7 @@ def _projeto(client, pessoa: dict, project_id: str, *, atende_pta: bool = False)
 
 @router.get("/projetos/{project_id}/fase")
 def ver_fase(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> dict:
-    """Fonte única da fase. Não depende da v45 e vale também para o PTA."""
+    """Fonte única da fase. Não depende da v46 e vale também para o PTA."""
     client = get_client()
     projeto = _projeto(client, pessoa, project_id, atende_pta=True)
     return {"fase": fase.do_projeto(client, projeto, comum.agora_utc().astimezone(comum.FUSO).date())}
@@ -52,7 +52,7 @@ def ver_fase(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> 
 
 @router.get("/projetos/{project_id}/reuniao")
 def proxima_reuniao(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> dict:
-    """Próxima reunião com o cliente nos próximos 30 dias. Não depende da v45. `cobertura` diz por que pode faltar."""
+    """Próxima reunião com o cliente nos próximos 30 dias. Não depende da v46. `cobertura` diz por que pode faltar."""
     client = get_client()
     projeto = _projeto(client, pessoa, project_id, atende_pta=True)
     agora = comum.agora_utc()

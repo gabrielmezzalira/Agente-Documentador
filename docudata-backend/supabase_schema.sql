@@ -2542,8 +2542,25 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE projects DROP COLUMN IF EXISTS codigo_agenda;
 -- COMMIT;
 
--- ===== v45 — Agente da cronologia do CS (2027-01-01) =====
--- Rodar à mão no SQL Editor do Supabase, depois da v43 e da v44 e antes de publicar o código. Aditiva e idempotente.
+-- ===== v45 — CS: resposta de CSAT/NPS anexada no projeto (2027-01-01) =====
+-- Rodar à mão no SQL Editor do Supabase. Só alarga os tipos aceitos em cs_documentos; nenhum dado muda.
+-- Sem ela, o resto funciona; anexar "Resposta de CSAT/NPS" responde erro e o arquivo não é guardado.
+--
+-- Preflight (somente leitura): mostra a regra atual de tipo (deve ter o nome cs_documentos_tipo_check).
+-- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
+--  WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
+--
+-- BEGIN;
+-- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
+-- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
+--     'onboarding', 'review_cliente', 'homologacao', 'feedback_cs', 'outra',
+--     'contrato', 'proposta', 'csat', 'outro'));
+-- COMMIT;
+--
+-- Rollback (só sem nenhum documento 'csat' gravado): recriar a mesma regra sem 'csat'.
+
+-- ===== v46 — Agente da cronologia do CS (2027-01-01) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v45 e antes de publicar o código. Aditiva e idempotente.
 -- Guarda o que o agente produz por projeto: a extração de cada documento, os campos do onboarding, os retratos da
 -- situação (histórico: nunca editados nem apagados), as perguntas para a Head de CS, o custo de cada chamada ao Gemini
 -- e a fila de processamento. O agente só lê as tabelas da operação: nenhuma coluna delas muda.
@@ -2672,7 +2689,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE cs_agente_estado ENABLE ROW LEVEL SECURITY;
 -- REVOKE ALL ON TABLE cs_extracoes, cs_projeto_campos, cs_retratos, cs_perguntas_agente, cs_agente_chamadas, cs_agente_estado
 --     FROM PUBLIC, anon, authenticated;
--- -- Troca da regra de `tipo` por uma mais larga: entram 'prd' e 'repasse_feedback'. 'csat' já fica aceito para a Base de CS, que está em outra branch.
+-- -- Troca da regra de `tipo` por uma mais larga: entram 'prd' e 'repasse_feedback'. O resto fica como na v45.
 -- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
 -- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
 --     'onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','prd','repasse_feedback','csat','outro'));
@@ -2685,7 +2702,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'cs_documentos_tipo_check';
 --
 -- Rollback. ATENÇÃO: apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada pelo CS) e as respostas.
--- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd', 'repasse_feedback' ou 'csat' guardado.
+-- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd' ou 'repasse_feedback' guardado.
 -- BEGIN;
 -- DROP TABLE IF EXISTS cs_agente_estado;
 -- DROP TABLE IF EXISTS cs_agente_chamadas;
@@ -2695,5 +2712,5 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- DROP TABLE IF EXISTS cs_extracoes;
 -- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
 -- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
---     'onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','outro'));
+--     'onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','csat','outro'));
 -- COMMIT;
