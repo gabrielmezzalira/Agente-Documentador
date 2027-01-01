@@ -29,9 +29,10 @@ test("quem só observa não atualiza, não responde e não edita", () => {
   assert.equal(painel.match(/const somenteLeitura = useSomenteLeitura\(\)/g).length, 3);
 });
 
-test("sem o agente no servidor a tela segue como era, e a consulta só se repete enquanto ele trabalha", () => {
+test("sem o agente no servidor a tela segue como era, e com ele a página se atualiza sozinha", () => {
   assert.match(hook, /\[404, 409, 503\]\.includes\(e\.status\)/);
-  assert.match(hook, /if \(!processando\) return;/);
+  assert.match(hook, /if \(inativo\) return;/);
+  assert.match(hook, /processando \? TRABALHANDO : PARADO/);
   assert.match(pagina, /Ainda não gerada/);
 });
 

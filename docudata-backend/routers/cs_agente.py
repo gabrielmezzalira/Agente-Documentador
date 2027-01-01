@@ -14,7 +14,7 @@ from core.rate_limit import GEMINI_RATE_LIMIT, limiter
 from services import ritos
 from services.acesso import exigir_acesso_observador
 from services.auth import require_role
-from services.cs_agente import campos, comum, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
+from services.cs_agente import campos, comum, contato, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/cs", tags=["cs-agente"])
@@ -71,6 +71,15 @@ def proxima_reuniao(project_id: str, pessoa: dict = Depends(require_role("lider"
     return {"cobertura": "agenda", "reuniao": {
         "titulo": proxima["titulo"], "tipo": "cliente", "online": False, "dia_inteiro": not proxima.get("hora"),
         "inicio": f"{proxima['data']}T{proxima['hora']}-03:00" if proxima.get("hora") else str(proxima["data"])} if proxima else None}
+
+
+@router.get("/projetos/{project_id}/ultimos")
+def ultimos(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> dict:
+    """Último registro do projeto e último contato do CS com o cliente."""
+    client = get_client()
+    _projeto(client, pessoa, project_id, atende_pta=True)
+    hoje = comum.agora_utc().astimezone(comum.FUSO).date()
+    return {"registro": contato.ultimo_registro(client, project_id), "contato": contato.ultimo_contato(client, project_id, hoje)}
 
 
 def _estado(client, project_id: str) -> tuple[str, str | None]:

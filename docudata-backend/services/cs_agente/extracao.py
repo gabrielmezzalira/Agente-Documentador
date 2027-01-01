@@ -63,7 +63,7 @@ _ONBOARDING = """É a reunião de onboarding. Preencha também:
 """
 _REFERENCIA = """O documento é um material de referência do projeto.
 - resumo: o que o documento é e o que diz de importante para o projeto.
-- tipo_inferido: decida pelo conteúdo, não pelo título.
+- tipo_inferido: decida pelo conteúdo, não pelo título. repasse_feedback é o documento que resume uma conversa de feedback do CS com o cliente.
 - itens_de_escopo: cada funcionalidade ou entregável prometido. Só para contrato, proposta ou PRD; nos outros, lista vazia.
 - prazos: marcos com data. Converta para AAAA-MM-DD só se o dia estiver escrito.
 - condicoes_relevantes: garantia, homologação, responsabilidades do cliente e o que mais afetar o acompanhamento.
@@ -269,13 +269,13 @@ def codigo_do_erro(exc: Exception) -> str:
 
 
 def _perguntar_tipo(client, project_id: str, alvo: dict, dados: dict) -> None:
-    nomes = {"contrato": "contrato", "proposta": "proposta comercial", "prd": "PRD", "outro": "outro documento"}
+    nomes = {"contrato": "contrato", "proposta": "proposta comercial", "prd": "PRD", "repasse_feedback": "repasse de uma call de feedback", "outro": "outro documento"}
     inferido, escolhido = dados["tipo_inferido"], alvo["tipo"] or "outro"
-    if inferido == escolhido or inferido not in perguntas.TIPOS_DE_REFERENCIA or escolhido not in nomes or dados["confianca"] == "baixa":
+    if inferido == escolhido or inferido not in perguntas.TIPOS_QUE_CORRIGE or escolhido not in nomes or dados["confianca"] == "baixa":
         return
     perguntas.criar(client, project_id, tipo="outra", referencia_tipo="cs_documento", referencia_id=alvo["id"],
                     pergunta=f"“{alvo['titulo']}” está guardado como {nomes[escolhido]}, mas parece ser {nomes[inferido]}. Quer mudar o tipo?",
-                    evidencia=dados["resumo"], proposta={"classificar_como": inferido})
+                    evidencia=dados["resumo"], proposta={"classificar_como": inferido, "data": dados.get("data_do_conteudo")})
 
 
 # ---------------------------------------------------------------- onboarding que vale

@@ -46,6 +46,13 @@ export function SituacaoDoAgente({ projectId, agente, alternativa }: { projectId
   return (
     <>
       {texto && <p style={{ fontSize: 16, lineHeight: 1.6, color: ds.text, maxWidth: 900 }}>{texto}</p>}
+      {agente.ultimos && (
+        <span style={{ fontSize: 13, color: ds.text2 }}>
+          {agente.ultimos.registro
+            ? <><b style={{ color: ds.white }}>Último registro:</b> {momentoBr(agente.ultimos.registro.data)}, {agente.ultimos.registro.rotulo}</>
+            : "Nenhum registro no projeto ainda."}
+        </span>
+      )}
       {s && (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px" }}>
           <span style={fonteMono}>

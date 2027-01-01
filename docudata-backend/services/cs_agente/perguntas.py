@@ -1,6 +1,8 @@
 """Perguntas do agente para a Head de CS. Ele desconfia e pergunta; quem conclui é ela."""
 from __future__ import annotations
 
+import re
+from datetime import date
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -10,6 +12,7 @@ from services.cs_agente import comum
 COLUNAS = ("id, project_id, tipo, referencia_tipo, referencia_id, pergunta, evidencia, proposta, estado, "
            "respondida_por, respondida_em, observacao, created_at")
 TIPOS_DE_REFERENCIA = ("contrato", "proposta", "prd")
+TIPOS_QUE_CORRIGE = (*TIPOS_DE_REFERENCIA, "repasse_feedback")
 
 
 def criar(client, project_id: str, *, tipo: str, referencia_tipo: str, referencia_id: str, pergunta: str,
@@ -63,5 +66,12 @@ def _aplicar(client, pergunta: dict, pessoa_id: str | None) -> None:
     proposta = pergunta.get("proposta") or {}
     if pergunta["tipo"] == "revisar_definicao_sucesso" and proposta.get("definicao_sucesso"):
         campos.editar(client, pergunta["project_id"], {"definicao_sucesso": proposta["definicao_sucesso"]}, pessoa_id)
-    elif pergunta["referencia_tipo"] == "cs_documento" and proposta.get("classificar_como") in TIPOS_DE_REFERENCIA:
+    elif pergunta["referencia_tipo"] == "cs_documento" and proposta.get("classificar_como") in TIPOS_QUE_CORRIGE:
         client.table("cs_documentos").update({"tipo": proposta["classificar_como"]}).eq("id", pergunta["referencia_id"]).execute()
+        data = str(proposta.get("data") or "")
+        if proposta["classificar_como"] == "repasse_feedback" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", data):
+            try:  # o dia da call, não o do anexo, conta como último contato
+                date.fromisoformat(data)
+            except ValueError:
+                return
+            client.table("cs_documentos").update({"data_reuniao": data}).eq("id", pergunta["referencia_id"]).is_("data_reuniao", "null").execute()

@@ -2559,7 +2559,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
 --     WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
 -- SELECT DISTINCT tipo FROM cs_documentos WHERE tipo IS NOT NULL AND tipo NOT IN
---     ('onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','prd','csat','outro');
+--     ('onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','prd','repasse_feedback','csat','outro');
 --
 -- BEGIN;
 -- CREATE TABLE IF NOT EXISTS cs_extracoes (
@@ -2672,10 +2672,10 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE cs_agente_estado ENABLE ROW LEVEL SECURITY;
 -- REVOKE ALL ON TABLE cs_extracoes, cs_projeto_campos, cs_retratos, cs_perguntas_agente, cs_agente_chamadas, cs_agente_estado
 --     FROM PUBLIC, anon, authenticated;
--- -- Troca da regra de `tipo` por uma mais larga: entra 'prd'. 'csat' já fica aceito para a Base de CS, que está em outra branch.
+-- -- Troca da regra de `tipo` por uma mais larga: entram 'prd' e 'repasse_feedback'. 'csat' já fica aceito para a Base de CS, que está em outra branch.
 -- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
 -- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
---     'onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','prd','csat','outro'));
+--     'onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','prd','repasse_feedback','csat','outro'));
 -- NOTIFY pgrst, 'reload schema';
 -- COMMIT;
 --
@@ -2685,7 +2685,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'cs_documentos_tipo_check';
 --
 -- Rollback. ATENÇÃO: apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada pelo CS) e as respostas.
--- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd' ou 'csat' guardado.
+-- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd', 'repasse_feedback' ou 'csat' guardado.
 -- BEGIN;
 -- DROP TABLE IF EXISTS cs_agente_estado;
 -- DROP TABLE IF EXISTS cs_agente_chamadas;

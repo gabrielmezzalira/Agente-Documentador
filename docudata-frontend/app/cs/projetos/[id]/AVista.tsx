@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { Chip } from "../../../components/ds";
+import { buttonClass, buttonStyle, Chip } from "../../../components/ds";
 import type { CsReuniao, Project } from "../../../lib/api";
 import { cardStyle, ds } from "../../../lib/ds";
 import { PerguntasDoAgente } from "./PainelAgente";
@@ -77,6 +77,27 @@ function ProximaReuniao({ reuniao, agente, hoje, projeto }: { reuniao: CsReuniao
   );
 }
 
+const TOM_CONTATO = { em_dia: "green", atencao: "amber", atrasado: "red", sem_registro: "neutral" } as const;
+
+/** Há quanto tempo o CS não fala com o cliente. Com 14 dias ou mais, ou sem registro, oferece marcar a próxima call. */
+function UltimoContato({ agente, projeto }: { agente: Agente; projeto: Project }) {
+  const c = agente.ultimos?.contato;
+  if (!c) return null;
+  const marcar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Call de feedback · ${projeto.name.trim()}`)}`;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 16, borderRadius: 12, background: ds.surface2, border: `1px solid ${ds.border}` }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <span style={{ fontWeight: 600, color: ds.white }}>Último contato do CS com o cliente</span>
+          <Chip tone={TOM_CONTATO[c.situacao]} dot>{c.dias === null ? "Sem registro" : c.dias === 0 ? "Hoje" : `Há ${c.dias} ${c.dias === 1 ? "dia" : "dias"}`}</Chip>
+        </div>
+        <span style={muted}>{c.data ? `${dataBr(c.data)}, ${c.origem}` : "Anexe a transcrição da call de feedback ou o repasse dela em Documentos."}</span>
+      </div>
+      {c.situacao !== "em_dia" && <a href={marcar} target="_blank" rel="noopener noreferrer" className={buttonClass()} style={buttonStyle("secondary")}>Marcar call de feedback</a>}
+    </div>
+  );
+}
+
 /** "À vista": a próxima conversa, o que só o CS responde, o que está travando e as datas que vêm aí. */
 export default function AVista({ agente, reuniao, projeto, pendencias, hoje }: {
   agente: Agente; reuniao: CsReuniao | null; projeto: Project; pendencias: Pendencia[]; hoje: Date;
@@ -88,6 +109,7 @@ export default function AVista({ agente, reuniao, projeto, pendencias, hoje }: {
     <section aria-label="À vista" style={{ ...cardStyle, padding: 24, display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
       <h2 style={{ fontSize: 18, fontWeight: 600, color: ds.white }}>À vista</h2>
       <ProximaReuniao reuniao={reuniao} agente={agente} hoje={hoje} projeto={projeto} />
+      <UltimoContato agente={agente} projeto={projeto} />
       {perguntas > 0 && <Grupo titulo="O agente precisa da sua resposta" total={perguntas}><PerguntasDoAgente agente={agente} /></Grupo>}
       <Grupo titulo="Pedindo ação agora" total={agora.length}>
         {agora.length ? <Linhas itens={agora} /> : <span style={muted}>Nada pedindo ação agora.</span>}

@@ -3776,7 +3776,7 @@ export const agendaApi = {
 
 export type CsCategoria = "transcricao" | "referencia";
 export type CsTipoTranscricao = "onboarding" | "review_cliente" | "homologacao" | "feedback_cs" | "outra";
-export type CsTipoReferencia = "contrato" | "proposta" | "prd" | "outro";
+export type CsTipoReferencia = "contrato" | "proposta" | "prd" | "repasse_feedback" | "outro";
 
 export interface CsDocumento {
   id: string;
@@ -3882,6 +3882,10 @@ export interface CsPergunta {
 export interface CsExtracaoResumo { documento_id: string; estado: "processando" | "pronto" | "falhou" | "sem_texto"; truncado: boolean }
 /** O que vale destacar de uma transcrição ou de um documento, com os mesmos nomes para os dois. */
 export interface CsDestaques { sinal_satisfacao: string | null; elogios: string[]; preocupacoes: string[]; pedidos: string[]; pendencias: string[]; decisoes: string[] }
+export interface CsUltimos {
+  registro: { data: string; rotulo: string } | null;
+  contato: { data: string | null; origem: string | null; dias: number | null; situacao: "em_dia" | "atencao" | "atrasado" | "sem_registro" };
+}
 /** `cobertura`: "sem_codigo" quando o projeto de Tech ainda não tem o código que liga a agenda a ele. */
 export interface CsReuniao { cobertura: "agenda" | "sem_codigo"; reuniao: { titulo: string; tipo: "cliente" | "review"; inicio: string; online: boolean; dia_inteiro: boolean } | null }
 /** Transcrição e documento de referência dividem a mesma resposta: cada um preenche os seus campos. */
@@ -3911,6 +3915,7 @@ async function csJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: 
 export const csAgente = {
   fase: (id: string) => csJson<{ fase: string }>(`/projetos/${id}/fase`, "Erro ao buscar a fase do projeto"),
   reuniao: (id: string) => csJson<CsReuniao>(`/projetos/${id}/reuniao`, "Erro ao buscar a próxima reunião"),
+  ultimos: (id: string) => csJson<CsUltimos>(`/projetos/${id}/ultimos`, "Erro ao buscar o último contato"),
   situacao: (id: string) => csJson<CsSituacao>(`/projetos/${id}/situacao`, "Erro ao buscar a situação do projeto"),
   atualizar: (id: string) => csJson<{ estado: CsEstadoAgente }>(`/projetos/${id}/situacao/atualizar`, "Não foi possível atualizar agora", "POST"),
   cronologia: (id: string, inicio: number, limite: number) =>

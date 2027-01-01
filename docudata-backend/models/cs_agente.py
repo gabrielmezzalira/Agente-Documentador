@@ -19,7 +19,7 @@ SinalSatisfacao = Literal[
     "Reclamação recorrente sobre o mesmo tema (2ª vez)",
     "Cliente solicitou reunião de escalonamento",
 ]
-TipoDocumento = Literal["contrato", "proposta", "prd", "outro"]
+TipoDocumento = Literal["contrato", "proposta", "prd", "repasse_feedback", "outro"]
 
 
 # ---------------------------------------------------------------- extrações

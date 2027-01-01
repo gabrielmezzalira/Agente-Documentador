@@ -11,7 +11,7 @@ import pytest
 from models import cs_agente as m
 from routers.enrich import ReviewEnrichment
 from services import cs_documentos, projeto_contrato
-from services.cs_agente import anexos, avisos, campos, comum, contexto, escopo, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
+from services.cs_agente import anexos, avisos, campos, comum, contato, contexto, escopo, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
 from tests.fake_banco import cliente, ligar
 from tests.fake_supabase import FakeClient
 
@@ -493,6 +493,38 @@ def test_proxima_reuniao_com_o_cliente(amb, monkeypatch):
     _t(amb, "produto_eventos").append({"id": "e", "project_id": PROD, "tipo": "cliente", "data": _em(days=3)[:10], "hora": "14:00:00", "titulo": "Validação"})
     assert c.get(f"/cs/projetos/{PROD}/reuniao").json()["reuniao"]["inicio"].endswith("T14:00:00-03:00")
     assert cliente("gerente").get(f"/cs/projetos/{PID}/reuniao").status_code == 403
+
+
+@pytest.mark.parametrize("dias,situacao", [(0, "em_dia"), (13, "em_dia"), (14, "atencao"), (30, "atrasado")])
+def test_ultimo_contato_do_cs(amb, dias, situacao):
+    hoje = AGORA.astimezone(comum.FUSO).date()
+    dia = lambda n: (hoje - timedelta(days=n)).isoformat()  # noqa: E731
+    assert contato.ultimo_contato(amb, PID, hoje)["situacao"] == "sem_registro"
+    _doc(amb, tipo="feedback_cs", data_reuniao=dia(dias))
+    _doc(amb, doc_id=ING, tipo="feedback_cs", data_reuniao=dia(-5))  # futura: ainda não aconteceu
+    _doc(amb, doc_id=TASK, tipo="review_cliente", data_reuniao=dia(0))  # reunião do squad não é contato do CS
+    c = contato.ultimo_contato(amb, PID, hoje)
+    assert (c["dias"], c["situacao"]) == (dias, situacao)
+
+
+def test_repasse_guardado_como_outro_vira_contato_depois_do_sim(amb):
+    _doc(amb, categoria="referencia", tipo="outro", data_reuniao=None, titulo="Repasse feedback ao squad")
+    amb.gemini.respostas["ExtracaoReferencia"] = lambda _: m.ExtracaoReferencia(resumo="Feedback.", tipo_inferido="repasse_feedback", data_do_conteudo="2026-12-28")
+    _rodar(amb)
+    perguntas.responder(amb, amb.tables[comum.PERGUNTAS][0], "confirmada", None, LID)
+    assert contato.ultimo_contato(amb, PID, AGORA.date())["data"] == "2026-12-28"
+
+
+def test_ultimo_registro_ignora_commit_e_evento_de_task(amb):
+    assert contato.ultimo_registro(amb, PID) is None
+    _ingestao(amb, id_="a", tipo="review", sprint=2, created_at=_ha(days=2))
+    _ingestao(amb, id_="b", tipo="commit", created_at=_ha(days=1))
+    _ingestao(amb, id_="c", tipo=None, nome="task_event:1", file_type="task_event", created_at=_ha(hours=1))
+    _rito(amb, "r", "cliente", -9, situacao="online", registrado_em=None)
+    assert contato.ultimo_registro(amb, PID)["rotulo"] == "Review da Sprint 2"
+    r = cliente("lider").get(f"/cs/projetos/{PID}/ultimos").json()
+    assert r["registro"]["rotulo"] == "Review da Sprint 2" and r["contato"]["situacao"] == "sem_registro"
+    assert cliente("gerente").get(f"/cs/projetos/{PID}/ultimos").status_code == 403
 
 
 # ---------------------------------------------------------------- retrato

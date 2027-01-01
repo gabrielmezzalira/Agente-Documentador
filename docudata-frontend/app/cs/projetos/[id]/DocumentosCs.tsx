@@ -17,6 +17,7 @@ export const TIPOS_REFERENCIA: { valor: string; rotulo: string }[] = [
   { valor: "contrato", rotulo: "Contrato" },
   { valor: "proposta", rotulo: "Proposta comercial" },
   { valor: "prd", rotulo: "PRD" },
+  { valor: "repasse_feedback", rotulo: "Repasse de call de feedback" },
   { valor: "outro", rotulo: "Outro documento" },
 ];
 const ROTULO_TIPO = Object.fromEntries([...TIPOS_TRANSCRICAO, ...TIPOS_REFERENCIA].map((t) => [t.valor, t.rotulo]));
@@ -142,6 +143,8 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // O repasse resume uma call: sem a data dela, o último contato do CS contaria o dia do anexo.
+  const pedeData = transcricao || tipo === "repasse_feedback";
   const prefixo = `${categoria}-${projectId}`;
 
   async function enviar(e: FormEvent) {
@@ -152,7 +155,7 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
     try {
       const doc = await anexarCsDocumento(projectId, {
         categoria, tipo, titulo, arquivo,
-        data_reuniao: transcricao && data ? data : undefined,
+        data_reuniao: pedeData && data ? data : undefined,
         sprint_numero: transcricao && tipo === "homologacao" && sprint ? Number(sprint) : undefined,
       });
       onAnexado(doc);
@@ -178,9 +181,9 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
             {tipos.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
           </select>
         </label>
-        {transcricao && (
+        {pedeData && (
           <label style={rotulo} htmlFor={`${prefixo}-data`}>
-            Data da reunião
+            {transcricao ? "Data da reunião" : "Data da call"}
             <input id={`${prefixo}-data`} type="date" value={data} onChange={(e) => setData(e.target.value)} style={campo} />
           </label>
         )}
