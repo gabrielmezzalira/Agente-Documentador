@@ -6,16 +6,20 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { PENDENCIAS, STATUS_INFO, TOM_STATUS } from "../../../components/acompanhamento/visual";
 import { Chip, EmptyState, ErrorNotice } from "../../../components/ds";
 import {
-  getDetalheProjeto, getProject, listCsDocumentos, listFuncionalidades, listIngestions, listSprints, listSprintsHomologacao, marcarHomologacao,
-  type AcompDetalheResponse, type CsDocumento, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
+  csAgente, getDetalheProjeto, getProject, listCsDocumentos, listFuncionalidades, listIngestions, listSprints, listSprintsHomologacao, marcarHomologacao,
+  type AcompDetalheResponse, type CsDocumento, type CsReuniao, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
 } from "../../../lib/api";
 import { cardStyle, ds } from "../../../lib/ds";
 import { SUBAREA_LABEL } from "../../useCarteira";
 import { SecaoDocumentos } from "./DocumentosCs";
 import EditarCliente from "./EditarCliente";
+import { AnaliseDoAgente, Cronologia, DefinicaoDeSucesso, SituacaoDoAgente } from "./PainelAgente";
+import AVista from "./AVista";
+import Oportunidades, { ContratoDoProjeto } from "./Oportunidades";
+import { useAgente, type Agente } from "./useAgente";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 import {
-  aVista, dataBr, documentacao, execucao, fase, linhaDoTempo, registrosDoSquad, sprintsDeHomologacao, sprintsIniciadas, validacao, type MarcoLinha,
+  aVista, dataBr, documentacao, execucao, linhaDoTempo, registrosDoSquad, sprintsDeHomologacao, sprintsIniciadas, validacao, type MarcoLinha,
 } from "./visaoCs";
 
 const mono: CSSProperties = { fontFamily: ds.fontMono, fontVariantNumeric: "tabular-nums" };
@@ -32,6 +36,10 @@ interface Dados {
   csDocs: CsDocumento[];
   homologMarcadas: number[];
   csIndisponivel: boolean;
+  /** Calculada no backend, a mesma que o agente usa; "—" se a rota ainda não existe. */
+  fase: string;
+  /** null: a rota ainda não existe no servidor. */
+  reuniao: CsReuniao | null;
 }
 
 interface Acoes {
@@ -84,7 +92,7 @@ function corDoMarco(tom: MarcoLinha["tom"]): CSSProperties {
   return { width: 12, height: 12, borderRadius: "50%", background: tom === "atencao" ? ds.amber : ds.green, marginTop: 4 };
 }
 
-function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: Acoes }) {
+function VisaoGeral({ dados, hoje, acoes, agente }: { dados: Dados; hoje: Date; acoes: Acoes; agente: Agente }) {
   const { projeto: p, detalhe: d, sprints, ingestions, funcs, csDocs } = dados;
   const homolog = sprintsDeHomologacao(dados.homologMarcadas, csDocs);
   const somenteLeitura = useSomenteLeitura();
@@ -92,10 +100,10 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
   const [erroMarcar, setErroMarcar] = useState<string | null>(null);
   const exe = execucao(d);
   const val = validacao(funcs);
-  const docs = documentacao(p, d, sprints, ingestions, csDocs);
+  const docs = documentacao(p, d, sprints, ingestions, csDocs, agente.dados?.campos.definicao_sucesso?.valor);
   const okDocs = docs.filter((x) => x.ok).length;
   const pctDocs = Math.round((okDocs / docs.length) * 100);
-  const marcos = linhaDoTempo(p, d, sprints, hoje, homolog);
+  const marcos = linhaDoTempo(p, d, sprints, hoje, dados.fase, homolog);
   const soPorTranscricao = (n: number) => !dados.homologMarcadas.includes(n) && homolog.has(n);
 
   async function alternar(m: MarcoLinha) {
@@ -120,8 +128,8 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <Painel titulo="Situação atual" fonte="DocuData · Acompanhamento">
-        {d?.diagnostico && <p style={{ fontSize: 16, lineHeight: 1.6, color: ds.text, maxWidth: 900 }}>{d.diagnostico}</p>}
+      <Painel titulo="Situação atual" fonte={agente.dados?.situacao.retrato ? "agente · DocuData" : "DocuData · Acompanhamento"}>
+        <SituacaoDoAgente projectId={p.id} agente={agente} alternativa={d?.diagnostico} />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
           <Indicador rotulo="Prazo" valor={pct(d?.numeros.pct_prazo)} detalhe={p.data_inicio && p.data_fim_contratada ? `${dataBr(p.data_inicio)} a ${dataBr(p.data_fim_contratada)}` : "sem datas do contrato"} />
           <Indicador rotulo="Execução" valor={pct(exe.pct)} detalhe={exe.previsto ? `${exe.feito} de ${exe.previsto} pts concluídos` : "sem pontos previstos"} />
@@ -133,28 +141,12 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
             A execução está {Math.round(exe.pct! - val.pct!)} pontos percentuais à frente da validação: muita coisa feita ainda não foi aprovada pelo cliente.
           </span>
         )}
+        {agente.dados?.situacao.retrato && <AnaliseDoAgente retrato={agente.dados.situacao.retrato} />}
       </Painel>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
         <div style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-          <Painel titulo="À vista">
-            <Tracejado titulo="Próxima reunião com o cliente" texto="Entra quando o Cronograma do projeto existir: data, pauta e se você deve participar." fonte="Calendário" />
-            {pendencias.length === 0 ? (
-              <span style={muted}>Nada pedindo ação agora.</span>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                {pendencias.map((x, i) => (
-                  <div key={i} style={{ display: "flex", gap: 14, padding: "12px 0", borderTop: i ? `1px solid ${ds.border}` : undefined }}>
-                    <span style={{ ...mono, width: 84, flex: "none", fontSize: 12, color: ds.muted, paddingTop: 2 }}>{x.quando}</span>
-                    <div>
-                      <div style={{ fontWeight: 600, color: ds.white }}>{x.titulo}</div>
-                      {x.detalhe && <div style={muted}>{x.detalhe}</div>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Painel>
+          <AVista agente={agente} reuniao={dados.reuniao} projeto={p} pendencias={pendencias} hoje={hoje} />
 
           <Painel titulo="Sobre o projeto">
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -164,8 +156,12 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
               </div>
               <p style={{ color: ds.text2 }}>{p.description?.trim() || "O gerente ainda não preencheu a descrição do projeto."}</p>
             </div>
-            <Tracejado titulo="Definição de sucesso" texto="Sai da transcrição do onboarding: o que o cliente considera sucesso e como vai medir." fonte="transcrição do onboarding" />
+            <DefinicaoDeSucesso projectId={p.id} agente={agente}
+              vazio={<Tracejado titulo="Definição de sucesso" texto="Sai da transcrição do onboarding: o que o cliente considera sucesso e como vai medir." fonte="transcrição do onboarding" />} />
+            <ContratoDoProjeto agente={agente} />
           </Painel>
+
+          <Oportunidades agente={agente} />
 
           <Painel titulo="Documentação do squad" fonte={p.gerente_nome ? `Cobrar ${p.gerente_nome}` : undefined}>
             <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
@@ -237,9 +233,13 @@ function VisaoGeral({ dados, hoje, acoes }: { dados: Dados; hoje: Date; acoes: A
   );
 }
 
-function Documentos({ dados, acoes }: { dados: Dados; acoes: Acoes }) {
+function Documentos({ dados, acoes, agente }: { dados: Dados; acoes: Acoes; agente: Agente }) {
   const numeros = sprintsIniciadas(dados.sprints).map((s) => s.numero);
-  const anexado = (doc: CsDocumento) => acoes.setCsDocs((atual) => [doc, ...atual]);
+  const anexado = (doc: CsDocumento) => {
+    acoes.setCsDocs((atual) => [doc, ...atual]);
+    void agente.carregar(); // a leitura do documento já começou
+  };
+  const extracoes = agente.dados?.extracoes;
   const removido = (id: string) => acoes.setCsDocs((atual) => atual.filter((x) => x.id !== id));
   const reg = useMemo(() => registrosDoSquad(dados.ingestions), [dados.ingestions]);
   const [verRegistros, setVerRegistros] = useState(false);
@@ -248,7 +248,9 @@ function Documentos({ dados, acoes }: { dados: Dados; acoes: Acoes }) {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
       <div style={{ flex: "999 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
         <Painel titulo="Cronologia do projeto" fonte="agente">
-          <Tracejado titulo="Ainda não gerada" texto="O agente da cronologia vai escrever aqui um retrato da situação a cada novo registro, guardando como estava o projeto em cada fase." />
+          {agente.dados
+            ? <Cronologia projectId={dados.projeto.id} nome={dados.projeto.name} versao={agente.dados.situacao.retrato?.id ?? null} vazio={<Tracejado titulo="Ainda não gerada" texto="O agente da cronologia vai escrever aqui um retrato da situação a cada novo registro, guardando como estava o projeto em cada fase." />} />
+            : <Tracejado titulo="Ainda não gerada" texto="O agente da cronologia vai escrever aqui um retrato da situação a cada novo registro, guardando como estava o projeto em cada fase." />}
         </Painel>
 
         <Painel titulo="Registros do squad" fonte="DocuData">
@@ -285,12 +287,12 @@ function Documentos({ dados, acoes }: { dados: Dados; acoes: Acoes }) {
         <Painel titulo="Transcrições">
           <span style={{ ...muted, marginTop: -8 }}>Toda conversa com o cliente: onboarding, reviews, homologação e as calls de feedback do CS.</span>
           <SecaoDocumentos projectId={dados.projeto.id} categoria="transcricao" docs={dados.csDocs} sprints={numeros} indisponivel={dados.csIndisponivel}
-            vazio="Nenhuma transcrição anexada." rotuloBotao="Anexar transcrição" onAnexado={anexado} onRemovido={removido} />
+            vazio="Nenhuma transcrição anexada." rotuloBotao="Anexar transcrição" onAnexado={anexado} onRemovido={removido} extracoes={extracoes} />
         </Painel>
         <Painel titulo="Guardados pelo CS">
-          <span style={{ ...muted, marginTop: -8 }}>{somenteLeitura ? "Documentos de referência do projeto: contrato, proposta e outros." : "Documentos de referência que você anexa quando achar pertinente: contrato, proposta e outros."}</span>
+          <span style={{ ...muted, marginTop: -8 }}>{somenteLeitura ? "Documentos de referência do projeto: contrato, proposta, PRD e outros." : "Documentos de referência que você anexa quando achar pertinente: contrato, proposta, PRD e outros."}</span>
           <SecaoDocumentos projectId={dados.projeto.id} categoria="referencia" docs={dados.csDocs} sprints={numeros} indisponivel={dados.csIndisponivel}
-            vazio="Nenhum documento guardado." rotuloBotao="Anexar documento" onAnexado={anexado} onRemovido={removido} />
+            vazio="Nenhum documento guardado." rotuloBotao="Anexar documento" onAnexado={anexado} onRemovido={removido} extracoes={extracoes} />
         </Painel>
       </div>
     </div>
@@ -304,6 +306,7 @@ export default function CsProjetoPage() {
   const [aba, setAba] = useState<"geral" | "docs">("geral");
   const somenteLeituraPagina = useSomenteLeitura();
   const hoje = useMemo(() => new Date(), []);
+  const agente = useAgente(id);
 
   useEffect(() => {
     let ativo = true;
@@ -315,12 +318,14 @@ export default function CsProjetoPage() {
       listFuncionalidades(id).catch(() => [] as FuncionalidadeResponse[]),
       // As rotas /cs são novas: se o servidor ainda não as tem, a página funciona sem os anexos.
       Promise.all([listCsDocumentos(id), listSprintsHomologacao(id)]).catch(() => null),
+      csAgente.fase(id).catch(() => ({ fase: "—" })),
+      csAgente.reuniao(id).catch(() => null),
     ])
-      .then(([projeto, detalhe, sprints, ingestions, funcs, cs]) => {
+      .then(([projeto, detalhe, sprints, ingestions, funcs, cs, { fase }, reuniao]) => {
         if (!ativo) return;
         setDados({
           projeto, detalhe, sprints, ingestions, funcs,
-          csDocs: cs?.[0] ?? [], homologMarcadas: (cs?.[1] ?? []).map((x) => x.sprint_numero), csIndisponivel: cs === null,
+          csDocs: cs?.[0] ?? [], homologMarcadas: (cs?.[1] ?? []).map((x) => x.sprint_numero), csIndisponivel: cs === null, fase, reuniao,
         });
       })
       .catch((e: Error) => { if (ativo) setErro(e.message || "Não foi possível abrir o projeto."); });
@@ -332,14 +337,15 @@ export default function CsProjetoPage() {
 
   const { projeto: p, detalhe: d } = dados;
   const nRegistros = registrosDoSquad(dados.ingestions).total + dados.csDocs.length;
-  const homolog = sprintsDeHomologacao(dados.homologMarcadas, dados.csDocs);
   const acoes: Acoes = {
     setCsDocs: (f) => setDados((atual) => (atual ? { ...atual, csDocs: f(atual.csDocs) } : atual)),
     alternarHomologacao: async (sprintId, numero, marcar) => {
       await marcarHomologacao(sprintId, marcar);
+      const nova = await csAgente.fase(id).catch(() => null);
       setDados((atual) => atual ? {
         ...atual,
         homologMarcadas: marcar ? [...atual.homologMarcadas, numero] : atual.homologMarcadas.filter((n) => n !== numero),
+        fase: nova?.fase ?? atual.fase,
       } : atual);
     },
   };
@@ -357,7 +363,7 @@ export default function CsProjetoPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {p.is_delivered ? <Chip tone="neutral">Entregue</Chip> : d && <Chip tone={TOM_STATUS[d.status]} dot>{STATUS_INFO[d.status].nome}</Chip>}
-            <Chip tone="green">Fase: {fase(p, d, hoje, homolog)}</Chip>
+            <Chip tone="green">Fase: {dados.fase}</Chip>
             <Chip tone="neutral">{SUBAREA_LABEL[p.subarea]}</Chip>
           </div>
           <h1 style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.035em", color: ds.white }}>{p.name}</h1>
@@ -380,7 +386,7 @@ export default function CsProjetoPage() {
         </button>
       </div>
 
-      {aba === "geral" ? <VisaoGeral dados={dados} hoje={hoje} acoes={acoes} /> : <Documentos dados={dados} acoes={acoes} />}
+      {aba === "geral" ? <VisaoGeral dados={dados} hoje={hoje} acoes={acoes} agente={agente} /> : <Documentos dados={dados} acoes={acoes} agente={agente} />}
     </div>
   );
 }

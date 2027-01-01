@@ -13,7 +13,7 @@ test("criar projeto pede gerente e squad, escolhidos pela busca, sem texto livre
   assert.match(NOVO, /label="Gerente do projeto"[^>]*required/);
   assert.match(NOVO, /label="Operacionais do squad"[^>]*required/);
   assert.match(NOVO, /gerente_pessoa_id: gerente!\.pessoa_id, operacionais: squad/);
-  assert.match(NOVO, /if \(faltaGerente \|\| faltaSquad\) return;/);
+  assert.match(NOVO, /if \(faltaGerente \|\| faltaSquad \|\| /);
 });
 
 test("busca filtra enquanto digita, sem acento e sem maiúscula", () => {

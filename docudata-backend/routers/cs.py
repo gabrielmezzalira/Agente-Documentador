@@ -4,20 +4,25 @@
 Tudo aqui vive em tabelas próprias (`cs_documentos`, `cs_sprints_homologacao`) e num bucket próprio:
 não toca em ingestões, sprints, tasks nem documentos gerados, então a operação dos squads não muda.
 """
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Optional
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 
-from core.observability import falha_externa
+from core.observability import falha_externa, registrar_falha_interna
 from services import cs_documentos as docs
-from services.acesso import exigir_acesso_observador
+from services.acesso import OBSERVADORES, exigir_acesso_observador
 from services.auth import require_role
+from services.cs_agente import comum as agente, fila, gatilhos
+from services.cs_agente.contato import CONTATOS
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/cs", tags=["cs"])
+
+_FUSO = ZoneInfo("America/Recife")
 
 _CAMPOS_DOC = "id, project_id, categoria, tipo, titulo, data_reuniao, sprint_numero, extensao, tamanho, criado_por, created_at"
 
@@ -44,6 +49,39 @@ def _doc_ou_404(client, doc_id: str) -> dict:
     return linhas[0]
 
 
+# ---------------------------------------------------------------- último contato
+
+def _dia_local(instante: Optional[str]) -> Optional[str]:
+    if not instante:
+        return None
+    return datetime.fromisoformat(instante.replace("Z", "+00:00")).astimezone(_FUSO).date().isoformat()
+
+
+@router.get("/contatos")
+def ultimos_contatos(pessoa: dict = Depends(require_role("lider"))):
+    """Último contato de CS por projeto: call de feedback anexada, o repasse dela ao squad ou resposta de CSAT/NPS.
+
+    Vale a data informada no anexo; sem ela, o dia em que o arquivo entrou. Datas futuras não contam.
+    """
+    client = get_client()
+    linhas = (client.table("cs_documentos").select("project_id, tipo, data_reuniao, created_at")
+              .in_("tipo", list(CONTATOS)).execute().data or [])
+    # CTO e COO leem a área de CS, mas sem o PTA
+    fora = set()
+    if pessoa.get("cargo") in OBSERVADORES:
+        fora = {p["id"] for p in client.table("projects").select("id").eq("subarea", "pta").execute().data or []}
+    hoje = datetime.now(_FUSO).date().isoformat()
+    contatos: dict[str, dict] = {}
+    for x in linhas:
+        data = x.get("data_reuniao") or _dia_local(x.get("created_at"))
+        if x["project_id"] in fora or not data or data > hoje:
+            continue
+        atual = contatos.get(x["project_id"])
+        if atual is None or data > atual["data"]:
+            contatos[x["project_id"]] = {"data": data, "origem": x["tipo"]}
+    return contatos
+
+
 # ---------------------------------------------------------------- documentos
 
 @router.get("/projetos/{project_id}/documentos")
@@ -58,6 +96,7 @@ def listar_documentos(project_id: str, pessoa: dict = Depends(require_role("lide
 @router.post("/projetos/{project_id}/documentos", status_code=201)
 async def anexar_documento(
     project_id: str,
+    tarefas: BackgroundTasks,
     arquivo: UploadFile = File(...),
     categoria: str = Form(...),
     titulo: str = Form(...),
@@ -100,6 +139,9 @@ async def anexar_documento(
         except Exception:
             pass
         raise falha_externa("supabase.cs_documentos.insert", exc, "Não foi possível registrar o documento", status_code=503)
+    # A resposta sai na hora; a leitura e o retrato rodam depois dela.
+    gatilhos.agendar(client, project_id, "transcricao_cs" if categoria == "transcricao" else "referencia_cs", timedelta())
+    tarefas.add_task(fila.processar_projeto, project_id)
     return (salvo or [linha])[0]
 
 
@@ -130,6 +172,11 @@ def remover_documento(doc_id: str, _=Depends(require_role("lider"))):
     client = get_client()
     doc = _doc_ou_404(client, doc_id)
     client.table("cs_documentos").delete().eq("id", doc_id).execute()
+    try:  # a extração sai pelo CASCADE; a pergunta sobre um documento que não existe mais não tem resposta
+        client.table(agente.PERGUNTAS).delete().eq("referencia_id", doc_id).eq("estado", "pendente").execute()
+    except Exception as exc:
+        if not agente.migracao_ausente(exc):
+            registrar_falha_interna("cs.remover_perguntas", exc)
     try:
         client.storage.from_(docs.BUCKET).remove([docs.caminho(doc["project_id"], doc["id"], doc["extensao"])])
     except Exception:

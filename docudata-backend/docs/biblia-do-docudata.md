@@ -110,10 +110,10 @@ Esses três cargos **leem e não alteram projeto nenhum**: não criam, editam, m
 | Cargo | O que lê |
 |---|---|
 | **CTO** | Tudo o que o Líder lê nas subáreas Tech e Produto, inclusive a área de CS |
-| **COO** | O mesmo que o CTO, mais a aba **Operações**, onde cuida de quem é de Operações |
-| **Operações** | Só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas. Não abre Avaliações, Pessoas, Classificador, CS, Configurações, os documentos restritos nem a agenda do projeto. No Acompanhamento e na Performance, os números são calculados só sobre os projetos liberados |
+| **COO** | O mesmo que o CTO |
+| **Operações** | Todos os projetos e pessoas de Tech e Produto: situação, escopo, métricas, tasks, documentos e notas. Não abre Avaliações, Pessoas, Classificador, CS, Configurações, os documentos restritos nem a agenda do projeto. |
 
-**Aba Operações.** Só a COO e o Owner abrem. Nela se coloca uma pessoa em Operações (a partir de uma conta de operacional), se escolhe quais projetos ela acompanha e se devolve a pessoa a operacional, o que apaga os projetos liberados. Quem está no squad de um projeto não entregue precisa sair dele antes. Quem é de Operações, CTO ou COO não entra em squad, ranking, avaliação nem convite de agenda.
+**Quem entra em Operações.** O Owner define na tela Pessoas. Quem está no squad de um projeto não entregue precisa sair dele antes. Quem é de Operações, CTO ou COO não entra em squad, ranking, avaliação nem convite de agenda.
 
 **Hierarquia.** Operacional, depois o gerente do projeto, depois o líder, depois o CTO. Só conta como operacional quem está em algum projeto. O caso do operacional sem projeto não é tratado.
 
@@ -250,7 +250,7 @@ Reúne as abas de trabalho do projeto (seção 1.6).
 
 #### Acompanhamento
 
-Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Aberto a Líder, Owner, CTO, COO e Operações (os três últimos sem o PTA; Operações só com os projetos liberados). O seletor **Todos · Tech · Produto · PTA** abre em Todos (Tech e Produto juntos; o PTA nunca entra), e a aba **Por operacional** mostra o que cada pessoa fez na sprint atual (seção 2.9.4).
+Visão da liderança sobre os projetos: progresso da sprint, pendências, prazo contra escopo, meta e saúde de cada um, com duas visões (Projetos e Indicadores e metas, seção 2.9). O agrupamento por gerente usa os gerentes vinculados a cada projeto; projetos sem gerente aparecem em um grupo "Sem gerente". Aberto a Líder, Owner, CTO, COO e Operações (os três últimos sem o PTA). O seletor **Todos · Tech · Produto · PTA** abre em Todos (Tech e Produto juntos; o PTA nunca entra), e a aba **Por operacional** mostra o que cada pessoa fez na sprint atual (seção 2.9.4).
 
 #### Avaliações
 
@@ -262,13 +262,13 @@ Mostra como o classificador de nível de task se comporta em comparação com o 
 
 #### Performance
 
-Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Em CITi dá para ver Todos, Tech ou Produto, e os filtros de projeto, gerente e operacional não mudam a posição de ninguém. Clicar no nome abre a evolução da pessoa no projeto; clicar na nota abre a conta (seção 5.4.4). Uma dimensão sem dado aparece como indisponível e nunca como zero. Visível para Líder, Owner, CTO, COO e Operações: os três últimos sem o PTA, e Operações só com os projetos liberados.
+Mostra a contribuição de cada pessoa nas várias dimensões de avaliação, por projeto, uma sprint de cada vez: cada projeto tem um seletor de sprint que abre na mais recente. Um seletor **CITi / PTA** no topo separa o ranking dos projetos reais do ranking dos projetos do processo seletivo: os dois nunca se misturam. Em CITi dá para ver Todos, Tech ou Produto, e os filtros de projeto, gerente e operacional não mudam a posição de ninguém. Clicar no nome abre a evolução da pessoa no projeto; clicar na nota abre a conta (seção 5.4.4). Uma dimensão sem dado aparece como indisponível e nunca como zero. Visível para Líder, Owner, CTO, COO e Operações: os três últimos sem o PTA.
 
 #### Pessoas
 
 Painel de quem tem acesso ao sistema, visível para Owner e Líder. Lista nome, e-mail, cargo, data de criação e os projetos de cada pessoa. O vínculo com projetos considera tanto os operacionais cadastrados nos projetos quanto os gerentes vinculados a eles. Pessoas com foto de perfil aparecem com a foto.
 
-O CTO e a COO também leem essa lista, sem os projetos do PTA. O Owner define qualquer cargo; a COO só troca entre operacional e Operações, na aba Operações. Cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
+O CTO e a COO também leem essa lista, sem os projetos do PTA. Só o Owner define cargos. Cada alteração fica registrada em um histórico de auditoria. Há uma proteção: ninguém muda o próprio cargo. Um Owner que queira deixar de ser Owner precisa antes promover outra pessoa.
 
 #### Backlog
 
@@ -365,7 +365,17 @@ Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia,
 - **Pedir sala:** abre o pedido de sala já com o projeto escolhido, para operacional, gerente, líder e Owner (também na agenda de Produto; nunca no PTA). O acompanhamento fica na tela **Salas** (seção 1.5).
 - **Quem entrou depois:** quem criou o compromisso clica nele e em **Convidar quem falta**.
 
-**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, e dá para parar de mostrar a agenda quando quiser.
+**O que os outros veem.** Quem está nos mesmos projetos, os líderes e os owners veem o título e o horário dos seus compromissos, inclusive os pessoais. O que estiver marcado como **Particular** no Google aparece só como "Ocupado". O DocuData não guarda os compromissos, com exceção das reuniões dos projetos de Tech (veja Ritos do projeto), e dá para parar de mostrar a agenda quando quiser.
+
+**Ritos do projeto (só Tech).** No topo da aba, gerentes e liderança veem o que a sprint atual pede e a situação de cada item: não marcado, marcado, pendente, atrasado, feito ou não aconteceu.
+
+- **O que conta:** planning, review e um working day presencial a cada sprint, e ata de cada reunião com cliente. No fim da sprint, em até 24 horas: avaliação semanal, relatório para a liderança e ata da sprint para o cliente (o Repasse Semanal). O relatório para o operacional tem 7 dias. O que faltou na sprint anterior continua aparecendo. A **daily é opcional**: se estiver na agenda, dá para registrar; se não teve, nada é cobrado.
+- **Quais reuniões entram:** as marcadas como do projeto e as que têm o código do projeto no começo do título, como `[VENDAS] Review`. O gerente define o código em **Definir código**. As demais não entram nem são guardadas.
+- **Tipo da reunião:** vem do título e pode ser trocado; em reunião que se repete, a troca vale para todas.
+- **Registrar, em até 24 horas:** se foi **online**, anexe a transcrição e o DocuData gera a ata; se foi **presencial**, escreva o que foi decidido ou anexe as anotações; se **não aconteceu**, escreva o motivo.
+- **Relatório da sprint:** o gerente escreve o boletim da sprint e, de cada pessoa, o que foi bem, o que melhorar, a próxima ação e, se quiser, um recado só para a liderança. **Enviar para a liderança** manda antes da call de ondas; **Enviar para o operacional**, depois. Dá para editar e enviar de novo. Não muda nota nem ranking.
+- **O que o operacional recebe:** um e-mail com o link para **Meu perfil > Relatórios das sprints**, onde lê só o próprio relatório, com Entrega, Qualidade, a média da avaliação do gerente e as tasks que explicam os números. Não vê o boletim, o recado para a liderança, a nota final, o ranking nem dados de colegas.
+- **Avisos:** o gerente recebe um e-mail depois da reunião e outro se passar do prazo. A liderança acompanha todos os projetos em **Acompanhamento > Ritos**.
 
 As tasks não têm prazo em Tech e PTA e não aparecem aqui. Quando o projeto vem de Produto, os eventos cadastrados lá aparecem só para leitura. Produto tem a própria agenda, montada pelas semanas do contrato.
 
@@ -895,7 +905,7 @@ A **meta é batida** somente quando **100%** das funcionalidades dela estão ent
 
 ### 2.9 Tela de Acompanhamento
 
-A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento** e é visível para **líder e owner**, além de CTO, COO e Operações, que só leem (sem o PTA; Operações vê apenas os projetos liberados, e todos os números são calculados só sobre eles).
+A tela de **Acompanhamento** dá ao líder uma visão de todos os projetos de uma subárea: quanto cada um já fez da sprint atual, como está o prazo e o que está pendente. Aparece no menu como **Acompanhamento** e é visível para **líder e owner**, além de CTO, COO e Operações, que só leem (sem o PTA).
 
 #### 2.9.1 Como a tela é organizada
 
@@ -2721,7 +2731,7 @@ Ao reabrir, o sistema apaga as linhas travadas da sprint **e o extrato de pontos
 
 - O Gerente produz o insumo (as seis notas) e vê a entrega consolidada do projeto, mas **nunca vê o score final nem a posição de ninguém**.
 - Cada abertura da tela de Performance é **registrada em auditoria**: quem abriu e quando.
-- Pesos, fórmulas e notas individuais **não são divulgados ao time**. O documento público "Como sua contribuição é acompanhada" descreve só as direções, sem números. Os detalhes de política estão no documento de metodologia de performance.
+- Pesos, fórmulas, nota final e ranking **não são divulgados ao time**. Em Tech, cada pessoa recebe do gerente, no relatório da sprint, só os próprios números de Entrega e Qualidade e a média da avaliação dele. O documento público "Como sua contribuição é acompanhada" descreve só as direções, sem números. Os detalhes de política estão no documento de metodologia de performance.
 
 #### Proteções contra manipulação
 

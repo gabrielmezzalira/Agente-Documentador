@@ -223,6 +223,8 @@ export interface PerfilProjeto {
   tem_semanas_de_sprint: boolean;
   /** GitHub: commits no contexto. Produto não tem repositório. Ausente em backend antigo. */
   tem_repositorios?: boolean;
+  /** Contrato e PRD exigidos nesta área. Ausente em backend antigo: nada é cobrado. */
+  documentos_obrigatorios?: TipoDocumentoContrato[];
 }
 
 export interface GeminiApiKeyStatus {
@@ -701,6 +703,93 @@ export async function createProject(data: {
   return res.json();
 }
 
+// ---------------------------------------------------------------------------
+// Contrato e PRD do projeto
+// ---------------------------------------------------------------------------
+
+export type TipoDocumentoContrato = "contrato" | "prd";
+
+export interface DocumentoContrato {
+  id: string;
+  tipo: TipoDocumentoContrato;
+  nome_original: string;
+  extensao: string;
+  tamanho: number;
+  atual: boolean;
+  substituido_por?: string | null;
+  criado_por_nome?: string | null;
+  created_at?: string | null;
+}
+
+function formDocumento(tipo: TipoDocumentoContrato, arquivo: File): FormData {
+  const form = new FormData();
+  form.append("tipo", tipo);
+  form.append("arquivo", arquivo);
+  return form;
+}
+
+/** Sobe um arquivo antes de o projeto existir; o id devolvido vai em `createProjectComDocumentos`. */
+export async function enviarDocumentoRascunho(tipo: TipoDocumentoContrato, arquivo: File): Promise<{ id: string }> {
+  const res = await apiFetch(`${API}/projects/documentos-rascunho`, { method: "POST", body: formDocumento(tipo, arquivo) });
+  if (!res.ok) throw await erroApi(res, "Não foi possível enviar o arquivo");
+  return res.json();
+}
+
+export async function createProjectComDocumentos(
+  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string; drive_link?: string; origem_produto_id?: string },
+): Promise<Project> {
+  const res = await apiFetch(`${API}/projects/com-documentos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw await erroApi(res, "Erro ao criar projeto");
+  return res.json();
+}
+
+export interface ProjetoDeProduto { id: string; nome: string; cliente: string; entregue: boolean }
+export interface PrdDeProduto { id: string; nome: string; modificado_em: string | null }
+
+/** Projetos de Produto que podem dar origem a um projeto de Tech. */
+export async function getProjetosDeProduto(): Promise<ProjetoDeProduto[]> {
+  const res = await apiFetch(`${API}/produto/exportar`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível buscar os projetos de Produto");
+  return res.json();
+}
+
+/** PRDs encontrados na pasta do projeto de Produto. `pasta` é falso quando ela não foi cadastrada. */
+export async function getPrdsDeProduto(projectId: string): Promise<{ pasta: boolean; arquivos: PrdDeProduto[] }> {
+  const res = await apiFetch(`${API}/produto/exportar/${encodeURIComponent(projectId)}`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível procurar o PRD");
+  return res.json();
+}
+
+/** Copia o PRD do Drive para um rascunho; o id vai em `createProjectComDocumentos` como `prd_id`. */
+export async function exportarPrdDeProduto(projectId: string, arquivoId: string): Promise<{ id: string; nome_original: string }> {
+  const res = await apiFetch(`${API}/produto/exportar/${encodeURIComponent(projectId)}/prd`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arquivo_id: arquivoId }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível copiar o PRD");
+  return res.json();
+}
+
+/** Versões atuais e anteriores, da mais nova para a mais antiga. */
+export async function listDocumentosContrato(projectId: string): Promise<DocumentoContrato[]> {
+  const res = await apiFetch(`${API}/projects/${projectId}/documentos-contrato`);
+  if (!res.ok) throw await erroApi(res, "Erro ao buscar o contrato e o PRD");
+  return res.json();
+}
+
+export async function anexarDocumentoContrato(projectId: string, tipo: TipoDocumentoContrato, arquivo: File): Promise<DocumentoContrato> {
+  const res = await apiFetch(`${API}/projects/${projectId}/documentos-contrato`, { method: "POST", body: formDocumento(tipo, arquivo) });
+  if (!res.ok) throw await erroApi(res, "Não foi possível anexar o documento");
+  return res.json();
+}
+
+export function documentoContratoUrl(projectId: string, docId: string): string {
+  return `${API}/projects/${projectId}/documentos-contrato/${docId}/arquivo`;
+}
+
 async function githubError(res: Response, fallback: string): Promise<Error> {
   const body = await res.json().catch(() => ({}));
   return new Error(typeof body.detail === "string" ? body.detail : fallback);
@@ -829,7 +918,7 @@ export async function deleteDoc(docId: string): Promise<void> {
 
 export async function toggleDelivered(projectId: string): Promise<Project> {
   const res = await apiFetch(`${API}/projects/${projectId}/delivered`, { method: "PATCH" });
-  if (!res.ok) throw new Error("Erro ao atualizar status do projeto");
+  if (!res.ok) throw await erroApi(res, "Erro ao atualizar status do projeto.");
   return res.json();
 }
 
@@ -1420,6 +1509,9 @@ export interface FuncionalidadeResponse {
   aprovada_em?: string | null;
   aprovada_por?: string | null;
   aprovada_por_nome?: string | null;
+  /** Nula nas funcionalidades antigas: origem desconhecida. */
+  origem?: "importada_contrato" | "manual" | null;
+  origem_documento_id?: string | null;
   created_at: string;
 }
 
@@ -1494,12 +1586,37 @@ export interface FuncionalidadeProposta {
   descricao?: string;
   criterios_aceite: string[];
   prioridade: string;
+  /** Contrato ou PRD de onde a proposta veio; o servidor confere de novo ao confirmar. */
+  origem_documento_id?: string | null;
+}
+
+export interface ResultadoImportacao {
+  propostas: FuncionalidadeProposta[];
+  /** Vazio quando o texto foi colado ou o servidor ainda não guarda os documentos. */
+  documentos: { id: string; tipo: TipoDocumentoContrato; nome_original: string }[];
+  aviso: string | null;
+}
+
+async function resultadoImportacao(res: Response): Promise<ResultadoImportacao> {
+  const data = await res.json();
+  return { propostas: data.propostas, documentos: data.documentos ?? [], aviso: data.aviso ?? null };
+}
+
+/** Lê o contrato e o PRD já anexados ao projeto: nenhum arquivo é enviado. */
+export async function importarFuncionalidadesAnexo(projectId: string): Promise<ResultadoImportacao> {
+  const res = await apiFetch(`${API}/funcionalidades/importar/anexo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ project_id: projectId }),
+  });
+  if (!res.ok) throw await erroApi(res, "Erro ao importar dos documentos anexados");
+  return resultadoImportacao(res);
 }
 
 export async function importarFuncionalidades(
   projectId: string,
   textoContrato: string,
-): Promise<FuncionalidadeProposta[]> {
+): Promise<ResultadoImportacao> {
   const res = await apiFetch(`${API}/funcionalidades/importar`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1509,24 +1626,24 @@ export async function importarFuncionalidades(
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail ?? "Erro ao importar funcionalidades");
   }
-  const data = await res.json();
-  return data.propostas as FuncionalidadeProposta[];
+  return resultadoImportacao(res);
 }
 
 export async function importarFuncionalidadesArquivo(
   projectId: string,
   arquivo: File,
-): Promise<FuncionalidadeProposta[]> {
+  tipo: TipoDocumentoContrato = "contrato",
+): Promise<ResultadoImportacao> {
   const form = new FormData();
   form.append("project_id", projectId);
   form.append("arquivo", arquivo);
+  form.append("tipo", tipo);
   const res = await apiFetch(`${API}/funcionalidades/importar/arquivo`, { method: "POST", body: form });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail ?? "Erro ao importar arquivo");
   }
-  const data = await res.json();
-  return data.propostas as FuncionalidadeProposta[];
+  return resultadoImportacao(res);
 }
 
 export async function updateFuncionalidade(
@@ -2757,68 +2874,11 @@ export async function alterarCargoPessoa(id: string, cargo: Cargo): Promise<Pess
   return res.json();
 }
 
-// Operações: pessoas e os projetos liberados para cada uma (COO e owner)
-
-export interface ProjetoOperacoes {
-  id: string;
-  nome: string;
-  subarea: Subarea;
-  entregue?: boolean;
-}
-
-export interface PessoaOperacoes {
-  id: string;
-  nome: string;
-  email: string;
-  projetos: ProjetoOperacoes[];
-}
-
-export interface PainelOperacoes {
-  pessoas: PessoaOperacoes[];
-  projetos: ProjetoOperacoes[];
-}
-
-export interface CandidatoOperacoes {
-  id: string;
-  nome: string;
-  email: string;
-  projetos_ativos: string[];
-}
-
-async function chamarOperacoes(caminho: string, erroPadrao: string, init?: RequestInit): Promise<Response> {
-  const res = await apiFetch(`${API}/operacoes${caminho}`, init);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as { detail?: string }).detail ?? erroPadrao);
-  }
-  return res;
-}
-
 const comCorpo = (method: string, corpo: unknown): RequestInit => ({
   method,
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(corpo),
 });
-
-export async function getOperacoes(): Promise<PainelOperacoes> {
-  return (await chamarOperacoes("", "Erro ao carregar Operações")).json();
-}
-
-export async function listCandidatosOperacoes(): Promise<CandidatoOperacoes[]> {
-  return (await chamarOperacoes("/candidatos", "Erro ao carregar as pessoas")).json();
-}
-
-export async function adicionarPessoaOperacoes(pessoaId: string): Promise<void> {
-  await chamarOperacoes("/pessoas", "Não foi possível colocar a pessoa em Operações", comCorpo("POST", { pessoa_id: pessoaId }));
-}
-
-export async function removerPessoaOperacoes(pessoaId: string): Promise<void> {
-  await chamarOperacoes(`/pessoas/${pessoaId}`, "Não foi possível tirar a pessoa de Operações", { method: "DELETE" });
-}
-
-export async function salvarProjetosOperacoes(pessoaId: string, projectIds: string[]): Promise<PessoaOperacoes> {
-  return (await chamarOperacoes(`/pessoas/${pessoaId}/projetos`, "Não foi possível salvar os projetos", comCorpo("PUT", { project_ids: projectIds }))).json();
-}
 
 // SPI travado por operacional do projeto (Líder e Gerente)
 
@@ -3742,7 +3802,7 @@ export const agendaApi = {
 
 export type CsCategoria = "transcricao" | "referencia";
 export type CsTipoTranscricao = "onboarding" | "review_cliente" | "homologacao" | "feedback_cs" | "outra";
-export type CsTipoReferencia = "contrato" | "proposta" | "outro";
+export type CsTipoReferencia = "contrato" | "proposta" | "prd" | "repasse_feedback" | "csat" | "outro";
 
 export interface CsDocumento {
   id: string;
@@ -3811,6 +3871,123 @@ export async function listSprintsHomologacao(projectId: string): Promise<{ sprin
   return res.json();
 }
 
+// Agente da cronologia do CS. 503: ainda não ativado (v46); 409: projeto de PTA, que ele não atende.
+
+export type CsEstadoAgente = "processando" | "pronto" | "falhou";
+export type CsEstadoEixo = "verde" | "amarelo" | "vermelho" | "sem_dados";
+export type CsNomeCampo = "definicao_sucesso" | "como_medir" | "cadencia_reunioes";
+
+export interface CsFonte { tipo: string; id: string | null; data: string | null; rotulo: string }
+export interface CsItemComFonte { texto: string; evidencia?: string; quem_cobrar?: string; fonte: CsFonte }
+export interface CsRetrato {
+  id: string;
+  gatilho: string;
+  gerado_em: string;
+  fase: string;
+  situacao_atual: string;
+  eixos: Record<"prazo" | "escopo" | "dependencias" | "relacionamento", { estado: CsEstadoEixo; motivo: string; fontes: CsFonte[] }>;
+  o_que_mudou: CsItemComFonte[];
+  reconhecer: CsItemComFonte[];
+  melhorar: CsItemComFonte[];
+  pontos_de_atencao: string[];
+  divergencias: string[];
+  lacunas: string[];
+  fontes_usadas: CsFonte[];
+}
+export interface CsSituacao { retrato: CsRetrato | null; estado: CsEstadoAgente; erro_codigo: string | null; atualizacoes_restantes: number }
+export interface CsCampo { valor: string | null; origem: "agente" | "cs"; fonte_tipo: string | null; fonte_data: string | null; atualizado_em: string }
+export type CsCampos = Record<CsNomeCampo, CsCampo | null>;
+export interface CsPergunta {
+  id: string;
+  tipo: "possivel_fora_escopo" | "revisar_definicao_sucesso" | "outra";
+  pergunta: string;
+  evidencia: string;
+  estado: "pendente" | "confirmada" | "descartada";
+  observacao: string | null;
+}
+export interface CsExtracaoResumo { documento_id: string; estado: "processando" | "pronto" | "falhou" | "sem_texto"; truncado: boolean }
+/** O que vale destacar de uma transcrição ou de um documento, com os mesmos nomes para os dois. */
+export interface CsDestaques { sinal_satisfacao: string | null; elogios: string[]; preocupacoes: string[]; pedidos: string[]; pendencias: string[]; decisoes: string[] }
+export interface CsUltimos {
+  registro: { data: string; rotulo: string } | null;
+  contato: { data: string | null; origem: string | null; dias: number | null; situacao: "em_dia" | "atencao" | "atrasado" | "sem_registro" };
+  /** Projeto perto do fim (ou já encerrado) e sem o CSAT/NPS final; o do meio do projeto não conta. `faltam` é negativo depois da data. */
+  encerramento?: { fim: string; faltam: number } | null;
+}
+/** `cobertura`: "sem_codigo" quando o projeto de Tech ainda não tem o código que liga a agenda a ele. */
+export interface CsReuniao { cobertura: "agenda" | "sem_codigo"; reuniao: { titulo: string; tipo: "cliente" | "review"; inicio: string; online: boolean; dia_inteiro: boolean } | null }
+/** Transcrição e documento de referência dividem a mesma resposta: cada um preenche os seus campos. */
+export interface CsExtracao extends CsExtracaoResumo {
+  extracao: {
+    resumo: string;
+    compromissos?: { quem: string; o_que: string; prazo: string | null }[];
+    itens_de_escopo?: { descricao: string }[];
+    imagens_nao_lidas?: number;
+  } | null;
+  destaques?: CsDestaques;
+}
+export type CsItemCronologia = { data: string } & (
+  | { tipo: "retrato"; retrato: CsRetrato }
+  | { tipo: "extracao"; extracao: { documento_id: string; titulo: string; categoria: CsCategoria; resumo: string | null } & CsDestaques }
+  | { tipo: "pergunta"; pergunta: CsPergunta }
+);
+
+export interface CsContrato {
+  modalidade_escopo: "fechado" | "aberto" | "nao_identificado";
+  vigencia_inicio: string | null;
+  vigencia_fim: string | null;
+  duracao_meses: number | null;
+  trecho_evidencia: string;
+}
+export type CsEstadoOportunidade = "sugerida" | "validada" | "confirmada" | "descartada";
+export interface CsOportunidade {
+  id: string;
+  projeto: string | null;
+  titulo: string;
+  origem: "pedido_do_cliente" | "interpretacao";
+  padrao: 1 | 2 | 3 | 4;
+  fatos: { texto: string; fontes: CsFonte[] }[];
+  interpretacao: string;
+  dor: string;
+  ganho: string;
+  oportunidade: string;
+  pergunta_ao_cliente: string;
+  confianca: "alta" | "media" | "baixa";
+  estado: CsEstadoOportunidade;
+  observacao: string | null;
+  created_at: string;
+}
+/** `projetos`: todos os do cliente que entram na análise. */
+export interface CsOportunidades { contrato: CsContrato | null; projetos: string[]; analisado_em: string | null; lacunas: string[]; itens: CsOportunidade[] }
+
+async function csJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: unknown): Promise<T> {
+  const res = await apiFetch(`${API}/cs${caminho}`, corpo === undefined
+    ? { method: metodo }
+    : { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!res.ok) throw await erroHttp(res, erro);
+  return res.json();
+}
+
+export const csAgente = {
+  fase: (id: string) => csJson<{ fase: string }>(`/projetos/${id}/fase`, "Erro ao buscar a fase do projeto"),
+  reuniao: (id: string) => csJson<CsReuniao>(`/projetos/${id}/reuniao`, "Erro ao buscar a próxima reunião"),
+  ultimos: (id: string) => csJson<CsUltimos>(`/projetos/${id}/ultimos`, "Erro ao buscar o último contato"),
+  situacao: (id: string) => csJson<CsSituacao>(`/projetos/${id}/situacao`, "Erro ao buscar a situação do projeto"),
+  atualizar: (id: string) => csJson<{ estado: CsEstadoAgente }>(`/projetos/${id}/situacao/atualizar`, "Não foi possível atualizar agora", "POST"),
+  cronologia: (id: string, inicio: number, limite: number) =>
+    csJson<{ itens: CsItemCronologia[]; tem_mais: boolean }>(`/projetos/${id}/cronologia?inicio=${inicio}&limite=${limite}`, "Erro ao buscar a cronologia"),
+  campos: (id: string) => csJson<CsCampos>(`/projetos/${id}/campos`, "Erro ao buscar a definição de sucesso"),
+  editarCampos: (id: string, campos: Partial<Record<CsNomeCampo, string>>) => csJson<CsCampos>(`/projetos/${id}/campos`, "Não foi possível salvar", "PATCH", campos),
+  devolverCampo: (id: string, campo: CsNomeCampo) => csJson<CsCampos>(`/projetos/${id}/campos/${campo}/agente`, "Não foi possível devolver ao agente", "POST"),
+  perguntas: (id: string) => csJson<CsPergunta[]>(`/projetos/${id}/perguntas?estado=pendente`, "Erro ao buscar as perguntas do agente"),
+  responder: (perguntaId: string, resposta: "confirmada" | "descartada", observacao: string) =>
+    csJson<CsPergunta>(`/perguntas/${perguntaId}/responder`, "Não foi possível responder", "POST", { resposta, observacao: observacao || null }),
+  oportunidades: (id: string) => csJson<CsOportunidades>(`/projetos/${id}/oportunidades`, "Erro ao buscar as oportunidades"),
+  responderOportunidade: (id: string, estado: CsEstadoOportunidade) => csJson<CsOportunidade>(`/oportunidades/${id}`, "Não foi possível salvar", "PATCH", { estado }),
+  extracoes: (id: string) => csJson<CsExtracaoResumo[]>(`/projetos/${id}/extracoes`, "Erro ao buscar a leitura dos documentos"),
+  extracao: (docId: string) => csJson<CsExtracao>(`/documentos/${docId}/extracao`, "Erro ao buscar a leitura do documento"),
+};
+
 export async function marcarHomologacao(sprintId: string, homologacao: boolean): Promise<void> {
   const res = await apiFetch(`${API}/cs/sprints/${sprintId}/homologacao`, {
     method: "PUT",
@@ -3818,6 +3995,15 @@ export async function marcarHomologacao(sprintId: string, homologacao: boolean):
     body: JSON.stringify({ homologacao }),
   });
   if (!res.ok) throw await erroHttp(res, "Não foi possível marcar a sprint");
+}
+
+export interface CsContato { data: string; origem: "feedback_cs" | "repasse_feedback" | "csat" }
+
+/** Último contato de CS por id de projeto. */
+export async function getCsContatos(): Promise<Record<string, CsContato>> {
+  const res = await apiFetch(`${API}/cs/contatos`);
+  if (!res.ok) throw await erroHttp(res, "Erro ao buscar os últimos contatos");
+  return res.json();
 }
 
 /** Corrige o cliente do projeto (o nome da conta na Carteira). Só líder/owner. */
@@ -3947,4 +4133,172 @@ export async function aprovarPedidoSala(
 
 export async function cancelarPedidoSala(id: string): Promise<PedidoSala> {
   return (await chamarSalas(`/pedidos/${id}/cancelar`, "Não foi possível cancelar o pedido", { method: "POST" })).json();
+}
+
+// ── Ritos do projeto pela agenda (só Tech) ──
+
+export type TipoRito = "planning" | "review" | "working_day" | "cliente" | "daily" | "outro";
+export type StatusRito = "nao_marcado" | "marcado" | "pendente" | "atrasado" | "feito" | "nao_aconteceu" | "opcional" | "no_fim";
+export type SituacaoRito = "online" | "presencial" | "nao_aconteceu";
+
+export interface Rito {
+  id: string;
+  titulo: string;
+  tipo: TipoRito;
+  tipo_nome: string;
+  inicio: string;
+  fim: string;
+  dia_inteiro: boolean;
+  online: boolean;
+  recorrente: boolean;
+  status: StatusRito;
+  situacao: SituacaoRito | null;
+  registro: string | null;
+  sem_transcricao: boolean;
+  registrado_por_nome: string | null;
+}
+
+export interface ItemDaSprint {
+  tipo: TipoRito | "ata_sprint" | "avaliacao" | "relatorio" | "devolutiva";
+  /** Só nos itens de fim de sprint; pode ser a anterior, se ficou devendo. */
+  sprint?: number;
+  nome: string;
+  status: StatusRito;
+  detalhe: string | null;
+  quando?: string;
+}
+
+export interface ResumoRitos {
+  sprint: number | null;
+  itens: ItemDaSprint[];
+  sem_registro: number;
+  /** Dos últimos 30 dias, sem a daily. null quando nada venceu ainda. */
+  no_prazo_pct: number | null;
+  tres_semanas: boolean;
+}
+
+export interface RitosDoProjeto extends ResumoRitos {
+  codigo: string | null;
+  /** Quem é da equipe e o DocuData não conseguiu ler agora. */
+  sem_acesso: string[];
+  google_falhou: boolean;
+  ritos: Rito[];
+}
+
+export interface RitosNoPainel extends ResumoRitos {
+  id: string;
+  nome: string;
+  gerentes: string[];
+  /** O mais recente já enviado. null também para quem não pode ler. */
+  relatorio: { sprint: number; enviado_em: string; texto: string; pessoas: PessoaRelatorio[] } | null;
+}
+
+export type DestinoRelatorio = "lideranca" | "operacional";
+export interface IndicadorSprint { nome: string; valor: number | null; maximo: number; /** null com menos de 5 pessoas. */ media: number | null }
+
+export interface PessoaRelatorio {
+  id: string;
+  nome: string;
+  forte: string;
+  melhorar: string;
+  acao: string;
+  /** Nunca chega ao operacional. */
+  lideranca: string;
+  indicadores: IndicadorSprint[];
+  divergencia: string | null;
+}
+
+export interface RelatorioSprint {
+  sprint: number;
+  pode_escrever: boolean;
+  /** Avaliação semanal confirmada: já há números travados. */
+  avaliada: boolean;
+  enviado_lideranca_em: string | null;
+  enviado_operacional_em: string | null;
+  texto: string;
+  pessoas: PessoaRelatorio[];
+}
+
+export interface MeuRelatorio {
+  projeto: string;
+  sprint: number;
+  enviado_em: string;
+  forte: string;
+  melhorar: string;
+  acao: string;
+  indicadores: IndicadorSprint[];
+  tasks: { titulo: string; o_que: string; efeito: string | null; tom: string }[];
+}
+
+const ritosDe = (projectId: string) => `${API}/projects/${encodeURIComponent(projectId)}/ritos`;
+
+export async function getRitos(projectId: string, sincronizar = false): Promise<RitosDoProjeto> {
+  const res = await apiFetch(`${ritosDe(projectId)}${sincronizar ? "?sincronizar=true" : ""}`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar os ritos");
+  return res.json();
+}
+
+export async function definirCodigoRitos(projectId: string, codigo: string | null): Promise<void> {
+  const res = await apiFetch(`${ritosDe(projectId)}/codigo`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo }),
+  });
+  if (!res.ok) throw await erroApi(res, "Use de 2 a 20 letras, números ou hífen");
+}
+
+export async function mudarTipoRito(projectId: string, ritoId: string, tipo: TipoRito): Promise<void> {
+  const res = await apiFetch(`${ritosDe(projectId)}/${encodeURIComponent(ritoId)}/tipo`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível mudar o tipo");
+}
+
+/** Lança `ValidationError` quando o arquivo não parece uma reunião; aí dá para repetir com `force`. */
+export async function registrarRito(projectId: string, ritoId: string, d: {
+  situacao: SituacaoRito; registro: string; semTranscricao: boolean; arquivo: File | null; force?: boolean;
+}): Promise<{ documento_id: string | null }> {
+  const form = new FormData();
+  form.append("situacao", d.situacao);
+  form.append("registro", d.registro);
+  if (d.semTranscricao) form.append("sem_transcricao", "true");
+  if (d.arquivo) form.append("arquivo", d.arquivo);
+  if (d.force) form.append("force", "true");
+  const res = await apiFetch(`${ritosDe(projectId)}/${encodeURIComponent(ritoId)}/registro`, { method: "POST", body: form });
+  if (!res.ok) {
+    const err = await res.clone().json().catch(() => null);
+    if (res.status === 422 && err?.detail?.tipo_detectado !== undefined) throw new ValidationError(err.detail as ValidationError422);
+    throw await erroApi(res, "Não foi possível registrar a reunião");
+  }
+  return res.json();
+}
+
+const relatorioDe = (projectId: string, sprint: number) => `${API}/projects/${encodeURIComponent(projectId)}/sprints/${sprint}/relatorio`;
+
+export async function getRelatorioSprint(projectId: string, sprint: number): Promise<RelatorioSprint> {
+  const res = await apiFetch(relatorioDe(projectId, sprint));
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar o relatório");
+  return res.json();
+}
+
+/** Salva o rascunho; com `enviar`, também manda para a liderança ou para cada operacional. */
+export async function salvarRelatorioSprint(
+  projectId: string, sprint: number, d: RelatorioSprint, enviar: DestinoRelatorio | null,
+): Promise<{ avisados: number; sem_email: string[] }> {
+  const res = await apiFetch(relatorioDe(projectId, sprint), {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ texto: d.texto, enviar, pessoas: d.pessoas.map(({ id, forte, melhorar, acao, lideranca }) => ({ id, forte, melhorar, acao, lideranca })) }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível salvar o relatório");
+  return res.json();
+}
+
+export async function getMeusRelatorios(): Promise<{ relatorios: MeuRelatorio[] }> {
+  const res = await apiFetch(`${API}/perfil/relatorios`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar seus relatórios");
+  return res.json();
+}
+
+export async function getPainelRitos(): Promise<{ projetos: RitosNoPainel[] }> {
+  const res = await apiFetch(`${API}/acompanhamento/ritos`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível carregar os ritos");
+  return res.json();
 }

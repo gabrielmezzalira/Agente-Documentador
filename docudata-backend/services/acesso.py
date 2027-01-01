@@ -1,8 +1,8 @@
 """
 Regra central de acesso por projeto.
 
-owner/lider enxergam todos os projetos; cto/coo, todos fora do PTA; operacoes, só os liberados em
-`operacoes_projetos` (também fora do PTA). Esses três são observadores: leem e não alteram.
+owner/lider enxergam todos os projetos; cto, coo e operacoes, todos fora do PTA. Esses três são
+observadores: leem e não alteram.
 Gerente só os vinculados em
 `projeto_gerentes`; operacional só aqueles em que consta (por e-mail) em
 `operacionais`. Antes da migração v16 (tabela ausente) o gerente é tratado
@@ -64,26 +64,6 @@ def _ids_vinculados_gerente(client, pessoa_id: str) -> set[str] | None:
     return {r["project_id"] for r in (resp.data or [])}
 
 
-def tabela_operacoes_ausente(exc: Exception) -> bool:
-    texto = str(exc)
-    return "operacoes_projetos" in texto and any(m in texto for m in ("PGRST205", "42P01", "does not exist"))
-
-
-def _liberados_operacoes(client, pessoa_id: str, project_id: str | None = None) -> set[str]:
-    """Antes da migração v40 ninguém de Operações vê nada (e não tudo)."""
-    try:
-        query = client.table("operacoes_projetos").select("project_id").eq("pessoa_id", pessoa_id)
-        if project_id:
-            query = query.eq("project_id", project_id)
-        linhas = query.execute().data or []
-    except Exception as exc:
-        if not tabela_operacoes_ausente(exc):
-            raise
-        logger.warning("Tabela operacoes_projetos ausente: Operações não vê projetos até a migração v40.")
-        return set()
-    return {r["project_id"] for r in linhas}
-
-
 def _fora_do_pta(client, ids: set[str] | None = None) -> set[str]:
     """Projetos (todos, ou os de `ids`) que não são do PTA. Sem subárea conta como CITi."""
     if ids is not None and not ids:
@@ -99,10 +79,8 @@ def projetos_visiveis(client, pessoa: dict) -> set[str] | None:
     cargo = pessoa.get("cargo")
     if cargo in ("owner", "lider"):
         return None
-    if cargo in DIRETORIA:
+    if cargo in OBSERVADORES:
         return _fora_do_pta(client)
-    if cargo == "operacoes":
-        return _fora_do_pta(client, _liberados_operacoes(client, pessoa["id"]))
     vinculados: set[str] = set()
     if cargo == "gerente":
         vinculados = _ids_vinculados_gerente(client, pessoa["id"])
@@ -133,10 +111,8 @@ def papel_no_projeto(client, pessoa: dict, project_id: str) -> str:
 
 
 def tem_acesso(client, pessoa: dict, project_id: str) -> bool:
-    if pessoa.get("cargo") in DIRETORIA:
+    if pessoa.get("cargo") in OBSERVADORES:
         return bool(_fora_do_pta(client, {project_id}))
-    if pessoa.get("cargo") == "operacoes":
-        return bool(_fora_do_pta(client, _liberados_operacoes(client, pessoa["id"], project_id)))
     if pessoa.get("cargo") == "operacional":
         # consulta pontual: mesma query de sempre, sem varrer todos os vínculos
         check = (

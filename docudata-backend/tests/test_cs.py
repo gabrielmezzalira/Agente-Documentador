@@ -145,3 +145,16 @@ def test_abaixo_de_lider_nao_edita_cliente(api, cargo):
     assert api.como(cargo).patch(f"/cs/projetos/{PID}/cliente", json={"cliente": "Outro"}).status_code == 403
     assert api.fake.tables["projects"][0]["client"] == "Eduardo"
     assert "ingestions" not in api.fake.tables
+
+
+def test_ultimo_contato_vale_a_call_ou_o_csat_mais_recente(api):
+    _anexar(api, tipo="feedback_cs", data_reuniao="2026-11-20")
+    _anexar(api, categoria="referencia", tipo="csat", data_reuniao="2026-12-01")
+    _anexar(api, tipo="onboarding", data_reuniao="2026-12-10")  # não conta como contato de CS
+    _anexar(api, tipo="feedback_cs", data_reuniao="2099-01-01")  # futuro não conta
+    assert api.get("/cs/contatos").json() == {PID: {"data": "2026-12-01", "origem": "csat"}}
+
+
+@pytest.mark.parametrize("cargo", ["gerente", "operacional"])
+def test_abaixo_de_lider_nao_ve_contatos(api, cargo):
+    assert api.como(cargo).get("/cs/contatos").status_code == 403

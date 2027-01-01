@@ -1,44 +1,22 @@
-"""Perfil de Operações (migração v40): os projetos liberados a cada pessoa e as regras da troca de cargo.
+"""Troca de cargo e a regra de quem é de Operações (migração v40): vê todos os projetos fora do PTA, mas não
+entra em squad, ranking, avaliação, convite nem agenda.
 
-O vínculo vive em `operacoes_projetos`, nunca em `operacionais`: a pessoa não entra em squad,
-ranking, avaliação, convite nem agenda.
+A tabela `operacoes_projetos`, da antiga escolha de projetos por pessoa, continua no banco sem uso.
 """
 from fastapi import HTTPException
 
-from services.acesso import tabela_operacoes_ausente
 from services.supabase_paginacao import ler_tudo
 
 SEM_V40 = "O perfil de Operações e os cargos novos ainda não estão ativados no servidor (migração v40)."
 
 
-def exigir_v40(client) -> None:
+def gravar_cargo(client, pessoa_id: str, cargo: str):
     try:
-        client.table("operacoes_projetos").select("project_id").limit(1).execute()
-    except Exception as exc:
-        if tabela_operacoes_ausente(exc):
-            raise HTTPException(status_code=503, detail=SEM_V40)
-        raise
-
-
-def gravar_cargo(client, pessoa_id: str, cargo: str, anterior: str | None = None):
-    """Com `anterior`, só grava se o cargo ainda for esse (dois cliques não se atropelam)."""
-    query = client.table("pessoa").update({"cargo": cargo}).eq("id", pessoa_id)
-    if anterior:
-        query = query.eq("cargo", anterior)
-    try:
-        return query.execute()
+        return client.table("pessoa").update({"cargo": cargo}).eq("id", pessoa_id).execute()
     except Exception as exc:
         if "pessoa_cargo_check" in str(exc):
             raise HTTPException(status_code=503, detail=SEM_V40)
         raise
-
-
-def apagar_vinculos(client, pessoa_id: str) -> None:
-    try:
-        client.table("operacoes_projetos").delete().eq("pessoa_id", pessoa_id).execute()
-    except Exception as exc:
-        if not tabela_operacoes_ausente(exc):
-            raise
 
 
 def squads_ativos(client) -> dict[str, list[dict]]:
@@ -60,16 +38,10 @@ def squads_ativos(client) -> dict[str, list[dict]]:
     return {e: sorted(p.values(), key=lambda x: x["name"].lower()) for e, p in saida.items()}
 
 
-def nomes_de_squad(projetos: list[dict], *, sem_pta: bool = False) -> list[str]:
-    """Com `sem_pta` (resposta lida por observador), o projeto do PTA aparece sem o nome."""
-    nomes = ["projeto do PTA" if sem_pta and p.get("subarea") == "pta" else p["name"] for p in projetos]
-    return list(dict.fromkeys(nomes))
-
-
-def exigir_fora_do_squad(client, email: str | None, *, sem_pta: bool = False) -> None:
+def exigir_fora_do_squad(client, email: str | None) -> None:
     projetos = squads_ativos(client).get((email or "").strip().lower())
     if projetos:
-        nomes = ", ".join(nomes_de_squad(projetos, sem_pta=sem_pta))
+        nomes = ", ".join(dict.fromkeys(p["name"] for p in projetos))
         raise HTTPException(
             status_code=409,
             detail=f"Esta pessoa está no squad de: {nomes}. Tire-a do squad antes de colocar em Operações.",

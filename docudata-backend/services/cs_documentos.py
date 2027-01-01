@@ -4,7 +4,7 @@ Separado da operação dos squads: tabela própria (`cs_documentos`), bucket pr�
 e rotas só para líder/owner. Nada aqui lê ou altera ingestões, sprints ou documentos gerados.
 
 O arquivo fica no Supabase Storage em `{project_id}/{id}.{ext}`; o download passa pelo backend,
-que confere o cargo. O conteúdo não vai ao Gemini por enquanto (o agente da cronologia vem depois).
+que confere o cargo. Quem lê o conteúdo é o agente da cronologia (services/cs_agente).
 """
 import logging
 import re
@@ -20,7 +20,7 @@ MAX_TITULO = 160
 CATEGORIAS = {"transcricao", "referencia"}
 TIPOS = {
     "transcricao": {"onboarding", "review_cliente", "homologacao", "feedback_cs", "outra"},
-    "referencia": {"contrato", "proposta", "outro"},
+    "referencia": {"contrato", "proposta", "prd", "repasse_feedback", "csat", "outro"},
 }
 
 # extensão -> mime. O tipo é decidido pelo conteúdo, não pelo que o navegador declara.
@@ -91,17 +91,22 @@ def validar_campos(categoria: str, tipo: str | None, titulo: str) -> tuple[str, 
     return categoria, tipo, titulo
 
 
-def garantir_bucket(client) -> None:
-    global _bucket_garantido
-    if _bucket_garantido:
-        return
+def criar_bucket_privado(client, nome: str, max_bytes: int) -> None:
+    """Idempotente. Também usado pelo contrato e PRD do projeto (services/projeto_contrato.py)."""
     try:
-        if BUCKET not in {b.name for b in client.storage.list_buckets()}:
-            client.storage.create_bucket(BUCKET, options={"public": False, "file_size_limit": MAX_BYTES})
+        if nome not in {b.name for b in client.storage.list_buckets()}:
+            client.storage.create_bucket(nome, options={"public": False, "file_size_limit": max_bytes})
     except Exception as exc:
         # duas instâncias subindo juntas: quem perdeu a corrida recebe "já existe"
         if "exist" not in str(exc).lower():
             raise
+
+
+def garantir_bucket(client) -> None:
+    global _bucket_garantido
+    if _bucket_garantido:
+        return
+    criar_bucket_privado(client, BUCKET, MAX_BYTES)
     _bucket_garantido = True
 
 

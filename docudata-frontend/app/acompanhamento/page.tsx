@@ -6,6 +6,7 @@ import { useAuth } from "../components/AuthGuard";
 import { ehObservador, veLideranca } from "../lib/cargos";
 import Indicadores from "../components/acompanhamento/Indicadores";
 import ProjetoDetalhePainel from "../components/acompanhamento/ProjetoDetalhePainel";
+import PainelRitos from "../components/ritos/PainelRitos";
 import PorOperacional from "../components/acompanhamento/PorOperacional";
 import {
   ORDEM_STATUS, PENDENCIAS, STATUS_INFO, TOM_STATUS, corDoSpi, num, proximaAcao, pts,
@@ -351,13 +352,16 @@ export default function AcompanhamentoPage() {
   const [subarea, setSubarea] = useState<AcompSubarea>("todos");
   const [gerente, setGerente] = useState(""); // "" = todos; "sem" = sem gerente; senão, e-mail
   const [statusFiltro, setStatusFiltro] = useState<AcompStatus | null>(null);
-  const [visao, setVisao] = useState<"projetos" | "indicadores" | "gerentes" | "operacionais">("projetos");
+  const [visao, setVisao] = useState<"projetos" | "indicadores" | "gerentes" | "operacionais" | "ritos">("projetos");
   const [acaoFiltro, setAcaoFiltro] = useState<string | null>(null);
   const [dados, setDados] = useState<AcompanhamentoResponse | null>(null);
   const [gerentes, setGerentes] = useState<AcompGerente[]>([]); // sobrevive ao recarregar, para o select não esvaziar
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [projetoAberto, setProjetoAberto] = useState<string | null>(null);
+
+  // Link do e-mail do relatório abre direto nos ritos.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("visao") === "ritos") setVisao("ritos"); }, []);
 
   const pedido = useRef(0); // só a resposta do pedido mais recente vale (ao mudar subárea ou gerente)
 
@@ -412,7 +416,7 @@ export default function AcompanhamentoPage() {
 
   // "Abrir projeto" precisa da subárea do próprio projeto, nunca "todos".
   const subareaDoAberto = dados?.projetos.find((p) => p.id === projetoAberto)?.subarea ?? (subarea === "todos" ? undefined : subarea);
-  const mudarSubarea = (s: AcompSubarea) => { setSubarea(s); setGerente(""); setStatusFiltro(null); setGerentes([]); setDados(null); setProjetoAberto(null); };
+  const mudarSubarea = (s: AcompSubarea) => { setSubarea(s); if (visao === "ritos" && s !== "dados" && s !== "todos") setVisao("projetos"); setGerente(""); setStatusFiltro(null); setGerentes([]); setDados(null); setProjetoAberto(null); };
   const filtrarPorGerente = (nome: string) => {
     const g = gerentes.find((x) => x.nome === nome);
     setGerente(g?.email ?? "sem");
@@ -496,11 +500,11 @@ export default function AcompanhamentoPage() {
         k.projetos === 0 ? <EmptyState>{gerente ? "Nenhum projeto com este filtro." : "Nenhum projeto nesta subárea."}</EmptyState> : (
           <>
             <div role="tablist" aria-label="Visão" className="acomp-tabs">
-              {([["projetos", "Projetos"], ["indicadores", "Indicadores e metas"], ["gerentes", "Por gerente"], ["operacionais", "Por operacional"]] as const).map(([v, r]) => (
+              {([["projetos", "Projetos"], ["indicadores", "Indicadores e metas"], ["gerentes", "Por gerente"], ["operacionais", "Por operacional"], ["ritos", "Ritos"]] as const).filter(([v]) => v !== "ritos" || subarea === "dados" || subarea === "todos").map(([v, r]) => (
                 <button key={v} type="button" role="tab" aria-selected={visao === v} className="acomp-tab" onClick={() => setVisao(v)}>{r}</button>
               ))}
             </div>
-            {visao === "indicadores" ? <Indicadores dados={dados} projetos={projetos} onAbrir={setProjetoAberto} /> : visao === "operacionais" ? (
+            {visao === "indicadores" ? <Indicadores dados={dados} projetos={projetos} onAbrir={setProjetoAberto} /> : visao === "ritos" ? <PainelRitos ids={projetos.map((p) => p.id)} /> : visao === "operacionais" ? (
               <PorOperacional subarea={subarea} gerente={gerente} onAbrir={setProjetoAberto} />
             ) : visao === "gerentes" ? (
               <section aria-labelledby="acomp-por-gerente" style={{ display: "flex", flexDirection: "column", gap: 16 }}>

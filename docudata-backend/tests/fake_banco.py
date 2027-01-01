@@ -55,6 +55,9 @@ class _Query:
     def gte(self, c, v):
         return self._onde(lambda r: str(r.get(c) or "") >= str(v))
 
+    def gt(self, c, v):
+        return self._onde(lambda r: str(r.get(c) or "") > str(v))
+
     def lte(self, c, v):
         return self._onde(lambda r: str(r.get(c) or "") <= str(v))
 

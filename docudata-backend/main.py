@@ -28,14 +28,20 @@ from routers import produto
 from routers import agenda
 from routers import onboarding
 from routers import perfil
-from routers import operacoes
 from routers import salas
+from routers import projeto_contrato
+from routers import ritos
+from routers import relatorios
+from routers import cs_agente
 from services.gemini_key import (
     GeminiApiKeyInvalid,
     GeminiApiKeyNotConfigured,
     GeminiApiKeyStorageError,
 )
 from services.notification_checker import check_and_send_notifications
+from services.ritos_avisos import verificar_ritos
+from services.cs_agente import drive as drive_cs, fila as fila_cs
+from services.cs_agente.comum import FUSO
 from services.classificador_aprendizado import recalcular_diario
 from services.classificador_ciclo import reclassificar_provisorias
 from services.travamento_checker import check_travamento_automatico
@@ -53,9 +59,13 @@ _scheduler = AsyncIOScheduler()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _scheduler.add_job(check_and_send_notifications, "interval", hours=1, id="sprint_notifications")
+    _scheduler.add_job(verificar_ritos, "interval", hours=1, id="ritos_da_agenda")
     _scheduler.add_job(check_travamento_automatico, "interval", hours=24, id="task_travamento_check")
     _scheduler.add_job(reclassificar_provisorias, "interval", minutes=10, id="classificador_provisorias")
     _scheduler.add_job(recalcular_diario, "interval", hours=24, id="classificador_recalculo_diario")
+    _scheduler.add_job(fila_cs.processar_fila, "interval", minutes=1, id="cs_agente_fila")
+    _scheduler.add_job(drive_cs.verificar_pastas, "interval", hours=1, id="cs_agente_drive")
+    _scheduler.add_job(fila_cs.rodada_diaria, "cron", hour=3, minute=17, timezone=FUSO, misfire_grace_time=3600, id="cs_agente_rodada_diaria")
     _scheduler.start()
     if _mcp is not None:
         async with _mcp.session_manager.run():
@@ -197,6 +207,9 @@ painel_service = [Depends(require_painel_key)]
 app.include_router(auth.router)
 app.include_router(painel_leitura.router, dependencies=painel_service)
 app.include_router(projects.router, dependencies=authenticated)
+app.include_router(projeto_contrato.router, dependencies=authenticated)
+app.include_router(ritos.router, dependencies=authenticated)
+app.include_router(relatorios.router, dependencies=authenticated)
 app.include_router(sprints.router, dependencies=authenticated)
 app.include_router(sprint_docs.router, dependencies=authenticated)
 app.include_router(ingest.router, dependencies=authenticated)
@@ -217,6 +230,7 @@ app.include_router(metas.router, dependencies=authenticated)
 app.include_router(acompanhamento.router, dependencies=authenticated)
 # Área de CS: só líder/owner (cada rota exige); tabelas e bucket próprios, separados da operação.
 app.include_router(cs.router, dependencies=authenticated)
+app.include_router(cs_agente.router, dependencies=authenticated)
 app.include_router(composer.router, dependencies=authenticated)
 app.include_router(boletins.router, dependencies=authenticated)
 app.include_router(sprint_funcionalidades.router, dependencies=authenticated)
@@ -237,7 +251,6 @@ app.include_router(metodologia.router, dependencies=authenticated)
 app.include_router(solicitacoes.router, dependencies=authenticated)
 app.include_router(propostas.router, dependencies=authenticated)
 app.include_router(pessoas.router, dependencies=authenticated)
-app.include_router(operacoes.router, dependencies=authenticated)
 app.include_router(salas.router, dependencies=authenticated)
 app.include_router(settings.router, dependencies=restricted)
 app.include_router(github_integration.router, dependencies=restricted)

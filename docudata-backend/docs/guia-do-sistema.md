@@ -37,8 +37,8 @@ O sistema tem quatro cargos de trabalho e três que só acompanham.
 | **Gerente** | Os projetos em que está vinculado como gerente, sem o ranking de performance. Nos projetos em que é só da equipe, age como operacional |
 | **Operacional** | Sprints, Tasks, Tecnologias e Documentos dos projetos em que está |
 | **CTO** | Lê tudo o que o Líder lê em Tech e Produto, sem alterar nada; a exceção são as salas: responder pedidos e reservar para si |
-| **COO** | O mesmo que o CTO, mais a aba Operações |
-| **Operações** | Lê só os projetos que a COO liberar: situação, escopo, métricas, tasks, documentos e notas, sem alterar nada |
+| **COO** | O mesmo que o CTO |
+| **Operações** | Lê todos os projetos e pessoas de Tech e Produto: situação, escopo, métricas, tasks, documentos e notas, sem alterar nada |
 
 Nenhum dos três cargos que só acompanham vê o PTA.
 
@@ -68,7 +68,6 @@ Nenhum dos três cargos que só acompanham vê o PTA.
   Peça com 3 dias de antecedência; com menos, só como urgente. Quem pediu pode
   cancelar antes de o horário reservado começar. CTO e COO não pedem: respondem os
   pedidos e reservam sala para si, direto, já confirmada.
-- **Operações** (COO e Owner): quem é de Operações e quais projetos cada pessoa acompanha.
 - **Documentos**: este guia e os demais documentos do sistema.
 - **Configurações**: a chave da IA, única para o sistema todo.
 

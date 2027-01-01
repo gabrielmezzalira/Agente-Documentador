@@ -65,16 +65,18 @@ function Legenda({ rotulo, itens, fora, onMudar }: {
   );
 }
 
-export default function Agenda({ projectId, pedirSala = false, voltar }: {
+export default function Agenda({ projectId, pedirSala = false, abrirNoProjeto = false, voltar }: {
   projectId?: string;
   /** Mostra "Pedir sala": projeto de Tech, para quem trabalha nele. */
   pedirSala?: boolean;
+  /** Começa só com o que é do projeto; o resto da agenda da equipe fica nos outros filtros. */
+  abrirNoProjeto?: boolean;
   voltar: string;
 }) {
   const [dados, setDados] = useState<AgendaEquipe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const somenteLeitura = useSomenteLeitura();
-  const [filtro, setFiltro] = useState<Filtro>("geral");
+  const [filtro, setFiltro] = useState<Filtro>(abrirNoProjeto ? "projetos" : "geral");
   /** Desmarcados na legenda. */
   const [foraMembros, setForaMembros] = useState<Set<string>>(new Set());
   const [aberto, setAberto] = useState<Aberto | null>(null);

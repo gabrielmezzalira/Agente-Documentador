@@ -43,7 +43,6 @@ def banco(**extra):
                                           ("pta", "gil"), ("fim", "gil"))],
         "operacionais": [{"id": f"{e}-{p}", "email": f"{e}@citi.org.br", "project_id": p, "ativo": True}
                          for e, p in squad],
-        "operacoes_projetos": [{"pessoa_id": "ops", "project_id": "tech"}],
         "pedidos_sala": [],
     }
     tabelas.update(extra)

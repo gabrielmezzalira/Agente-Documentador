@@ -17,6 +17,7 @@ import {
   updateProjectSubarea,
   listIngestions,
   listDocs,
+  listDocumentosContrato,
   listSprints,
   createSprint,
   iniciarSprint,
@@ -50,6 +51,7 @@ import {
   type OperacionalDisponivel,
   updateOperacional,
   deleteOperacional,
+  type DocumentoContrato,
   type Project,
   type Subarea,
   type Ingestion,
@@ -74,6 +76,8 @@ import {
 } from "../../../lib/api";
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
+import ContratoPrd, { AvisoContratoPendente } from "../../../components/ContratoPrd";
+import { documentosPendentes } from "../../../lib/contrato";
 import BuscaPessoa from "../../../components/BuscaPessoa";
 import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios, SLOT_PESSOAS, SLOT_SPRINT } from "../../../components/produto/perfil";
 import Icon from "../../../components/shell/Icon";
@@ -121,6 +125,9 @@ const TasksKanbanTab = dynamic(() => import("../../../components/TasksKanbanTab"
 const OnboardingTab = dynamic(() => import("../../../components/OnboardingTab"), {
   loading: abaCarregando,
 });
+const RitosProjeto = dynamic(() => import("../../../components/ritos/RitosProjeto"));
+const RelatorioModal = dynamic(() => import("../../../components/ritos/RelatorioModal"));
+const AvisoRitos = dynamic(() => import("../../../components/ritos/AvisoRitos"));
 const Agenda = dynamic(() => import("../../../components/agenda/Agenda"), {
   loading: abaCarregando,
 });
@@ -1006,6 +1013,18 @@ export default function ProjectDashboard() {
   // Papel NESTE projeto: o gerente só age como gerente onde está vinculado.
   const cargo = project?.meu_papel ?? auth?.cargo ?? "lider";
   const somenteLeitura = ehObservador(cargo);
+  // Contrato e PRD: operacional não busca (o servidor também recusa). Nulo = carregando ou não ativado.
+  const [docsContrato, setDocsContrato] = useState<DocumentoContrato[] | null>(null);
+  const podeVerContrato = !!project && (podeGerir(cargo) || ehObservador(cargo));
+  const recarregarContrato = useCallback(async () => {
+    try {
+      setDocsContrato(await listDocumentosContrato(id));
+    } catch (e) {
+      // Falha passageira ao recarregar não some com a seção; 503 é a migração v43 pendente.
+      if ((e as { status?: number }).status === 503) setDocsContrato(null);
+    }
+  }, [id]);
+  useEffect(() => { if (podeVerContrato) void recarregarContrato(); }, [podeVerContrato, recarregarContrato]);
   const [descOpen, setDescOpen] = useState(false);
   const [docSubTab, setDocSubTab] = useState<"cross_sprint" | "por_sprint">("por_sprint");
   const [docTypeSel, setDocTypeSel] = useState<DocTypeKey | null>(null);
@@ -1030,6 +1049,8 @@ export default function ProjectDashboard() {
 
   // ---------- modal planning (novo fluxo) ----------
   const [planningModal, setPlanningModal] = useState<{ sprint: SprintWithStatus } | null>(null);
+  /** Tech: logo depois de confirmar a avaliação, o relatório da mesma sprint. */
+  const [relatorioSprint, setRelatorioSprint] = useState<number | null>(null);
   const [avaliacaoModal, setAvaliacaoModal] = useState<{ sprintId: string; sprintNumero: number } | null>(null);
 
   // ---------- resumo semanal ----------
@@ -1298,8 +1319,8 @@ export default function ProjectDashboard() {
     try {
       const updated = await toggleDelivered(id);
       setProject(updated);
-    } catch {
-      alert("Erro ao atualizar status do projeto.");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Erro ao atualizar status do projeto.");
     }
   }
 
@@ -1686,6 +1707,23 @@ export default function ProjectDashboard() {
         onChange={(t) => setActiveTab(t as TabId)}
       />
 
+      {project && podeGerir(cargo) && (
+        <AvisoContratoPendente
+          pendentes={documentosPendentes(project, docsContrato)}
+          onAnexar={() => setActiveTab(visaoProduto ? "p_documentos" : "documentos")}
+        />
+      )}
+
+      {project && podeVerContrato && docsContrato && (activeTab === "documentos" || activeTab === "p_documentos") && (
+        <ContratoPrd
+          projectId={project.id}
+          documentos={docsContrato}
+          obrigatorios={project.perfil?.documentos_obrigatorios ?? []}
+          podeAnexar={podeGerir(cargo)}
+          onMudou={recarregarContrato}
+        />
+      )}
+
       {project && visaoProduto && (
         <ProdutoProjeto
           project={project}
@@ -1709,6 +1747,10 @@ export default function ProjectDashboard() {
           onVerSemSprint={() => { setEscopoFiltro("sem_sprint"); setActiveTab("escopo"); }}
           onProjectUpdated={setProject}
         />
+      )}
+
+      {project?.subarea === "dados" && podeGerir(cargo) && activeTab !== "agenda" && (
+        <AvisoRitos projectId={project.id} onVer={() => setActiveTab("agenda")} />
       )}
 
       {!somenteLeitura && githubVisible && githubRepositories.every((repo) => !repo.active) && activeTab !== "config" && (
@@ -1882,7 +1924,10 @@ export default function ProjectDashboard() {
 
       {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
       {activeTab === "agenda" && project && !visaoProduto && (
-        <Agenda projectId={project.id} pedirSala={project.subarea === "dados" && !somenteLeitura} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          {project.subarea === "dados" && (podeGerir(cargo) || somenteLeitura) && <RitosProjeto projectId={project.id} pode={podeGerir(cargo)} />}
+          <Agenda projectId={project.id} pedirSala={project.subarea === "dados" && !somenteLeitura} abrirNoProjeto={project.subarea === "dados"} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
+        </div>
       )}
 
       {/* ABA: TECNOLOGIAS */}
@@ -2259,6 +2304,8 @@ export default function ProjectDashboard() {
           onDeleted={(deletedId) => setFuncionalidades((prev) => prev.filter((f) => f.id !== deletedId))}
           onUpdated={(f) => { setFuncionalidades((prev) => prev.map((x) => (x.id === f.id ? f : x))); refreshSprints(); }}
           filtroInicial={escopoFiltro}
+          docsContrato={docsContrato}
+          onDocsContratoMudou={() => void recarregarContrato()}
           key={escopoFiltro ?? "todas"}
         />
       )}
@@ -2299,6 +2346,10 @@ export default function ProjectDashboard() {
         />
       )}
 
+      {relatorioSprint !== null && project && (
+        <RelatorioModal projectId={project.id} sprint={relatorioSprint} onClose={() => setRelatorioSprint(null)} />
+      )}
+
       {/* MODAL Avaliação Semanal */}
       {avaliacaoModal && (
         <AvaliacaoSemanalModal
@@ -2318,6 +2369,7 @@ export default function ProjectDashboard() {
               )
             );
             refreshSprints();
+            if (project?.subarea === "dados") setRelatorioSprint(avaliacaoModal.sprintNumero);
           }}
         />
       )}

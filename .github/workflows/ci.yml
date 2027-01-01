@@ -40,6 +40,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
+      # Os testes de PDF escaneado convertem páginas em imagem; na Railway vem do nixpacks.toml.
+      - name: Instalar Poppler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+
       - name: pytest
         run: pytest -q
 

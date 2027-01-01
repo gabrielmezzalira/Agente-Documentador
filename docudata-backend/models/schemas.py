@@ -69,6 +69,30 @@ class ProjectCreate(BaseModel):
     operacionais: Optional[list[OperacionalNovoProjeto]] = Field(default=None, max_length=30)
 
 
+class ProjectComDocumentosCreate(ProjectCreate):
+    """Os arquivos sobem antes (POST /projects/documentos-rascunho); aqui vão só os ids."""
+    contrato_id: Optional[str] = None
+    prd_id: Optional[str] = None
+    # Produto: pasta do projeto no Drive, obrigatória. Tech: projeto de Produto de onde o PRD veio.
+    drive_link: Optional[str] = Field(default=None, max_length=2000)
+    origem_produto_id: Optional[str] = None
+
+
+class DocumentoContratoRascunho(BaseModel):
+    id: str
+    tipo: Literal["contrato", "prd"]
+    nome_original: str
+    extensao: str
+    tamanho: int
+
+
+class DocumentoContratoResponse(DocumentoContratoRascunho):
+    atual: bool
+    substituido_por: Optional[str] = None
+    criado_por_nome: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
 class ProjectResponse(BaseModel):
     id: str
     name: str
@@ -455,6 +479,9 @@ class FuncionalidadeResponse(BaseModel):
     aprovada_por_nome: Optional[str] = None
     tem_tasks: bool = False
     meta_sprints: list[int] = []
+    # Nula nas criadas antes da migração v43: origem desconhecida.
+    origem: Optional[Literal["importada_contrato", "manual"]] = None
+    origem_documento_id: Optional[str] = None
 
 
 class TransicaoStatusResponse(BaseModel):
@@ -475,10 +502,20 @@ class FuncionalidadeProposta(BaseModel):
     descricao: Optional[str] = None
     criterios_aceite: list[str]
     prioridade: str = "should"
+    origem_documento_id: Optional[str] = None
+
+
+class DocumentoLido(BaseModel):
+    id: str
+    tipo: Literal["contrato", "prd"]
+    nome_original: str
 
 
 class ImportPropostaResponse(BaseModel):
     propostas: list[FuncionalidadeProposta]
+    # Documentos lidos, para a revisão dizer de onde veio cada proposta.
+    documentos: list[DocumentoLido] = []
+    aviso: Optional[str] = None
 
 
 class ImportConfirmarItem(BaseModel):
@@ -1166,14 +1203,6 @@ class PessoaResponse(BaseModel):
 
 class PessoaCargoUpdate(BaseModel):
     cargo: Literal["owner", "lider", "gerente", "operacional", "cto", "coo", "operacoes"]
-
-
-class OperacoesPessoaNova(BaseModel):
-    pessoa_id: str = Field(..., min_length=1)
-
-
-class OperacoesProjetos(BaseModel):
-    project_ids: list[str] = Field(..., max_length=500)
 
 
 class ExclusaoAprendizadoPayload(BaseModel):

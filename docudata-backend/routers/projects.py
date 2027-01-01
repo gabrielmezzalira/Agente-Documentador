@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from models.schemas import (
     ProjectCreate,
+    ProjectComDocumentosCreate,
     ProjectResponse,
     TechTimelineResponse,
     ContratoUpdate,
@@ -27,7 +28,12 @@ from services.discovery_promocao import promover_validados_do_projeto
 from services.discovery_requisitos import RegraRequisitoErro
 from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, registrar_mudanca_de_area, validar_origem
 from services.email_service import email_modo_pull_ativado, send_email
+from services import projeto_contrato
+from services.cs_agente import gatilhos
+from services.cs_agente.drive import pasta_cadastrada
+from services.produto import drive as drive_produto, escrita, exportar
 from services.paralelo import em_paralelo
+from services.perfil_projeto import perfil_da_subarea
 from services.supabase_client import get_client
 from services.tech_timeline import build_tech_timeline
 from services.sprints import get_current_sprint_id
@@ -56,15 +62,8 @@ def _sanitize(row: dict) -> dict:
     return filtered | {"has_github_config": has_github_config}
 
 
-@router.post("", response_model=ProjectResponse, status_code=201)
-def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pessoa)):
-    """Create a new project. Returns the inserted row with its generated UUID.
-    O criador (gerente/líder/owner) já nasce vinculado como gerente do projeto."""
-    if pessoa["cargo"] not in GESTAO:
-        raise HTTPException(status_code=403, detail="Operacional não cria projeto")
-    client = get_client()
-
-    # Confere tudo antes de gravar, para não deixar projeto pela metade.
+def _validar_criacao(client, data: ProjectCreate, pessoa: dict) -> tuple[str, list[dict]]:
+    """(gerente, squad) já conferidos. Nada é gravado aqui, para não deixar projeto pela metade."""
     gerente_id = data.gerente_pessoa_id or pessoa["id"]
     if data.gerente_pessoa_id and data.gerente_pessoa_id != pessoa["id"]:
         alvo = client.table("pessoa").select("id, cargo").eq("id", data.gerente_pessoa_id).execute().data or []
@@ -87,7 +86,10 @@ def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pesso
         })
 
     exigir_fora_dos_observadores(client, [o["email"] for o in squad])
+    return gerente_id, squad
 
+
+def _inserir_projeto(client, data: ProjectCreate, squad: list[dict]) -> dict:
     payload = {
         "name": data.name,
         "client": data.client,
@@ -98,7 +100,10 @@ def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pesso
     response = client.table("projects").insert(payload).execute()
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to create project")
-    project_id = response.data[0]["id"]
+    return response.data[0]
+
+
+def _vincular_equipe(client, project_id: str, gerente_id: str, squad: list[dict], pessoa: dict) -> None:
     vincular_gerente(client, project_id, gerente_id, pessoa["id"])
     # Quem cria como gerente continua vendo o projeto que criou.
     if gerente_id != pessoa["id"] and pessoa["cargo"] == "gerente":
@@ -106,7 +111,81 @@ def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pesso
     if squad:
         # Um insert só: as pessoas entram juntas ou nenhuma entra.
         client.table("operacionais").insert([{"project_id": project_id, **o} for o in squad]).execute()
-    return _sanitize(response.data[0])
+
+
+@router.post("", response_model=ProjectResponse, status_code=201)
+def create_project(data: ProjectCreate, pessoa: dict = Depends(get_current_pessoa)):
+    """Create a new project. Returns the inserted row with its generated UUID.
+    O criador (gerente/líder/owner) já nasce vinculado como gerente do projeto.
+    Não exige contrato e PRD: o formulário usa /projects/com-documentos."""
+    if pessoa["cargo"] not in GESTAO:
+        raise HTTPException(status_code=403, detail="Operacional não cria projeto")
+    client = get_client()
+    gerente_id, squad = _validar_criacao(client, data, pessoa)
+    projeto = _inserir_projeto(client, data, squad)
+    _vincular_equipe(client, projeto["id"], gerente_id, squad, pessoa)
+    return _sanitize(projeto)
+
+
+@router.post("/com-documentos", response_model=ProjectResponse, status_code=201)
+def create_project_com_documentos(data: ProjectComDocumentosCreate, pessoa: dict = Depends(get_current_pessoa)):
+    """Cria o projeto já com contrato e PRD, enviados antes por /projects/documentos-rascunho.
+    O que é obrigatório depende da subárea (services/perfil_projeto.py)."""
+    if pessoa["cargo"] not in GESTAO:
+        raise HTTPException(status_code=403, detail="Operacional não cria projeto")
+    client = get_client()
+    ids = {"contrato": data.contrato_id, "prd": data.prd_id}
+    faltam = [projeto_contrato.ROTULOS[t] for t in perfil_da_subarea(data.subarea).documentos_obrigatorios if not ids[t]]
+    if faltam:
+        raise HTTPException(status_code=422, detail=f"Anexe o {' e o '.join(faltam)} para criar o projeto.")
+    pasta = _pasta_de_produto(data)
+    origem = exportar.projeto_de_origem(client, data.origem_produto_id) if data.origem_produto_id and data.subarea == "dados" else None
+    gerente_id, squad = _validar_criacao(client, data, pessoa)
+    docs = projeto_contrato.rascunhos_da_pessoa(client, ids, pessoa["id"])
+
+    projeto = _inserir_projeto(client, data, squad)
+    try:
+        _vincular_equipe(client, projeto["id"], gerente_id, squad, pessoa)
+        if docs:
+            projeto_contrato.vincular(client, projeto["id"], [d["id"] for d in docs], pessoa["id"])
+        if pasta:
+            escrita.upsert_um(client, "produto_projetos", "project_id", {"project_id": projeto["id"], "drive_pasta_id": pasta["id"],
+                              "drive_pasta_nome": pasta["nome"], "drive_conferida_em": escrita.agora()})
+    except Exception as exc:
+        _desfazer_criacao(client, projeto["id"], docs)
+        if isinstance(exc, HTTPException):
+            raise
+        raise falha_externa("supabase.projects.criar", exc, "Não foi possível criar o projeto. Tente de novo.", status_code=503)
+    if origem:
+        exportar.ligar(client, projeto["id"], origem["id"], pessoa["id"])
+        gatilhos.agendar(client, origem["id"], "exportado")  # o que ainda não foi lido em Produto é lido agora
+    if docs:
+        gatilhos.agendar(client, projeto["id"], "contrato_prd")
+    return _sanitize(projeto)
+
+
+def _pasta_de_produto(data: ProjectComDocumentosCreate) -> dict | None:
+    """Produto nasce com a pasta do Drive: é nela que ficam as transcrições e os entregáveis."""
+    if not perfil_da_subarea(data.subarea).pasta_drive_obrigatoria:
+        return None
+    if not (data.drive_link or "").strip():
+        raise HTTPException(status_code=422, detail="Informe a pasta do projeto no Google Drive.")
+    try:
+        return drive_produto.conferir_pasta(data.subarea, data.drive_link)
+    except drive_produto.PastaInvalida as exc:
+        raise HTTPException(status_code=422, detail=exc.mensagem)
+    except Exception as exc:  # noqa: BLE001
+        raise falha_externa("google.drive.produto", exc, "Não foi possível conferir a pasta no Google Drive. Tente de novo em instantes.")
+
+
+def _desfazer_criacao(client, project_id: str, docs: list[dict]) -> None:
+    """O CASCADE leva vínculos e operacionais. Os rascunhos ficam, para tentar de novo sem reenviar."""
+    try:
+        client.table("projects").delete().eq("id", project_id).execute()
+    except Exception as exc:
+        _LOG.error("projeto %s ficou pela metade: não foi possível desfazer exc=%s", project_id, type(exc).__name__)
+        return
+    projeto_contrato.limpar_apos_desfazer(client, docs)
 
 
 @router.get("", response_model=list[ProjectResponse])
@@ -217,10 +296,12 @@ def get_project(project_id: str, pessoa: dict = Depends(get_current_pessoa)):
 def toggle_delivered(project_id: str):
     """Toggle the delivered status of a project."""
     client = get_client()
-    check = client.table("projects").select("id, is_delivered").eq("id", project_id).execute()
+    check = client.table("projects").select("id, is_delivered, subarea").eq("id", project_id).execute()
     if not check.data:
         raise HTTPException(status_code=404, detail="Project not found")
     current = check.data[0].get("is_delivered", False)
+    if not current and perfil_da_subarea(check.data[0].get("subarea")).pasta_drive_obrigatoria and not pasta_cadastrada(client, project_id):
+        raise HTTPException(status_code=409, detail="Cadastre a pasta do projeto no Google Drive, na aba Documentos, antes de marcar como entregue.")
     response = (
         client.table("projects")
         .update({"is_delivered": not current})
@@ -267,6 +348,7 @@ def delete_project(project_id: str):
     op_ids = [o["id"] for o in (client.table("operacionais").select("id").eq("project_id", project_id).execute().data or [])]
     if op_ids:
         client.table("task_transicoes").update({"operacional_id": None}).in_("operacional_id", op_ids).execute()
+    arquivos = projeto_contrato.caminhos_do_projeto(client, project_id)
     try:
         client.table("projects").delete().eq("id", project_id).execute()
     except Exception as exc:
@@ -274,6 +356,7 @@ def delete_project(project_id: str):
         # isso virava um 500 mudo e ninguém sabia qual tabela travava.
         _LOG.error("falha ao excluir o projeto %s", project_id, exc_info=True)
         raise HTTPException(status_code=409, detail=f"Não foi possível excluir o projeto: {str(exc)[:300]}")
+    projeto_contrato.remover_arquivos(client, arquivos)
 
 
 @router.patch("/{project_id}/gerente-email", response_model=ProjectResponse, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])

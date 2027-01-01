@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v43**.
+As migrações vão em ordem crescente. A próxima livre é a **v47**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -45,6 +45,10 @@ As migrações vão em ordem crescente. A próxima livre é a **v43**.
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
+| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | no ar: rotas de leitura conferidas em 2027-01-01 |
+| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | no ar: rotas de leitura conferidas em 2027-01-01 |
+| v45 | `cs_documentos.tipo` aceita `csat` | v29 | Anexar resposta de CSAT/NPS responde erro | Exige apagar ou retipar os anexos de CSAT/NPS antes | pendente | a conferir |
+| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas`, `cs_agente_estado`, `cs_drive_arquivos`, `projeto_origens`, `cs_oportunidades` e `cs_oportunidades_analises`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43, v44 e v45 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) as respostas do CS, a leitura da pasta do Drive e a ligação entre projetos de Produto e Tech (os arquivos do Drive ficam) | testada num Postgres descartável em 2027-01-01 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -322,14 +326,12 @@ Pendente, antes da produção:
 
 - **Branch:** `feat/perfis-diretoria-operacoes`. **Migração:** v40.
 - **O que faz:** três cargos que acompanham sem alterar nada. `cto` e `coo` leem o que o líder lê em Tech e Produto,
-  inclusive CS. `operacoes` lê só os projetos que a COO liberar: situação, escopo, métricas, tasks e notas. Nenhum dos três vê o
+  inclusive CS. `operacoes` lê todos os projetos de Tech e Produto (desde 2026-12-31): situação, escopo, métricas, tasks e notas. Nenhum dos três vê o
   PTA. Operacional, gerente, líder e owner não mudam.
 - **Trava de escrita:** fica em `services/auth.py` (`get_current_pessoa`). Qualquer método que não seja leitura responde
   403 para esses cargos, salvo a lista `ESCRITAS_DE_OBSERVADOR` (backlog e foto próprios, avisos de conquista, a própria
-  conta Google e compromissos pessoais, conexões do Claude e a aba Operações). Rota nova nasce bloqueada.
-- **Aba Operações:** `/operacoes`, só para a COO e o Owner. A COO troca apenas entre operacional e Operações. Quem está no
-  squad de um projeto não entregue precisa sair dele antes.
-- **Quem gerencia cargos:** o Owner define qualquer um em Pessoas.
+  conta Google e compromissos pessoais, conexões do Claude). Rota nova nasce bloqueada.
+- **Quem gerencia cargos:** só o Owner, em Pessoas. Quem está no squad de um projeto não entregue sai dele antes de ir para Operações.
 - **Hierarquia:** operacional → gerente do projeto → líder → CTO. Só conta como operacional quem está em algum projeto.
 - **Troca de cargo:** vale quando a pessoa recarrega a página (`GET /auth/me` renova a sessão).
 
@@ -382,7 +384,7 @@ Pendente, antes da produção:
   começar. Os demais cargos seguem pelo pedido. Rota `POST /salas/reservas`; `GET /salas` devolve `pode_reservar`; o pedido
   traz `reserva_direta` (quem pediu é quem respondeu pela diretoria, o que inclui o Owner que aprova o próprio pedido).
   `reservas` e `cancelar` entram em `ESCRITAS_DE_OBSERVADOR`.
-- **Telas:** botão "Tirar de Operações" em vermelho, com confirmação; evolução da nota em gráfico de barras.
+- **Telas:** evolução da nota em gráfico de barras.
 - **Limite:** reservas aprovadas antes da v42 não têm o evento registrado; ao cancelar, o
   compromisso fica na agenda.
 
@@ -396,6 +398,102 @@ Pendente, antes da produção:
 - **Sem as credenciais do Google no servidor:** login e cadastro funcionam com e-mail e senha.
 - **Limite aceito:** o e-mail digitado não é confirmado, e a lista de operacionais sem conta volta a aparecer antes do login.
 - **API:** `POST /auth/signup/claim` e `/auth/signup/novo` aceitam `email`; o confirmado no Google vale sobre o enviado.
+
+### Contrato e PRD do projeto (2026-12-31)
+
+- **Branch:** `feat/contrato-prd-projeto`. **Migração:** v43.
+- **O que faz:** a criação do projeto pede contrato e PRD e guarda os arquivos (bucket privado `projeto-contratos`), com
+  histórico de versões. "Importar do contrato" lê os anexos, e as funcionalidades guardam a origem.
+- **Obrigatório para criar (decisão de Gabriel):** Tech, os dois; Produto, só o contrato; PTA, nada. A regra fica em
+  `documentos_obrigatorios`, em `services/perfil_projeto.py`. Projetos antigos só recebem um aviso.
+- **Envio:** cada arquivo (até 4 MB) sobe antes, como rascunho, e o projeto é criado por último. Rascunho abandonado é apagado
+  no primeiro envio da mesma pessoa depois de 24 h.
+- **Texto extraído:** fica no banco (`texto`), sem segredos conhecidos, e nunca sai nas listagens. PDF escaneado não tem texto;
+  em PDF misto, a página escaneada fica marcada no texto.
+- **Acesso:** anexam gerente, líder e Owner; leem também CTO, COO e Operações (projetos liberados). Operacional, nunca.
+- **API:** `POST /projects/documentos-rascunho`, `POST /projects/com-documentos`, `GET` e `POST /projects/{id}/documentos-contrato`,
+  `GET /projects/{id}/documentos-contrato/{doc_id}/arquivo` e `POST /funcionalidades/importar/anexo`. `POST /projects` continua
+  aceitando criação sem documentos. `POST /funcionalidades/importar/arquivo` passa a guardar o arquivo.
+- **Importação por partes:** contrato e PRD são lidos inteiros, em várias chamadas ao Gemini (30 mil caracteres ou 4 páginas
+  escaneadas cada, 6 ao mesmo tempo), em `services/importacao_escopo.py`. Uma chamada final aponta repetidas. O limite é o tempo:
+  o proxy do Vercel corta em 120 s, então o que não terminar em 85 s sai no aviso da tela.
+- **Ordem:** migração v43, backend e, por último, frontend.
+### Operações vê tudo, sem aba própria (2026-12-31)
+
+- **Branch:** `feat/operacoes-ve-tudo`. **Migração:** nenhuma.
+- **O que faz:** a aba Operações e as rotas `/operacoes` saíram. Quem tem o cargo Operações lê todas as pessoas e projetos de
+  Tech e Produto, sem escolher projeto por pessoa. Continua sem alterar nada e sem ver o PTA. Decisão de Gabriel.
+- **Consequência:** a COO não coloca nem tira mais ninguém de Operações; só o Owner, em Pessoas.
+- **Banco:** a tabela `operacoes_projetos` (v40) fica sem uso e não é apagada, para permitir voltar atrás.
+### Ritos dos projetos de Tech pela agenda (2026-12-31)
+
+- **Branch:** `feat/ritos-projeto`. **Migração:** v44. Só Tech (`subarea = 'dados'`); Produto e PTA não mudam.
+- **O que entra:** evento do Google com a marca do projeto (marcado no DocuData ou em "É deste projeto") ou com o código do
+  projeto no começo do título, como `[VENDAS] Daily`, na agenda de alguém da equipe. O resto é descartado e não é guardado.
+- **Quando lê:** ao abrir a aba Agenda e de hora em hora, de 7 dias atrás a 30 à frente. Rito passado não some se apagarem o
+  evento; rito futuro desmarcado some só quando a agenda de toda a equipe foi lida.
+- **Itens cobrados por sprint:** planning, review, working day presencial, ata das reuniões com cliente e, em até 24 h do fim da
+  sprint, avaliação semanal, relatório para a liderança e ata da sprint para o cliente (o repasse semanal); em até 7
+  dias, relatório para o operacional. O que faltou na sprint
+  anterior continua aparecendo depois que a seguinte começa. Retrospectiva não é cobrada. **Daily é opcional:** não gera cobrança nem aviso.
+- **Registro (24 h):** online pede a transcrição e gera a Ata de Reunião pelo mesmo caminho da tela Sprints; presencial pede um
+  resumo ou arquivo; não aconteceu pede o motivo. Sem transcrição, vale um resumo, sinalizado. Planning e review só
+  contam como feitas com o documento gerado.
+- **Relatório da sprint:** o gerente escreve o boletim e, de cada pessoa, o que foi bem, o que melhorar, a próxima ação e um
+  recado só para a liderança. Dois botões: **Enviar para a liderança** (antes da call de ondas) e **Enviar para o
+  operacional** (depois; exige a avaliação semanal confirmada). Cada envio guarda a sua versão, e editar não muda o que já
+  foi enviado. O operacional lê em **Meu perfil > Relatórios das sprints** só o que é dele, com Entrega, Qualidade, média
+  da avaliação do gerente e as tasks; nunca boletim, recado, nota final, ranking ou dado de colega. A média da Tech só
+  aparece com 5 pessoas ou mais. Para a liderança há um alerta quando Entrega e avaliação do gerente divergem (80 ou mais
+  com média abaixo de 3, ou menos de 60 com média 4 ou mais). Os e-mails levam só o link. Operações não lê.
+- **Avisos:** e-mail aos gerentes do projeto uma hora depois da reunião e outro quando passa de 24 h, no máximo dois.
+- **Liderança:** visão **Ritos** no Acompanhamento, com destaque para reunião sem registro há mais de 3 semanas.
+- **API:** `GET /projects/{id}/ritos?sincronizar=`, `PUT .../ritos/codigo`, `PATCH .../ritos/{rito}/tipo`,
+  `POST .../ritos/{rito}/registro`, `GET` e `PUT /projects/{id}/sprints/{numero}/relatorio`, `GET /perfil/relatorios` e `GET /acompanhamento/ritos`.
+- **Limite:** reunião que só está na agenda de quem não permitiu o acesso não aparece; a tela diz de quem falta.
+
+### Agente da cronologia do CS (2027-01-01)
+
+- **Branch:** `feat/agente-cronologia-cs`. **Migração:** v46, depois da v45 (CSAT/NPS). Nenhuma variável nova.
+- **O que faz:** lê o que existe sobre o projeto, preenche a definição de sucesso pelo onboarding, guarda um retrato da
+  situação a cada mudança e pergunta à Head de CS o que parece fora do escopo. Só escreve nas tabelas da v46; a exceção é
+  `cs_documentos.tipo`, quando ela confirma que o tipo está errado.
+- **Decisões (2027-01-01):** PTA não é atendido, nem pelo botão; a fase é calculada só no backend (`GET /cs/projetos/{id}/fase`);
+  o texto das transcrições fica guardado sem segredos conhecidos; os dados de Produto entram no contexto; a agenda pessoal da Head de CS não é lida.
+- **Quando roda:** os gatilhos marcam o projeto em `cs_agente_estado` e uma rotina de um em um minuto processa. Registros próximos
+  (3 min) viram um retrato só. Anexo do CS e "Atualizar agora" rodam na hora. Às 3h17 passa por todos os projetos acompanhados.
+- **Sem mudança, sem custo:** o `hash_entrada` decide. Ele ignora o que muda sozinho com os dias: a porcentagem do prazo conta de 10 em 10.
+- **Limites por projeto e dia:** 10 chamadas automáticas (retrato e escopo) e 5 manuais. Transcrição: 300 mil caracteres.
+- **Custo:** uma linha por chamada em `cs_agente_chamadas`. O preço do modelo fica em `services/cs_agente/modelo.py` e muda junto com ele.
+- **O modelo não decide sozinho:** afirmação sem fonte válida é descartada; fase, faltas, próximas reuniões e divergência de saúde entram por código.
+  A avaliação do gerente só entra como média do squad, com 3 pessoas ou mais.
+- **Tasks paradas ou reabertas:** entram com descrição, orientação do gerente, checklist, funcionalidade e a leitura das imagens anexadas
+  (uma vez por imagem, até 10 por rodada). Parada sem motivo registrado vira lacuna.
+- **Documentos do tipo "outro" e reuniões internas:** repasse de feedback e passagem de gerência rendem o que o cliente elogiou, teme e pediu,
+  riscos, pendências e decisões. Entram no retrato e na cronologia, no dia do fato. Imagem dentro de DOCX não é lida e
+  link dentro de documento não é aberto; o retrato diz quantos ficaram de fora. Título e conteúdo de acordo corrigem o tipo "outro" sem perguntar.
+- **Pasta do Drive (Produto):** obrigatória para criar e para entregar o projeto. De hora em hora, e antes de cada retrato, o agente lista a pasta e as
+  subpastas (até 300 arquivos e 6 níveis) e lê o que entrou ou mudou: Google Docs, Slides, Planilhas (só a primeira aba), PDF, DOCX, TXT, MD, VTT e SRT,
+  até 20 MB e 15 arquivos por rodada; o retrato sai quando todos foram lidos. Vídeo, áudio e imagem viram lacuna. Usa a conta de `GOOGLE_REFRESH_TOKEN_DEV`, que precisa enxergar a pasta.
+- **Exportar de Produto:** ao criar um projeto de Tech, a gestão escolhe o de Produto e o PRD é copiado da pasta (`GET /produto/exportar`,
+  `GET /produto/exportar/{id}`, `POST /produto/exportar/{id}/prd`). Quem cria vê nome e cliente de todos os projetos de Produto e só os arquivos com PRD no nome.
+  O que já foi lido em Produto entra no projeto de Tech como história, nunca como situação atual (`projeto_origens`).
+- **À vista:** mostra a próxima reunião com o cliente (`GET /cs/projetos/{id}/reuniao`, sem depender da v46), o que perguntar nela, as
+  perguntas do agente, o que pede ação e as datas seguintes.
+- **Último registro e último contato do CS:** `GET /cs/projetos/{id}/ultimos`, sem depender da v46. Contato é call de feedback, o repasse dela
+  (tipo novo `repasse_feedback`, com a data da call) ou CSAT/NPS; amarelo com 15 dias, vermelho com 30, aqui e na Carteira.
+  Nos últimos 15 dias do projeto, ou depois do prazo, e sem CSAT/NPS respondido nesse período, sugere juntar o contato com a
+  reunião de encerramento. A pesquisa do meio do projeto conta como contato, mas não como a final.
+- **Leitura do contrato:** `extracao.contrato` guarda a modalidade do escopo (`fechado`, `aberto` ou `nao_identificado`), vigência, duração e o trecho.
+  O código confere: sem trecho que exista no contrato vira `nao_identificado`, e data ou duração que não está escrita sai. Com escopo aberto, o agente não pergunta
+  se item novo é mudança de escopo.
+- **Oportunidades:** `services/cs_agente/oportunidades.py` cruza todos os projetos do cliente, atuais e entregues (mesma regra de nome da Carteira, mais o projeto
+  de Produto de origem; PTA fora; até 12 projetos). Até 3 sugestões por análise, e a lista vazia é válida. Sugestão sem fonte real, incompleta, com número que não está nos registros ou parecida
+  com uma já conhecida é descartada por código. Roda depois do retrato, uma vez por dia por cliente e só com registro novo; "Atualizar agora" também procura.
+  Estados: `sugerida`, `validada` (gerente), `confirmada` (cliente) e `descartada`, marcados por líder ou owner. `GET /cs/projetos/{id}/oportunidades` e `PATCH /cs/oportunidades/{id}`.
+- **Automático:** nenhum registro depende de clique. A página aberta se atualiza a cada minuto. "Atualizar agora" serve só para não esperar.
+- **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.
+- **Ordem:** migração v46, backend e, por último, frontend.
 
 ## Para depois
 
