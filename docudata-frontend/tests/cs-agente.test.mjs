@@ -85,4 +85,10 @@ test("oportunidade aparece como hipótese, separa fato de interpretação e tem 
 test("a modalidade do contrato aparece em Sobre o projeto, com o trecho", () => {
   assert.match(pagina, /<ContratoDoProjeto agente=\{agente\} \/>/);
   assert.match(oport, /trecho_evidencia/);
+  assert.match(oport, /Escopo pela descrição do projeto \(sem contrato\)/);
+});
+
+test("cada oportunidade mostra o tipo sugerido e quem ela impacta", () => {
+  assert.match(oport, /TIPO\[o\.tipo_sugerido\]/);
+  assert.match(oport, /o\.quem_impacta \?/);
 });

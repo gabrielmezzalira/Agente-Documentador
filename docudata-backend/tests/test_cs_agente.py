@@ -799,9 +799,13 @@ def test_escopo_aberto_nao_trata_demanda_nova_como_mudanca(amb, modalidade, perg
 OUTRO = "0000000a-0000-4000-8000-000000000000"
 
 
+DOR = "A equipe confere o fechamento em planilha em cada área e refaz a conta quando os valores não batem."
+GANHO = "O fechamento passa a ter um valor só para as áreas, e a equipe deixa de refazer a conferência no fim do mês."
+
+
 def _oport(titulo="Fechamento único entre as áreas", fontes=("F1",), **extra):
     return m.OportunidadeGerada(**{"titulo": titulo, "origem": "interpretacao", "padrao": "1", "fatos": [m.FatoGerado(texto="As áreas fecham à mão.", fontes=list(fontes))], "interpretacao": "O processo é o mesmo.",
-                                   "dor": "Retrabalho.", "ganho": "Menos tempo no fechamento.", "oportunidade": "Unificar o fechamento.", "pergunta_ao_cliente": "Quem confere hoje?", "confianca": "media", **extra})
+                                   "dor": DOR, "ganho": GANHO, "tipo_sugerido": "projeto", "impactados": ["equipe_operacional"], "oportunidade": "Unificar o fechamento.", "pergunta_ao_cliente": "Quem confere hoje?", "confianca": "media", **extra})
 
 
 def _sugerir(b, *itens, lacunas=()):
@@ -832,12 +836,82 @@ def test_cruza_os_projetos_do_cliente_inclusive_os_entregues(conta):
 
 
 @pytest.mark.parametrize("ruim", [
-    dict(fontes=("F99",)), dict(fontes=()), dict(ganho=""), dict(pergunta_ao_cliente=" "), dict(ganho="Economia de 73519 reais."),
+    dict(fontes=("F99",)), dict(fontes=()), dict(ganho=""), dict(ganho="Menos tempo no fechamento."), dict(dor="Retrabalho."), dict(impactados=[]), dict(impactados=["decisor"]), dict(pergunta_ao_cliente=" "), dict(ganho=GANHO + " Economia de 73519 reais."),
 ])
 def test_sugestao_sem_base_ou_com_numero_inventado_nao_passa(conta, ruim):
     _sugerir(conta, _oport(**ruim))
     _rodar(conta)
     assert not _t(conta, comum.OPORTUNIDADES) and len(conta.tables[comum.ANALISES]) == 1
+
+
+@pytest.mark.parametrize("fontes,fica", [([], ["departamento"]), (["F99"], ["departamento"]), (["F1"], ["departamento", "decisor", "empresa_toda"])])
+def test_impacto_alto_so_com_fato_que_sustente(conta, fontes, fica):
+    _sugerir(conta, _oport(impactados=["departamento", "decisor", "empresa_toda"], fontes_do_impacto=fontes, tipo_sugerido="aditivo"))
+    _rodar(conta)
+    o = conta.tables[comum.OPORTUNIDADES][0]
+    assert o["impactados"] == fica and o["tipo_sugerido"] == "aditivo"
+
+
+@pytest.mark.parametrize("quem,fica", [("Entrevista", "Entrevista"), ("Diretor de marketing", None), ("Entrevista e CFO", "Entrevista"), (None, None)])
+def test_quem_impacta_so_se_estiver_nos_registros(conta, quem, fica):
+    _sugerir(conta, _oport(quem_impacta=quem))
+    _rodar(conta)
+    assert conta.tables[comum.OPORTUNIDADES][0]["quem_impacta"] == fica
+
+
+# ---------------------------------------------------------------- sem contrato: escopo pela descrição
+
+DESCR = "Nova área de metas por pessoa, com cadastro, lançamento mensal e painel. Sprint 1: 02/12 a 14/12."
+
+
+def _descrever(b, **c):
+    _projeto(b).update(description=DESCR, data_inicio="2026-12-02")
+    b.gemini.respostas["DadosContrato"] = lambda _: m.DadosContrato(**{"modalidade_escopo": "fechado", "vigencia_inicio": "2026-12-02", "trecho_evidencia": "cadastro, lançamento mensal e painel", **c})
+
+
+def test_sem_contrato_o_escopo_sai_da_descricao(amb):
+    _descrever(amb, vigencia_fim="2026-12-31", duracao_meses=3)
+    _rodar(amb)
+    c = cliente("lider", LID).get(f"/cs/projetos/{PID}/oportunidades").json()["contrato"]
+    assert (c["modalidade_escopo"], c["vigencia_inicio"], c["fonte_tipo"]) == ("fechado", "2026-12-02", extracao.DESCRICAO)
+    assert c["vigencia_fim"] is None and c["duracao_meses"] is None  # não estão na descrição
+    assert "escopo lido da descrição, sem contrato" in amb.gemini.de("RetratoGerado")[0][2]
+    assert "Vendas: sem contrato. O escopo foi lido da descrição do projeto." in amb.tables[comum.ANALISES][0]["lacunas"]
+
+
+def test_descricao_sem_trecho_que_comprove_fica_nao_identificada(amb):
+    _descrever(amb, trecho_evidencia="equipe dedicada por seis meses")
+    _rodar(amb)
+    assert escopo.fontes_de_escopo(amb, _projeto(amb)).contrato["modalidade_escopo"] == "nao_identificado"
+
+
+def test_descricao_e_lida_de_novo_so_se_mudar(amb):
+    _descrever(amb)
+    _rodar(amb)
+    _rodar(amb)
+    assert len(amb.gemini.de("DadosContrato")) == 1
+    _projeto(amb)["description"] = DESCR + " Agora com integração ao financeiro."
+    assert escopo.fontes_de_escopo(amb, _projeto(amb)).contrato is None  # a leitura antiga não vale para o texto novo
+    _rodar(amb)
+    assert len(amb.gemini.de("DadosContrato")) == 2 and escopo.fontes_de_escopo(amb, _projeto(amb)).contrato
+
+
+def test_com_contrato_a_descricao_nao_conta(amb):
+    _descrever(amb)
+    _rodar(amb)
+    _contrato(amb, texto=ABERTO)
+    amb.gemini.respostas["ExtracaoReferencia"] = _ref_contrato(modalidade_escopo="nao_identificado")
+    _rodar(amb)
+    c = escopo.fontes_de_escopo(amb, _projeto(amb)).contrato
+    assert c["fonte_tipo"] == "contrato_projeto" and c["modalidade_escopo"] == "nao_identificado"
+
+
+def test_contrato_sem_texto_legivel_nao_cai_na_descricao(amb):
+    """O contrato existe: trocar por outra fonte esconderia que ninguém o leu."""
+    _descrever(amb)
+    _contrato(amb, texto="")
+    _rodar(amb)
+    assert not amb.gemini.de("DadosContrato") and escopo.fontes_de_escopo(amb, _projeto(amb)).contrato is None
 
 
 def test_no_maximo_tres_e_titulo_de_oito_palavras(conta):

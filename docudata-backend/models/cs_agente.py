@@ -143,16 +143,24 @@ class FatoGerado(BaseModel):
     fontes: list[str] = Field(default_factory=list, description="Códigos das fontes, como F3")
 
 
+TipoSugerido = Literal["projeto", "aditivo", "renovacao", "retainer", "a_definir"]
+Impactado = Literal["equipe_operacional", "departamento", "decisor", "empresa_toda"]
+
+
 class OportunidadeGerada(BaseModel):
     titulo: str = Field(description="Até 8 palavras")
     origem: Literal["pedido_do_cliente", "interpretacao"] = "interpretacao"
     padrao: Literal["1", "2", "3", "4"] = Field(description="1 padrão entre projetos, 2 dor resolvida pela metade, 3 risco não percebido, 4 pedido do cliente")
     fatos: list[FatoGerado] = Field(default_factory=list)
     interpretacao: str = ""
-    dor: str = ""
-    ganho: str = ""
+    dor: str = Field(default="", description="Pelo menos 80 caracteres, com detalhe concreto dos registros")
+    ganho: str = Field(default="", description="Pelo menos 80 caracteres, com detalhe concreto dos registros")
     oportunidade: str = ""
     pergunta_ao_cliente: str = ""
+    tipo_sugerido: TipoSugerido = "a_definir"
+    impactados: list[Impactado] = Field(default_factory=list, description="Um ou mais")
+    fontes_do_impacto: list[str] = Field(default_factory=list, description="Códigos dos fatos que mostram impacto em decisor ou empresa_toda. Vazio se não houver")
+    quem_impacta: Optional[str] = Field(default=None, description="Cargo ou área como está escrito nos registros, ou null")
     confianca: Confianca = "baixa"
 
 

@@ -3938,6 +3938,8 @@ export interface CsContrato {
   vigencia_fim: string | null;
   duracao_meses: number | null;
   trecho_evidencia: string;
+  /** "descricao_projeto": não há contrato, e a leitura veio da descrição do projeto. */
+  fonte_tipo: string;
 }
 export type CsEstadoOportunidade = "sugerida" | "validada" | "confirmada" | "descartada";
 export interface CsOportunidade {
@@ -3953,6 +3955,9 @@ export interface CsOportunidade {
   oportunidade: string;
   pergunta_ao_cliente: string;
   confianca: "alta" | "media" | "baixa";
+  tipo_sugerido: "projeto" | "aditivo" | "renovacao" | "retainer" | "a_definir";
+  impactados: ("equipe_operacional" | "departamento" | "decisor" | "empresa_toda")[];
+  quem_impacta: string | null;
   estado: CsEstadoOportunidade;
   observacao: string | null;
   created_at: string;

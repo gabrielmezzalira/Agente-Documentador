@@ -487,9 +487,12 @@ Pendente, antes da produção:
 - **Leitura do contrato:** `extracao.contrato` guarda a modalidade do escopo (`fechado`, `aberto` ou `nao_identificado`), vigência, duração e o trecho.
   O código confere: sem trecho que exista no contrato vira `nao_identificado`, e data ou duração que não está escrita sai. Com escopo aberto, o agente não pergunta
   se item novo é mudança de escopo.
+  Sem contrato guardado, a modalidade e o período saem da descrição do projeto (`origem = descricao_projeto`), lida de novo só quando muda; a tela diz de onde veio.
 - **Oportunidades:** `services/cs_agente/oportunidades.py` cruza todos os projetos do cliente, atuais e entregues (mesma regra de nome da Carteira, mais o projeto
   de Produto de origem; PTA fora; até 12 projetos). Até 3 sugestões por análise, e a lista vazia é válida. Sugestão sem fonte real, incompleta, com número que não está nos registros ou parecida
   com uma já conhecida é descartada por código. Roda depois do retrato, uma vez por dia por cliente e só com registro novo; "Atualizar agora" também procura.
+  Cada uma traz `tipo_sugerido`, `impactados` e `quem_impacta`. `decisor` e `empresa_toda` só ficam com um fato citado que os sustente, cargo fora dos registros sai, e
+  dor ou ganho com menos de 80 caracteres derruba a sugestão.
   Estados: `sugerida`, `validada` (gerente), `confirmada` (cliente) e `descartada`, marcados por líder ou owner. `GET /cs/projetos/{id}/oportunidades` e `PATCH /cs/oportunidades/{id}`.
 - **Automático:** nenhum registro depende de clique. A página aberta se atualiza a cada minuto. "Atualizar agora" serve só para não esperar.
 - **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.

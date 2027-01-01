@@ -2584,7 +2584,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- CREATE TABLE IF NOT EXISTS cs_extracoes (
 --     id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
 --     project_id             uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
---     origem                 text        NOT NULL CHECK (origem IN ('cs_documento','contrato_projeto','ingestion','discovery_reuniao','task_anexo','drive_arquivo')),
+--     origem                 text        NOT NULL CHECK (origem IN ('cs_documento','contrato_projeto','ingestion','discovery_reuniao','task_anexo','drive_arquivo','descricao_projeto')),
 --     documento_id           uuid        NOT NULL,
 --     -- Repetem documento_id só para o banco apagar a extração (e o texto) junto com o documento.
 --     cs_documento_id        uuid        REFERENCES cs_documentos(id) ON DELETE CASCADE,
@@ -2726,6 +2726,10 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     respondida_em        timestamptz,
 --     created_at           timestamptz NOT NULL DEFAULT now()
 -- );
+-- ALTER TABLE cs_oportunidades ADD COLUMN IF NOT EXISTS tipo_sugerido text NOT NULL DEFAULT 'a_definir'
+--     CHECK (tipo_sugerido IN ('projeto','aditivo','renovacao','retainer','a_definir'));
+-- ALTER TABLE cs_oportunidades ADD COLUMN IF NOT EXISTS impactados jsonb NOT NULL DEFAULT '[]'::jsonb;
+-- ALTER TABLE cs_oportunidades ADD COLUMN IF NOT EXISTS quem_impacta text;
 -- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_projeto ON cs_oportunidades (project_id, created_at DESC);
 -- -- Cada vez que o agente procurou, mesmo sem achar nada.
 -- CREATE TABLE IF NOT EXISTS cs_oportunidades_analises (
@@ -2741,6 +2745,9 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- );
 -- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_analises_projeto ON cs_oportunidades_analises (project_id, gerado_em DESC);
 -- -- Para quem já rodou uma versão anterior da v46, sem as oportunidades: rodar o bloco de novo completa o que falta.
+-- ALTER TABLE cs_extracoes DROP CONSTRAINT IF EXISTS cs_extracoes_origem_check;
+-- ALTER TABLE cs_extracoes ADD CONSTRAINT cs_extracoes_origem_check CHECK (origem IN
+--     ('cs_documento','contrato_projeto','ingestion','discovery_reuniao','task_anexo','drive_arquivo','descricao_projeto'));
 -- ALTER TABLE cs_agente_chamadas DROP CONSTRAINT IF EXISTS cs_agente_chamadas_tipo_check;
 -- ALTER TABLE cs_agente_chamadas ADD CONSTRAINT cs_agente_chamadas_tipo_check CHECK (tipo IN ('extracao','classificacao','escopo','retrato','oportunidades'));
 -- ALTER TABLE cs_oportunidades ENABLE ROW LEVEL SECURITY;

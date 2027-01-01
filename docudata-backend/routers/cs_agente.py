@@ -284,7 +284,7 @@ def responder_pergunta(pergunta_id: str, body: Resposta, pessoa: dict = Depends(
 
 def _oportunidade_para_tela(o: dict, nomes: dict[str, str]) -> dict:
     return {**{k: o.get(k) for k in ("id", "titulo", "origem", "padrao", "fatos", "interpretacao", "dor", "ganho", "oportunidade", "pergunta_ao_cliente",
-                                     "confianca", "estado", "observacao", "respondida_em", "created_at")}, "projeto": nomes.get(o["project_id"])}
+                                     "confianca", "tipo_sugerido", "impactados", "quem_impacta", "estado", "observacao", "respondida_em", "created_at")}, "projeto": nomes.get(o["project_id"])}
 
 
 @router.get("/projetos/{project_id}/oportunidades")
@@ -302,7 +302,7 @@ def ver_oportunidades(project_id: str, pessoa: dict = Depends(require_role("lide
     except Exception as exc:  # noqa: BLE001
         raise comum.traduzir(exc)
     return {
-        "contrato": {k: contrato.get(k) for k in ("modalidade_escopo", "vigencia_inicio", "vigencia_fim", "duracao_meses", "trecho_evidencia")} if contrato else None,
+        "contrato": {k: contrato.get(k) for k in ("modalidade_escopo", "vigencia_inicio", "vigencia_fim", "duracao_meses", "trecho_evidencia", "fonte_tipo")} if contrato else None,
         "projetos": list(nomes.values()), "analisado_em": analise["gerado_em"] if analise else None, "lacunas": analise["lacunas"] if analise else [], "itens": itens}
 
 
