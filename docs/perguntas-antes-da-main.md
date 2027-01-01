@@ -154,12 +154,12 @@ Resposta:
 
 **25. O gerente do projeto, a CTO e a COO podem ver o valor fechado de uma oportunidade?**
 O CS preenche o valor quando a oportunidade vira negociação. O operacional e Operações não veem. Se não, ele fica só para líder e owner.
-Resposta:
+Resposta: sim, para a Head de CS (Bia, 2027-01-01). Falta a confirmação de Gabriel ou Antonio.
 
 **26. Você aprova que o agente do CS leia os documentos dos projetos e guarde o texto?**
 Ele envia ao Gemini contratos, PRDs, transcrições e os arquivos da pasta do Drive, sem os segredos conhecidos, e guarda o texto das transcrições no banco. Depende das migrações v45 e v46,
 nessa ordem, e gera custo de uso do Gemini, registrado por projeto em `cs_agente_chamadas`.
-Resposta:
+Resposta: sim, para a Head de CS (Bia, 2027-01-01). Falta a confirmação de Gabriel ou Antonio.
 
 **27. Qual conta Google está em `GOOGLE_REFRESH_TOKEN_DEV`, e ela enxerga as pastas dos projetos de Produto?**
 O combinado é a produto@citi. Sem o acesso, criar projeto de Produto e ler a pasta dele não funcionam.
