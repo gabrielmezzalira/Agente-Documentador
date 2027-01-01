@@ -14,10 +14,12 @@ from pydantic import BaseModel, Field, field_validator
 
 from core.observability import falha_externa
 from services.acesso import exigir_acesso, exigir_acesso_por
+from services.audit import registrar_auditoria
 from services.auth import get_current_pessoa, require_not_operacional, require_project_access
+from services.cs_agente import gatilhos
 from services.perfil_projeto import eh_produto
 from services.produto import drive as drive_produto
-from services.produto import escrita
+from services.produto import escrita, exportar
 from services.produto.dados import carregar, tabela_ausente
 from services.produto.eventos import EventoNovo, EventoUpdate
 from services.produto.links import LinkNovo, gravar as gravar_link, https as _https
@@ -151,10 +153,12 @@ def definir_pasta(project_id: str, data: PastaDrive) -> dict:
         raise HTTPException(status_code=422, detail=exc.mensagem)
     except Exception as exc:  # noqa: BLE001
         raise falha_externa("google.drive.produto", exc, "Não foi possível conferir a pasta no Google Drive")
-    return escrita.upsert_um(client, "produto_projetos", "project_id", {
+    salvo = escrita.upsert_um(client, "produto_projetos", "project_id", {
         "project_id": project_id, "drive_pasta_id": pasta["id"], "drive_pasta_nome": pasta["nome"],
         "drive_conferida_em": escrita.agora(),
     })
+    gatilhos.agendar(client, project_id, "drive")
+    return salvo
 
 
 @router.delete("/projetos/{project_id}/drive", dependencies=GESTAO, status_code=204)
@@ -164,6 +168,48 @@ def remover_pasta(project_id: str) -> None:
     escrita.upsert_um(client, "produto_projetos", "project_id", {
         "project_id": project_id, "drive_pasta_id": None, "drive_pasta_nome": None, "drive_conferida_em": None,
     })
+
+
+# =========================================================================== exportar para Tech
+
+@router.get("/exportar", dependencies=[Depends(require_not_operacional)])
+def projetos_para_exportar() -> list[dict]:
+    """Projetos de Produto que podem dar origem a um de Tech. Só nome e cliente: quem cria o de Tech não precisa estar neles."""
+    return exportar.projetos(get_client())
+
+
+@router.get("/exportar/{project_id}", dependencies=[Depends(require_not_operacional)])
+def prds_para_exportar(project_id: str) -> dict:
+    client = get_client()
+    origem = exportar.projeto_de_origem(client, project_id)
+    try:
+        r = exportar.candidatos(client, origem)
+    except drive_produto.PastaInvalida as exc:
+        raise HTTPException(status_code=422, detail=exc.mensagem)
+    except Exception as exc:  # noqa: BLE001
+        raise falha_externa("google.drive.exportar", exc, "Não foi possível ler a pasta de Produto no Google Drive")
+    return {"pasta": r["pasta"], "arquivos": [{k: a[k] for k in ("id", "nome", "modificado_em")} for a in r["arquivos"]]}
+
+
+class PrdExportado(BaseModel):
+    arquivo_id: str = Field(..., min_length=10, max_length=200)
+
+
+@router.post("/exportar/{project_id}/prd", status_code=201)
+def exportar_prd(project_id: str, data: PrdExportado, pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Copia o PRD para um rascunho, que entra no projeto novo quando ele for criado."""
+    client = get_client()
+    origem = exportar.projeto_de_origem(client, project_id)
+    try:
+        doc = exportar.copiar_prd(client, origem, data.arquivo_id, pessoa["id"])
+    except HTTPException:
+        raise
+    except drive_produto.PastaInvalida as exc:
+        raise HTTPException(status_code=422, detail=exc.mensagem)
+    except Exception as exc:  # noqa: BLE001
+        raise falha_externa("google.drive.exportar", exc, "Não foi possível copiar o PRD do Google Drive")
+    registrar_auditoria(pessoa, f"/produto/exportar/{project_id}/prd", "exportar PRD de Produto")
+    return {"id": doc["id"], "nome_original": doc["nome_original"]}
 
 
 class SprintProdutoUpdate(BaseModel):

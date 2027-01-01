@@ -736,7 +736,7 @@ export async function enviarDocumentoRascunho(tipo: TipoDocumentoContrato, arqui
 }
 
 export async function createProjectComDocumentos(
-  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string },
+  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string; drive_link?: string; origem_produto_id?: string },
 ): Promise<Project> {
   const res = await apiFetch(`${API}/projects/com-documentos`, {
     method: "POST",
@@ -744,6 +744,32 @@ export async function createProjectComDocumentos(
     body: JSON.stringify(data),
   });
   if (!res.ok) throw await erroApi(res, "Erro ao criar projeto");
+  return res.json();
+}
+
+export interface ProjetoDeProduto { id: string; nome: string; cliente: string; entregue: boolean }
+export interface PrdDeProduto { id: string; nome: string; modificado_em: string | null }
+
+/** Projetos de Produto que podem dar origem a um projeto de Tech. */
+export async function getProjetosDeProduto(): Promise<ProjetoDeProduto[]> {
+  const res = await apiFetch(`${API}/produto/exportar`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível buscar os projetos de Produto");
+  return res.json();
+}
+
+/** PRDs encontrados na pasta do projeto de Produto. `pasta` é falso quando ela não foi cadastrada. */
+export async function getPrdsDeProduto(projectId: string): Promise<{ pasta: boolean; arquivos: PrdDeProduto[] }> {
+  const res = await apiFetch(`${API}/produto/exportar/${encodeURIComponent(projectId)}`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível procurar o PRD");
+  return res.json();
+}
+
+/** Copia o PRD do Drive para um rascunho; o id vai em `createProjectComDocumentos` como `prd_id`. */
+export async function exportarPrdDeProduto(projectId: string, arquivoId: string): Promise<{ id: string; nome_original: string }> {
+  const res = await apiFetch(`${API}/produto/exportar/${encodeURIComponent(projectId)}/prd`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arquivo_id: arquivoId }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível copiar o PRD");
   return res.json();
 }
 
@@ -892,7 +918,7 @@ export async function deleteDoc(docId: string): Promise<void> {
 
 export async function toggleDelivered(projectId: string): Promise<Project> {
   const res = await apiFetch(`${API}/projects/${projectId}/delivered`, { method: "PATCH" });
-  if (!res.ok) throw new Error("Erro ao atualizar status do projeto");
+  if (!res.ok) throw await erroApi(res, "Erro ao atualizar status do projeto.");
   return res.json();
 }
 
@@ -3885,6 +3911,8 @@ export interface CsDestaques { sinal_satisfacao: string | null; elogios: string[
 export interface CsUltimos {
   registro: { data: string; rotulo: string } | null;
   contato: { data: string | null; origem: string | null; dias: number | null; situacao: "em_dia" | "atencao" | "atrasado" | "sem_registro" };
+  /** Projeto perto do fim (ou já encerrado) e sem CSAT/NPS. `faltam` é negativo depois da data. */
+  encerramento?: { fim: string; faltam: number } | null;
 }
 /** `cobertura`: "sem_codigo" quando o projeto de Tech ainda não tem o código que liga a agenda a ele. */
 export interface CsReuniao { cobertura: "agenda" | "sem_codigo"; reuniao: { titulo: string; tipo: "cliente" | "review"; inicio: string; online: boolean; dia_inteiro: boolean } | null }
@@ -3939,7 +3967,7 @@ export async function marcarHomologacao(sprintId: string, homologacao: boolean):
   if (!res.ok) throw await erroHttp(res, "Não foi possível marcar a sprint");
 }
 
-export interface CsContato { data: string; origem: "feedback_cs" | "csat" }
+export interface CsContato { data: string; origem: "feedback_cs" | "repasse_feedback" | "csat" }
 
 /** Último contato de CS por id de projeto. */
 export async function getCsContatos(): Promise<Record<string, CsContato>> {

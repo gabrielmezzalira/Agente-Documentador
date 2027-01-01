@@ -34,6 +34,8 @@ Regras:
 16. Repasse de feedback e passagem de gerência valem como fonte sobre o cliente e o squad. Diga que é um relato, e não uma fala direta, quando isso importar.
 17. Compare as datas. O registro mais recente prevalece, e uma pendência antiga que outro registro mostra resolvida não entra. Se não der para saber, sugira confirmar em pontos_de_atencao.
 
+18. A história no projeto de Produto explica a origem do projeto. Não trate pendência de lá como atual, a menos que um registro deste projeto a confirme.
+
 Campos:
 - situacao_atual: 3 a 5 frases, começando pelo mais importante. Se houver feedback do cliente, ele aparece aqui, junto da pendência aberta de maior impacto.
 - eixos: prazo e escopo partem dos números calculados; dependencias, da Planning e das pendências dos documentos; relacionamento, das Reviews, das transcrições com o cliente e dos documentos que relatam o feedback dele. Sem informação, use sem_dados.

@@ -47,7 +47,8 @@ As migrações vão em ordem crescente. A próxima livre é a **v47**.
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | no ar: rotas de leitura conferidas em 2027-01-01 |
 | v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | no ar: rotas de leitura conferidas em 2027-01-01 |
-| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas` e `cs_agente_estado`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43 e v44 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) e as respostas do CS | testada num Postgres descartável em 2027-01-01 | **pendente** |
+| v45 | `cs_documentos.tipo` aceita `csat` | v29 | Anexar resposta de CSAT/NPS responde erro | Exige apagar ou retipar os anexos de CSAT/NPS antes | pendente | a conferir |
+| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas`, `cs_agente_estado`, `cs_drive_arquivos` e `projeto_origens`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43, v44 e v45 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) as respostas do CS, a leitura da pasta do Drive e a ligação entre projetos de Produto e Tech (os arquivos do Drive ficam) | testada num Postgres descartável em 2027-01-01 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -453,7 +454,7 @@ Pendente, antes da produção:
 
 ### Agente da cronologia do CS (2027-01-01)
 
-- **Branch:** `feat/agente-cronologia-cs`. **Migração:** v46, depois da v43 e da v44. Nenhuma variável nova.
+- **Branch:** `feat/agente-cronologia-cs`. **Migração:** v46, depois da v45 (CSAT/NPS). Nenhuma variável nova.
 - **O que faz:** lê o que existe sobre o projeto, preenche a definição de sucesso pelo onboarding, guarda um retrato da
   situação a cada mudança e pergunta à Head de CS o que parece fora do escopo. Só escreve nas tabelas da v46; a exceção é
   `cs_documentos.tipo`, quando ela confirma que o tipo está errado.
@@ -469,11 +470,19 @@ Pendente, antes da produção:
 - **Tasks paradas ou reabertas:** entram com descrição, orientação do gerente, checklist, funcionalidade e a leitura das imagens anexadas
   (uma vez por imagem, até 10 por rodada). Parada sem motivo registrado vira lacuna.
 - **Documentos do tipo "outro" e reuniões internas:** repasse de feedback e passagem de gerência rendem o que o cliente elogiou, teme e pediu,
-  riscos, pendências e decisões. Entram no retrato e na cronologia, no dia do fato. Imagem dentro de DOCX e material linkado não são lidos.
+  riscos, pendências e decisões. Entram no retrato e na cronologia, no dia do fato. Imagem dentro de DOCX não é lida e
+  link dentro de documento não é aberto; o retrato diz quantos ficaram de fora. Título e conteúdo de acordo corrigem o tipo "outro" sem perguntar.
+- **Pasta do Drive (Produto):** obrigatória para criar e para entregar o projeto. De hora em hora, e antes de cada retrato, o agente lista a pasta e as
+  subpastas (até 300 arquivos e 6 níveis) e lê o que entrou ou mudou: Google Docs, Slides, Planilhas (só a primeira aba), PDF, DOCX, TXT, MD, VTT e SRT,
+  até 20 MB e 15 arquivos por rodada; o retrato sai quando todos foram lidos. Vídeo, áudio e imagem viram lacuna. Usa a conta de `GOOGLE_REFRESH_TOKEN_DEV`, que precisa enxergar a pasta.
+- **Exportar de Produto:** ao criar um projeto de Tech, a gestão escolhe o de Produto e o PRD é copiado da pasta (`GET /produto/exportar`,
+  `GET /produto/exportar/{id}`, `POST /produto/exportar/{id}/prd`). Quem cria vê nome e cliente de todos os projetos de Produto e só os arquivos com PRD no nome.
+  O que já foi lido em Produto entra no projeto de Tech como história, nunca como situação atual (`projeto_origens`).
 - **À vista:** mostra a próxima reunião com o cliente (`GET /cs/projetos/{id}/reuniao`, sem depender da v46), o que perguntar nela, as
   perguntas do agente, o que pede ação e as datas seguintes.
 - **Último registro e último contato do CS:** `GET /cs/projetos/{id}/ultimos`, sem depender da v46. Contato é call de feedback, o repasse dela
-  (tipo novo `repasse_feedback`, com a data da call) ou CSAT/NPS; amarelo com 14 dias, vermelho com 30, como na branch `cs-ultimo-contato-e-base`.
+  (tipo novo `repasse_feedback`, com a data da call) ou CSAT/NPS; amarelo com 15 dias, vermelho com 30, aqui e na Carteira.
+  Nos últimos 15 dias do projeto, ou depois do prazo, e sem CSAT/NPS, sugere juntar o contato com a reunião de encerramento.
 - **Automático:** nenhum registro depende de clique. A página aberta se atualiza a cada minuto. "Atualizar agora" serve só para não esperar.
 - **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.
 - **Ordem:** migração v46, backend e, por último, frontend.

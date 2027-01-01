@@ -14,7 +14,7 @@ from core.rate_limit import GEMINI_RATE_LIMIT, limiter
 from services import ritos
 from services.acesso import exigir_acesso_observador
 from services.auth import require_role
-from services.cs_agente import campos, comum, contato, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
+from services.cs_agente import campos, comum, contato, drive, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/cs", tags=["cs-agente"])
@@ -77,9 +77,10 @@ def proxima_reuniao(project_id: str, pessoa: dict = Depends(require_role("lider"
 def ultimos(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> dict:
     """Último registro do projeto e último contato do CS com o cliente."""
     client = get_client()
-    _projeto(client, pessoa, project_id, atende_pta=True)
+    projeto = _projeto(client, pessoa, project_id, atende_pta=True)
     hoje = comum.agora_utc().astimezone(comum.FUSO).date()
-    return {"registro": contato.ultimo_registro(client, project_id), "contato": contato.ultimo_contato(client, project_id, hoje)}
+    return {"registro": contato.ultimo_registro(client, project_id), "contato": contato.ultimo_contato(client, project_id, hoje),
+            "encerramento": contato.encerramento(client, projeto, hoje)}
 
 
 def _estado(client, project_id: str) -> tuple[str, str | None]:
@@ -164,15 +165,18 @@ def ver_cronologia(project_id: str, limite: int = Query(20, ge=1, le=100), inici
     try:
         itens = [{"tipo": "retrato", "data": r["gerado_em"], "retrato": _retrato_para_tela(r)} for r in recentes(comum.RETRATOS, retrato.COLUNAS, "gerado_em")]
         extracoes = (client.table(comum.EXTRACOES).select(extracao.COLUNAS).eq("project_id", project_id).eq("estado", "pronto")
-                     .in_("origem", ["cs_documento", "contrato_projeto"]).execute().data or [])
+                     .in_("origem", ["cs_documento", "contrato_projeto", drive.ORIGEM]).execute().data or [])
         perguntas_feitas = recentes(comum.PERGUNTAS, perguntas.COLUNAS, "respondida_em", estado=["confirmada", "descartada"])
         docs = {d["id"]: d for d in client.table("cs_documentos").select("id, titulo, categoria, tipo, data_reuniao, created_at").eq("project_id", project_id).execute().data or []}
+        docs |= {a["id"]: {"titulo": a["nome"], "created_at": a["modificado_em"], "categoria": drive.classificar(a)[0]} for a in drive.arquivos(client, project_id)}
         contratos = {d["id"]: d for d in comum.ler(lambda: client.table("projeto_documentos_contrato").select("id, tipo, created_at").eq("project_id", project_id))}
     except Exception as exc:  # noqa: BLE001
         raise comum.traduzir(exc)
     for e in extracoes:
         if not e.get("extracao"):  # onboarding confirmado: só alimenta os campos
             continue
+        if e["origem"] == drive.ORIGEM and e["documento_id"] not in docs:
+            continue  # saiu da pasta
         doc = docs.get(e["documento_id"]) or contratos.get(e["documento_id"]) or {}
         # Entra no dia do fato, não no dia em que o agente leu: um repasse antigo fica no lugar dele.
         quando = doc.get("data_reuniao") or e["extracao"].get("data_do_conteudo") or doc.get("created_at") or e["extraido_em"]

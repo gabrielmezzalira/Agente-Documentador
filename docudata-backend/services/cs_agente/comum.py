@@ -18,7 +18,7 @@ RETRATOS = "cs_retratos"
 PERGUNTAS = "cs_perguntas_agente"
 CHAMADAS = "cs_agente_chamadas"
 ESTADO = "cs_agente_estado"
-TABELAS = (EXTRACOES, CAMPOS, RETRATOS, PERGUNTAS, CHAMADAS, ESTADO)
+TABELAS = (EXTRACOES, CAMPOS, RETRATOS, PERGUNTAS, CHAMADAS, ESTADO, "cs_drive_arquivos")
 
 NAO_ATIVADO = "O agente da cronologia ainda não foi ativado no servidor (migração v46 pendente)."
 SEM_PTA = "O agente da cronologia não atende projetos de PTA."
@@ -28,7 +28,7 @@ PTA = "pta"
 MAX_AUTOMATICAS_DIA = 10
 MAX_MANUAIS_DIA = 5
 MAX_CARACTERES = 300_000
-MAX_CONTEXTO = 90_000
+MAX_CONTEXTO = 200_000
 
 _AUSENTE = ("PGRST205", "PGRST204", "42P01", "42703", "does not exist", "schema cache")
 

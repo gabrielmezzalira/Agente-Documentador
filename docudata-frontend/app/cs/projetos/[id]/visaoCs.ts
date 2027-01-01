@@ -185,6 +185,7 @@ const diaBr = (iso: string): string => dataBr(iso.length === 10 ? iso : isoDe(ne
 const GATILHO: Record<string, string> = {
   transcricao_cs: "transcrição anexada pelo CS", referencia_cs: "documento anexado pelo CS", contrato_prd: "contrato ou PRD novo", rito_registrado: "reunião registrada",
   relatorio_sprint: "relatório da sprint", registro_sprint: "registro da sprint", arquivo_sprint: "arquivo do squad", discovery: "reunião do discovery",
+  drive: "arquivo na pasta do Drive", exportado: "ligado ao projeto de Produto",
   pergunta_respondida: "resposta do CS", rodada_diaria: "rodada diária", nova_tentativa: "nova tentativa", manual: "atualizado à mão",
 };
 export const nomeGatilho = (g: string): string => GATILHO[g] ?? g;

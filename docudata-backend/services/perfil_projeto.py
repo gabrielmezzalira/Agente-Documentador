@@ -29,6 +29,8 @@ class PerfilProjeto:
     tem_repositorios: bool  # GitHub (commits no contexto). Produto não tem repositório.
     # Exigidos para criar o projeto pelo formulário. Em Produto o PRD nasce no Discovery, depois da criação.
     documentos_obrigatorios: tuple[str, ...]
+    # Onde ficam as transcrições e os entregáveis. Exigida para criar e para entregar o projeto.
+    pasta_drive_obrigatoria: bool = False
 
     def como_dict(self) -> dict:
         d = asdict(self)
@@ -39,7 +41,7 @@ class PerfilProjeto:
 
 _TECH = PerfilProjeto("tech", ABAS_PADRAO, False, True, False, True, ("contrato", "prd"))
 _PTA = PerfilProjeto("pta", ABAS_PADRAO, False, True, False, True, ())
-_PRODUTO = PerfilProjeto("produto", ABAS_PRODUTO, True, False, True, False, ("contrato",))
+_PRODUTO = PerfilProjeto("produto", ABAS_PRODUTO, True, False, True, False, ("contrato",), pasta_drive_obrigatoria=True)
 # Discovery da Spec 11: tela padrão, mas o PRD também só existe no fim.
 _DISCOVERY = replace(_TECH, documentos_obrigatorios=("contrato",))
 
@@ -53,6 +55,10 @@ def perfil_da_subarea(subarea: str | None) -> PerfilProjeto:
 
 def perfil_do_projeto(projeto: dict) -> PerfilProjeto:
     return perfil_da_subarea(projeto.get("subarea"))
+
+
+def subareas_de_produto() -> list[str]:
+    return [s for s, perfil in _POR_SUBAREA.items() if perfil.visao == "produto"]
 
 
 def eh_produto(projeto: dict) -> bool:

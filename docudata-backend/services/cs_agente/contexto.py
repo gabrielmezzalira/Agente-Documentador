@@ -14,9 +14,10 @@ from datetime import datetime, timedelta
 from services import ritos
 from services.acesso import gerentes_por_projeto
 from services.acompanhamento import montar_detalhe
-from services.cs_agente import anexos, campos, comum, escopo, extracao, fase, perguntas
+from services.cs_agente import anexos, campos, comum, drive, escopo, extracao, fase, perguntas
 from services.cs_agente.comum import Delimitador, corte, data_br, dt, ler
 from services.discovery_redacao import redigir_segredos
+from services.produto import exportar
 from services.perfil_projeto import eh_produto, perfil_do_projeto
 from services.supabase_paginacao import ler_tudo
 
@@ -284,6 +285,8 @@ def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -
             ctx.lacunas.append(f"{titulo} é muito longo: só o começo foi lido.")
         if linha and linha["estado"] == "pronto" and (n := (linha.get("extracao") or {}).get("imagens_nao_lidas")):
             ctx.lacunas.append(f"{titulo} tem {n} {'imagem que o agente não lê' if n == 1 else 'imagens que o agente não lê'}: só o texto entrou.")
+        if linha and linha["estado"] == "pronto" and (n := (linha.get("extracao") or {}).get("links_nao_abertos")):
+            ctx.lacunas.append(f"{titulo} cita {n} {'link que o agente não abre' if n == 1 else 'links que o agente não abre'}.")
         return linha if linha and linha["estado"] == "pronto" else None
 
     atuais = {d["tipo"]: d for d in ler(lambda: client.table("projeto_documentos_contrato").select("id, tipo, created_at").eq("project_id", pid).eq("atual", True))}
@@ -302,6 +305,7 @@ def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -
         linha = estado("cs_documento", d, nome)
         if linha:
             itens.append(Item(f"{nome} ({(d.get('tipo') or 'outro').replace('_', ' ')}, {data_br(quando(d))}): {_extracao_em_texto(linha['extracao'])}", _fonte("cs_documento", d["id"], quando(d), d["titulo"])))
+    itens += _pasta_do_drive(ctx, client, extracoes)
     if extracao.onboarding_atual(client, pid) is None:
         ctx.lacunas.append("Sem transcrição do onboarding: a definição de sucesso do cliente não está registrada.")
 
@@ -324,6 +328,43 @@ def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -
     base = escopo.fontes_de_escopo(client, p)
     ctx.lacunas += base.lacunas
     ctx.bloco("prazos prometidos", [Item(f"{x['marco']}: {x.get('data') or 'sem data'} (fonte: {x['rotulo']}).") for x in escopo.prazos(base)[:20]])
+
+
+def _pasta_do_drive(ctx: Contexto, client, extracoes: dict) -> list[Item]:
+    """Uma linha por arquivo lido. O que não deu para ler vira uma lacuna só, com os nomes."""
+    pid = ctx.projeto["id"]
+    if eh_produto(ctx.projeto) and not drive.pasta_cadastrada(client, pid):
+        ctx.lacunas.append("Falta cadastrar a pasta do Drive do projeto: as transcrições e os entregáveis dela não são lidos.")
+    itens, faltam, sem_texto, outros = [], [], [], []
+    for a in drive.arquivos(client, pid):
+        linha = extracoes.get((drive.ORIGEM, a["id"]))
+        if not a["legivel"]:
+            outros.append(a["nome"])
+        elif linha and linha["estado"] == "sem_texto":
+            sem_texto.append(a["nome"])
+        elif not linha or linha["estado"] != "pronto":
+            faltam.append(a["nome"])
+        else:
+            itens.append(Item(f"Arquivo do Drive “{corte((a.get('caminho') or '') + a['nome'], 200)}” ({data_br(a.get('modificado_em'))}): {corte(extracao.conteudo_em_texto(linha.get('extracao')), 3500)}",
+                              _fonte(drive.ORIGEM, a["id"], a.get("modificado_em"), a["nome"])))
+    for nomes, texto in ((faltam, "ainda não lidos"), (sem_texto, "sem texto legível"), (outros, "em formato que o agente não lê, como vídeo e imagem")):
+        if nomes:
+            ctx.lacunas.append(f"Pasta do Drive, arquivos {texto} ({len(nomes)}): {', '.join(corte(n, 60) for n in sorted(nomes)[:5])}{'…' if len(nomes) > 5 else ''}.")
+    return itens
+
+
+def _historico_de_produto(ctx: Contexto, client) -> None:
+    """Tech que nasceu de um projeto de Produto: o que já foi lido lá entra como história, não como situação."""
+    origem = exportar.origem_de(client, ctx.projeto["id"])
+    if not origem:
+        return
+    nomes = {(drive.ORIGEM, a["id"]): (a["nome"], a.get("modificado_em")) for a in drive.arquivos(client, origem)}
+    nomes |= {("cs_documento", d["id"]): (d["titulo"], d.get("data_reuniao") or d["created_at"]) for d in
+              client.table("cs_documentos").select("id, titulo, data_reuniao, created_at").eq("project_id", origem).execute().data or []}
+    lidos = [(nomes[k], k, l) for k, l in extracao.por_documento(client, origem).items() if k in nomes and l["estado"] == "pronto" and l.get("extracao")]
+    lidos.sort(key=lambda x: str(x[0][1] or ""), reverse=True)
+    ctx.bloco("história no projeto de Produto, já encerrado: serve para saber o que foi combinado e descoberto", [
+        Item(f"“{nome}” ({data_br(quando)}): {corte(extracao.conteudo_em_texto(l['extracao']), 1500)}", _fonte(k[0], k[1], quando, f"Produto: {nome}")) for (nome, quando), k, l in lidos[:30]])
 
 
 def _respostas(ctx: Contexto, client) -> None:
@@ -469,6 +510,7 @@ def montar(client, projeto: dict, agora: datetime) -> Contexto:
     atas = _ritos_e_relatorios(ctx, client, agora)
     _documentos(ctx, client, atas, agora)
     _produto(ctx, client, agora)
+    _historico_de_produto(ctx, client)
     _funcionalidades(ctx, client, agora)
     _tasks(ctx, client, tasks)
     _squad(ctx, client, agora)

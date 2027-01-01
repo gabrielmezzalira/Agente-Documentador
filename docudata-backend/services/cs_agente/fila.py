@@ -9,8 +9,8 @@ import logging
 from datetime import datetime, timedelta
 
 from core.observability import registrar_falha_interna
-from services.cs_agente import anexos, avisos, campos, comum, escopo, extracao, fase, retrato
-from services.cs_agente.gatilhos import agendar
+from services.cs_agente import anexos, avisos, campos, comum, drive, escopo, extracao, fase, retrato
+from services.cs_agente.gatilhos import agendar, marcar
 from services.cs_agente.modelo import TetoAtingido
 from services.supabase_client import get_client
 
@@ -85,10 +85,21 @@ def _rodar(client, project_id: str, linha: dict, agora: datetime) -> str | None:
     projeto = projeto[0]
     if gatilho == "rodada_diaria" and not fase.acompanhado(projeto, agora.astimezone(comum.FUSO).date()):
         return None
+    erro_drive = None
+    try:
+        drive.sincronizar(client, projeto, agora)
+    except Exception as exc:  # noqa: BLE001
+        # Pasta fora do ar ou sem acesso não impede o resto; a rotina de hora em hora tenta de novo.
+        registrar_falha_interna("cs_agente.drive", exc)
+        erro_drive = "drive"
     erro = extracao.extrair_pendentes(client, projeto, agora)
     avisos.avisar_sem_texto(client, projeto, agora)
     campos.preencher(client, project_id, extracao.onboarding_atual(client, project_id))
     if erro == "sem_chave":
+        return erro
+    if extracao.faltam_do_drive(client, projeto):
+        # Pasta grande: continua lendo antes de escrever, para não gastar um retrato por parte.
+        marcar(client, project_id, gatilho, timedelta(minutes=1))
         return erro
     try:
         erro = anexos.ler_pendentes(client, projeto, agora) or erro
@@ -108,7 +119,7 @@ def _rodar(client, project_id: str, linha: dict, agora: datetime) -> str | None:
         retrato.gerar(client, projeto, gatilho, agora)
     except TetoAtingido:
         logger.info("cs_agente: teto diário atingido projeto=%s", project_id)
-    return erro
+    return erro or erro_drive
 
 
 def processar_fila() -> None:

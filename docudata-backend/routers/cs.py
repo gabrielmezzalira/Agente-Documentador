@@ -17,6 +17,7 @@ from services import cs_documentos as docs
 from services.acesso import OBSERVADORES, exigir_acesso_observador
 from services.auth import require_role
 from services.cs_agente import comum as agente, fila, gatilhos
+from services.cs_agente.contato import CONTATOS
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/cs", tags=["cs"])
@@ -58,13 +59,13 @@ def _dia_local(instante: Optional[str]) -> Optional[str]:
 
 @router.get("/contatos")
 def ultimos_contatos(pessoa: dict = Depends(require_role("lider"))):
-    """Último contato de CS por projeto: call de feedback anexada ou resposta de CSAT/NPS.
+    """Último contato de CS por projeto: call de feedback anexada, o repasse dela ao squad ou resposta de CSAT/NPS.
 
     Vale a data informada no anexo; sem ela, o dia em que o arquivo entrou. Datas futuras não contam.
     """
     client = get_client()
     linhas = (client.table("cs_documentos").select("project_id, tipo, data_reuniao, created_at")
-              .in_("tipo", ["feedback_cs", "csat"]).execute().data or [])
+              .in_("tipo", list(CONTATOS)).execute().data or [])
     # CTO e COO leem a área de CS, mas sem o PTA
     fora = set()
     if pessoa.get("cargo") in OBSERVADORES:

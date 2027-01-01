@@ -11,7 +11,8 @@ import pytest
 from models import cs_agente as m
 from routers.enrich import ReviewEnrichment
 from services import cs_documentos, projeto_contrato
-from services.cs_agente import anexos, avisos, campos, comum, contato, contexto, escopo, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
+from services.produto import drive as pasta_drive, exportar
+from services.cs_agente import anexos, avisos, campos, comum, contato, contexto, drive, escopo, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
 from tests.fake_banco import cliente, ligar
 from tests.fake_supabase import FakeClient
 
@@ -495,7 +496,7 @@ def test_proxima_reuniao_com_o_cliente(amb, monkeypatch):
     assert cliente("gerente").get(f"/cs/projetos/{PID}/reuniao").status_code == 403
 
 
-@pytest.mark.parametrize("dias,situacao", [(0, "em_dia"), (13, "em_dia"), (14, "atencao"), (30, "atrasado")])
+@pytest.mark.parametrize("dias,situacao", [(0, "em_dia"), (14, "em_dia"), (15, "atencao"), (30, "atrasado")])
 def test_ultimo_contato_do_cs(amb, dias, situacao):
     hoje = AGORA.astimezone(comum.FUSO).date()
     dia = lambda n: (hoje - timedelta(days=n)).isoformat()  # noqa: E731
@@ -507,11 +508,11 @@ def test_ultimo_contato_do_cs(amb, dias, situacao):
     assert (c["dias"], c["situacao"]) == (dias, situacao)
 
 
-def test_repasse_guardado_como_outro_vira_contato_depois_do_sim(amb):
+def test_repasse_guardado_como_outro_vira_contato_sozinho(amb):
     _doc(amb, categoria="referencia", tipo="outro", data_reuniao=None, titulo="Repasse feedback ao squad")
     amb.gemini.respostas["ExtracaoReferencia"] = lambda _: m.ExtracaoReferencia(resumo="Feedback.", tipo_inferido="repasse_feedback", data_do_conteudo="2026-12-28")
     _rodar(amb)
-    perguntas.responder(amb, amb.tables[comum.PERGUNTAS][0], "confirmada", None, LID)
+    assert not _t(amb, comum.PERGUNTAS)  # título e conteúdo dizem a mesma coisa
     assert contato.ultimo_contato(amb, PID, AGORA.date())["data"] == "2026-12-28"
 
 
@@ -525,6 +526,219 @@ def test_ultimo_registro_ignora_commit_e_evento_de_task(amb):
     r = cliente("lider").get(f"/cs/projetos/{PID}/ultimos").json()
     assert r["registro"]["rotulo"] == "Review da Sprint 2" and r["contato"]["situacao"] == "sem_registro"
     assert cliente("gerente").get(f"/cs/projetos/{PID}/ultimos").status_code == 403
+
+
+def test_carteira_conta_o_repasse_da_call_como_contato(amb):
+    _doc(amb, categoria="referencia", tipo="repasse_feedback", data_reuniao="2026-12-20")
+    assert cliente("lider", LID).get("/cs/contatos").json()[PID] == {"data": "2026-12-20", "origem": "repasse_feedback"}
+
+
+def test_perto_do_fim_sugere_juntar_com_o_encerramento(amb):
+    hoje, p = AGORA.date(), _projeto(amb)
+    assert contato.encerramento(amb, p, hoje) is None  # faltam 60 dias
+    p["data_fim_contratada"] = (hoje + timedelta(days=10)).isoformat()
+    assert contato.encerramento(amb, p, hoje)["faltam"] == 10
+    _doc(amb, categoria="referencia", tipo="csat")
+    assert contato.encerramento(amb, p, hoje) is None  # a pesquisa já foi respondida
+
+
+def test_titulo_e_conteudo_iguais_corrigem_o_tipo_sem_perguntar(amb):
+    _doc(amb, categoria="referencia", tipo="outro", data_reuniao=None, titulo="Contrato delivery")
+    _rodar(amb)
+    assert amb.tables["cs_documentos"][0]["tipo"] == "contrato" and not _t(amb, comum.PERGUNTAS)
+    assert [i.descricao for i in escopo.fontes_de_escopo(amb, _projeto(amb)).itens] == ["Dashboard de vendas"]
+
+
+# ---------------------------------------------------------------- pasta do Drive
+
+RAIZ = "pasta-raiz-0001"
+PASTA, GDOC = pasta_drive.PASTA_MIME, drive._DOC
+
+
+class DriveFalso:
+    """files().list/get/export/get_media sobre uma árvore em memória."""
+    def __init__(self):
+        self.itens = {RAIZ: {"id": RAIZ, "name": "Projeto", "mimeType": PASTA, "pai": None}}
+        self.conteudo, self.lidos, self.fora = {}, [], False
+
+    def por(self, id_, nome, mime=GDOC, pai=RAIZ, texto="conteúdo", em="2026-12-20T10:00:00Z", **extra):
+        self.itens[id_] = {"id": id_, "name": nome, "mimeType": mime, "pai": pai, "modifiedTime": em, "webViewLink": f"https://drive.google.com/{id_}", **extra}
+        self.conteudo[id_] = texto if isinstance(texto, bytes) else texto.encode()
+
+    def files(self):
+        return self
+
+    def _r(self, valor):
+        def executar():
+            if self.fora:
+                raise RuntimeError("drive fora")
+            return valor() if callable(valor) else valor
+        return SimpleNamespace(execute=executar)
+
+    def list(self, q, **_):
+        pai = q.split("'")[1]
+        return self._r(lambda: {"files": [i for i in self.itens.values() if i["pai"] == pai]})
+
+    def get(self, fileId, **_):
+        return self._r(lambda: self.itens[fileId])
+
+    def _ler(self, fileId):
+        self.lidos.append(fileId)
+        return self.conteudo[fileId]
+
+    def export(self, fileId, mimeType):
+        return self._r(lambda: self._ler(fileId))
+
+    def get_media(self, fileId, **_):
+        return self._r(lambda: self._ler(fileId))
+
+
+@pytest.fixture
+def pasta(amb, monkeypatch):
+    d = DriveFalso()
+    monkeypatch.setattr(pasta_drive, "_servico", lambda subarea: d)
+    _t(amb, "produto_projetos").append({"project_id": PROD, "drive_pasta_id": RAIZ, "pontos_focais": None, "updated_at": _ha(days=1)})
+    return d
+
+
+def test_le_o_conteudo_da_pasta_e_das_subpastas(amb, pasta):
+    pasta.por("sub-pasta-0001", "Transcrições", PASTA)
+    pasta.por("arq-entrev-001", "Entrevista com a diretoria", pai="sub-pasta-0001", texto="A diretora quer ver o estoque por loja")
+    pasta.por("arq-prd-000001", "PRD - Estoque", texto="O sistema terá alerta de ruptura")
+    pasta.por("arq-video-0001", "gravacao.mp4", "video/mp4")
+    _rodar(amb, pid=PROD)
+    enviados = " ".join(c[2] for c in amb.gemini.chamadas if c[0].startswith("Extracao"))
+    assert "estoque por loja" in enviados and "alerta de ruptura" in enviados
+    assert len(amb.gemini.de("ExtracaoTranscricao")) == 1 and len(amb.gemini.de("ExtracaoReferencia")) == 1
+    retrato_enviado = amb.gemini.de("RetratoGerado")[0][2]
+    assert "Transcrições/Entrevista com a diretoria" in retrato_enviado and "PRD - Estoque" in retrato_enviado
+    assert any("gravacao.mp4" in l for l in amb.tables[comum.RETRATOS][0]["retrato"]["lacunas"]) and "arq-video-0001" not in pasta.lidos
+
+
+def test_arquivo_so_e_lido_de_novo_se_mudar_e_sai_do_contexto_se_sair_da_pasta(amb, pasta):
+    pasta.por("arq-ata-000001", "Ata 1")
+    _rodar(amb, pid=PROD)
+    _rodar(amb, pid=PROD)
+    assert pasta.lidos == ["arq-ata-000001"]
+    pasta.por("arq-ata-000001", "Ata 1", texto="nova versão", em="2026-12-28T10:00:00Z")
+    _rodar(amb, pid=PROD)
+    assert pasta.lidos == ["arq-ata-000001"] * 2
+    del pasta.itens["arq-ata-000001"]
+    _rodar(amb, pid=PROD)
+    assert "Ata 1" not in _texto(_ctx(amb, PROD))
+    assert len(amb.tables[comum.EXTRACOES]) == 1  # a leitura continua guardada
+
+
+def test_kickoff_da_pasta_preenche_a_definicao_de_sucesso(amb, pasta):
+    pasta.por("arq-kick-00001", "Kickoff com o cliente", texto=FALA)
+    _rodar(amb, pid=PROD)
+    assert campos.ler(amb, PROD)["definicao_sucesso"]["fonte_tipo"] == drive.ORIGEM
+
+
+def test_pasta_grande_e_lida_em_partes_com_um_retrato_no_fim(amb, pasta, monkeypatch):
+    monkeypatch.setattr(drive, "POR_RODADA", 2)
+    for n in range(5):
+        pasta.por(f"arq-ata-00000{n}", f"Ata {n}")
+    _rodar(amb, "manual", pid=PROD)
+    for _ in range(2):
+        assert not _t(amb, comum.RETRATOS) and amb.tables[comum.ESTADO][0]["gatilho"] == "manual"
+        amb.tables[comum.ESTADO][0]["agendado_para"] = _ha(minutes=1)
+        fila.processar_projeto(PROD, amb)
+    assert len(pasta.lidos) == 5 and len(amb.tables[comum.RETRATOS]) == 1
+
+
+def test_drive_fora_do_ar_nao_impede_o_retrato(amb, pasta):
+    pasta.fora = True
+    assert _rodar(amb, pid=PROD)["erro_codigo"] == "drive" and len(amb.tables[comum.RETRATOS]) == 1
+
+
+def test_sem_pasta_vira_lacuna_so_em_produto(amb):
+    assert any("pasta do Drive" in l for l in _ctx(amb, PROD).lacunas) and not any("pasta do Drive" in l for l in _ctx(amb).lacunas)
+
+
+def test_de_hora_em_hora_so_chama_o_agente_se_a_pasta_mudou(amb, pasta):
+    pasta.por("arq-ata-000001", "Ata 1")
+    drive.verificar_pastas()
+    assert [e["project_id"] for e in amb.tables[comum.ESTADO]] == [PROD]
+    amb.tables[comum.ESTADO].clear()
+    drive.verificar_pastas()
+    assert not amb.tables[comum.ESTADO] and not amb.gemini.chamadas
+
+
+@pytest.mark.parametrize("nome,tipo", [("PRD_v2.docx", "prd"), ("Contrato delivery", "contrato"), ("Kick-off Softvalle", "onboarding"), ("Repasse feedback ao squad #1", "repasse_feedback"),
+                                       ("Proposta comercial", "proposta"), ("Contratação de pessoas", None), ("Ata 12", None)])
+def test_tipo_pelo_nome(nome, tipo):
+    assert drive.tipo_pelo_nome(nome) == tipo
+
+
+def test_documento_com_links_avisa_que_eles_nao_sao_abertos(amb):
+    _doc(amb, categoria="referencia", tipo="outro", texto="veja https://a.com/x e https://b.com/y")
+    _rodar(amb)
+    assert any("2 links que o agente não abre" in l for l in amb.tables[comum.RETRATOS][0]["retrato"]["lacunas"])
+
+
+# ---------------------------------------------------------------- exportar de Produto
+
+def _criar(c, **extra):
+    return c.post("/projects/com-documentos", json={"name": "Delivery", "client": "Ana", "subarea": "dados", "operacionais": [{"nome": "Davi"}], **extra})
+
+
+def _com_rpc(b, monkeypatch):
+    def rpc(_nome, args):
+        for d in b.tables[projeto_contrato.TABELA]:
+            if d["id"] in args["p_doc_ids"]:
+                d.update(project_id=args["p_project_id"], atual=True)
+        return SimpleNamespace(execute=lambda: SimpleNamespace(data=None))
+    b.rpc = rpc
+    monkeypatch.setattr(projeto_contrato, "_bucket_garantido", True)
+    b._defaults["projects"] = {"created_at": _ha(days=0), "is_delivered": False}
+    _t(b, projeto_contrato.TABELA)
+
+
+def test_exportar_copia_o_prd_e_liga_os_projetos(amb, pasta, monkeypatch):
+    _com_rpc(amb, monkeypatch)
+    pasta.por("arq-prd-000001", "PRD - Estoque", texto=_docx())
+    pasta.por("arq-prop-00001", "Proposta comercial")
+    c = cliente("gerente", GER)
+    assert [p["id"] for p in c.get("/produto/exportar").json()] == [PROD]
+    assert c.get(f"/produto/exportar/{PROD}").json() == {"pasta": True, "arquivos": [{"id": "arq-prd-000001", "nome": "PRD - Estoque", "modificado_em": "2026-12-20T10:00:00Z"}]}
+    assert c.post(f"/produto/exportar/{PROD}/prd", json={"arquivo_id": "arq-prop-00001"}).status_code == 404  # só sai o PRD
+    prd = c.post(f"/produto/exportar/{PROD}/prd", json={"arquivo_id": "arq-prd-000001"}).json()
+    assert prd["nome_original"] == "PRD - Estoque.docx"
+    contrato = projeto_contrato.guardar_rascunho(amb, projeto_contrato.validar("contrato", b"Contrato", "c.txt"), b"Contrato", GER)
+    novo = _criar(c, prd_id=prd["id"], contrato_id=contrato["id"], origem_produto_id=PROD)
+    assert novo.status_code == 201, novo.text
+    assert exportar.origem_de(amb, novo.json()["id"]) == PROD
+    assert "Texto do DOCX" in projeto_contrato.documentos_atuais(amb, novo.json()["id"])["prd"]["texto"]
+
+
+def test_exportar_e_so_para_a_gestao_e_so_de_produto(amb, pasta):
+    assert cliente("operacional").get("/produto/exportar").status_code == 403
+    assert cliente("gerente", GER).get(f"/produto/exportar/{PID}").status_code == 404
+
+
+def test_historia_de_produto_entra_no_projeto_de_tech(amb, pasta):
+    pasta.por("arq-entrev-001", "Entrevista com a diretoria")
+    amb.gemini.respostas["ExtracaoTranscricao"] = lambda _: m.ExtracaoTranscricao(resumo="A diretora quer ver o estoque por loja.")
+    _rodar(amb, pid=PROD)
+    exportar.ligar(amb, PID, PROD, LID)
+    texto = _texto(_ctx(amb))
+    assert "história no projeto de Produto" in texto and "estoque por loja" in texto
+
+
+def test_produto_nasce_e_termina_com_a_pasta(amb, pasta, monkeypatch):
+    _com_rpc(amb, monkeypatch)
+    c = cliente("lider", LID)
+    contrato = lambda: projeto_contrato.guardar_rascunho(amb, projeto_contrato.validar("contrato", b"Contrato", "c.txt"), b"Contrato", LID)["id"]  # noqa: E731
+    r = _criar(c, subarea="dev", contrato_id=contrato())
+    assert r.status_code == 422 and "Drive" in r.json()["detail"]
+    r = _criar(c, subarea="dev", contrato_id=contrato(), drive_link=f"https://drive.google.com/drive/folders/{RAIZ}")
+    assert r.status_code == 201, r.text
+    novo = r.json()["id"]
+    assert drive.pasta_cadastrada(amb, novo) == RAIZ
+    assert c.patch(f"/projects/{novo}/delivered").status_code == 200
+    amb.tables["produto_projetos"] = []
+    assert c.patch(f"/projects/{PROD}/delivered").status_code == 409
 
 
 # ---------------------------------------------------------------- retrato

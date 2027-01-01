@@ -1,8 +1,8 @@
 import { Chip } from "../components/ds";
 import type { CsContato } from "../lib/api";
 
-// A partir de 14 dias chama atenção; a partir de 30, atraso.
-const DIAS_ATENCAO = 14;
+// A partir de 15 dias chama atenção; a partir de 30, atraso.
+const DIAS_ATENCAO = 15;
 const DIAS_ATRASO = 30;
 
 function diasDesde(data: string): number {

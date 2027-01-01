@@ -8,13 +8,14 @@ from __future__ import annotations
 import io
 import json
 import logging
+import re
 import zipfile
 from datetime import datetime
 from uuid import uuid4
 
 from models.cs_agente import ExtracaoOnboarding, ExtracaoReferencia, ExtracaoTranscricao
 from services import cs_documentos, projeto_contrato
-from services.cs_agente import comum, modelo, perguntas
+from services.cs_agente import comum, drive, modelo, perguntas
 from services.cs_agente.comum import Delimitador
 from services.discovery_redacao import redigir_segredos
 from services.documentacao_inicial import MaterialInvalido, ler_arquivo
@@ -93,6 +94,10 @@ def _alvos(client, projeto: dict) -> list[dict]:
             .eq("project_id", pid).execute().data or [])
     alvos += [{"origem": "cs_documento", "id": d["id"], "categoria": d["categoria"], "tipo": d.get("tipo"), "titulo": d["titulo"],
                "extensao": d["extensao"]} for d in sorted(docs, key=lambda d: d["categoria"] != "referencia")]
+    for a in drive.arquivos(client, pid):
+        if a["legivel"]:
+            categoria, tipo = drive.classificar(a)
+            alvos.append({"origem": drive.ORIGEM, "id": a["id"], "categoria": categoria, "tipo": tipo, "titulo": a["nome"]})
     alvos += [{"origem": p["referencia_tipo"], "id": p["referencia_id"], "categoria": "onboarding", "tipo": "onboarding", "titulo": "Onboarding"}
               for p in perguntas.confirmadas_como(client, pid, ("onboarding",)) if p["referencia_tipo"] in ("ingestion", "discovery_reuniao")]
     return alvos
@@ -104,16 +109,25 @@ def _falta(linha: dict | None) -> bool:
 
 def extrair_pendentes(client, projeto: dict, agora: datetime) -> str | None:
     """Extrai o que falta. Uma falha não impede os outros documentos; devolve o código da última, se houve."""
-    erro, feitas = None, por_documento(client, projeto["id"])
+    erro, feitas, do_drive = None, por_documento(client, projeto["id"]), 0
     for alvo in _alvos(client, projeto):
         linha = feitas.get((alvo["origem"], alvo["id"]))
         if not _falta(linha):
             continue
+        if alvo["origem"] == drive.ORIGEM:
+            do_drive += 1
+            if do_drive > drive.POR_RODADA:  # pasta grande é lida em partes: `faltam_do_drive` pede a próxima
+                continue
         codigo = _extrair(client, projeto, alvo, linha, agora)
         if codigo == "sem_chave":  # sem a chave Gemini nenhum outro vai passar
             return codigo
         erro = codigo or erro
     return erro
+
+
+def faltam_do_drive(client, projeto: dict) -> int:
+    feitas = por_documento(client, projeto["id"])
+    return sum(a["origem"] == drive.ORIGEM and _falta(feitas.get((a["origem"], a["id"]))) for a in _alvos(client, projeto))
 
 
 # ---------------------------------------------------------------- um documento
@@ -122,6 +136,11 @@ def _texto_do(client, projeto: dict, alvo: dict, linha: dict | None) -> str:
     origem = alvo["origem"]
     if origem == "contrato_projeto":  # a v43 já guardou o texto sem segredos; o arquivo nunca é baixado de novo
         texto = alvo["pronto"]
+    elif origem == drive.ORIGEM:
+        try:
+            texto = drive.baixar_texto(client, projeto, alvo["id"])
+        except MaterialInvalido as exc:
+            raise SemTexto from exc
     elif origem == "cs_documento":
         if linha:
             salvo = client.table(comum.EXTRACOES).select("texto").eq("id", linha["id"]).execute().data
@@ -192,6 +211,20 @@ def _imagens_do_docx(client, project_id: str, doc_id: str) -> int:
         return 0
 
 
+def _links(client, project_id: str, alvo: dict, texto: str) -> int:
+    """Quantos links o documento cita. O agente não os abre, mas a tela avisa que existem."""
+    achados = set(re.findall(r"https?://[^\s<>()\"']+", texto))
+    if alvo.get("extensao") == "docx":  # no Word o endereço fica escondido atrás do texto
+        try:
+            dados = client.storage.from_(cs_documentos.BUCKET).download(cs_documentos.caminho(project_id, alvo["id"], "docx"))
+            with zipfile.ZipFile(io.BytesIO(dados)) as z:
+                relacoes = z.read("word/_rels/document.xml.rels").decode("utf-8", "replace")
+            achados |= set(re.findall(r'Target="(https?://[^"]+)"', relacoes))
+        except Exception as exc:  # noqa: BLE001
+            logger.info("cs_agente: links do docx não contados exc=%s", type(exc).__name__)
+    return len(achados)
+
+
 def _conferir_trechos(trechos: list[str], texto_normalizado: str) -> list[str]:
     """Só fica a citação que existe mesmo no documento."""
     validos = [" ".join(t.split()[:MAX_PALAVRAS]) for t in trechos if t and t.strip()]
@@ -240,12 +273,14 @@ def _extrair(client, projeto: dict, alvo: dict, linha: dict | None, agora: datet
         texto = _texto_do(client, projeto, alvo, linha)
         truncado = len(texto) > comum.MAX_CARACTERES
         texto = texto[:comum.MAX_CARACTERES]
-        salvar(texto_chars=len(texto), truncado=truncado, **({"texto": texto} if alvo["origem"] == "cs_documento" else {}))
+        salvar(texto_chars=len(texto), truncado=truncado, **({"texto": texto} if alvo["origem"] in ("cs_documento", drive.ORIGEM) else {}))
         saida, sistema, conteudo = _pedido(client, projeto, alvo, texto)
         extraido, uso = modelo.chamar(client, projeto["id"], "extracao", saida, sistema, conteudo)
         dados, onboarding = _conferir(extraido, texto)
         if dados and alvo.get("extensao") == "docx" and (imagens := _imagens_do_docx(client, projeto["id"], alvo["id"])):
             dados["imagens_nao_lidas"] = imagens
+        if dados and (links := _links(client, projeto["id"], alvo, texto)):
+            dados["links_nao_abertos"] = links
     except SemTexto:
         salvar(estado="sem_texto", erro_codigo=None, extraido_em=agora.isoformat())
         return None
@@ -257,7 +292,9 @@ def _extrair(client, projeto: dict, alvo: dict, linha: dict | None, agora: datet
         return codigo
     salvar(estado="pronto", extracao=dados, extracao_onboarding=onboarding, erro_codigo=None, extraido_em=agora.isoformat(), **uso)
     if alvo["origem"] == "cs_documento" and alvo["categoria"] == "referencia":
-        _perguntar_tipo(client, projeto["id"], alvo, dados)
+        _conferir_tipo(client, projeto["id"], alvo, dados)
+    elif alvo["origem"] == drive.ORIGEM and alvo["categoria"] == "referencia":
+        _perguntar_drive(client, projeto["id"], alvo, dados)
     return None
 
 
@@ -266,6 +303,27 @@ def codigo_do_erro(exc: Exception) -> str:
     if isinstance(exc, GeminiApiKeyNotConfigured):
         return "sem_chave"
     return "resposta_invalida" if isinstance(exc, modelo.RespostaInvalida) else "falha_externa"
+
+
+_ROTULOS = {"contrato": "o contrato", "proposta": "a proposta comercial", "prd": "o PRD"}
+
+
+def _perguntar_drive(client, project_id: str, alvo: dict, dados: dict) -> None:
+    """O conteúdo parece contrato, proposta ou PRD, mas o nome não diz: só vale como escopo depois do sim."""
+    inferido = dados["tipo_inferido"]
+    if inferido in _ROTULOS and alvo["tipo"] != inferido and dados["confianca"] != "baixa":
+        perguntas.criar(client, project_id, tipo="outra", referencia_tipo=drive.ORIGEM, referencia_id=alvo["id"],
+                        pergunta=f"O arquivo “{alvo['titulo']}”, da pasta do Drive, é {_ROTULOS[inferido]} deste projeto?",
+                        evidencia=dados["resumo"], proposta={"classificar_como": inferido})
+
+
+def _conferir_tipo(client, project_id: str, alvo: dict, dados: dict) -> None:
+    """Guardado como "Outro documento", com o título e o conteúdo dizendo a mesma coisa: corrige sem perguntar."""
+    inferido = dados["tipo_inferido"]
+    if (alvo["tipo"] or "outro") == "outro" and inferido in perguntas.TIPOS_QUE_CORRIGE and drive.tipo_pelo_nome(alvo["titulo"]) == inferido:
+        perguntas.corrigir_tipo(client, alvo["id"], inferido, dados.get("data_do_conteudo"))
+        return
+    _perguntar_tipo(client, project_id, alvo, dados)
 
 
 def _perguntar_tipo(client, project_id: str, alvo: dict, dados: dict) -> None:
@@ -289,7 +347,9 @@ def onboarding_atual(client, project_id: str) -> dict | None:
         data, doc_id = max(do_cs)
         linha = prontas[("cs_documento", doc_id)]
         return {"extracao": linha["extracao_onboarding"], "extraido_em": linha["extraido_em"], "fonte": {"tipo": "cs_documento", "id": doc_id, "data": data or None}}
-    outras = sorted(((l["created_at"], k, l) for k, l in prontas.items() if k[0] in ("ingestion", "discovery_reuniao")), key=lambda x: str(x[0]))
+    na_pasta = {a["id"] for a in drive.arquivos(client, project_id)}
+    outras = sorted(((l["created_at"], k, l) for k, l in prontas.items() if k[0] in ("ingestion", "discovery_reuniao") or (k[0] == drive.ORIGEM and k[1] in na_pasta)),
+                    key=lambda x: str(x[0]))
     if not outras:
         return None
     _, (origem, doc_id), linha = outras[-1]
@@ -297,6 +357,6 @@ def onboarding_atual(client, project_id: str) -> dict | None:
 
 
 def _data_de(client, origem: str, doc_id: str) -> str | None:
-    tabela, coluna = ("ingestions", "created_at") if origem == "ingestion" else ("discovery_reunioes", "ocorrida_em")
+    tabela, coluna = {"ingestion": ("ingestions", "created_at"), drive.ORIGEM: (drive.TABELA, "modificado_em")}.get(origem, ("discovery_reunioes", "ocorrida_em"))
     linha = comum.ler(lambda: client.table(tabela).select(f"id, {coluna}").eq("id", doc_id))
     return comum.dia_local(linha[0].get(coluna)) if linha else None

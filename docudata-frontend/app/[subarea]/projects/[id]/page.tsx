@@ -1319,8 +1319,8 @@ export default function ProjectDashboard() {
     try {
       const updated = await toggleDelivered(id);
       setProject(updated);
-    } catch {
-      alert("Erro ao atualizar status do projeto.");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Erro ao atualizar status do projeto.");
     }
   }
 

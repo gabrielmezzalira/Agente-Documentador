@@ -54,3 +54,22 @@ test("À vista mostra a reunião real e explica quando ela pode estar faltando",
   const ordem = ["<ProximaReuniao", "O agente precisa da sua resposta", "Pedindo ação agora", "Datas que vêm aí"].map((t) => vista.lastIndexOf(t));
   assert.deepEqual(ordem, [...ordem].sort((a, b) => a - b));
 });
+
+const avista = ler("cs/projetos/[id]/AVista.tsx");
+const novo = ler("[subarea]/projects/new/page.tsx");
+const exportar = ler("[subarea]/projects/new/ExportarDeProduto.tsx");
+
+test("com 15 dias avisa para fazer contato e, no fim do projeto, sugere o encerramento com CSAT/NPS", () => {
+  assert.match(ler("cs/contato.tsx"), /DIAS_ATENCAO = 15/);
+  assert.match(avista, /Hora de fazer contato com o cliente/);
+  assert.match(avista, /reunião de encerramento e já enviar o CSAT\/NPS/);
+  assert.doesNotMatch(avista, /Marcar call de feedback/);
+});
+
+test("Produto exige a pasta do Drive e Tech pode trazer o PRD de Produto", () => {
+  assert.match(novo, /const pedePasta = subarea === "dev"/);
+  assert.match(novo, /faltaSquad \|\| faltaPasta/);
+  assert.match(novo, /origem_produto_id: origem\?\.projeto\.id/);
+  assert.match(novo, /!\(t === "prd" && origem\?\.prd\)/);
+  assert.doesNotMatch(exportar, /fetch\(/);
+});

@@ -12,6 +12,7 @@ import { ds } from "../../../lib/ds";
 import { useAuth } from "../../../components/AuthGuard";
 import BuscaPessoa, { normalizar } from "../../../components/BuscaPessoa";
 import CampoArquivo from "../../../components/CampoArquivo";
+import ExportarDeProduto, { type OrigemProduto } from "./ExportarDeProduto";
 import { Button, Card, Chip, ErrorNotice, Field, Input, Textarea } from "../../../components/ds";
 
 const LABEL: Record<Subarea, string> = { dados: "Tech", dev: "Produto", pta: "PTA" };
@@ -34,11 +35,15 @@ export default function NewProject() {
   const [tentou, setTentou] = useState(false);
   const [arquivos, setArquivos] = useState<Partial<Record<TipoDocumentoContrato, File>>>({});
   const [errosArquivo, setErrosArquivo] = useState<Partial<Record<TipoDocumentoContrato, string>>>({});
+  const [origem, setOrigem] = useState<OrigemProduto | null>(null);
+  const [pasta, setPasta] = useState("");
   const [etapa, setEtapa] = useState("");
   // Arquivo que já subiu: se a criação falhar, tentar de novo não reenvia.
   const enviados = useRef<Partial<Record<TipoDocumentoContrato, { arquivo: File; id: string }>>>({});
   const obrigatorios = OBRIGATORIOS_NA_CRIACAO[subarea] ?? [];
   const pedeDocumentos = obrigatorios.length > 0;
+  const pedePasta = subarea === "dev";
+  const podeExportar = subarea === "dados";
   const subareaLabel = LABEL[subarea] ?? "Tech";
 
   useEffect(() => {
@@ -69,13 +74,14 @@ export default function NewProject() {
 
   const faltaGerente = !gerente;
   const faltaSquad = squad.length === 0;
-  const faltaDocumento = (t: TipoDocumentoContrato) => obrigatorios.includes(t) && !arquivos[t];
+  const faltaDocumento = (t: TipoDocumentoContrato) => obrigatorios.includes(t) && !arquivos[t] && !(t === "prd" && origem?.prd);
+  const faltaPasta = pedePasta && !/^https:\/\/drive\.google\.com\//.test(pasta.trim());
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setTentou(true);
     setError("");
-    if (faltaGerente || faltaSquad || TIPOS_CONTRATO.some(faltaDocumento)) return;
+    if (faltaGerente || faltaSquad || faltaPasta || TIPOS_CONTRATO.some(faltaDocumento)) return;
     setLoading(true);
     try {
       const dados = { name, client, subarea, description, gerente_pessoa_id: gerente!.pessoa_id, operacionais: squad };
@@ -84,6 +90,7 @@ export default function NewProject() {
         // Um por vez: os dois juntos podem passar do limite do proxy.
         for (const t of TIPOS_CONTRATO) {
           const arquivo = arquivos[t];
+          if (t === "prd" && origem?.prd) { ids.prd = origem.prd.id; continue; }
           if (!arquivo) continue;
           if (enviados.current[t]?.arquivo !== arquivo) {
             setEtapa(`Enviando ${t === "prd" ? "PRD" : "contrato"}…`);
@@ -94,12 +101,12 @@ export default function NewProject() {
       }
       setEtapa("Criando…");
       const project = pedeDocumentos
-        ? await createProjectComDocumentos({ ...dados, contrato_id: ids.contrato, prd_id: ids.prd })
+        ? await createProjectComDocumentos({ ...dados, contrato_id: ids.contrato, prd_id: ids.prd, drive_link: pedePasta ? pasta.trim() : undefined, origem_produto_id: origem?.projeto.id })
         : await createProject(dados);
       router.push(`/${subarea}/projects/${project.id}`);
     } catch (err) {
       // 409: o rascunho venceu ou já foi usado; a próxima tentativa envia os arquivos de novo.
-      if ((err as { status?: number }).status === 409) enviados.current = {};
+      if ((err as { status?: number }).status === 409) { enviados.current = {}; setOrigem((o) => o && { ...o, prd: null }); }
       setError(err instanceof Error ? err.message : "Erro ao criar projeto");
     } finally {
       setLoading(false);
@@ -175,7 +182,11 @@ export default function NewProject() {
               <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: ds.muted }}>
                 Ficam guardados no projeto e servem para importar as funcionalidades. Operacionais não têm acesso.
               </p>
-              {TIPOS_CONTRATO.map((t) => (
+              {podeExportar && (
+                <ExportarDeProduto valor={origem} disabled={loading}
+                  onMudar={(o) => { setOrigem(o); if (o && !client.trim()) setClient(o.projeto.cliente); }} />
+              )}
+              {TIPOS_CONTRATO.filter((t) => !(t === "prd" && origem?.prd)).map((t) => (
                 <Field key={t} label={obrigatorios.includes(t) ? ROTULO_CONTRATO[t] : `${ROTULO_CONTRATO[t]} (opcional)`} htmlFor={`np-${t}`} required={obrigatorios.includes(t)}
                   error={errosArquivo[t] || (tentou && faltaDocumento(t) ? `Anexe o ${t === "prd" ? "PRD" : "contrato"} do projeto.` : null)}>
                   <CampoArquivo id={`np-${t}`} rotulo={ROTULO_CONTRATO[t]} compacto disabled={loading} arquivo={arquivos[t] ?? null}
@@ -184,6 +195,16 @@ export default function NewProject() {
                 </Field>
               ))}
             </fieldset>
+          )}
+
+          {pedePasta && (
+            <Field label="Pasta do projeto no Google Drive" htmlFor="np-pasta" required
+              error={tentou && faltaPasta ? "Cole o link da pasta do projeto no Google Drive." : null}>
+              <Input id="np-pasta" type="url" value={pasta} onChange={(e) => setPasta(e.target.value)} placeholder="https://drive.google.com/drive/folders/…" />
+              <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--ds-muted)" }}>
+                Guarde nela as transcrições e os entregáveis. O agente do CS lê os documentos da pasta e das subpastas; vídeo, áudio e imagem ele só cita pelo nome.
+              </p>
+            </Field>
           )}
 
           <Field label="Descrição (opcional)" htmlFor="np-desc">

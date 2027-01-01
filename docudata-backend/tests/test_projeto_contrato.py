@@ -165,9 +165,10 @@ def test_cria_com_os_dois_documentos_e_a_equipe(api):
     ("dev", (), 422), ("dev", ("contrato",), 201), ("dev", ("contrato", "prd"), 201),
     ("pta", (), 201),
 ])
-def test_obrigatoriedade_por_subarea(api, subarea, enviar, status):
+def test_obrigatoriedade_por_subarea(api, subarea, enviar, status, monkeypatch):
+    monkeypatch.setattr("routers.projects.drive_produto.conferir_pasta", lambda *_: {"id": "pasta-do-projeto", "nome": "Pasta"})
     ids = {f"{t}_id": _rascunho(api, t).json()["id"] for t in enviar}
-    r = _criar(api, subarea, **ids)
+    r = _criar(api, subarea, drive_link="https://drive.google.com/drive/folders/pasta-do-projeto", **ids)
     assert r.status_code == status, r.text
     assert len(_novos(api)) == (1 if status == 201 else 0)
 

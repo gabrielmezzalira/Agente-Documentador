@@ -40,7 +40,7 @@ from services.gemini_key import (
 )
 from services.notification_checker import check_and_send_notifications
 from services.ritos_avisos import verificar_ritos
-from services.cs_agente import fila as fila_cs
+from services.cs_agente import drive as drive_cs, fila as fila_cs
 from services.cs_agente.comum import FUSO
 from services.classificador_aprendizado import recalcular_diario
 from services.classificador_ciclo import reclassificar_provisorias
@@ -64,6 +64,7 @@ async def lifespan(app: FastAPI):
     _scheduler.add_job(reclassificar_provisorias, "interval", minutes=10, id="classificador_provisorias")
     _scheduler.add_job(recalcular_diario, "interval", hours=24, id="classificador_recalculo_diario")
     _scheduler.add_job(fila_cs.processar_fila, "interval", minutes=1, id="cs_agente_fila")
+    _scheduler.add_job(drive_cs.verificar_pastas, "interval", hours=1, id="cs_agente_drive")
     _scheduler.add_job(fila_cs.rodada_diaria, "cron", hour=3, minute=17, timezone=FUSO, misfire_grace_time=3600, id="cs_agente_rodada_diaria")
     _scheduler.start()
     if _mcp is not None:

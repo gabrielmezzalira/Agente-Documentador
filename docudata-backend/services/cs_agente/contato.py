@@ -7,8 +7,20 @@ from services.cs_agente import comum
 
 # Call de feedback, ou o documento que a resume, e resposta de pesquisa. Reunião do squad com o cliente não é contato do CS.
 CONTATOS = {"feedback_cs": "call de feedback", "repasse_feedback": "call de feedback (repasse ao squad)", "csat": "CSAT/NPS"}
-DIAS_ATENCAO, DIAS_ATRASO = 14, 30
+DIAS_ATENCAO, DIAS_ATRASO = 15, 30
+DIAS_ENCERRAMENTO = 15  # perto do fim, o contato pode esperar a reunião de encerramento
 _RITOS = {"planning": "Planning", "review": "Review", "retrospectiva": "Retrospectiva", "daily": "Daily"}
+
+
+def encerramento(client, projeto: dict, hoje: date) -> dict | None:
+    """Projeto nos últimos dias, ou já encerrado, e ainda sem CSAT/NPS: dá para juntar tudo na reunião de encerramento."""
+    fim = projeto.get("data_fim_contratada")
+    if not fim:
+        return None
+    faltam = (date.fromisoformat(str(fim)[:10]) - hoje).days
+    if faltam > DIAS_ENCERRAMENTO or client.table("cs_documentos").select("id").eq("project_id", projeto["id"]).eq("tipo", "csat").limit(1).execute().data:
+        return None
+    return {"fim": str(fim)[:10], "faltam": faltam}
 
 
 def ultimo_contato(client, project_id: str, hoje: date) -> dict:
@@ -39,6 +51,8 @@ def ultimo_registro(client, project_id: str) -> dict | None:
     achados += [(l["registrado_em"], f"{l['titulo']} (reunião registrada)") for l in
                 recente("projeto_ritos", "id, titulo, situacao, registrado_em", "registrado_em", lambda q: q.in_("situacao", ["online", "presencial", "nao_aconteceu"]))]
     achados += [(l["updated_at"], f"Relatório da Sprint {l['sprint_number']}") for l in recente("sprint_relatorios", "id, sprint_number, updated_at", "updated_at")]
+    achados += [(l["modificado_em"], f"{l['nome']} (pasta do Drive)") for l in
+                recente("cs_drive_arquivos", "id, nome, modificado_em", "modificado_em", lambda q: q.is_("removido_em", "null"))]
     achados += [(l["created_at"], "Reunião do discovery") for l in recente("discovery_reunioes", "id, created_at", "created_at")]
     if not achados:
         return None

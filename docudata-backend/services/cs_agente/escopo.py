@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from models.cs_agente import ChecagemEscopo, ClassificacaoArquivos
-from services.cs_agente import comum, extracao, modelo, perguntas
+from services.cs_agente import comum, drive, extracao, modelo, perguntas
 from services.cs_agente.comum import Delimitador
 from services.discovery_redacao import redigir_segredos
 from services.perfil_projeto import eh_produto
@@ -107,6 +107,12 @@ def fontes_de_escopo(client, projeto: dict) -> Base:
 
     confirmados = {p["referencia_id"]: p["proposta"]["classificar_como"] for p in perguntas.confirmadas_como(client, pid, tuple(ROTULOS))
                    if p["referencia_tipo"] == "ingestion"}
+    do_drive = {p["referencia_id"] for p in perguntas.confirmadas_como(client, pid, tuple(ROTULOS)) if p["referencia_tipo"] == drive.ORIGEM}
+    for a in drive.arquivos(client, pid):
+        linha = extracoes.get((drive.ORIGEM, a["id"])) or {}
+        tipo = (linha.get("extracao") or {}).get("tipo_inferido")
+        if tipo in ROTULOS and (drive.tipo_pelo_nome(a["nome"]) == tipo or a["id"] in do_drive):
+            documento(drive.ORIGEM, a["id"], 3, f"{ROTULOS[tipo]} na pasta do Drive ({a['nome']})")
     for i in arquivos_do_gerente(client, pid) if confirmados else []:
         if i["id"] in confirmados:
             conteudo = i.get("extracted_content") or {}

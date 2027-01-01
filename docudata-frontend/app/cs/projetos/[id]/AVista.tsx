@@ -79,21 +79,27 @@ function ProximaReuniao({ reuniao, agente, hoje, projeto }: { reuniao: CsReuniao
 
 const TOM_CONTATO = { em_dia: "green", atencao: "amber", atrasado: "red", sem_registro: "neutral" } as const;
 
-/** Há quanto tempo o CS não fala com o cliente. Com 14 dias ou mais, ou sem registro, oferece marcar a próxima call. */
+/** Há quanto tempo o CS não fala com o cliente. Com 15 dias ou mais, ou sem registro, avisa; perto do fim, sugere juntar com o encerramento. */
 function UltimoContato({ agente, projeto }: { agente: Agente; projeto: Project }) {
   const c = agente.ultimos?.contato;
   if (!c) return null;
-  const marcar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Call de feedback · ${projeto.name.trim()}`)}`;
+  const fim = agente.ultimos?.encerramento;
+  const avisar = c.situacao !== "em_dia";
+  const aviso = !avisar ? null
+    : fim ? `${fim.faltam > 0 ? `O projeto termina em ${fim.faltam} ${fim.faltam === 1 ? "dia" : "dias"}` : fim.faltam === 0 ? "O projeto termina hoje" : "O prazo do projeto já terminou"}. Dá para fazer o contato na reunião de encerramento e já enviar o CSAT/NPS.`
+    : "Hora de fazer contato com o cliente.";
+  const marcar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`${fim ? "Reunião de encerramento" : "Contato do CS"} · ${projeto.name.trim()}`)}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 16, borderRadius: 12, background: ds.surface2, border: `1px solid ${ds.border}` }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <span style={{ fontWeight: 600, color: ds.white }}>Último contato do CS com o cliente</span>
-          <Chip tone={TOM_CONTATO[c.situacao]} dot>{c.dias === null ? "Sem registro" : c.dias === 0 ? "Hoje" : `Há ${c.dias} ${c.dias === 1 ? "dia" : "dias"}`}</Chip>
+          <Chip tone={fim && avisar ? "amber" : TOM_CONTATO[c.situacao]} dot>{c.dias === null ? "Sem registro" : c.dias === 0 ? "Hoje" : `Há ${c.dias} ${c.dias === 1 ? "dia" : "dias"}`}</Chip>
         </div>
         <span style={muted}>{c.data ? `${dataBr(c.data)}, ${c.origem}` : "Anexe a transcrição da call de feedback ou o repasse dela em Documentos."}</span>
+        {aviso && <span style={{ fontSize: 14, color: ds.text }}>{aviso}</span>}
       </div>
-      {c.situacao !== "em_dia" && <a href={marcar} target="_blank" rel="noopener noreferrer" className={buttonClass()} style={buttonStyle("secondary")}>Marcar call de feedback</a>}
+      {avisar && <a href={marcar} target="_blank" rel="noopener noreferrer" className={buttonClass()} style={buttonStyle("secondary")}>{fim ? "Marcar encerramento" : "Marcar contato"}</a>}
     </div>
   );
 }

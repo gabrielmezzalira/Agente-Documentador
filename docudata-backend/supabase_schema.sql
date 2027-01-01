@@ -2568,10 +2568,11 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- criação já têm o texto na v43, então aqui fica nulo.
 -- Sem ela, tudo o que existe funciona: as rotas do agente respondem 503 e a tela de CS segue como era.
 --
--- Preflight (somente leitura): a primeira deve voltar seis nulos; a segunda, os dois nomes (v43 e v44 aplicadas); a
+-- Preflight (somente leitura): a primeira deve voltar oito nulos; a segunda, os dois nomes (v43 e v44 aplicadas); a
 -- terceira mostra a regra atual de `tipo`; a quarta deve voltar zero linhas (tipos que a regra nova não aceitaria).
 -- SELECT to_regclass('public.cs_extracoes'), to_regclass('public.cs_projeto_campos'), to_regclass('public.cs_retratos'),
---        to_regclass('public.cs_perguntas_agente'), to_regclass('public.cs_agente_chamadas'), to_regclass('public.cs_agente_estado');
+--        to_regclass('public.cs_perguntas_agente'), to_regclass('public.cs_agente_chamadas'), to_regclass('public.cs_agente_estado'),
+--        to_regclass('public.cs_drive_arquivos'), to_regclass('public.projeto_origens');
 -- SELECT to_regclass('public.projeto_documentos_contrato'), to_regclass('public.projeto_ritos');
 -- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
 --     WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
@@ -2582,7 +2583,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- CREATE TABLE IF NOT EXISTS cs_extracoes (
 --     id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
 --     project_id             uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
---     origem                 text        NOT NULL CHECK (origem IN ('cs_documento','contrato_projeto','ingestion','discovery_reuniao','task_anexo')),
+--     origem                 text        NOT NULL CHECK (origem IN ('cs_documento','contrato_projeto','ingestion','discovery_reuniao','task_anexo','drive_arquivo')),
 --     documento_id           uuid        NOT NULL,
 --     -- Repetem documento_id só para o banco apagar a extração (e o texto) junto com o documento.
 --     cs_documento_id        uuid        REFERENCES cs_documentos(id) ON DELETE CASCADE,
@@ -2640,7 +2641,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
 --     project_id       uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
 --     tipo             text        NOT NULL CHECK (tipo IN ('possivel_fora_escopo','revisar_definicao_sucesso','outra')),
---     referencia_tipo  text        NOT NULL CHECK (referencia_tipo IN ('funcionalidade','task','cs_documento','ingestion','discovery_reuniao')),
+--     referencia_tipo  text        NOT NULL CHECK (referencia_tipo IN ('funcionalidade','task','cs_documento','ingestion','discovery_reuniao','drive_arquivo')),
 --     referencia_id    uuid        NOT NULL,
 --     pergunta         text        NOT NULL,
 --     evidencia        text        NOT NULL DEFAULT '',
@@ -2681,13 +2682,38 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     updated_at      timestamptz NOT NULL DEFAULT now()
 -- );
 -- CREATE INDEX IF NOT EXISTS idx_cs_agente_estado_fila ON cs_agente_estado (agendado_para) WHERE agendado_para IS NOT NULL;
+-- -- Arquivos da pasta do projeto no Google Drive. O conteúdo lido fica em cs_extracoes.
+-- CREATE TABLE IF NOT EXISTS cs_drive_arquivos (
+--     id             uuid        PRIMARY KEY,
+--     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     drive_id       text        NOT NULL,
+--     nome           text        NOT NULL,
+--     caminho        text        NOT NULL DEFAULT '',
+--     mime           text        NOT NULL,
+--     legivel        boolean     NOT NULL DEFAULT false,
+--     modificado_em  timestamptz,
+--     link           text,
+--     removido_em    timestamptz,
+--     UNIQUE (project_id, drive_id)
+-- );
+-- -- De qual projeto de Produto um projeto de Tech nasceu (botão "Exportar de Produto").
+-- CREATE TABLE IF NOT EXISTS projeto_origens (
+--     project_id         uuid        PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+--     origem_project_id  uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     criado_por         uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     created_at         timestamptz NOT NULL DEFAULT now(),
+--     CHECK (project_id <> origem_project_id)
+-- );
+-- ALTER TABLE cs_drive_arquivos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE projeto_origens ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_extracoes ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_projeto_campos ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_retratos ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_perguntas_agente ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_agente_chamadas ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_agente_estado ENABLE ROW LEVEL SECURITY;
--- REVOKE ALL ON TABLE cs_extracoes, cs_projeto_campos, cs_retratos, cs_perguntas_agente, cs_agente_chamadas, cs_agente_estado
+-- REVOKE ALL ON TABLE cs_extracoes, cs_projeto_campos, cs_retratos, cs_perguntas_agente, cs_agente_chamadas, cs_agente_estado,
+--     cs_drive_arquivos, projeto_origens
 --     FROM PUBLIC, anon, authenticated;
 -- -- Troca da regra de `tipo` por uma mais larga: entram 'prd' e 'repasse_feedback'. O resto fica como na v45.
 -- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
@@ -2696,14 +2722,16 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- NOTIFY pgrst, 'reload schema';
 -- COMMIT;
 --
--- Conferir (seis linhas com true, e a regra com 'prd'):
+-- Conferir (oito linhas com true, e a regra com 'prd'):
 -- SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('cs_extracoes','cs_projeto_campos','cs_retratos',
---     'cs_perguntas_agente','cs_agente_chamadas','cs_agente_estado') AND relkind = 'r';
+--     'cs_perguntas_agente','cs_agente_chamadas','cs_agente_estado','cs_drive_arquivos','projeto_origens') AND relkind = 'r';
 -- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'cs_documentos_tipo_check';
 --
 -- Rollback. ATENÇÃO: apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada pelo CS) e as respostas.
 -- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd' ou 'repasse_feedback' guardado.
 -- BEGIN;
+-- DROP TABLE IF EXISTS projeto_origens;
+-- DROP TABLE IF EXISTS cs_drive_arquivos;
 -- DROP TABLE IF EXISTS cs_agente_estado;
 -- DROP TABLE IF EXISTS cs_agente_chamadas;
 -- DROP TABLE IF EXISTS cs_perguntas_agente;
