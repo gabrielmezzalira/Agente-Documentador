@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from services import ritos
 from services.acesso import gerentes_por_projeto
 from services.acompanhamento import montar_detalhe
-from services.cs_agente import campos, comum, escopo, extracao, fase, perguntas
+from services.cs_agente import anexos, campos, comum, escopo, extracao, fase, perguntas
 from services.cs_agente.comum import Delimitador, corte, data_br, dt, ler
 from services.discovery_redacao import redigir_segredos
 from services.perfil_projeto import eh_produto, perfil_do_projeto
@@ -266,7 +266,7 @@ def _ritos_e_relatorios(ctx: Contexto, client, agora: datetime) -> set[str]:
 
 
 def _extracao_em_texto(e: dict) -> str:
-    return corte(extracao.conteudo_em_texto(e), 4000)
+    return corte(extracao.conteudo_em_texto(e), 6000)
 
 
 def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -> None:
@@ -282,6 +282,8 @@ def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -
             ctx.lacunas.append(f"{titulo} ainda não foi lido pelo agente.")
         elif linha.get("truncado"):
             ctx.lacunas.append(f"{titulo} é muito longo: só o começo foi lido.")
+        if linha and linha["estado"] == "pronto" and (n := (linha.get("extracao") or {}).get("imagens_nao_lidas")):
+            ctx.lacunas.append(f"{titulo} tem {n} {'imagem que o agente não lê' if n == 1 else 'imagens que o agente não lê'}: só o texto entrou.")
         return linha if linha and linha["estado"] == "pronto" else None
 
     atuais = {d["tipo"]: d for d in ler(lambda: client.table("projeto_documentos_contrato").select("id, tipo, created_at").eq("project_id", pid).eq("atual", True))}
@@ -343,25 +345,46 @@ def _respostas(ctx: Contexto, client) -> None:
 # ---------------------------------------------------------------- calibração
 
 def _tasks(ctx: Contexto, client, tasks: list[dict]) -> None:
+    pid = ctx.projeto["id"]
     abertas = [t for t in tasks if t.get("coluna_kanban") != "concluida"]
-    paradas = [t for t in abertas if t.get("bloqueado") or t.get("bloqueado_manual") or t.get("travado_automatico")]
+    atencao = anexos.que_pedem_atencao(tasks)
+    aprovacao = [t for t in abertas if t.get("coluna_kanban") == "pendente_aprovacao" and t not in atencao]
     fonte = lambda t: _fonte("task", t["id"], t.get("created_at"), f"Task {corte(t['titulo'], 60)}")  # noqa: E731
-    itens = [Item(f"Task parada: {corte(t['titulo'], 150)}. {corte(t.get('motivo_bloqueio'), 300) or 'Sem motivo registrado.'}{_anexos(client, ctx.projeto['id'], t['id'])}", fonte(t)) for t in paradas[:15]]
-    itens += [Item(f"Task reaberta {t['contador_reaberturas']} vez(es): {corte(t['titulo'], 150)}.", fonte(t)) for t in tasks if (t.get("contador_reaberturas") or 0) > 0][:10]
-    itens += [Item(f"Task esperando aprovação: {corte(t['titulo'], 150)}.", fonte(t)) for t in abertas if t.get("coluna_kanban") == "pendente_aprovacao"][:10]
+    itens, leituras, sem_motivo, sem_leitura = [], extracao.por_documento(client, pid) if atencao else {}, 0, 0
+    nomes = {f["id"]: f"{f.get('id_funcional') or ''} {f['titulo']}".strip() for f in escopo.funcionalidades(client, pid)} if atencao else {}
+    for t in atencao:
+        parada = t.get("bloqueado") or t.get("bloqueado_manual") or t.get("travado_automatico")
+        motivo = corte(t.get("motivo_bloqueio"), 400)
+        sem_motivo += bool(parada and not motivo)
+        partes = [f"Task {'parada' if parada else 'reaberta'}: {corte(t['titulo'], 150)}."]
+        if parada:
+            partes.append(f"Motivo: {motivo}." if motivo else "Ninguém registrou o motivo" + (" (o sistema marcou como travada pelo tempo sem andar)." if t.get("travado_automatico") else "."))
+        if (t.get("contador_reaberturas") or 0) > 0:
+            partes.append(f"Reaberta {t['contador_reaberturas']} vez(es).")
+        if t.get("entrou_em_andamento_em"):
+            partes.append(f"Em andamento desde {data_br(t['entrou_em_andamento_em'])}.")
+        if nomes.get(t.get("funcionalidade_id")):
+            partes.append(f"Funcionalidade: {corte(nomes[t['funcionalidade_id']], 120)}.")
+        if (t.get("descricao") or "").strip():
+            partes.append(f"O que é: {corte(t['descricao'], 500)}")
+        passos = [p for p in t.get("checklist") or [] if isinstance(p, dict) and p.get("texto")]
+        faltam = [corte(p["texto"], 150) for p in passos if not p.get("done")]
+        if passos:
+            partes.append(f"Checklist: {len(passos) - len(faltam)} de {len(passos)} prontos." + (f" Falta: {'; '.join(faltam[:6])}." if faltam else ""))
+        if (t.get("material_apoio") or "").strip():
+            partes.append(f"Orientação do gerente: {corte(t['material_apoio'], 400)}")
+        for a in anexos.listar(client, pid, t["id"]):
+            lido = (leituras.get((anexos.ORIGEM, a["id"])) or {}).get("extracao")
+            sem_leitura += not lido
+            if lido:
+                partes.append(f"Imagem anexada: {lido['descricao']}" + (f" Texto na imagem: {lido['texto_visivel']}" if lido.get("texto_visivel") else ""))
+        itens.append(Item(" ".join(partes), fonte(t)))
+    itens += [Item(f"Task esperando aprovação do gerente: {corte(t['titulo'], 150)}.", fonte(t)) for t in aprovacao[:15]]
+    if sem_motivo:
+        ctx.lacunas.append(f"{sem_motivo} {'task parada está' if sem_motivo == 1 else 'tasks paradas estão'} sem motivo registrado.")
+    if sem_leitura:
+        ctx.lacunas.append(f"{sem_leitura} {'imagem anexada' if sem_leitura == 1 else 'imagens anexadas'} a tasks paradas ou reabertas ainda não {'foi lida' if sem_leitura == 1 else 'foram lidas'}.")
     ctx.bloco("tasks que pedem atenção", itens)
-
-
-def _anexos(client, project_id: str, task_id: str) -> str:
-    """Só os nomes: ajudam a entender o bloqueio sem gastar leitura de imagem."""
-    from services import task_anexos
-
-    try:
-        nomes = [a["nome"] for a in task_anexos.listar(client, project_id, task_id)][:5]
-    except Exception as exc:  # noqa: BLE001
-        logger.info("cs_agente: anexos da task não listados exc=%s", type(exc).__name__)
-        return ""
-    return f" Anexos: {', '.join(nomes)}." if nomes else ""
 
 
 def _squad(ctx: Contexto, client, agora: datetime) -> None:
@@ -437,7 +460,8 @@ def montar(client, projeto: dict, agora: datetime) -> Contexto:
     hoje = agora.astimezone(comum.FUSO).date()
     ctx = Contexto(projeto, fase.do_projeto(client, projeto, hoje))
     tasks = ler_tudo(lambda: client.table("tasks").select("id, titulo, sprint_id, coluna_kanban, pontos, extra, surgiu_na_sprint, bloqueado, bloqueado_manual, "
-                                                          "motivo_bloqueio, travado_automatico, contador_reaberturas, created_at").eq("project_id", projeto["id"]).order("id"))
+                                                          "motivo_bloqueio, travado_automatico, contador_reaberturas, descricao, material_apoio, checklist, funcionalidade_id, "
+                                                          "entrou_em_andamento_em, created_at").eq("project_id", projeto["id"]).order("id"))
     _ficha(ctx, client)
     _numeros(ctx, client, tasks, agora)
     _respostas(ctx, client)

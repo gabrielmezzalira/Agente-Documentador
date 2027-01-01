@@ -35,14 +35,22 @@ class PedidoCliente(BaseModel):
     parece_fora_do_escopo: bool = False
 
 
+class Pendencia(BaseModel):
+    descricao: str
+    responsavel: Optional[str] = None
+    prazo: Optional[str] = None
+
+
 class ExtracaoTranscricao(BaseModel):
     resumo: str = Field(description="3 a 5 frases, só fatos ditos na reunião")
+    com_cliente: bool = Field(default=True, description="false se for reunião só do CITi, como a passagem entre gerentes")
     sinal_satisfacao: Optional[SinalSatisfacao] = None
     decisoes: list[str] = Field(default_factory=list)
     compromissos: list[Compromisso] = Field(default_factory=list)
     pedidos_do_cliente: list[PedidoCliente] = Field(default_factory=list)
     preocupacoes_do_cliente: list[str] = Field(default_factory=list)
     elogios: list[str] = Field(default_factory=list)
+    riscos_e_pendencias: list[Pendencia] = Field(default_factory=list)
     trechos_evidencia: list[str] = Field(default_factory=list, description="Até 5 citações literais, de até 25 palavras")
     confianca: Confianca = "media"
 
@@ -67,6 +75,14 @@ class PrazoDocumento(BaseModel):
     trecho_evidencia: str = ""
 
 
+class FeedbackCliente(BaseModel):
+    """O que o cliente disse, mesmo relatado por outra pessoa num documento."""
+    sinal_satisfacao: Optional[SinalSatisfacao] = None
+    elogios: list[str] = Field(default_factory=list)
+    preocupacoes: list[str] = Field(default_factory=list)
+    pedidos: list[str] = Field(default_factory=list)
+
+
 class ExtracaoReferencia(BaseModel):
     resumo: str = Field(description="3 a 5 frases")
     tipo_inferido: TipoDocumento = "outro"
@@ -74,7 +90,17 @@ class ExtracaoReferencia(BaseModel):
     prazos: list[PrazoDocumento] = Field(default_factory=list)
     condicoes_relevantes: list[str] = Field(default_factory=list)
     pontos_de_atencao: list[str] = Field(default_factory=list)
+    data_do_conteudo: Optional[str] = Field(default=None, description="AAAA-MM-DD a que o conteúdo se refere, só se estiver escrita")
+    feedback_do_cliente: Optional[FeedbackCliente] = None
+    decisoes: list[str] = Field(default_factory=list)
+    riscos_e_pendencias: list[Pendencia] = Field(default_factory=list)
+    recomendacoes: list[str] = Field(default_factory=list, description="O que o documento pede que alguém faça")
     confianca: Confianca = "media"
+
+
+class LeituraImagem(BaseModel):
+    descricao: str
+    texto_visivel: str = ""
 
 
 class ArquivoClassificado(BaseModel):

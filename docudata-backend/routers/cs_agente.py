@@ -11,6 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from pydantic import BaseModel, Field
 
 from core.rate_limit import GEMINI_RATE_LIMIT, limiter
+from services import ritos
 from services.acesso import exigir_acesso_observador
 from services.auth import require_role
 from services.cs_agente import campos, comum, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
@@ -47,6 +48,29 @@ def ver_fase(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> 
     client = get_client()
     projeto = _projeto(client, pessoa, project_id, atende_pta=True)
     return {"fase": fase.do_projeto(client, projeto, comum.agora_utc().astimezone(comum.FUSO).date())}
+
+
+@router.get("/projetos/{project_id}/reuniao")
+def proxima_reuniao(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> dict:
+    """Próxima reunião com o cliente nos próximos 30 dias. Não depende da v45. `cobertura` diz por que pode faltar."""
+    client = get_client()
+    projeto = _projeto(client, pessoa, project_id, atende_pta=True)
+    agora = comum.agora_utc()
+    ate = agora + timedelta(days=30)
+    if projeto.get("subarea") == ritos.SUBAREA:
+        linhas = comum.ler(lambda: client.table(ritos.TABELA).select("id, titulo, tipo, inicio, online, dia_inteiro, cancelado").eq("project_id", project_id)
+                           .in_("tipo", ["cliente", "review"]).gte("inicio", agora.isoformat()).lte("inicio", ate.isoformat()))
+        vivas = sorted((l for l in linhas if not l.get("cancelado")), key=lambda l: comum.dt(l["inicio"]))
+        codigo = comum.ler(lambda: client.table("projects").select("codigo_agenda").eq("id", project_id))
+        return {"cobertura": "agenda" if codigo and codigo[0].get("codigo_agenda") else "sem_codigo", "reuniao": {
+            "titulo": vivas[0]["titulo"], "tipo": vivas[0]["tipo"], "inicio": vivas[0]["inicio"], "online": bool(vivas[0].get("online")), "dia_inteiro": bool(vivas[0].get("dia_inteiro"))} if vivas else None}
+    hoje = agora.astimezone(comum.FUSO).date()
+    linhas = comum.ler(lambda: client.table("produto_eventos").select("id, data, hora, titulo").eq("project_id", project_id).eq("tipo", "cliente")
+                       .gte("data", hoje.isoformat()).lte("data", ate.date().isoformat()))
+    proxima = min(linhas, key=lambda l: (str(l["data"]), str(l.get("hora") or "")), default=None)
+    return {"cobertura": "agenda", "reuniao": {
+        "titulo": proxima["titulo"], "tipo": "cliente", "online": False, "dia_inteiro": not proxima.get("hora"),
+        "inicio": f"{proxima['data']}T{proxima['hora']}-03:00" if proxima.get("hora") else str(proxima["data"])} if proxima else None}
 
 
 def _estado(client, project_id: str) -> tuple[str, str | None]:
@@ -100,6 +124,20 @@ def atualizar_agora(request: Request, response: Response, project_id: str, taref
 
 # ---------------------------------------------------------------- cronologia
 
+def _destaques(e: dict) -> dict:
+    """O que vale levar para a cronologia, com os mesmos nomes para transcrição e documento."""
+    feedback = e.get("feedback_do_cliente") or {}
+    pedidos = [p["descricao"] for p in e.get("pedidos_do_cliente") or []]
+    return {
+        "sinal_satisfacao": e.get("sinal_satisfacao") or feedback.get("sinal_satisfacao"),
+        "elogios": [*(e.get("elogios") or []), *(feedback.get("elogios") or [])][:5],
+        "preocupacoes": [*(e.get("preocupacoes_do_cliente") or []), *(feedback.get("preocupacoes") or [])][:5],
+        "pedidos": [*pedidos, *(feedback.get("pedidos") or [])][:5],
+        "pendencias": [p["descricao"] + (f" ({p['responsavel']})" if p.get("responsavel") else "") for p in e.get("riscos_e_pendencias") or []][:8],
+        "decisoes": (e.get("decisoes") or [])[:5],
+    }
+
+
 @router.get("/projetos/{project_id}/cronologia")
 def ver_cronologia(project_id: str, limite: int = Query(20, ge=1, le=100), inicio: int = Query(0, ge=0, le=5000),
                    pessoa: dict = Depends(require_role("lider"))) -> dict:
@@ -116,18 +154,26 @@ def ver_cronologia(project_id: str, limite: int = Query(20, ge=1, le=100), inici
 
     try:
         itens = [{"tipo": "retrato", "data": r["gerado_em"], "retrato": _retrato_para_tela(r)} for r in recentes(comum.RETRATOS, retrato.COLUNAS, "gerado_em")]
-        extracoes = recentes(comum.EXTRACOES, extracao.COLUNAS, "extraido_em", estado=["pronto"])
+        extracoes = (client.table(comum.EXTRACOES).select(extracao.COLUNAS).eq("project_id", project_id).eq("estado", "pronto")
+                     .in_("origem", ["cs_documento", "contrato_projeto"]).execute().data or [])
         perguntas_feitas = recentes(comum.PERGUNTAS, perguntas.COLUNAS, "respondida_em", estado=["confirmada", "descartada"])
-        docs = {d["id"]: d for d in client.table("cs_documentos").select("id, titulo, categoria, tipo, data_reuniao").eq("project_id", project_id).execute().data or []}
+        docs = {d["id"]: d for d in client.table("cs_documentos").select("id, titulo, categoria, tipo, data_reuniao, created_at").eq("project_id", project_id).execute().data or []}
+        contratos = {d["id"]: d for d in comum.ler(lambda: client.table("projeto_documentos_contrato").select("id, tipo, created_at").eq("project_id", project_id))}
     except Exception as exc:  # noqa: BLE001
         raise comum.traduzir(exc)
     for e in extracoes:
         if not e.get("extracao"):  # onboarding confirmado: só alimenta os campos
             continue
-        doc = docs.get(e["documento_id"], {})
-        itens.append({"tipo": "extracao", "data": e["extraido_em"], "extracao": {
-            "documento_id": e["documento_id"], "titulo": doc.get("titulo") or "Contrato ou PRD da criação do projeto", "categoria": doc.get("categoria") or "referencia",
-            "data_reuniao": doc.get("data_reuniao"), "resumo": e["extracao"].get("resumo"), "sinal_satisfacao": e["extracao"].get("sinal_satisfacao")}})
+        doc = docs.get(e["documento_id"]) or contratos.get(e["documento_id"]) or {}
+        # Entra no dia do fato, não no dia em que o agente leu: um repasse antigo fica no lugar dele.
+        quando = doc.get("data_reuniao") or e["extracao"].get("data_do_conteudo") or doc.get("created_at") or e["extraido_em"]
+        try:
+            comum.dt(quando)
+        except ValueError:  # a data do conteúdo vem do modelo
+            quando = doc.get("created_at") or e["extraido_em"]
+        itens.append({"tipo": "extracao", "data": quando, "extracao": {
+            "documento_id": e["documento_id"], "titulo": doc.get("titulo") or f"{'PRD' if doc.get('tipo') == 'prd' else 'Contrato'} da criação do projeto",
+            "categoria": doc.get("categoria") or "referencia", "resumo": e["extracao"].get("resumo"), **_destaques(e["extracao"])}})
     itens += [{"tipo": "pergunta", "data": p["respondida_em"], "pergunta": {k: p[k] for k in ("id", "tipo", "pergunta", "evidencia", "estado", "observacao")}} for p in perguntas_feitas]
     itens.sort(key=lambda i: comum.dt(i["data"]), reverse=True)
     return {"itens": itens[inicio:inicio + limite], "tem_mais": len(itens) > inicio + limite}
@@ -249,4 +295,5 @@ def ver_extracao(doc_id: str, pessoa: dict = Depends(require_role("lider"))) -> 
         raise comum.traduzir(exc)
     if not linhas:
         return {"documento_id": doc_id, "estado": "processando", "truncado": False, "extracao": None, "extracao_onboarding": None, "extraido_em": None}
-    return {k: linhas[0].get(k) for k in ("documento_id", "estado", "truncado", "extracao", "extracao_onboarding", "extraido_em")}
+    return {**{k: linhas[0].get(k) for k in ("documento_id", "estado", "truncado", "extracao", "extracao_onboarding", "extraido_em")},
+            "destaques": _destaques(linhas[0].get("extracao") or {})}

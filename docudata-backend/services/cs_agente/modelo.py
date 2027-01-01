@@ -51,7 +51,7 @@ def custo(entrada: int, saida: int) -> float:
     return round((entrada * PRECO_ENTRADA + saida * PRECO_SAIDA) / 1_000_000, 6)
 
 
-def chamar(client, project_id: str, tipo: str, saida: type[T], sistema: str, conteudo: str, *, manual: bool = False) -> tuple[T, dict]:
+def chamar(client, project_id: str, tipo: str, saida: type[T], sistema: str, conteudo: str | list, *, manual: bool = False) -> tuple[T, dict]:
     """Devolve (objeto validado, {modelo, input_tokens, output_tokens, cost_usd}).
 
     A chamada é registrada antes de sair: se o processo cair no meio, ela ainda conta no teto do dia."""

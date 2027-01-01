@@ -2565,7 +2565,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- CREATE TABLE IF NOT EXISTS cs_extracoes (
 --     id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
 --     project_id             uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
---     origem                 text        NOT NULL CHECK (origem IN ('cs_documento','contrato_projeto','ingestion','discovery_reuniao')),
+--     origem                 text        NOT NULL CHECK (origem IN ('cs_documento','contrato_projeto','ingestion','discovery_reuniao','task_anexo')),
 --     documento_id           uuid        NOT NULL,
 --     -- Repetem documento_id só para o banco apagar a extração (e o texto) junto com o documento.
 --     cs_documento_id        uuid        REFERENCES cs_documentos(id) ON DELETE CASCADE,

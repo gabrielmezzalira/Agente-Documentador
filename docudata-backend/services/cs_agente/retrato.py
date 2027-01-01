@@ -27,12 +27,16 @@ Regras:
 9. Falta de registro é informação: registre em lacunas e, se for repetida, também em melhorar.
 10. Não repita o retrato anterior. Em o_que_mudou, diga só o que mudou desde ele. Sem retrato anterior, deixe a lista vazia.
 11. A definição de sucesso do cliente tem lugar próprio na tela. Não a escreva em nenhum campo. Se uma entrega se afasta dela, registre o fato em pontos_de_atencao, sem reescrever a definição.
-12. Mudança de escopo só existe se a Head de CS confirmou. Não acuse nada de estar fora do escopo por conta própria.
-13. Português do Brasil, sem jargão, frases de até 25 palavras. Não escreva os códigos das fontes dentro dos textos.
+12. Task parada sem motivo registrado: diga o que ela entrega e o que falta nela, e sugira em pontos_de_atencao perguntar a causa. Nunca deduza a causa.
+13. Mudança de escopo só existe se a Head de CS confirmou. Não acuse nada de estar fora do escopo por conta própria.
+14. Português do Brasil, sem jargão, frases de até 25 palavras. Não escreva os códigos das fontes dentro dos textos.
+15. Leia todas as transcrições e documentos do bloco próprio, inclusive os do tipo outro, e escolha o que muda a conversa com o cliente. Nesta ordem: o que o cliente elogiou, reclamou ou pediu; compromissos e pendências em aberto; riscos para prazo ou escopo; troca de pessoas no projeto.
+16. Repasse de feedback e passagem de gerência valem como fonte sobre o cliente e o squad. Diga que é um relato, e não uma fala direta, quando isso importar.
+17. Compare as datas. O registro mais recente prevalece, e uma pendência antiga que outro registro mostra resolvida não entra. Se não der para saber, sugira confirmar em pontos_de_atencao.
 
 Campos:
-- situacao_atual: 3 a 5 frases, começando pelo mais importante.
-- eixos: prazo e escopo partem dos números calculados; dependencias, da Planning; relacionamento, das Reviews e transcrições com o cliente. Sem informação, use sem_dados.
+- situacao_atual: 3 a 5 frases, começando pelo mais importante. Se houver feedback do cliente, ele aparece aqui, junto da pendência aberta de maior impacto.
+- eixos: prazo e escopo partem dos números calculados; dependencias, da Planning e das pendências dos documentos; relacionamento, das Reviews, das transcrições com o cliente e dos documentos que relatam o feedback dele. Sem informação, use sem_dados.
 - reconhecer e melhorar: no máximo 4 itens cada, com a evidência. quem_cobrar normalmente é o gerente.
 - pontos_de_atencao: o que ela deveria perguntar na próxima reunião, no máximo 5.
 """

@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, timedelta
 
 from core.observability import registrar_falha_interna
-from services.cs_agente import avisos, campos, comum, escopo, extracao, fase, retrato
+from services.cs_agente import anexos, avisos, campos, comum, escopo, extracao, fase, retrato
 from services.cs_agente.gatilhos import agendar
 from services.cs_agente.modelo import TetoAtingido
 from services.supabase_client import get_client
@@ -90,6 +90,11 @@ def _rodar(client, project_id: str, linha: dict, agora: datetime) -> str | None:
     campos.preencher(client, project_id, extracao.onboarding_atual(client, project_id))
     if erro == "sem_chave":
         return erro
+    try:
+        erro = anexos.ler_pendentes(client, projeto, agora) or erro
+    except Exception as exc:  # noqa: BLE001
+        registrar_falha_interna("cs_agente.anexos", exc)
+        erro = extracao.codigo_do_erro(exc)
     try:
         escopo.classificar_arquivos(client, projeto, agora)
         estado = client.table(comum.ESTADO).select("escopo_base, escopo_vistos").eq("project_id", project_id).execute().data[0]

@@ -11,7 +11,7 @@ import pytest
 from models import cs_agente as m
 from routers.enrich import ReviewEnrichment
 from services import cs_documentos, projeto_contrato
-from services.cs_agente import avisos, campos, comum, contexto, escopo, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
+from services.cs_agente import anexos, avisos, campos, comum, contexto, escopo, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
 from tests.fake_banco import cliente, ligar
 from tests.fake_supabase import FakeClient
 
@@ -51,8 +51,8 @@ class Storage:
         for p in paths:
             self.arquivos.pop(p, None)
 
-    def list(self, _pasta):
-        return []
+    def list(self, pasta):
+        return [{"name": p.rsplit("/", 1)[1]} for p in self.arquivos if p.startswith(f"{pasta}/") and p.count("/") == 2]
 
 
 class Ausente(FakeClient):
@@ -74,6 +74,7 @@ class Gemini:
             "ExtracaoOnboarding": lambda _: m.ExtracaoOnboarding(definicao_sucesso="Vender mais.", confianca="media"),
             "ExtracaoReferencia": lambda _: m.ExtracaoReferencia(resumo="Contrato.", tipo_inferido="contrato", itens_de_escopo=[m.ItemEscopo(descricao="Dashboard de vendas")],
                                                                  prazos=[m.PrazoDocumento(marco="Entrega final", data="2027-03-01")]),
+            "LeituraImagem": lambda _: m.LeituraImagem(descricao="Print do erro 403 no login.", texto_visivel="Forbidden"),
             "ClassificacaoArquivos": lambda _: m.ClassificacaoArquivos(),
             "ChecagemEscopo": lambda _: m.ChecagemEscopo(),
             "RetratoGerado": lambda _: m.RetratoGerado(situacao_atual="O projeto segue no ritmo."),
@@ -237,6 +238,43 @@ def test_tipo_divergente_vira_pergunta_e_o_sim_corrige(amb):
     assert amb.tables["cs_documentos"][0]["tipo"] == "contrato"
 
 
+def test_repasse_de_feedback_e_passagem_de_gerencia_chegam_ao_retrato_e_a_cronologia(amb):
+    """O caso do OAB de Bolso: nada disso é contrato nem conversa com o cliente, e é o que mais importa."""
+    _doc(amb, doc_id=CONTR, categoria="referencia", tipo="outro", titulo="Repasse feedback ao squad", data_reuniao=None, created_at=_ha(days=1), texto="repasse")
+    _doc(amb, doc_id=ING, categoria="transcricao", tipo="outra", titulo="Handoff da gerência", data_reuniao="2026-12-22", texto="handoff")
+    amb.gemini.respostas["ExtracaoReferencia"] = lambda _: m.ExtracaoReferencia(
+        resumo="Feedback da call.", feedback_do_cliente=m.FeedbackCliente(sinal_satisfacao="Elogio espontâneo", elogios=["Gostou do ritmo"], preocupacoes=["Teme o prazo"], pedidos=["Mais visibilidade"]),
+        riscos_e_pendencias=[m.Pendencia(descricao="Enviar cronograma", responsavel="Gerente")])
+    amb.gemini.respostas["ExtracaoTranscricao"] = lambda _: m.ExtracaoTranscricao(
+        resumo="Passagem.", com_cliente=False, sinal_satisfacao="Elogio espontâneo", riscos_e_pendencias=[m.Pendencia(descricao="Termo aditivo sem assinatura")])
+    _rodar(amb)
+    enviado = amb.gemini.de("RetratoGerado")[0][2]
+    for trecho in ("Gostou do ritmo", "Teme o prazo", "Mais visibilidade", "Enviar cronograma", "Termo aditivo sem assinatura"):
+        assert trecho in enviado
+    itens = {i["extracao"]["titulo"]: i for i in cliente("lider").get(f"/cs/projetos/{PID}/cronologia").json()["itens"] if i["tipo"] == "extracao"}
+    repasse, handoff = itens["Repasse feedback ao squad"]["extracao"], itens["Handoff da gerência"]
+    assert repasse["preocupacoes"] == ["Teme o prazo"] and repasse["pendencias"] == ["Enviar cronograma (Gerente)"]
+    assert handoff["data"] == "2026-12-22" and handoff["extracao"]["sinal_satisfacao"] is None  # reunião interna não mede o cliente
+
+
+def test_docx_com_imagem_avisa_o_que_ficou_de_fora(amb):
+    from docx import Document
+    d, saida = Document(), io.BytesIO()
+    d.add_paragraph("Repasse")
+    d.add_picture(io.BytesIO(_png()))
+    d.save(saida)
+    _doc(amb, texto=saida.getvalue(), ext="docx", categoria="referencia", tipo="outro")
+    _rodar(amb)
+    assert any("1 imagem que o agente não lê" in l for l in amb.tables[comum.RETRATOS][0]["retrato"]["lacunas"])
+
+
+def test_data_invalida_do_modelo_nao_derruba_a_cronologia(amb):
+    _doc(amb, categoria="referencia", tipo="outro", data_reuniao=None)
+    amb.gemini.respostas["ExtracaoReferencia"] = lambda _: m.ExtracaoReferencia(resumo="r", data_do_conteudo="dezembro")
+    _rodar(amb)
+    assert cliente("lider").get(f"/cs/projetos/{PID}/cronologia").status_code == 200
+
+
 # ---------------------------------------------------------------- definição de sucesso
 
 def test_onboarding_preenche_com_a_fonte(amb):
@@ -398,6 +436,63 @@ def test_contexto_tem_teto(amb):
     ctx = _ctx(amb)
     assert len(ctx.renderizar(comum.Delimitador(), limite=900)) < 2500
     assert any("ficaram de fora" in l for l in ctx.lacunas)
+
+
+def _png():
+    from PIL import Image
+    saida = io.BytesIO()
+    Image.new("RGB", (40, 40), "white").save(saida, "PNG")
+    return saida.getvalue()
+
+
+def test_task_parada_leva_o_que_ela_e_e_o_que_falta(amb):
+    _func(amb, "F1", None, "Transcrição por IA")
+    _task(amb, titulo="2.7 Releitura", coluna_kanban="em_andamento", travado_automatico=True, funcionalidade_id="F1", descricao="Ler de novo a linha de baixa confiança.",
+          material_apoio="Use o adaptador de IA.", checklist=[{"texto": "Marca a linha", "done": True}, {"texto": "Guarda as duas versões", "done": False}])
+    ctx = _ctx(amb)
+    texto = _texto(ctx)
+    for trecho in ("Ler de novo a linha", "Use o adaptador", "1 de 2 prontos", "Falta: Guarda as duas versões", "F1 Transcrição por IA", "Ninguém registrou o motivo"):
+        assert trecho in texto
+    assert "1 task parada está sem motivo registrado." in ctx.lacunas
+
+
+def test_imagem_da_task_parada_e_lida_uma_vez_e_entra_no_contexto(amb):
+    _task(amb, bloqueado=True, motivo_bloqueio="Erro no login")
+    amb.storage.arquivos[f"{PID}/{TASK}/abc-print.png"] = _png()
+    _rodar(amb)
+    _rodar(amb, "manual")
+    chamada, = amb.gemini.de("LeituraImagem")
+    assert chamada[2][1]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert "Print do erro 403" in amb.gemini.de("RetratoGerado")[0][2] and "Forbidden" in amb.gemini.de("RetratoGerado")[0][2]
+    itens = cliente("lider").get(f"/cs/projetos/{PID}/cronologia").json()["itens"]
+    assert {i["tipo"] for i in itens} == {"retrato"}  # a leitura do anexo não é um evento do projeto
+
+
+def test_imagem_corrompida_vira_lacuna_sem_repetir_nem_derrubar(amb):
+    _task(amb, bloqueado=True, motivo_bloqueio="x")
+    amb.storage.arquivos[f"{PID}/{TASK}/abc-print.png"] = b"nada"
+    assert _rodar(amb)["resultado"] == "pronto"
+    _rodar(amb, "manual")
+    assert not amb.gemini.de("LeituraImagem") and any("imagem anexada" in l for l in amb.tables[comum.RETRATOS][0]["retrato"]["lacunas"])
+
+
+def test_task_concluida_nao_gasta_leitura():
+    assert anexos.que_pedem_atencao([{"id": "a", "coluna_kanban": "concluida", "bloqueado": True}, {"id": "b", "coluna_kanban": "planejado"}]) == []
+
+
+def test_proxima_reuniao_com_o_cliente(amb, monkeypatch):
+    c = cliente("lider")
+    assert c.get(f"/cs/projetos/{PID}/reuniao").json() == {"cobertura": "sem_codigo", "reuniao": None}
+    _projeto(amb)["codigo_agenda"] = "VENDAS"
+    _rito(amb, "longe", "cliente", 9)
+    _rito(amb, "perto", "cliente", 2)
+    _rito(amb, "cancelada", "cliente", 1, cancelado=True)
+    _rito(amb, "interna", "daily", 1)
+    r = c.get(f"/cs/projetos/{PID}/reuniao").json()
+    assert r["cobertura"] == "agenda" and r["reuniao"]["titulo"] == "Rito perto"
+    _t(amb, "produto_eventos").append({"id": "e", "project_id": PROD, "tipo": "cliente", "data": _em(days=3)[:10], "hora": "14:00:00", "titulo": "Validação"})
+    assert c.get(f"/cs/projetos/{PROD}/reuniao").json()["reuniao"]["inicio"].endswith("T14:00:00-03:00")
+    assert cliente("gerente").get(f"/cs/projetos/{PID}/reuniao").status_code == 403
 
 
 # ---------------------------------------------------------------- retrato

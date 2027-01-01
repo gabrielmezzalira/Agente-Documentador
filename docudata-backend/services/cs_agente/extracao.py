@@ -5,8 +5,10 @@ confirmou entre os arquivos do gerente ou do discovery. O resto dos arquivos já
 """
 from __future__ import annotations
 
+import io
 import json
 import logging
+import zipfile
 from datetime import datetime
 from uuid import uuid4
 
@@ -44,7 +46,9 @@ Regras:
 - Citações em trechos_evidencia e trecho_evidencia são cópias literais do documento, com até 25 palavras cada.
 - {cerca}
 """
-_TRANSCRICAO = """O documento é a transcrição de uma reunião com o cliente.
+_TRANSCRICAO = """O documento é a transcrição de uma reunião do projeto: com o cliente ou só do CITi, como a passagem de um gerente para outro.
+- com_cliente: false quando nenhum representante do cliente participa. Nesse caso, sinal_satisfacao é null e o que for contado sobre o cliente entra em preocupacoes_do_cliente, elogios ou pedidos_do_cliente só se a fala deixar claro que foi ele quem disse.
+- riscos_e_pendencias: o que ficou aberto, travado ou preocupa, com responsável e prazo se ditos. Numa passagem de gerência, é a parte mais importante.
 - resumo: 3 a 5 frases, só fatos ditos na reunião.
 - sinal_satisfacao: a opção que melhor descreve o tom do cliente, ou null se não der para inferir.
 - compromissos: o que o CITi e o cliente prometeram fazer.
@@ -63,7 +67,11 @@ _REFERENCIA = """O documento é um material de referência do projeto.
 - itens_de_escopo: cada funcionalidade ou entregável prometido. Só para contrato, proposta ou PRD; nos outros, lista vazia.
 - prazos: marcos com data. Converta para AAAA-MM-DD só se o dia estiver escrito.
 - condicoes_relevantes: garantia, homologação, responsabilidades do cliente e o que mais afetar o acompanhamento.
-- pontos_de_atencao: use para os documentos do tipo outro.
+- feedback_do_cliente: preencha quando o documento relata o que o cliente disse, como um repasse de call de feedback ou uma pesquisa. Separe elogios, preocupações e pedidos. Sem relato do cliente, null.
+- riscos_e_pendencias: o que está aberto, travado ou preocupa, com responsável e prazo se escritos. Num repasse de gerência, registre todas.
+- decisoes e recomendacoes: o que já foi decidido e o que o documento pede que alguém faça.
+- data_do_conteudo: a data a que o conteúdo se refere, só se estiver escrita.
+- pontos_de_atencao: outros fatos que mudam o acompanhamento. Deixe de fora detalhe técnico sem efeito para o cliente, o prazo ou o squad.
 """
 
 
@@ -173,6 +181,17 @@ def _pedido(client, projeto: dict, alvo: dict, texto: str) -> tuple[type, str, s
     return saida, sistema, "\n\n".join(partes)
 
 
+def _imagens_do_docx(client, project_id: str, doc_id: str) -> int:
+    """O texto sai do DOCX, mas print e tabela colada como figura não: a tela precisa dizer isso."""
+    try:
+        dados = client.storage.from_(cs_documentos.BUCKET).download(cs_documentos.caminho(project_id, doc_id, "docx"))
+        with zipfile.ZipFile(io.BytesIO(dados)) as z:
+            return sum(n.startswith("word/media/") for n in z.namelist())
+    except Exception as exc:  # noqa: BLE001
+        logger.info("cs_agente: imagens do docx não contadas exc=%s", type(exc).__name__)
+        return 0
+
+
 def _conferir_trechos(trechos: list[str], texto_normalizado: str) -> list[str]:
     """Só fica a citação que existe mesmo no documento."""
     validos = [" ".join(t.split()[:MAX_PALAVRAS]) for t in trechos if t and t.strip()]
@@ -196,6 +215,8 @@ def _conferir(extraido, texto: str) -> tuple[dict | None, dict | None]:
         dados["trechos_evidencia"] = _conferir_trechos(dados["trechos_evidencia"], base)
     for item in [*(dados or {}).get("itens_de_escopo", []), *(dados or {}).get("prazos", [])]:
         item["trecho_evidencia"] = next(iter(_conferir_trechos([item["trecho_evidencia"]], base)), "")
+    if dados and dados.get("com_cliente") is False:
+        dados["sinal_satisfacao"] = None  # conversa interna não mede o cliente
     return dados, onboarding
 
 
@@ -223,6 +244,8 @@ def _extrair(client, projeto: dict, alvo: dict, linha: dict | None, agora: datet
         saida, sistema, conteudo = _pedido(client, projeto, alvo, texto)
         extraido, uso = modelo.chamar(client, projeto["id"], "extracao", saida, sistema, conteudo)
         dados, onboarding = _conferir(extraido, texto)
+        if dados and alvo.get("extensao") == "docx" and (imagens := _imagens_do_docx(client, projeto["id"], alvo["id"])):
+            dados["imagens_nao_lidas"] = imagens
     except SemTexto:
         salvar(estado="sem_texto", erro_codigo=None, extraido_em=agora.isoformat())
         return None
