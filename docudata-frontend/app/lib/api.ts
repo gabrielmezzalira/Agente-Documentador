@@ -3776,7 +3776,7 @@ export const agendaApi = {
 
 export type CsCategoria = "transcricao" | "referencia";
 export type CsTipoTranscricao = "onboarding" | "review_cliente" | "homologacao" | "feedback_cs" | "outra";
-export type CsTipoReferencia = "contrato" | "proposta" | "outro";
+export type CsTipoReferencia = "contrato" | "proposta" | "csat" | "outro";
 
 export interface CsDocumento {
   id: string;
@@ -3852,6 +3852,15 @@ export async function marcarHomologacao(sprintId: string, homologacao: boolean):
     body: JSON.stringify({ homologacao }),
   });
   if (!res.ok) throw await erroHttp(res, "Não foi possível marcar a sprint");
+}
+
+export interface CsContato { data: string; origem: "feedback_cs" | "csat" }
+
+/** Último contato de CS por id de projeto. */
+export async function getCsContatos(): Promise<Record<string, CsContato>> {
+  const res = await apiFetch(`${API}/cs/contatos`);
+  if (!res.ok) throw await erroHttp(res, "Erro ao buscar os últimos contatos");
+  return res.json();
 }
 
 /** Corrige o cliente do projeto (o nome da conta na Carteira). Só líder/owner. */
