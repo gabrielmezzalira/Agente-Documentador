@@ -91,6 +91,13 @@ function resumo(c: Conta): string {
   return partes.join(" · ");
 }
 
+function maisRecente(conta: Conta, contatos: Record<string, CsContato>): CsContato | undefined {
+  return conta.atuais
+    .map((p) => contatos[p.id])
+    .filter(Boolean)
+    .sort((a, b) => b.data.localeCompare(a.data))[0];
+}
+
 function CartaoConta({ conta, contatos, aberta, onAlternar }: { conta: Conta; contatos: Contatos; aberta: boolean; onAlternar: () => void }) {
   const idLista = `conta-${conta.chave.replace(/[^a-z0-9]+/g, "-")}`;
   return (
@@ -106,12 +113,10 @@ function CartaoConta({ conta, contatos, aberta, onAlternar }: { conta: Conta; co
           <span style={{ fontSize: 18, fontWeight: 600, color: ds.white }}>{conta.nome}</span>
           <span style={{ fontSize: 13, color: ds.muted }}>{resumo(conta)}</span>
         </span>
-        {/* Visível sem abrir a conta: só projetos em andamento; com mais de um, cada etiqueta diz qual é. */}
-        {contatos && conta.atuais.map((p) => (
-          <EtiquetaContato key={p.id} contato={contatos[p.id]} projeto={conta.atuais.length > 1 ? p.nome ?? "Projeto sem nome" : undefined} />
-        ))}
+        {/* Visível sem abrir a conta: uma etiqueta só, do contato mais recente entre os projetos em andamento. */}
+        {contatos && conta.atuais.length > 0 && <EtiquetaContato contato={maisRecente(conta, contatos)} />}
         {conta.status ? (
-          <Chip tone={TOM_STATUS[conta.status]} dot>Geral: {STATUS_INFO[conta.status].nome}</Chip>
+          <Chip tone={TOM_STATUS[conta.status]} dot>{STATUS_INFO[conta.status].nome}</Chip>
         ) : (
           <Chip tone="neutral">Sem projeto atual</Chip>
         )}

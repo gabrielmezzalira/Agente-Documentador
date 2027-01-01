@@ -12,9 +12,9 @@ function diasDesde(data: string): number {
 }
 
 /** Há quantos dias não há contato com o cliente do projeto. */
-export function EtiquetaContato({ contato, projeto }: { contato?: CsContato; projeto?: string }) {
+export function EtiquetaContato({ contato }: { contato?: CsContato }) {
   const dias = contato ? diasDesde(contato.data) : null;
   const tom = dias === null ? "neutral" : dias >= DIAS_ATRASO ? "red" : dias >= DIAS_ATENCAO ? "amber" : "green";
   const texto = dias === null ? "Sem registro" : dias === 0 ? "Contato hoje" : `${dias} ${dias === 1 ? "dia" : "dias"} sem contato`;
-  return <Chip tone={tom} dot>{projeto ? `${projeto}: ${texto}` : texto}</Chip>;
+  return <Chip tone={tom} dot>{texto}</Chip>;
 }
