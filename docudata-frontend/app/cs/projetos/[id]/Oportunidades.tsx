@@ -108,7 +108,7 @@ export default function Oportunidades({ agente }: { agente: Agente }) {
   return (
     <section aria-label="Oportunidades" style={{ ...cardStyle, padding: 24, display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600, color: ds.white }}>Oportunidades com o cliente</h2>
+        <h2 style={{ fontSize: 18, fontWeight: 600, color: ds.white }}>Oportunidades</h2>
         <span style={muted}>
           {d.analisado_em ? `Analisado em ${momentoBr(d.analisado_em)}` : "O agente ainda não procurou"}{varios ? ` · cruza ${d.projetos.length} projetos: ${d.projetos.join(", ")}` : ""}
         </span>
