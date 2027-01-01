@@ -1,4 +1,4 @@
-import type { AcompDetalheResponse, CsDocumento, FuncionalidadeResponse, Ingestion, Project, SprintWithStatus } from "../../../lib/api";
+import type { AcompDetalheResponse, CsDocumento, CsEstadoEixo, CsFonte, CsItemComFonte, CsItemCronologia, CsRetrato, FuncionalidadeResponse, Ingestion, Project, SprintWithStatus } from "../../../lib/api";
 
 /** Tudo o que a visão de CS do projeto calcula a partir dos registros que já existem no DocuData. */
 
@@ -44,21 +44,6 @@ export function sprintsDeHomologacao(marcadas: number[], docs: CsDocumento[]): S
   return s;
 }
 
-/** Fase calculada dos registros: ninguém digita. */
-export function fase(p: Project, d: AcompDetalheResponse | null, hoje: Date, homologacao: Set<number> = new Set()): string {
-  if (p.is_delivered) return "Entregue";
-  const fimGar = fimDaGarantia(p);
-  if (p.data_fim_contratada && hoje > soData(p.data_fim_contratada)) {
-    return fimGar && hoje <= soData(fimGar) ? `Garantia até ${dataBr(fimGar)}` : "Pós-projeto";
-  }
-  if (d?.sprint_atual) {
-    const total = d.sprint_atual.numero + d.proximas_sprints.length;
-    const sprint = d.proximas_sprints.length > 0 ? `Sprint ${d.sprint_atual.numero} de ${total}` : `Sprint ${d.sprint_atual.numero}`;
-    return `${sprint} · ${homologacao.has(d.sprint_atual.numero) ? "Homologação" : "Execução"}`;
-  }
-  return "Onboarding";
-}
-
 /** Conclusão da execução: pontos concluídos sobre pontos previstos, somando todas as sprints. */
 export function execucao(d: AcompDetalheResponse | null): { feito: number; previsto: number; pct: number | null } {
   const sprints = d?.sprints ?? [];
@@ -78,7 +63,7 @@ function tipoDe(i: Ingestion): string | null | undefined {
 }
 
 /** Os 9 itens da documentação, com peso igual. Dailys ficam de fora por serem opcionais. */
-export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], ingestions: Ingestion[], csDocs: CsDocumento[] = []): ItemDoc[] {
+export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], ingestions: Ingestion[], csDocs: CsDocumento[] = [], definicaoSucesso: string | null = null): ItemDoc[] {
   const transcricoes = csDocs.filter((x) => x.categoria === "transcricao").length;
   const ini = sprintsIniciadas(sprints);
   const n = ini.length;
@@ -99,7 +84,7 @@ export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints
     { rotulo: "Meta das sprints", detalhe: deN(metas), ok: n > 0 && metas >= n },
     { rotulo: "Datas do contrato", detalhe: p.data_inicio && p.data_fim_contratada ? `${dataBr(p.data_inicio)} a ${dataBr(p.data_fim_contratada)}` : "não cadastradas", ok: !!(p.data_inicio && p.data_fim_contratada) },
     { rotulo: "Descrição do projeto", detalhe: p.description?.trim() ? "preenchida" : "campo vazio", ok: !!p.description?.trim() },
-    { rotulo: "Definição de sucesso", detalhe: "sai da transcrição do onboarding", ok: false },
+    { rotulo: "Definição de sucesso", detalhe: definicaoSucesso?.trim() ? "preenchida" : "sai da transcrição do onboarding", ok: !!definicaoSucesso?.trim() },
     // Ter transcrição não marca o item como feito: só mostra quantas há.
     { rotulo: "Transcrições com o cliente", detalhe: transcricoes ? `${transcricoes} anexada${transcricoes === 1 ? "" : "s"}` : "nenhuma anexada", ok: false, informativo: transcricoes > 0 },
   ];
@@ -107,7 +92,7 @@ export function documentacao(p: Project, d: AcompDetalheResponse | null, sprints
 
 const SAUDE: Record<string, string> = { verde: "saúde verde", amarelo: "saúde amarela", vermelho: "saúde vermelha" };
 
-export function linhaDoTempo(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], hoje: Date, homologacao: Set<number> = new Set()): MarcoLinha[] {
+export function linhaDoTempo(p: Project, d: AcompDetalheResponse | null, sprints: SprintWithStatus[], hoje: Date, fase: string, homologacao: Set<number> = new Set()): MarcoLinha[] {
   const marcos: MarcoLinha[] = [];
   const inicio = dataBr(p.data_inicio) ?? dataBr(p.created_at);
   marcos.push({ etiqueta: `ONBOARDING · ${inicio}`, titulo: "Projeto criado e contrato iniciado", tom: "feito" });
@@ -130,7 +115,7 @@ export function linhaDoTempo(p: Project, d: AcompDetalheResponse | null, sprints
   }
   const fim = p.data_fim_contratada;
   const fimGar = fimDaGarantia(p);
-  const hojeMarco: MarcoLinha = { etiqueta: `HOJE · ${dataBr(isoDe(hoje))}`, titulo: fase(p, d, hoje, homologacao), tom: "hoje" };
+  const hojeMarco: MarcoLinha = { etiqueta: `HOJE · ${dataBr(isoDe(hoje))}`, titulo: fase, tom: "hoje" };
   if (fim && hoje > soData(fim)) {
     marcos.push({ etiqueta: `ENCERRAMENTO · ${dataBr(fim)}`, titulo: "Fim do contrato", tom: "feito" });
     marcos.push(hojeMarco);
@@ -184,4 +169,51 @@ export function registrosDoSquad(ingestions: Ingestion[]): { total: number; ulti
   for (const g of grupos) g.itens.sort((a, b) => b.data.localeCompare(a.data));
   const ultimo = rito.map((i) => i.created_at).sort().pop() ?? null;
   return { total: rito.length, ultimo, grupos };
+}
+
+/** "31/12 às 14:05", no horário de quem lê. */
+export function momentoBr(iso: string): string {
+  const d = new Date(iso);
+  const dois = (n: number) => String(n).padStart(2, "0");
+  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)} às ${dois(d.getHours())}:${dois(d.getMinutes())}`;
+}
+
+/** Dia de um instante no horário de quem lê; uma data pura fica como está. */
+const diaBr = (iso: string): string => dataBr(iso.length === 10 ? iso : isoDe(new Date(iso))) ?? "";
+
+const GATILHO: Record<string, string> = {
+  transcricao_cs: "transcrição anexada pelo CS", referencia_cs: "documento anexado pelo CS", contrato_prd: "contrato ou PRD novo", rito_registrado: "reunião registrada",
+  relatorio_sprint: "relatório da sprint", registro_sprint: "registro da sprint", arquivo_sprint: "arquivo do squad", discovery: "reunião do discovery",
+  pergunta_respondida: "resposta do CS", rodada_diaria: "rodada diária", nova_tentativa: "nova tentativa", manual: "atualizado à mão",
+};
+export const nomeGatilho = (g: string): string => GATILHO[g] ?? g;
+
+export const EIXOS = [["prazo", "Prazo"], ["escopo", "Escopo"], ["dependencias", "Dependências"], ["relacionamento", "Relacionamento"]] as const;
+export const ROTULO_EIXO: Record<CsEstadoEixo, string> = { verde: "Verde", amarelo: "Amarelo", vermelho: "Vermelho", sem_dados: "Sem dados" };
+
+const fonteMd = (f: CsFonte) => ` _(${f.rotulo}${f.data ? `, ${dataBr(f.data)}` : ""})_`;
+/** O texto vem do modelo e de documentos: nada dele vira título, HTML ou imagem (um endereço escrito por extenso ainda aparece como link). */
+const limpo = (t: string) => t.replace(/\s+/g, " ").replace(/([\\`*_[\]<>#!|])/g, "\\$1");
+
+function retratoMd(r: CsRetrato): string {
+  const lista = (titulo: string, itens: string[]) => (itens.length ? `**${titulo}**\n\n${itens.map((i) => `- ${i}`).join("\n")}\n\n` : "");
+  const comFonte = (i: CsItemComFonte) => `${limpo(i.texto)}${i.evidencia ? ` ${limpo(i.evidencia)}` : ""}${i.quem_cobrar ? ` Cobrar: ${limpo(i.quem_cobrar)}.` : ""}${fonteMd({ ...i.fonte, rotulo: limpo(i.fonte.rotulo) })}`;
+  return `${limpo(r.situacao_atual)}\n\n`
+    + lista("Eixos", EIXOS.map(([k, nome]) => `${nome}: ${ROTULO_EIXO[r.eixos[k].estado].toLowerCase()}${r.eixos[k].motivo ? `. ${limpo(r.eixos[k].motivo)}` : ""}`))
+    + lista("O que mudou", r.o_que_mudou.map(comFonte)) + lista("Reconhecer", r.reconhecer.map(comFonte)) + lista("Melhorar", r.melhorar.map(comFonte))
+    + lista("Pontos de atenção", r.pontos_de_atencao.map(limpo)) + lista("Divergências", r.divergencias.map(limpo)) + lista("O que falta registrar", r.lacunas.map(limpo));
+}
+
+/** A cronologia inteira em Markdown, do começo do projeto para cá. */
+export function cronologiaMd(nome: string, itens: CsItemCronologia[]): string {
+  const blocos = [...itens].sort((a, b) => a.data.localeCompare(b.data)).map((i) => {
+    if (i.tipo === "retrato") return `## ${diaBr(i.data)} · ${limpo(i.retrato.fase)}\n\n_Retrato: ${nomeGatilho(i.retrato.gatilho)}_\n\n${retratoMd(i.retrato)}`;
+    if (i.tipo === "extracao") {
+      const e = i.extracao;
+      return `### ${diaBr(e.data_reuniao ?? i.data)} · ${limpo(e.titulo)}\n\n${limpo(e.resumo ?? "")}${e.sinal_satisfacao ? `\n\nSinal do cliente: ${limpo(e.sinal_satisfacao)}` : ""}\n`;
+    }
+    const p = i.pergunta;
+    return `### ${diaBr(i.data)} · Pergunta do agente\n\n${limpo(p.pergunta)}\n\n**Resposta do CS:** ${p.estado === "confirmada" ? "sim" : "não"}${p.observacao ? `. ${limpo(p.observacao)}` : ""}\n`;
+  });
+  return `# Cronologia do projeto ${limpo(nome)}\n\n${blocos.join("\n\n")}`;
 }

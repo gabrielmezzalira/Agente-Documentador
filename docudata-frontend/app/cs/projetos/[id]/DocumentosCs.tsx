@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
-import { anexarCsDocumento, csDocumentoUrl, removerCsDocumento, type CsCategoria, type CsDocumento } from "../../../lib/api";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { anexarCsDocumento, csAgente, csDocumentoUrl, removerCsDocumento, type CsCategoria, type CsDocumento, type CsExtracao, type CsExtracaoResumo } from "../../../lib/api";
 import { ds } from "../../../lib/ds";
 import { dataBr } from "./visaoCs";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
@@ -16,6 +16,7 @@ export const TIPOS_TRANSCRICAO: { valor: string; rotulo: string }[] = [
 export const TIPOS_REFERENCIA: { valor: string; rotulo: string }[] = [
   { valor: "contrato", rotulo: "Contrato" },
   { valor: "proposta", rotulo: "Proposta comercial" },
+  { valor: "prd", rotulo: "PRD" },
   { valor: "outro", rotulo: "Outro documento" },
 ];
 const ROTULO_TIPO = Object.fromEntries([...TIPOS_TRANSCRICAO, ...TIPOS_REFERENCIA].map((t) => [t.valor, t.rotulo]));
@@ -35,9 +36,48 @@ function tamanho(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
+const ESTADO_LEITURA: Record<CsExtracaoResumo["estado"] | "na_fila", { texto: string; cor: string }> = {
+  na_fila: { texto: "aguardando a leitura do agente", cor: ds.muted },
+  processando: { texto: "o agente está lendo", cor: ds.amber },
+  pronto: { texto: "lido pelo agente", cor: ds.green },
+  falhou: { texto: "a leitura falhou", cor: ds.red },
+  sem_texto: { texto: "sem texto legível: anexe uma versão com texto", cor: ds.red },
+};
+
+/** O que o agente tirou do documento; só busca quando a pessoa abre. */
+function Leitura({ docId }: { docId: string }) {
+  const [dados, setDados] = useState<CsExtracao | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    let ativo = true;
+    csAgente.extracao(docId).then((d) => { if (ativo) setDados(d); }).catch((e: Error) => { if (ativo) setErro(e.message); });
+    return () => { ativo = false; };
+  }, [docId]);
+  if (erro) return <span role="alert" style={{ fontSize: 13, color: ds.red }}>{erro}</span>;
+  if (!dados) return <span style={{ fontSize: 13, color: ds.muted }}>Carregando a leitura…</span>;
+  const e = dados.extracao;
+  if (!e) return <span style={{ fontSize: 13, color: ds.muted }}>Ainda não há leitura deste documento.</span>;
+  const lista = (titulo: string, itens: string[]) => itens.length > 0 && (
+    <div>
+      <b style={{ color: ds.white }}>{titulo}</b>
+      <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{itens.map((t, i) => <li key={i}>{t}</li>)}</ul>
+    </div>
+  );
+  return (
+    <div style={{ flexBasis: "100%", display: "flex", flexDirection: "column", gap: 10, padding: 14, borderRadius: 10, background: ds.surface2, fontSize: 13, color: ds.text2 }}>
+      <span>{e.resumo}</span>
+      {e.sinal_satisfacao && <span><b style={{ color: ds.white }}>Sinal do cliente:</b> {e.sinal_satisfacao}</span>}
+      {lista("Compromissos", (e.compromissos ?? []).map((c) => `${c.quem}: ${c.o_que}${c.prazo ? ` (${c.prazo})` : ""}`))}
+      {lista("Itens de escopo", (e.itens_de_escopo ?? []).map((i) => i.descricao))}
+      {dados.truncado && <span style={{ color: ds.amber }}>O documento é muito longo: só o começo foi lido.</span>}
+    </div>
+  );
+}
+
 /** Linha de um documento: título, tipo, data, baixar e remover (com confirmação na própria linha). */
-function LinhaDocumento({ doc, onRemovido }: { doc: CsDocumento; onRemovido: (id: string) => void }) {
+function LinhaDocumento({ doc, leitura, onRemovido }: { doc: CsDocumento; leitura?: CsExtracaoResumo["estado"] | "na_fila"; onRemovido: (id: string) => void }) {
   const somenteLeitura = useSomenteLeitura();
+  const [lendo, setLendo] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [removendo, setRemovendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -65,8 +105,12 @@ function LinhaDocumento({ doc, onRemovido }: { doc: CsDocumento; onRemovido: (id
       <div style={{ flex: "1 1 200px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
         <span style={{ fontWeight: 600, color: ds.white, overflowWrap: "anywhere" }}>{doc.titulo}</span>
         <span style={{ fontSize: 12.5, color: ds.muted }}>{detalhes}</span>
+        {leitura && <span style={{ fontSize: 12.5, color: ESTADO_LEITURA[leitura].cor }}>{ESTADO_LEITURA[leitura].texto}</span>}
         {erro && <span role="alert" style={{ fontSize: 12.5, color: ds.red }}>{erro}</span>}
       </div>
+      {leitura === "pronto" && (
+        <button type="button" onClick={() => setLendo((v) => !v)} aria-expanded={lendo} style={botao}>{lendo ? "Ocultar resumo" : "Ver resumo"}</button>
+      )}
       <a href={csDocumentoUrl(doc.id)} download style={{ color: ds.green, fontSize: 13, fontWeight: 600 }}>Baixar</a>
       {somenteLeitura ? null : confirmando ? (
         <>
@@ -78,6 +122,7 @@ function LinhaDocumento({ doc, onRemovido }: { doc: CsDocumento; onRemovido: (id
       ) : (
         <button type="button" onClick={() => setConfirmando(true)} style={{ ...botao, color: ds.muted }} aria-label={`Remover ${doc.titulo}`}>Remover</button>
       )}
+      {lendo && <Leitura docId={doc.id} />}
     </li>
   );
 }
@@ -162,9 +207,9 @@ function FormAnexo({ projectId, categoria, sprints, onAnexado, onFechar }: {
 }
 
 /** Uma seção de documentos do CS (Transcrições ou Guardados pelo CS). */
-export function SecaoDocumentos({ projectId, categoria, docs, sprints, indisponivel, vazio, rotuloBotao, onAnexado, onRemovido }: {
+export function SecaoDocumentos({ projectId, categoria, docs, sprints, indisponivel, vazio, rotuloBotao, extracoes, onAnexado, onRemovido }: {
   projectId: string; categoria: CsCategoria; docs: CsDocumento[]; sprints: number[]; indisponivel: boolean;
-  vazio: string; rotuloBotao: string; onAnexado: (d: CsDocumento) => void; onRemovido: (id: string) => void;
+  vazio: string; rotuloBotao: string; extracoes?: CsExtracaoResumo[]; onAnexado: (d: CsDocumento) => void; onRemovido: (id: string) => void;
 }) {
   const somenteLeitura = useSomenteLeitura();
   const [abrindo, setAbrindo] = useState(false);
@@ -184,7 +229,8 @@ export function SecaoDocumentos({ projectId, categoria, docs, sprints, indisponi
         <div style={{ padding: "14px 16px", borderRadius: 12, border: `1.5px dashed ${ds.borderStrong}`, fontSize: 13, color: ds.muted }}>{vazio}</div>
       ) : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {meus.map((d) => <LinhaDocumento key={d.id} doc={d} onRemovido={onRemovido} />)}
+          {meus.map((d) => <LinhaDocumento key={d.id} doc={d} onRemovido={onRemovido}
+            leitura={extracoes && (extracoes.find((x) => x.documento_id === d.id)?.estado ?? "na_fila")} />)}
         </ul>
       )}
       {somenteLeitura ? null : abrindo ? (

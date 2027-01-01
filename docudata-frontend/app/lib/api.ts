@@ -3776,7 +3776,7 @@ export const agendaApi = {
 
 export type CsCategoria = "transcricao" | "referencia";
 export type CsTipoTranscricao = "onboarding" | "review_cliente" | "homologacao" | "feedback_cs" | "outra";
-export type CsTipoReferencia = "contrato" | "proposta" | "outro";
+export type CsTipoReferencia = "contrato" | "proposta" | "prd" | "outro";
 
 export interface CsDocumento {
   id: string;
@@ -3844,6 +3844,80 @@ export async function listSprintsHomologacao(projectId: string): Promise<{ sprin
   if (!res.ok) throw await erroHttp(res, "Erro ao buscar as sprints de homologação");
   return res.json();
 }
+
+// Agente da cronologia do CS. 503: ainda não ativado (v45); 409: projeto de PTA, que ele não atende.
+
+export type CsEstadoAgente = "processando" | "pronto" | "falhou";
+export type CsEstadoEixo = "verde" | "amarelo" | "vermelho" | "sem_dados";
+export type CsNomeCampo = "definicao_sucesso" | "como_medir" | "cadencia_reunioes";
+
+export interface CsFonte { tipo: string; id: string | null; data: string | null; rotulo: string }
+export interface CsItemComFonte { texto: string; evidencia?: string; quem_cobrar?: string; fonte: CsFonte }
+export interface CsRetrato {
+  id: string;
+  gatilho: string;
+  gerado_em: string;
+  fase: string;
+  situacao_atual: string;
+  eixos: Record<"prazo" | "escopo" | "dependencias" | "relacionamento", { estado: CsEstadoEixo; motivo: string; fontes: CsFonte[] }>;
+  o_que_mudou: CsItemComFonte[];
+  reconhecer: CsItemComFonte[];
+  melhorar: CsItemComFonte[];
+  pontos_de_atencao: string[];
+  divergencias: string[];
+  lacunas: string[];
+  fontes_usadas: CsFonte[];
+}
+export interface CsSituacao { retrato: CsRetrato | null; estado: CsEstadoAgente; erro_codigo: string | null; atualizacoes_restantes: number }
+export interface CsCampo { valor: string | null; origem: "agente" | "cs"; fonte_tipo: string | null; fonte_data: string | null; atualizado_em: string }
+export type CsCampos = Record<CsNomeCampo, CsCampo | null>;
+export interface CsPergunta {
+  id: string;
+  tipo: "possivel_fora_escopo" | "revisar_definicao_sucesso" | "outra";
+  pergunta: string;
+  evidencia: string;
+  estado: "pendente" | "confirmada" | "descartada";
+  observacao: string | null;
+}
+export interface CsExtracaoResumo { documento_id: string; estado: "processando" | "pronto" | "falhou" | "sem_texto"; truncado: boolean }
+/** Transcrição e documento de referência dividem a mesma resposta: cada um preenche os seus campos. */
+export interface CsExtracao extends CsExtracaoResumo {
+  extracao: {
+    resumo: string;
+    sinal_satisfacao?: string | null;
+    compromissos?: { quem: string; o_que: string; prazo: string | null }[];
+    itens_de_escopo?: { descricao: string }[];
+  } | null;
+}
+export type CsItemCronologia = { data: string } & (
+  | { tipo: "retrato"; retrato: CsRetrato }
+  | { tipo: "extracao"; extracao: { documento_id: string; titulo: string; categoria: CsCategoria; data_reuniao: string | null; resumo: string | null; sinal_satisfacao: string | null } }
+  | { tipo: "pergunta"; pergunta: CsPergunta }
+);
+
+async function csJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: unknown): Promise<T> {
+  const res = await apiFetch(`${API}/cs${caminho}`, corpo === undefined
+    ? { method: metodo }
+    : { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!res.ok) throw await erroHttp(res, erro);
+  return res.json();
+}
+
+export const csAgente = {
+  fase: (id: string) => csJson<{ fase: string }>(`/projetos/${id}/fase`, "Erro ao buscar a fase do projeto"),
+  situacao: (id: string) => csJson<CsSituacao>(`/projetos/${id}/situacao`, "Erro ao buscar a situação do projeto"),
+  atualizar: (id: string) => csJson<{ estado: CsEstadoAgente }>(`/projetos/${id}/situacao/atualizar`, "Não foi possível atualizar agora", "POST"),
+  cronologia: (id: string, inicio: number, limite: number) =>
+    csJson<{ itens: CsItemCronologia[]; tem_mais: boolean }>(`/projetos/${id}/cronologia?inicio=${inicio}&limite=${limite}`, "Erro ao buscar a cronologia"),
+  campos: (id: string) => csJson<CsCampos>(`/projetos/${id}/campos`, "Erro ao buscar a definição de sucesso"),
+  editarCampos: (id: string, campos: Partial<Record<CsNomeCampo, string>>) => csJson<CsCampos>(`/projetos/${id}/campos`, "Não foi possível salvar", "PATCH", campos),
+  devolverCampo: (id: string, campo: CsNomeCampo) => csJson<CsCampos>(`/projetos/${id}/campos/${campo}/agente`, "Não foi possível devolver ao agente", "POST"),
+  perguntas: (id: string) => csJson<CsPergunta[]>(`/projetos/${id}/perguntas?estado=pendente`, "Erro ao buscar as perguntas do agente"),
+  responder: (perguntaId: string, resposta: "confirmada" | "descartada", observacao: string) =>
+    csJson<CsPergunta>(`/perguntas/${perguntaId}/responder`, "Não foi possível responder", "POST", { resposta, observacao: observacao || null }),
+  extracoes: (id: string) => csJson<CsExtracaoResumo[]>(`/projetos/${id}/extracoes`, "Erro ao buscar a leitura dos documentos"),
+  extracao: (docId: string) => csJson<CsExtracao>(`/documentos/${docId}/extracao`, "Erro ao buscar a leitura do documento"),
+};
 
 export async function marcarHomologacao(sprintId: string, homologacao: boolean): Promise<void> {
   const res = await apiFetch(`${API}/cs/sprints/${sprintId}/homologacao`, {
