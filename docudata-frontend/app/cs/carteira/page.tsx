@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { STATUS_INFO, TOM_STATUS } from "../../components/acompanhamento/visual";
 import { Chip, EmptyState, ErrorNotice, PageHeader } from "../../components/ds";
 import Icon from "../../components/shell/Icon";
-import type { Project } from "../../lib/api";
+import { getCsContatos, type CsContato, type Project } from "../../lib/api";
+import { EtiquetaContato } from "../contato";
 import { cardStyle, ds, labelStyle } from "../../lib/ds";
 import { SUBAREA_LABEL, rotuloSprint, useCarteira, type Conta, type ProjetoAtual } from "../useCarteira";
 
@@ -43,11 +44,15 @@ function NomeProjeto({ nome, detalhe }: { nome: string; detalhe: string }) {
   );
 }
 
-function LinhaAtual({ p }: { p: ProjetoAtual }) {
+/** null enquanto carrega (ou se falhar): aí não se mostra "Sem registro" sem saber. */
+type Contatos = Record<string, CsContato> | null;
+
+function LinhaAtual({ p, contatos }: { p: ProjetoAtual; contatos: Contatos }) {
   return (
     <CardProjeto id={p.id}>
       <NomeProjeto nome={p.nome ?? "Projeto sem nome"} detalhe={`${SUBAREA_LABEL[p.subarea]} · ${p.gerente ? `Gerente ${p.gerente}` : "Sem gerente"}`} />
       <Chip tone={TOM_STATUS[p.status]} dot>{STATUS_INFO[p.status].nome}</Chip>
+      {contatos && <EtiquetaContato contato={contatos[p.id]} />}
       <span style={{ ...mono, fontSize: 13, color: ds.text2, minWidth: 120 }}>{rotuloSprint(p)}</span>
       <span style={{ fontSize: 13, color: ds.muted, minWidth: 170 }}>
         Escopo <b style={{ ...mono, color: ds.text }}>{pct(p.pct_escopo)}</b> · Prazo <b style={{ ...mono, color: ds.text }}>{pct(p.pct_prazo)}</b>
@@ -86,7 +91,7 @@ function resumo(c: Conta): string {
   return partes.join(" · ");
 }
 
-function CartaoConta({ conta, aberta, onAlternar }: { conta: Conta; aberta: boolean; onAlternar: () => void }) {
+function CartaoConta({ conta, contatos, aberta, onAlternar }: { conta: Conta; contatos: Contatos; aberta: boolean; onAlternar: () => void }) {
   const idLista = `conta-${conta.chave.replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <section style={{ ...cardStyle, padding: "18px 22px" }}>
@@ -101,6 +106,10 @@ function CartaoConta({ conta, aberta, onAlternar }: { conta: Conta; aberta: bool
           <span style={{ fontSize: 18, fontWeight: 600, color: ds.white }}>{conta.nome}</span>
           <span style={{ fontSize: 13, color: ds.muted }}>{resumo(conta)}</span>
         </span>
+        {/* Visível sem abrir a conta: só projetos em andamento; com mais de um, cada etiqueta diz qual é. */}
+        {contatos && conta.atuais.map((p) => (
+          <EtiquetaContato key={p.id} contato={contatos[p.id]} projeto={conta.atuais.length > 1 ? p.nome ?? "Projeto sem nome" : undefined} />
+        ))}
         {conta.status ? (
           <Chip tone={TOM_STATUS[conta.status]} dot>Geral: {STATUS_INFO[conta.status].nome}</Chip>
         ) : (
@@ -111,7 +120,7 @@ function CartaoConta({ conta, aberta, onAlternar }: { conta: Conta; aberta: bool
       {aberta && (
         <div id={idLista}>
           {conta.atuais.length > 0 && (
-            <Bloco titulo="Projetos atuais">{conta.atuais.map((p) => <LinhaAtual key={p.id} p={p} />)}</Bloco>
+            <Bloco titulo="Projetos atuais">{conta.atuais.map((p) => <LinhaAtual key={p.id} p={p} contatos={contatos} />)}</Bloco>
           )}
           {conta.historico.length > 0 && (
             <Bloco titulo="Histórico">{conta.historico.map((p) => <LinhaHistorico key={p.id} p={p} />)}</Bloco>
@@ -125,6 +134,16 @@ function CartaoConta({ conta, aberta, onAlternar }: { conta: Conta; aberta: bool
 export default function CarteiraPage() {
   const { contas, erro, falhas } = useCarteira();
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
+  const [contatos, setContatos] = useState<Contatos>(null);
+  const [erroContatos, setErroContatos] = useState<string | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+    getCsContatos()
+      .then((x) => { if (ativo) setContatos(x); })
+      .catch((e: Error) => { if (ativo) setErroContatos(e.message); });
+    return () => { ativo = false; };
+  }, []);
 
   function alternar(chave: string) {
     setAbertas((atual) => {
@@ -144,6 +163,7 @@ export default function CarteiraPage() {
       />
 
       {erro && <ErrorNotice>{erro}</ErrorNotice>}
+      {erroContatos && <ErrorNotice>{erroContatos}</ErrorNotice>}
       {!erro && falhas.length > 0 && (
         <ErrorNotice>Não foi possível carregar {falhas.map((s) => SUBAREA_LABEL[s]).join(" e ")}. A outra subárea aparece abaixo.</ErrorNotice>
       )}
@@ -153,7 +173,7 @@ export default function CarteiraPage() {
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {(contas ?? []).map((c) => (
-          <CartaoConta key={c.chave} conta={c} aberta={abertas.has(c.chave)} onAlternar={() => alternar(c.chave)} />
+          <CartaoConta key={c.chave} conta={c} contatos={contatos} aberta={abertas.has(c.chave)} onAlternar={() => alternar(c.chave)} />
         ))}
       </div>
     </div>

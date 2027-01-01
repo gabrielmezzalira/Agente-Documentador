@@ -2541,3 +2541,20 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- DROP INDEX IF EXISTS uq_projects_codigo_agenda;
 -- ALTER TABLE projects DROP COLUMN IF EXISTS codigo_agenda;
 -- COMMIT;
+
+-- ===== v45 — CS: resposta de CSAT/NPS anexada no projeto (2027-01-01) =====
+-- Rodar à mão no SQL Editor do Supabase. Só alarga os tipos aceitos em cs_documentos; nenhum dado muda.
+-- Sem ela, o resto funciona; anexar "Resposta de CSAT/NPS" responde erro e o arquivo não é guardado.
+--
+-- Preflight (somente leitura): mostra a regra atual de tipo (deve ter o nome cs_documentos_tipo_check).
+-- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
+--  WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
+--
+-- BEGIN;
+-- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
+-- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
+--     'onboarding', 'review_cliente', 'homologacao', 'feedback_cs', 'outra',
+--     'contrato', 'proposta', 'csat', 'outro'));
+-- COMMIT;
+--
+-- Rollback (só sem nenhum documento 'csat' gravado): recriar a mesma regra sem 'csat'.
