@@ -360,8 +360,8 @@ def _pasta_do_drive(ctx: Contexto, client, extracoes: dict) -> list[Item]:
         elif not linha or linha["estado"] != "pronto":
             faltam.append(a["nome"])
         else:
-            itens.append(Item(f"Arquivo do Drive “{corte((a.get('caminho') or '') + a['nome'], 200)}” ({data_br(a.get('modificado_em'))}): {corte(extracao.conteudo_em_texto(linha.get('extracao')), 3500)}",
-                              _fonte(drive.ORIGEM, a["id"], a.get("modificado_em"), a["nome"])))
+            itens.append(Item(f"Arquivo do Drive “{corte((a.get('caminho') or '') + a['nome'], 200)}” ({data_br(a['data'])}): {corte(extracao.conteudo_em_texto(linha.get('extracao')), 3500)}",
+                              _fonte(drive.ORIGEM, a["id"], a["data"], a["nome"])))
     for nomes, texto in ((faltam, "ainda não lidos"), (sem_texto, "sem texto legível"), (outros, "em formato que o agente não lê, como vídeo e imagem")):
         if nomes:
             ctx.lacunas.append(f"Pasta do Drive, arquivos {texto} ({len(nomes)}): {', '.join(corte(n, 60) for n in sorted(nomes)[:5])}{'…' if len(nomes) > 5 else ''}.")
@@ -373,7 +373,7 @@ def _historico_de_produto(ctx: Contexto, client) -> None:
     origem = exportar.origem_de(client, ctx.projeto["id"])
     if not origem:
         return
-    nomes = {(drive.ORIGEM, a["id"]): (a["nome"], a.get("modificado_em")) for a in drive.arquivos(client, origem)}
+    nomes = {(drive.ORIGEM, a["id"]): (a["nome"], a["data"]) for a in drive.arquivos(client, origem)}
     nomes |= {("cs_documento", d["id"]): (d["titulo"], d.get("data_reuniao") or d["created_at"]) for d in
               client.table("cs_documentos").select("id, titulo, data_reuniao, created_at").eq("project_id", origem).execute().data or []}
     lidos = [(nomes[k], k, l) for k, l in extracao.por_documento(client, origem).items() if k in nomes and l["estado"] == "pronto" and l.get("extracao")]

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime
 from uuid import NAMESPACE_URL, uuid5
 
 from core.observability import registrar_falha_interna
@@ -44,6 +44,33 @@ _TRANSCRICAO = re.compile(r"\b(transcri\w*|ata|reuni\w*|entrevista\w*|call|daily
 def tipo_pelo_nome(nome: str) -> str | None:
     texto = comum.normalizar(re.sub(r"[_\-.]", " ", nome or ""))
     return next((tipo for tipo, padrao in _NOMES if re.search(padrao, texto)), None)
+
+
+_DATA_ISO = re.compile(r"(?<!\d)(20\d{2})[-_. /](\d{1,2})[-_. /](\d{1,2})(?!\d)")
+_DATA_BR = re.compile(r"(?<!\d)(\d{1,2})[-_. /](\d{1,2})[-_. /](20\d{2}|\d{2})(?!\d)")
+_DIA_MES = re.compile(r"(?<!\d)(?<!\d[\-_./])(\d{2})[-_./](\d{2})(?![\d\-_./]*\d)")
+
+
+def data_pelo_nome(nome: str, modificado_em: str | None) -> str | None:
+    """A data da reunião escrita no nome do arquivo (18-12-2026, 2026-12-18, 18.12). Sem ano, a última vez que o dia passou antes da modificação."""
+    limite = comum.dt(modificado_em).astimezone(comum.FUSO).date() if modificado_em else comum.agora_utc().astimezone(comum.FUSO).date()
+
+    def montar(ano: int, mes: int, dia: int) -> date | None:
+        try:
+            d = date(ano, mes, dia)
+        except ValueError:
+            return None
+        return d if d <= limite else None  # depois da própria modificação não é a data do que foi registrado
+
+    if m := _DATA_ISO.search(nome or ""):
+        d = montar(int(m[1]), int(m[2]), int(m[3]))
+    elif m := _DATA_BR.search(nome or ""):
+        d = montar(int(m[3]) + (2000 if len(m[3]) == 2 else 0), int(m[2]), int(m[1]))
+    elif m := _DIA_MES.search(nome or ""):
+        d = montar(limite.year, int(m[2]), int(m[1])) or montar(limite.year - 1, int(m[2]), int(m[1]))
+    else:
+        d = None
+    return d.isoformat() if d else None
 
 
 def classificar(arquivo: dict) -> tuple[str, str | None]:
@@ -130,9 +157,10 @@ def sincronizar(client, projeto: dict, agora: datetime) -> bool:
 
 
 def arquivos(client, project_id: str) -> list[dict]:
-    """Os que estão na pasta agora, do mais novo para o mais antigo."""
+    """Os que estão na pasta agora, do mais novo para o mais antigo. `data`: a do nome do arquivo ou, sem ela, a da modificação."""
     linhas = comum.ler(lambda: client.table(TABELA).select(COLUNAS).eq("project_id", project_id).is_("removido_em", "null"))
-    return sorted(linhas, key=lambda a: str(a.get("modificado_em") or ""), reverse=True)
+    linhas = [{**a, "data": data_pelo_nome(a["nome"], a.get("modificado_em")) or a.get("modificado_em")} for a in linhas]
+    return sorted(linhas, key=lambda a: str(a["data"] or ""), reverse=True)
 
 
 def baixar_texto(client, projeto: dict, arquivo_id: str) -> str:

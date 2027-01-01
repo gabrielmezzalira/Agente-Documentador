@@ -140,6 +140,35 @@ v42 instala a extensão `btree_gist`), e passa a permitir que CTO e COO gravem a
 `docs/develop.md`.
 Resposta: sim (2026-12-29, Antonio, por delegação). As migrações v41 e v42 já estão na produção.
 
+## Agente do CS e mapa de oportunidades
+
+**23. O gerente pode ler uma frase de um projeto em que não está?**
+Uma oportunidade pode vir de vários projetos do mesmo cliente, inclusive um de Tech e o de Produto que deu origem a ele. Para julgar, o
+gerente responsável lê a frase e o nome do outro projeto, sem o nome do documento e sem acesso a ele. Se não, ele valida só com os fatos do próprio projeto.
+Resposta:
+
+**24. Gerentes e líderes podem ver o nome e o cliente de todos os projetos de Produto?**
+É o que o "Exportar de Produto" mostra ao criar um projeto de Tech, junto com os arquivos da pasta que têm "PRD" no nome, para copiar o PRD. Se não, a
+lista precisa se limitar aos projetos em que a pessoa está.
+Resposta:
+
+**25. O gerente do projeto, a CTO e a COO podem ver o valor fechado de uma oportunidade?**
+O CS preenche o valor quando a oportunidade vira negociação. O operacional e Operações não veem. Se não, ele fica só para líder e owner.
+Resposta:
+
+**26. Você aprova que o agente do CS leia os documentos dos projetos e guarde o texto?**
+Ele envia ao Gemini contratos, PRDs, transcrições e os arquivos da pasta do Drive, sem os segredos conhecidos, e guarda o texto das transcrições no banco. Depende das migrações v45 e v46,
+nessa ordem, e gera custo de uso do Gemini, registrado por projeto em `cs_agente_chamadas`.
+Resposta:
+
+**27. Qual conta Google está em `GOOGLE_REFRESH_TOKEN_DEV`, e ela enxerga as pastas dos projetos de Produto?**
+O combinado é a produto@citi. Sem o acesso, criar projeto de Produto e ler a pasta dele não funcionam.
+Resposta:
+
+**28. O Poppler está instalado na Railway?**
+Ele lê contrato em PDF escaneado. O `nixpacks.toml` pede a instalação, mas versões novas da Railway podem ignorar esse arquivo. Para conferir, anexar um PDF escaneado num projeto de teste.
+Resposta:
+
 ## Publicação
 
 **17. Quando será publicado, e quem acompanha?**

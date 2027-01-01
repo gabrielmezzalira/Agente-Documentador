@@ -24,6 +24,7 @@ from models.schemas import SprintDocResponse
 from services.acesso import exigir_acesso
 from services.auth import get_current_pessoa
 from services.supabase_client import get_client
+from services import mapa_oportunidades
 from services.cs_agente import gatilhos
 from services.gemini_key import get_gemini_api_key
 from services.file_parser import mime_efetivo
@@ -694,6 +695,8 @@ async def submit_review(
         tipo_documentacao="review",
         extracted_content=base_content,
     )
+    # Antes de gerar o documento: se a geração falhar e a pessoa reenviar, os pedidos já estão no mapa.
+    mapa_oportunidades.da_review(get_client(), pessoa, projeto_id, sprint_numero, ingestion["id"], pfe_parsed)
 
     # Para review, o generation_graph busca TODAS ingestões da sprint (não só esta)
     # para computar o delta — ingestion_id não é usado nesse caminho

@@ -76,12 +76,6 @@ test("Produto exige a pasta do Drive e Tech pode trazer o PRD de Produto", () =>
 
 const oport = ler("cs/projetos/[id]/Oportunidades.tsx");
 
-test("oportunidade aparece como hipótese, separa fato de interpretação e tem gerente e cliente no caminho", () => {
-  for (const t of ["Hipótese do agente", "O que está registrado", "Interpretação do agente", "Gerente validou", "Cliente confirmou", "Descartar"]) assert.ok(oport.includes(t), t);
-  assert.match(oport, /!somenteLeitura && o\.estado === "sugerida"/);
-  assert.match(pagina, /<Oportunidades agente=\{agente\} \/>/);
-});
-
 test("a leitura do contrato é só do agente: nem a tela nem a API mostram", () => {
   for (const f of [pagina, oport, ler("lib/api.ts")]) assert.doesNotMatch(f, /ContratoDoProjeto|modalidade_escopo/);
 });
@@ -92,9 +86,4 @@ test("contrato e PRD do projeto aparecem em Documentos só para abrir e baixar",
   assert.match(bloco, /documentoContratoUrl\(projectId, d\.id\)/);
   assert.doesNotMatch(bloco, /remover|FormAnexo|anexarCsDocumento/i);
   assert.match(pagina, /docsProjeto\.filter\(\(x\) => x\.atual\)/);
-});
-
-test("cada oportunidade mostra o tipo sugerido e quem ela impacta", () => {
-  assert.match(oport, /TIPO\[o\.tipo_sugerido\]/);
-  assert.match(oport, /o\.quem_impacta \?/);
 });

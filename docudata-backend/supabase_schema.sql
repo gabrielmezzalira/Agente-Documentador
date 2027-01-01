@@ -2705,32 +2705,54 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     created_at         timestamptz NOT NULL DEFAULT now(),
 --     CHECK (project_id <> origem_project_id)
 -- );
--- -- Oportunidades sugeridas para o cliente. A lista de um cliente é a soma das de todos os projetos dele.
+-- -- Mapa de oportunidades: uma linha por dor do cliente, venha do agente, de um registro manual ou da Review.
 -- CREATE TABLE IF NOT EXISTS cs_oportunidades (
 --     id                   uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     -- O projeto cujo gerente valida. Na do agente, o que tem mais fatos.
 --     project_id           uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     -- Todos os projetos que a sustentam: o mesmo registro aparece em cada um, sem cópia.
+--     projetos_base        uuid[]      NOT NULL DEFAULT '{}',
+--     origem               text        NOT NULL CHECK (origem IN ('agente','manual','review')),
+--     autor_id             uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
 --     titulo               text        NOT NULL,
---     origem               text        NOT NULL CHECK (origem IN ('pedido_do_cliente','interpretacao')),
---     padrao               smallint    NOT NULL CHECK (padrao BETWEEN 1 AND 4),
---     fatos                jsonb       NOT NULL,
---     interpretacao        text        NOT NULL,
---     dor                  text        NOT NULL,
---     ganho                text        NOT NULL,
---     oportunidade         text        NOT NULL,
---     pergunta_ao_cliente  text        NOT NULL,
---     confianca            text        NOT NULL CHECK (confianca IN ('alta','media','baixa')),
---     -- validada: o gerente concorda. confirmada: o cliente disse que a dor existe.
---     estado               text        NOT NULL DEFAULT 'sugerida' CHECK (estado IN ('sugerida','validada','confirmada','descartada')),
---     observacao           text,
---     respondida_por       uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
---     respondida_em        timestamptz,
---     created_at           timestamptz NOT NULL DEFAULT now()
+--     dor                  text        NOT NULL DEFAULT '',
+--     ganho                text        NOT NULL DEFAULT '',
+--     impactados           jsonb       NOT NULL DEFAULT '[]'::jsonb,
+--     quem_impacta         text,
+--     cliente_falou        boolean     NOT NULL DEFAULT false,
+--     -- `tipo_sugerido`: do agente ou do operacional. `tipo`: o que o gerente (ou o CS) definiu.
+--     tipo_sugerido        text        CHECK (tipo_sugerido IN ('projeto','aditivo','renovacao','retainer','a_definir')),
+--     tipo                 text        CHECK (tipo IN ('projeto','aditivo','renovacao','retainer')),
+--     -- Só o agente preenche.
+--     fatos                jsonb       NOT NULL DEFAULT '[]'::jsonb,
+--     padrao               smallint    CHECK (padrao BETWEEN 1 AND 4),
+--     interpretacao        text,
+--     oportunidade         text,
+--     pergunta_ao_cliente  text,
+--     confianca            text        CHECK (confianca IN ('alta','media','baixa')),
+--     -- validada: pelo gerente. qualificada: o cliente disse que a dor existe.
+--     estado               text        NOT NULL DEFAULT 'sugerida' CHECK (estado IN ('sugerida','validada','apresentada','qualificada','negociacao','descartada')),
+--     estado_anterior      text,
+--     motivo_descarte      text,
+--     proximo_passo        text,
+--     prazo                date,
+--     valor_fechado        numeric(12,2) CHECK (valor_fechado >= 0),
+--     validada_em          timestamptz,
+--     -- Cada mudança: {"em", "por", "de", "para", "mudou"}. É daqui que o Dashboard vai contar.
+--     historico            jsonb       NOT NULL DEFAULT '[]'::jsonb,
+--     versao               integer     NOT NULL DEFAULT 1,
+--     review_chave         text,
+--     created_at           timestamptz NOT NULL DEFAULT now(),
+--     CHECK (origem <> 'agente' OR (padrao IS NOT NULL AND interpretacao IS NOT NULL AND pergunta_ao_cliente IS NOT NULL AND confianca IS NOT NULL)),
+--     CHECK (estado <> 'descartada' OR motivo_descarte IS NOT NULL),
+--     CHECK (valor_fechado IS NULL OR estado IN ('negociacao','descartada')),
+--     CHECK (estado IN ('sugerida','descartada') OR (validada_em IS NOT NULL AND tipo IS NOT NULL AND jsonb_array_length(impactados) > 0
+--         AND char_length(dor) >= 80 AND char_length(ganho) >= 80))
 -- );
--- ALTER TABLE cs_oportunidades ADD COLUMN IF NOT EXISTS tipo_sugerido text NOT NULL DEFAULT 'a_definir'
---     CHECK (tipo_sugerido IN ('projeto','aditivo','renovacao','retainer','a_definir'));
--- ALTER TABLE cs_oportunidades ADD COLUMN IF NOT EXISTS impactados jsonb NOT NULL DEFAULT '[]'::jsonb;
--- ALTER TABLE cs_oportunidades ADD COLUMN IF NOT EXISTS quem_impacta text;
 -- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_projeto ON cs_oportunidades (project_id, created_at DESC);
+-- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_base ON cs_oportunidades USING gin (projetos_base);
+-- -- Reenviar a Review não duplica o pedido.
+-- CREATE UNIQUE INDEX IF NOT EXISTS uq_cs_oportunidades_review ON cs_oportunidades (project_id, review_chave) WHERE review_chave IS NOT NULL;
 -- -- Cada vez que o agente procurou, mesmo sem achar nada.
 -- CREATE TABLE IF NOT EXISTS cs_oportunidades_analises (
 --     id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -2744,12 +2766,6 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 --     cost_usd       numeric(12,6) NOT NULL DEFAULT 0
 -- );
 -- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_analises_projeto ON cs_oportunidades_analises (project_id, gerado_em DESC);
--- -- Para quem já rodou uma versão anterior da v46, sem as oportunidades: rodar o bloco de novo completa o que falta.
--- ALTER TABLE cs_extracoes DROP CONSTRAINT IF EXISTS cs_extracoes_origem_check;
--- ALTER TABLE cs_extracoes ADD CONSTRAINT cs_extracoes_origem_check CHECK (origem IN
---     ('cs_documento','contrato_projeto','ingestion','discovery_reuniao','task_anexo','drive_arquivo','descricao_projeto'));
--- ALTER TABLE cs_agente_chamadas DROP CONSTRAINT IF EXISTS cs_agente_chamadas_tipo_check;
--- ALTER TABLE cs_agente_chamadas ADD CONSTRAINT cs_agente_chamadas_tipo_check CHECK (tipo IN ('extracao','classificacao','escopo','retrato','oportunidades'));
 -- ALTER TABLE cs_oportunidades ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_oportunidades_analises ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_drive_arquivos ENABLE ROW LEVEL SECURITY;
