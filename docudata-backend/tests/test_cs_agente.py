@@ -872,7 +872,7 @@ def _descrever(b, **c):
 def test_sem_contrato_o_escopo_sai_da_descricao(amb):
     _descrever(amb, vigencia_fim="2026-12-31", duracao_meses=3)
     _rodar(amb)
-    c = cliente("lider", LID).get(f"/cs/projetos/{PID}/oportunidades").json()["contrato"]
+    c = escopo.fontes_de_escopo(amb, _projeto(amb)).contrato
     assert (c["modalidade_escopo"], c["vigencia_inicio"], c["fonte_tipo"]) == ("fechado", "2026-12-02", extracao.DESCRICAO)
     assert c["vigencia_fim"] is None and c["duracao_meses"] is None  # não estão na descrição
     assert "escopo lido da descrição, sem contrato" in amb.gemini.de("RetratoGerado")[0][2]
@@ -969,9 +969,9 @@ def test_rotas_de_oportunidades(conta):
     _rodar(conta)
     c = cliente("lider", LID)
     r = c.get(f"/cs/projetos/{OUTRO}/oportunidades").json()  # a mesma lista, aberta por qualquer projeto do cliente
-    assert [i["projeto"] for i in r["itens"]] == ["Vendas"] and r["contrato"] is None
+    assert [i["projeto"] for i in r["itens"]] == ["Vendas"] and "contrato" not in r  # a leitura do contrato é só do agente
     r = c.get(f"/cs/projetos/{PID}/oportunidades").json()
-    assert r["contrato"]["modalidade_escopo"] == "aberto" and r["analisado_em"]
+    assert r["analisado_em"]
     oid = r["itens"][0]["id"]
     assert c.patch(f"/cs/oportunidades/{oid}", json={"estado": "validada", "observacao": "Faz sentido"}).json()["estado"] == "validada"
     assert conta.tables[comum.OPORTUNIDADES][0]["respondida_por"] == LID

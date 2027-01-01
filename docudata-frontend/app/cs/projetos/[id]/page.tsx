@@ -6,16 +6,16 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { PENDENCIAS, STATUS_INFO, TOM_STATUS } from "../../../components/acompanhamento/visual";
 import { Chip, EmptyState, ErrorNotice } from "../../../components/ds";
 import {
-  csAgente, getDetalheProjeto, getProject, listCsDocumentos, listFuncionalidades, listIngestions, listSprints, listSprintsHomologacao, marcarHomologacao,
-  type AcompDetalheResponse, type CsDocumento, type CsReuniao, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
+  csAgente, getDetalheProjeto, getProject, listCsDocumentos, listDocumentosContrato, listFuncionalidades, listIngestions, listSprints, listSprintsHomologacao, marcarHomologacao,
+  type AcompDetalheResponse, type CsDocumento, type CsReuniao, type DocumentoContrato, type FuncionalidadeResponse, type Ingestion, type Project, type SprintWithStatus,
 } from "../../../lib/api";
 import { cardStyle, ds } from "../../../lib/ds";
 import { SUBAREA_LABEL } from "../../useCarteira";
-import { SecaoDocumentos } from "./DocumentosCs";
+import { AnexadosNoProjeto, SecaoDocumentos } from "./DocumentosCs";
 import EditarCliente from "./EditarCliente";
 import { AnaliseDoAgente, Cronologia, DefinicaoDeSucesso, SituacaoDoAgente } from "./PainelAgente";
 import AVista from "./AVista";
-import Oportunidades, { ContratoDoProjeto } from "./Oportunidades";
+import Oportunidades from "./Oportunidades";
 import { useAgente, type Agente } from "./useAgente";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 import {
@@ -34,6 +34,8 @@ interface Dados {
   funcs: FuncionalidadeResponse[];
   /** Documentos do CS e sprints marcadas. `csIndisponivel`: as rotas /cs ainda não estão no servidor. */
   csDocs: CsDocumento[];
+  /** Contrato e PRD em vigor, anexados na página do projeto. Aqui só dá para abrir e baixar. */
+  docsProjeto: DocumentoContrato[];
   homologMarcadas: number[];
   csIndisponivel: boolean;
   /** Calculada no backend, a mesma que o agente usa; "—" se a rota ainda não existe. */
@@ -158,7 +160,6 @@ function VisaoGeral({ dados, hoje, acoes, agente }: { dados: Dados; hoje: Date; 
             </div>
             <DefinicaoDeSucesso projectId={p.id} agente={agente}
               vazio={<Tracejado titulo="Definição de sucesso" texto="Sai da transcrição do onboarding: o que o cliente considera sucesso e como vai medir." fonte="transcrição do onboarding" />} />
-            <ContratoDoProjeto agente={agente} />
           </Painel>
 
           <Oportunidades agente={agente} />
@@ -291,6 +292,7 @@ function Documentos({ dados, acoes, agente }: { dados: Dados; acoes: Acoes; agen
         </Painel>
         <Painel titulo="Guardados pelo CS">
           <span style={{ ...muted, marginTop: -8 }}>{somenteLeitura ? "Documentos de referência do projeto: contrato, proposta, PRD e outros." : "Documentos de referência que você anexa quando achar pertinente: contrato, proposta, PRD e outros."}</span>
+          <AnexadosNoProjeto projectId={dados.projeto.id} docs={dados.docsProjeto} />
           <SecaoDocumentos projectId={dados.projeto.id} categoria="referencia" docs={dados.csDocs} sprints={numeros} indisponivel={dados.csIndisponivel}
             vazio="Nenhum documento guardado." rotuloBotao="Anexar documento" onAnexado={anexado} onRemovido={removido} extracoes={extracoes} />
         </Painel>
@@ -320,12 +322,13 @@ export default function CsProjetoPage() {
       Promise.all([listCsDocumentos(id), listSprintsHomologacao(id)]).catch(() => null),
       csAgente.fase(id).catch(() => ({ fase: "—" })),
       csAgente.reuniao(id).catch(() => null),
+      listDocumentosContrato(id).catch(() => [] as DocumentoContrato[]),
     ])
-      .then(([projeto, detalhe, sprints, ingestions, funcs, cs, { fase }, reuniao]) => {
+      .then(([projeto, detalhe, sprints, ingestions, funcs, cs, { fase }, reuniao, docsProjeto]) => {
         if (!ativo) return;
         setDados({
           projeto, detalhe, sprints, ingestions, funcs,
-          csDocs: cs?.[0] ?? [], homologMarcadas: (cs?.[1] ?? []).map((x) => x.sprint_numero), csIndisponivel: cs === null, fase, reuniao,
+          csDocs: cs?.[0] ?? [], docsProjeto: docsProjeto.filter((x) => x.atual), homologMarcadas: (cs?.[1] ?? []).map((x) => x.sprint_numero), csIndisponivel: cs === null, fase, reuniao,
         });
       })
       .catch((e: Error) => { if (ativo) setErro(e.message || "Não foi possível abrir o projeto."); });
@@ -336,7 +339,7 @@ export default function CsProjetoPage() {
   if (!dados) return <EmptyState>Carregando o projeto…</EmptyState>;
 
   const { projeto: p, detalhe: d } = dados;
-  const nRegistros = registrosDoSquad(dados.ingestions).total + dados.csDocs.length;
+  const nRegistros = registrosDoSquad(dados.ingestions).total + dados.csDocs.length + dados.docsProjeto.length;
   const acoes: Acoes = {
     setCsDocs: (f) => setDados((atual) => (atual ? { ...atual, csDocs: f(atual.csDocs) } : atual)),
     alternarHomologacao: async (sprintId, numero, marcar) => {

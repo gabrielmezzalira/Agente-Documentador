@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 import { Button, Chip } from "../../../components/ds";
-import { csAgente, type CsContrato, type CsEstadoOportunidade, type CsOportunidade } from "../../../lib/api";
+import { csAgente, type CsEstadoOportunidade, type CsOportunidade } from "../../../lib/api";
 import { cardStyle, ds, type Tone } from "../../../lib/ds";
 import type { Agente } from "./useAgente";
 import { dataBr, momentoBr } from "./visaoCs";
@@ -18,25 +18,6 @@ const IMPACTADO: Record<CsOportunidade["impactados"][number], string> = { equipe
 const ESTADO: Record<CsEstadoOportunidade, [string, Tone]> = {
   sugerida: ["Hipótese do agente", "amber"], validada: ["Validada pelo gerente", "violet"], confirmada: ["Confirmada pelo cliente", "green"], descartada: ["Descartada", "neutral"],
 };
-const MODALIDADE: Record<CsContrato["modalidade_escopo"], string> = {
-  fechado: "Escopo fechado: há uma lista definida de entregas", aberto: "Escopo aberto: as entregas são combinadas ao longo do período", nao_identificado: "Não está claro se o escopo é aberto ou fechado",
-};
-
-/** Como o contrato, ou a descrição quando não há contrato, define o escopo, com o trecho que sustenta a leitura. */
-export function ContratoDoProjeto({ agente }: { agente: Agente }) {
-  const c = agente.dados?.oportunidades.contrato;
-  if (!c) return null;
-  const vigencia = c.vigencia_inicio || c.vigencia_fim
-    ? [c.vigencia_inicio && `de ${dataBr(c.vigencia_inicio)}`, c.vigencia_fim && `até ${dataBr(c.vigencia_fim)}`].filter(Boolean).join(" ") : null;
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontWeight: 600, color: ds.white }}>{c.fonte_tipo === "descricao_projeto" ? "Escopo pela descrição do projeto (sem contrato)" : "Contrato"}</span>
-      <span style={{ color: ds.text2 }}>{MODALIDADE[c.modalidade_escopo]}.</span>
-      {(vigencia || c.duracao_meses) && <span style={muted}>{[vigencia && `Vigência ${vigencia}`, c.duracao_meses && `${c.duracao_meses} ${c.duracao_meses === 1 ? "mês" : "meses"}`].filter(Boolean).join(" · ")}</span>}
-      {c.trecho_evidencia && <span style={muted}>“{c.trecho_evidencia}”</span>}
-    </div>
-  );
-}
 
 function Campo({ nome, children }: { nome: string; children: ReactNode }) {
   return <div style={{ fontSize: 14, color: ds.text }}><b style={{ color: ds.white }}>{nome}:</b> {children}</div>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { anexarCsDocumento, csAgente, csDocumentoUrl, removerCsDocumento, type CsCategoria, type CsDocumento, type CsExtracao, type CsExtracaoResumo } from "../../../lib/api";
+import { anexarCsDocumento, csAgente, csDocumentoUrl, documentoContratoParaAbrir, documentoContratoUrl, removerCsDocumento, type CsCategoria, type CsDocumento, type CsExtracao, type CsExtracaoResumo, type DocumentoContrato } from "../../../lib/api";
 import { ds } from "../../../lib/ds";
 import { dataBr, DESTAQUES } from "./visaoCs";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
@@ -128,6 +128,50 @@ function LinhaDocumento({ doc, leitura, onRemovido }: { doc: CsDocumento; leitur
       )}
       {lendo && <Leitura docId={doc.id} />}
     </li>
+  );
+}
+
+/** Contrato e PRD que o gerente anexou na página do projeto: o mesmo arquivo, sem cópia. Trocar ou remover é lá. */
+export function AnexadosNoProjeto({ projectId, docs }: { projectId: string; docs: DocumentoContrato[] }) {
+  const [abrindo, setAbrindo] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function abrir(doc: DocumentoContrato) {
+    setErro(null);
+    setAbrindo(doc.id);
+    const aba = window.open("", "_blank"); // antes de buscar: depois, o navegador bloqueia a aba
+    try {
+      const url = URL.createObjectURL(await documentoContratoParaAbrir(projectId, doc));
+      if (aba) { aba.opener = null; aba.location.href = url; } else setErro("O navegador bloqueou a nova aba. Use Baixar.");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      aba?.close();
+      setErro((e as Error).message);
+    } finally {
+      setAbrindo(null);
+    }
+  }
+
+  if (docs.length === 0) return null;
+  return (
+    <>
+      <ul aria-label="Anexados no projeto" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {docs.map((d) => (
+          <li key={d.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px", padding: "12px 0", borderTop: `1px solid ${ds.border}` }}>
+            <div style={{ flex: "1 1 200px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ fontWeight: 600, color: ds.white, overflowWrap: "anywhere" }}>{d.nome_original}</span>
+              <span style={{ fontSize: 12.5, color: ds.muted }}>{d.tipo === "prd" ? "PRD" : "Contrato"} · {d.extensao.toUpperCase()} · {tamanho(d.tamanho)}</span>
+              <span style={{ fontSize: 12.5, color: ds.text2 }}>Anexado no projeto{d.criado_por_nome?.trim() ? ` por ${d.criado_por_nome.trim()}` : ""}</span>
+            </div>
+            {d.extensao !== "docx" && (
+              <button type="button" onClick={() => abrir(d)} disabled={abrindo !== null} aria-label={`Abrir ${d.nome_original}`} style={botao}>{abrindo === d.id ? "Abrindo…" : "Abrir"}</button>
+            )}
+            <a href={documentoContratoUrl(projectId, d.id)} download aria-label={`Baixar ${d.nome_original}`} style={{ color: ds.green, fontSize: 13, fontWeight: 600 }}>Baixar</a>
+          </li>
+        ))}
+      </ul>
+      {erro && <span role="alert" style={{ fontSize: 13, color: ds.red }}>{erro}</span>}
+    </>
   );
 }
 

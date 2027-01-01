@@ -790,6 +790,13 @@ export function documentoContratoUrl(projectId: string, docId: string): string {
   return `${API}/projects/${projectId}/documentos-contrato/${docId}/arquivo`;
 }
 
+/** O servidor sempre responde como download; para abrir no navegador, o arquivo vem como dado e ganha um tipo que nunca executa nada. */
+export async function documentoContratoParaAbrir(projectId: string, doc: DocumentoContrato): Promise<Blob> {
+  const res = await apiFetch(documentoContratoUrl(projectId, doc.id));
+  if (!res.ok) throw await erroApi(res, "Não foi possível abrir o documento");
+  return new Blob([await res.arrayBuffer()], { type: doc.extensao === "pdf" ? "application/pdf" : "text/plain;charset=utf-8" });
+}
+
 async function githubError(res: Response, fallback: string): Promise<Error> {
   const body = await res.json().catch(() => ({}));
   return new Error(typeof body.detail === "string" ? body.detail : fallback);
@@ -3932,15 +3939,6 @@ export type CsItemCronologia = { data: string } & (
   | { tipo: "pergunta"; pergunta: CsPergunta }
 );
 
-export interface CsContrato {
-  modalidade_escopo: "fechado" | "aberto" | "nao_identificado";
-  vigencia_inicio: string | null;
-  vigencia_fim: string | null;
-  duracao_meses: number | null;
-  trecho_evidencia: string;
-  /** "descricao_projeto": não há contrato, e a leitura veio da descrição do projeto. */
-  fonte_tipo: string;
-}
 export type CsEstadoOportunidade = "sugerida" | "validada" | "confirmada" | "descartada";
 export interface CsOportunidade {
   id: string;
@@ -3963,7 +3961,7 @@ export interface CsOportunidade {
   created_at: string;
 }
 /** `projetos`: todos os do cliente que entram na análise. */
-export interface CsOportunidades { contrato: CsContrato | null; projetos: string[]; analisado_em: string | null; lacunas: string[]; itens: CsOportunidade[] }
+export interface CsOportunidades { projetos: string[]; analisado_em: string | null; lacunas: string[]; itens: CsOportunidade[] }
 
 async function csJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: unknown): Promise<T> {
   const res = await apiFetch(`${API}/cs${caminho}`, corpo === undefined

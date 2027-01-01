@@ -82,10 +82,16 @@ test("oportunidade aparece como hipótese, separa fato de interpretação e tem 
   assert.match(pagina, /<Oportunidades agente=\{agente\} \/>/);
 });
 
-test("a modalidade do contrato aparece em Sobre o projeto, com o trecho", () => {
-  assert.match(pagina, /<ContratoDoProjeto agente=\{agente\} \/>/);
-  assert.match(oport, /trecho_evidencia/);
-  assert.match(oport, /Escopo pela descrição do projeto \(sem contrato\)/);
+test("a leitura do contrato é só do agente: nem a tela nem a API mostram", () => {
+  for (const f of [pagina, oport, ler("lib/api.ts")]) assert.doesNotMatch(f, /ContratoDoProjeto|modalidade_escopo/);
+});
+
+test("contrato e PRD do projeto aparecem em Documentos só para abrir e baixar", () => {
+  const bloco = documentos.slice(documentos.indexOf("export function AnexadosNoProjeto"), documentos.indexOf("/** Formulário de anexo"));
+  assert.match(bloco, /Anexado no projeto/);
+  assert.match(bloco, /documentoContratoUrl\(projectId, d\.id\)/);
+  assert.doesNotMatch(bloco, /remover|FormAnexo|anexarCsDocumento/i);
+  assert.match(pagina, /docsProjeto\.filter\(\(x\) => x\.atual\)/);
 });
 
 test("cada oportunidade mostra o tipo sugerido e quem ela impacta", () => {
