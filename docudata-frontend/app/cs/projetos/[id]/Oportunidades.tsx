@@ -1,120 +1,75 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { useSomenteLeitura } from "../../../components/AuthGuard";
-import { Button, Chip } from "../../../components/ds";
-import { csAgente, type CsEstadoOportunidade, type CsOportunidade } from "../../../lib/api";
-import { cardStyle, ds, type Tone } from "../../../lib/ds";
-import type { Agente } from "./useAgente";
-import { dataBr, momentoBr } from "./visaoCs";
+import { useState, type CSSProperties } from "react";
+import { Button, Chip, ErrorNotice } from "../../../components/ds";
+import { dataCurta, ESTADOS, nomesImpactados, nomeTipo } from "../../../components/oportunidades/comum";
+import Detalhe from "../../../components/oportunidades/Detalhe";
+import Registrar from "../../../components/oportunidades/Registrar";
+import type { Oportunidades } from "../../../components/oportunidades/useOportunidades";
+import { cardStyle, ds } from "../../../lib/ds";
 
 const muted: CSSProperties = { fontSize: 13, color: ds.muted };
-const PADRAO: Record<number, string> = { 1: "Padrão entre projetos", 2: "Dor resolvida pela metade", 3: "Risco não percebido", 4: "Pedido do cliente" };
-const CONFIANCA = { alta: "Confiança alta", media: "Confiança média", baixa: "Confiança baixa" };
-const TIPO: Record<CsOportunidade["tipo_sugerido"], string> = {
-  projeto: "Projeto: nova frente", aditivo: "Aditivo: amplia o contrato atual", renovacao: "Renovação: estende por mais um período", retainer: "Retainer: acompanhamento contínuo", a_definir: "A definir",
-};
-const IMPACTADO: Record<CsOportunidade["impactados"][number], string> = { equipe_operacional: "Equipe operacional", departamento: "Departamento", decisor: "Decisor", empresa_toda: "Empresa toda" };
-const ESTADO: Record<CsEstadoOportunidade, [string, Tone]> = {
-  sugerida: ["Hipótese do agente", "amber"], validada: ["Validada pelo gerente", "violet"], confirmada: ["Confirmada pelo cliente", "green"], descartada: ["Descartada", "neutral"],
-};
+const celula: CSSProperties = { padding: "13px 18px", textAlign: "left", verticalAlign: "middle", borderBottom: `1px solid ${ds.border}` };
+const dias = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
 
-function Campo({ nome, children }: { nome: string; children: ReactNode }) {
-  return <div style={{ fontSize: 14, color: ds.text }}><b style={{ color: ds.white }}>{nome}:</b> {children}</div>;
-}
-
-function Item({ o, agente }: { o: CsOportunidade; agente: Agente }) {
-  const somenteLeitura = useSomenteLeitura();
-  const [aberta, setAberta] = useState(false);
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const [rotulo, tom] = ESTADO[o.estado];
-
-  async function marcar(estado: CsEstadoOportunidade) {
-    setSalvando(true);
-    setErro(null);
-    try {
-      const nova = await csAgente.responderOportunidade(o.id, estado);
-      agente.mudar((a) => ({ ...a, oportunidades: { ...a.oportunidades, itens: a.oportunidades.itens.map((x) => (x.id === o.id ? nova : x)) } }));
-    } catch (e) { setErro((e as Error).message); }
-    finally { setSalvando(false); }
+/** Aba Oportunidades do CS: lista enxuta, com os detalhes só no clique. O que o gerente ainda não validou aparece só como contagem. */
+export default function AbaOportunidades({ projectId, oportunidades }: { projectId: string; oportunidades: Oportunidades }) {
+  const { mapa, mudou, aviso, erro } = oportunidades;
+  const [aberta, setAberta] = useState<string | null>(null);
+  const [registrando, setRegistrando] = useState(false);
+  const [verDescartadas, setVerDescartadas] = useState(false);
+  if (!mapa) {
+    return erro ? <ErrorNotice>{erro}</ErrorNotice>
+      : <div style={{ padding: "14px 16px", borderRadius: 12, border: `1.5px dashed ${ds.borderStrong}`, ...muted }}>As oportunidades ainda não estão disponíveis para este projeto.</div>;
   }
-
+  const { perfil, aguardando } = mapa;
+  const descartadas = mapa.itens.filter((o) => o.estado === "descartada");
+  const linhas = verDescartadas ? mapa.itens : mapa.itens.filter((o) => o.estado !== "descartada");
+  const sel = mapa.itens.find((o) => o.id === aberta);
+  const espera = aguardando.mais_antiga ? dias(aguardando.mais_antiga) : 0;
   return (
-    <li style={{ display: "flex", flexDirection: "column", gap: 10, padding: "16px 0", borderTop: `1px solid ${ds.border}` }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 16, fontWeight: 600, color: ds.white }}>{o.titulo}</span>
-        <Chip tone={tom} dot>{rotulo}</Chip>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <span style={{ fontSize: 14, color: aguardando.total ? ds.amber : ds.muted }}>
+          {aguardando.total === 0 ? "Nenhuma sugestão aguardando validação."
+            : perfil.tem_gerente ? `${aguardando.total} ${aguardando.total === 1 ? "sugestão aguarda" : "sugestões aguardam"} o gerente${aguardando.total === 1 ? "," : ", a mais antiga"} ${espera === 0 ? "desde hoje" : `há ${espera} ${espera === 1 ? "dia" : "dias"}`}`
+              : `Projeto sem gerente vinculado: ${aguardando.total} ${aguardando.total === 1 ? "sugestão aguarda" : "sugestões aguardam"} a validação do CS`}
+        </span>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}>
+          <span role="status" style={{ fontSize: 13, color: ds.green, marginRight: aviso ? 10 : 0 }}>{aviso}</span>
+          {perfil.registra && <Button variant="primary" onClick={() => setRegistrando(true)}>Registrar oportunidade</Button>}
+        </div>
       </div>
-      <span style={muted}>{[PADRAO[o.padrao], CONFIANCA[o.confianca], o.origem === "pedido_do_cliente" && o.padrao !== 4 && "Dito pelo cliente"].filter(Boolean).join(" · ")}</span>
-      <span style={{ fontSize: 14, color: ds.text }}>{o.oportunidade}</span>
-      <Campo nome="Tipo sugerido">{TIPO[o.tipo_sugerido]}</Campo>
-      {o.impactados.length > 0 && <Campo nome="Impacta">{o.impactados.map((i) => IMPACTADO[i]).join(", ")}{o.quem_impacta ? ` (${o.quem_impacta})` : ""}</Campo>}
-      <Campo nome="Perguntar ao cliente">{o.pergunta_ao_cliente}</Campo>
-      {aberta && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 16, borderRadius: 12, background: ds.surface2 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <b style={{ fontSize: 14, color: ds.white }}>O que está registrado</b>
-            <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
-              {o.fatos.map((f, i) => (
-                <li key={i} style={{ fontSize: 14, color: ds.text }}>
-                  {f.texto}<div style={{ fontSize: 12, color: ds.muted }}>{f.fontes.map((x) => (x.data ? `${x.rotulo}, ${dataBr(x.data)}` : x.rotulo)).join(" | ")}</div>
-                </li>
+      {linhas.length === 0 ? (
+        <div style={{ ...cardStyle, padding: 24, ...muted }}>Nenhuma oportunidade validada neste projeto ainda.</div>
+      ) : (
+        <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
+          <table aria-label="Oportunidades" style={{ width: "100%", minWidth: 680, borderCollapse: "separate", borderSpacing: 0, fontSize: 14, color: ds.text }}>
+            <thead><tr>{[["Oportunidade", "40%"], ["Tipo", "13%"], ["Status", "22%"], ["Próximo passo", "25%"]].map(([t, w]) => <th key={t} scope="col" style={{ ...celula, width: w, fontSize: 13, fontWeight: 500, color: ds.muted }}>{t}</th>)}</tr></thead>
+            <tbody>
+              {linhas.map((o) => (
+                <tr key={o.id}>
+                  <td style={celula}>
+                    <button type="button" onClick={() => setAberta(o.id)} style={{ minHeight: 32, padding: 0, border: 0, background: "none", font: "inherit", fontSize: 15, fontWeight: 600, color: ds.white, textAlign: "left", cursor: "pointer" }}>{o.titulo}</button>
+                    <div style={muted}>Impacta: {nomesImpactados(o)}</div>
+                    {(o.projetos?.length ?? 0) > 1 && <div style={{ fontSize: 13, color: ds.violet }}>Vale para {o.projetos!.length} projetos do cliente</div>}
+                  </td>
+                  <td style={celula}>{nomeTipo(o.tipo ?? o.tipo_sugerido)}</td>
+                  <td style={celula}><Chip tone={ESTADOS[o.estado][1]}>{o.estado === "sugerida" ? "Aguardando o CS" : ESTADOS[o.estado][0]}</Chip></td>
+                  <td style={celula}>{o.estado === "descartada" ? <span style={muted}>Encerrada</span> : o.proximo_passo || <span style={muted}>A definir</span>}{o.prazo && o.estado !== "descartada" && <div style={muted}>até {dataCurta(o.prazo)}</div>}</td>
+                </tr>
               ))}
-            </ul>
-          </div>
-          <Campo nome="Interpretação do agente">{o.interpretacao}</Campo>
-          <Campo nome="Dor">{o.dor}</Campo>
-          <Campo nome="Ganho para o cliente">{o.ganho}</Campo>
+            </tbody>
+          </table>
         </div>
       )}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <Button size="sm" aria-expanded={aberta} onClick={() => setAberta((v) => !v)}>{aberta ? "Ocultar base" : "Ver em que se baseia"}</Button>
-        {!somenteLeitura && o.estado === "sugerida" && <Button size="sm" variant="primary" disabled={salvando} onClick={() => marcar("validada")}>Gerente validou</Button>}
-        {!somenteLeitura && o.estado === "validada" && <Button size="sm" variant="primary" disabled={salvando} onClick={() => marcar("confirmada")}>Cliente confirmou</Button>}
-        {!somenteLeitura && (o.estado === "descartada"
-          ? <Button size="sm" variant="ghost" disabled={salvando} onClick={() => marcar("sugerida")}>Recuperar</Button>
-          : <Button size="sm" variant="ghost" disabled={salvando} onClick={() => marcar("descartada")}>Descartar</Button>)}
-      </div>
-      {erro && <span role="alert" style={{ fontSize: 13, color: ds.red }}>{erro}</span>}
-    </li>
-  );
-}
-
-/** Hipóteses do agente a partir de todos os projetos do cliente. A lista é a mesma em qualquer projeto dele. */
-export default function Oportunidades({ agente }: { agente: Agente }) {
-  const [verDescartadas, setVerDescartadas] = useState(false);
-  const d = agente.dados?.oportunidades;
-  if (!d) return null;
-  const vivas = d.itens.filter((o) => o.estado !== "descartada");
-  const descartadas = d.itens.filter((o) => o.estado === "descartada");
-  const varios = d.projetos.length > 1;
-  const lista = (itens: CsOportunidade[]) => (
-    <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{itens.map((o) => <Item key={o.id} o={o} agente={agente} />)}</ul>
-  );
-  return (
-    <section aria-label="Oportunidades" style={{ ...cardStyle, padding: 24, display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600, color: ds.white }}>Oportunidades</h2>
-        <span style={muted}>
-          {d.analisado_em ? `Analisado em ${momentoBr(d.analisado_em)}` : "O agente ainda não procurou"}{varios ? ` · cruza ${d.projetos.length} projetos: ${d.projetos.join(", ")}` : ""}
-        </span>
-      </div>
-      {vivas.length > 0 ? lista(vivas) : d.analisado_em && <span style={{ fontSize: 14, color: ds.text2 }}>Nenhuma oportunidade com base suficiente nos registros.</span>}
-      {d.lacunas.length > 0 && (
-        <details>
-          <summary style={{ cursor: "pointer", fontSize: 13, color: ds.text2 }}>O que falta para analisar melhor ({d.lacunas.length})</summary>
-          <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13, color: ds.text2, display: "flex", flexDirection: "column", gap: 4 }}>{d.lacunas.map((l, i) => <li key={i}>{l}</li>)}</ul>
-        </details>
-      )}
       {descartadas.length > 0 && (
-        <>
-          <Button size="sm" variant="ghost" aria-expanded={verDescartadas} style={{ alignSelf: "flex-start" }} onClick={() => setVerDescartadas((v) => !v)}>
-            {verDescartadas ? "Ocultar descartadas" : `Ver descartadas (${descartadas.length})`}
-          </Button>
-          {verDescartadas && lista(descartadas)}
-        </>
+        <Button size="sm" variant="ghost" aria-expanded={verDescartadas} style={{ alignSelf: "flex-end" }} onClick={() => setVerDescartadas((v) => !v)}>
+          {verDescartadas ? "Ocultar descartadas" : `Ver descartadas (${descartadas.length})`}
+        </Button>
       )}
-    </section>
+      {registrando && <Registrar projectId={projectId} perfil={perfil} onRegistrada={mudou} onClose={() => setRegistrando(false)} />}
+      {sel && <Detalhe key={`${sel.id}-${sel.versao}`} o={sel} onMudou={mudou} onClose={() => setAberta(null)} />}
+    </div>
   );
 }

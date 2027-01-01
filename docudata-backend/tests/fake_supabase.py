@@ -76,6 +76,11 @@ class _Query:
         self._filtros.append(lambda r: r.get(col) in conjunto)
         return self
 
+    def contains(self, col, vals):
+        """Coluna de lista que tem todos os valores."""
+        self._filtros.append(lambda r: set(vals) <= set(r.get(col) or []))
+        return self
+
     def order(self, col, desc=False):
         self._ordens.append((col, desc))
         return self

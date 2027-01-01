@@ -83,6 +83,8 @@ import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, 
 import Icon from "../../../components/shell/Icon";
 import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
+import OportunidadesNoProjeto from "../../../components/oportunidades/NoProjeto";
+import { useOportunidades } from "../../../components/oportunidades/useOportunidades";
 import { PapelNoProjeto, useAuth, useSomenteLeitura } from "../../../components/AuthGuard";
 import { ehObservador, podeGerir } from "../../../lib/cargos";
 import SprintCard from "../../../components/SprintCard";
@@ -1013,6 +1015,7 @@ export default function ProjectDashboard() {
   // Papel NESTE projeto: o gerente só age como gerente onde está vinculado.
   const cargo = project?.meu_papel ?? auth?.cargo ?? "lider";
   const somenteLeitura = ehObservador(cargo);
+  const oportunidades = useOportunidades(id, !!project && project.subarea !== "pta" && !somenteLeitura);
   // Contrato e PRD: operacional não busca (o servidor também recusa). Nulo = carregando ou não ativado.
   const [docsContrato, setDocsContrato] = useState<DocumentoContrato[] | null>(null);
   const podeVerContrato = !!project && (podeGerir(cargo) || ehObservador(cargo));
@@ -1680,7 +1683,8 @@ export default function ProjectDashboard() {
               <p style={{ color: "var(--ds-muted)", fontSize: 14, lineHeight: 1.6, maxWidth: 640 }}>{project.description}</p>
             )}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <OportunidadesNoProjeto projectId={id} oportunidades={oportunidades} parte="botoes" />
             {/* A pílula "Como usar" da aba ativa é renderizada aqui (TutorialBanner usa portal). */}
             <div id={PROJECT_HELP_SLOT_ID} style={{ display: "flex", alignItems: "center", gap: 8 }} />
           </div>
@@ -1706,6 +1710,8 @@ export default function ProjectDashboard() {
         active={activeTab}
         onChange={(t) => setActiveTab(t as TabId)}
       />
+
+      <OportunidadesNoProjeto projectId={id} oportunidades={oportunidades} parte="aviso" />
 
       {project && podeGerir(cargo) && (
         <AvisoContratoPendente
@@ -2319,8 +2325,10 @@ export default function ProjectDashboard() {
           projetoId={id}
           sprintNumero={modal?.sprintNumero ?? 1}
           initialCarryOver={carryOverPrefill}
+          oportunidades={oportunidades}
           onSubmitted={async () => {
             await refreshAll();
+            if (modal?.tipo === "review") void oportunidades.carregar(); // os pedidos fora do escopo viraram sugestões
             if (modal?.tipo === "review" && modal.sprintId) {
               setStatusModal({ sprintId: modal.sprintId, sprintNumero: modal.sprintNumero });
             }

@@ -15,7 +15,8 @@ import { AnexadosNoProjeto, SecaoDocumentos } from "./DocumentosCs";
 import EditarCliente from "./EditarCliente";
 import { AnaliseDoAgente, Cronologia, DefinicaoDeSucesso, SituacaoDoAgente } from "./PainelAgente";
 import AVista from "./AVista";
-import Oportunidades from "./Oportunidades";
+import AbaOportunidades from "./Oportunidades";
+import { useOportunidades } from "../../../components/oportunidades/useOportunidades";
 import { useAgente, type Agente } from "./useAgente";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 import {
@@ -162,8 +163,6 @@ function VisaoGeral({ dados, hoje, acoes, agente }: { dados: Dados; hoje: Date; 
               vazio={<Tracejado titulo="Definição de sucesso" texto="Sai da transcrição do onboarding: o que o cliente considera sucesso e como vai medir." fonte="transcrição do onboarding" />} />
           </Painel>
 
-          <Oportunidades agente={agente} />
-
           <Painel titulo="Documentação do squad" fonte={p.gerente_nome ? `Cobrar ${p.gerente_nome}` : undefined}>
             <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
               <div style={{ position: "relative", width: 112, height: 112, flex: "none" }}>
@@ -305,10 +304,12 @@ export default function CsProjetoPage() {
   const { id } = useParams<{ id: string }>();
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [aba, setAba] = useState<"geral" | "docs">("geral");
+  const [aba, setAba] = useState<"geral" | "oportunidades" | "docs">("geral");
   const somenteLeituraPagina = useSomenteLeitura();
   const hoje = useMemo(() => new Date(), []);
   const agente = useAgente(id);
+  const oportunidades = useOportunidades(id);
+  const abertas = oportunidades.mapa?.itens.filter((o) => o.estado !== "descartada").length ?? 0;
 
   useEffect(() => {
     let ativo = true;
@@ -384,12 +385,19 @@ export default function CsProjetoPage() {
 
       <div role="tablist" aria-label="Seções do projeto" style={{ display: "flex", gap: 24, borderBottom: `1px solid ${ds.border}` }}>
         <button type="button" role="tab" aria-selected={aba === "geral"} onClick={() => setAba("geral")} style={abaStyle(aba === "geral")}>Visão geral</button>
+        {p.subarea !== "pta" && (
+          <button type="button" role="tab" aria-selected={aba === "oportunidades"} onClick={() => setAba("oportunidades")} style={abaStyle(aba === "oportunidades")}>
+            Oportunidades <span style={{ ...mono, fontSize: 11, padding: "1px 6px", borderRadius: 6, background: ds.surface2, color: ds.text2 }}>{abertas}</span>
+          </button>
+        )}
         <button type="button" role="tab" aria-selected={aba === "docs"} onClick={() => setAba("docs")} style={abaStyle(aba === "docs")}>
           Documentos <span style={{ ...mono, fontSize: 11, padding: "1px 6px", borderRadius: 6, background: ds.surface2, color: ds.text2 }}>{nRegistros}</span>
         </button>
       </div>
 
-      {aba === "geral" ? <VisaoGeral dados={dados} hoje={hoje} acoes={acoes} agente={agente} /> : <Documentos dados={dados} acoes={acoes} agente={agente} />}
+      {aba === "geral" ? <VisaoGeral dados={dados} hoje={hoje} acoes={acoes} agente={agente} />
+        : aba === "oportunidades" ? <AbaOportunidades projectId={p.id} oportunidades={oportunidades} />
+        : <Documentos dados={dados} acoes={acoes} agente={agente} />}
     </div>
   );
 }

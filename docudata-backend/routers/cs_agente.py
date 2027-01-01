@@ -14,7 +14,7 @@ from core.rate_limit import GEMINI_RATE_LIMIT, limiter
 from services import ritos
 from services.acesso import exigir_acesso_observador
 from services.auth import require_role
-from services.cs_agente import campos, comum, contato, drive, extracao, fase, fila, gatilhos, modelo, oportunidades, perguntas, retrato
+from services.cs_agente import campos, comum, contato, drive, extracao, fase, fila, gatilhos, modelo, perguntas, retrato
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/cs", tags=["cs-agente"])
@@ -168,7 +168,7 @@ def ver_cronologia(project_id: str, limite: int = Query(20, ge=1, le=100), inici
                      .in_("origem", ["cs_documento", "contrato_projeto", drive.ORIGEM]).execute().data or [])
         perguntas_feitas = recentes(comum.PERGUNTAS, perguntas.COLUNAS, "respondida_em", estado=["confirmada", "descartada"])
         docs = {d["id"]: d for d in client.table("cs_documentos").select("id, titulo, categoria, tipo, data_reuniao, created_at").eq("project_id", project_id).execute().data or []}
-        docs |= {a["id"]: {"titulo": a["nome"], "created_at": a["modificado_em"], "categoria": drive.classificar(a)[0]} for a in drive.arquivos(client, project_id)}
+        docs |= {a["id"]: {"titulo": a["nome"], "created_at": a["data"], "categoria": drive.classificar(a)[0]} for a in drive.arquivos(client, project_id)}
         contratos = {d["id"]: d for d in comum.ler(lambda: client.table("projeto_documentos_contrato").select("id, tipo, created_at").eq("project_id", project_id))}
     except Exception as exc:  # noqa: BLE001
         raise comum.traduzir(exc)
@@ -278,55 +278,6 @@ def responder_pergunta(pergunta_id: str, body: Resposta, pessoa: dict = Depends(
         raise comum.traduzir(exc)
     gatilhos.agendar(client, linhas[0]["project_id"], "pergunta_respondida")
     return _pergunta_para_tela(salva)
-
-
-# ---------------------------------------------------------------- oportunidades
-
-def _oportunidade_para_tela(o: dict, nomes: dict[str, str]) -> dict:
-    return {**{k: o.get(k) for k in ("id", "titulo", "origem", "padrao", "fatos", "interpretacao", "dor", "ganho", "oportunidade", "pergunta_ao_cliente",
-                                     "confianca", "tipo_sugerido", "impactados", "quem_impacta", "estado", "observacao", "respondida_em", "created_at")}, "projeto": nomes.get(o["project_id"])}
-
-
-@router.get("/projetos/{project_id}/oportunidades")
-def ver_oportunidades(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> dict:
-    """As oportunidades do cliente, somando todos os projetos dele."""
-    client = get_client()
-    _projeto(client, pessoa, project_id)
-    try:
-        projeto = client.table("projects").select(comum.COLUNAS_PROJETO).eq("id", project_id).execute().data[0]
-        projetos = oportunidades.projetos_do_cliente(client, projeto)
-        nomes = {p["id"]: p["name"].strip() for p in projetos}
-        analise = oportunidades.ultima_analise(client, list(nomes))
-        itens = [_oportunidade_para_tela(o, nomes) for o in oportunidades.listar(client, list(nomes))]
-    except Exception as exc:  # noqa: BLE001
-        raise comum.traduzir(exc)
-    return {
-        "projetos": list(nomes.values()), "analisado_em": analise["gerado_em"] if analise else None, "lacunas": analise["lacunas"] if analise else [], "itens": itens}
-
-
-class RespostaOportunidade(BaseModel):
-    estado: Literal["sugerida", "validada", "confirmada", "descartada"]
-    observacao: Optional[str] = Field(None, max_length=1000)
-
-
-@router.patch("/oportunidades/{oportunidade_id}")
-def responder_oportunidade(oportunidade_id: str, body: RespostaOportunidade, pessoa: dict = Depends(require_role("lider"))) -> dict:
-    """validada: o gerente concorda. confirmada: o cliente disse que a dor existe. descartada: não volta a ser sugerida."""
-    _uuid(oportunidade_id, "Oportunidade não encontrada")
-    client = get_client()
-    try:
-        linhas = client.table(comum.OPORTUNIDADES).select("id, project_id").eq("id", oportunidade_id).execute().data
-    except Exception as exc:  # noqa: BLE001
-        raise comum.traduzir(exc)
-    if not linhas:
-        raise HTTPException(status_code=404, detail="Oportunidade não encontrada")
-    _projeto(client, pessoa, linhas[0]["project_id"])
-    try:
-        salva = oportunidades.responder(client, oportunidade_id, body.estado, body.observacao, pessoa.get("id"))
-        nome = client.table("projects").select("id, name").eq("id", linhas[0]["project_id"]).execute().data[0]["name"].strip()
-    except Exception as exc:  # noqa: BLE001
-        raise comum.traduzir(exc)
-    return _oportunidade_para_tela(salva, {linhas[0]["project_id"]: nome})
 
 
 # ---------------------------------------------------------------- extrações

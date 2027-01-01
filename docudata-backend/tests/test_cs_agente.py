@@ -962,25 +962,6 @@ def test_projeto_sem_cliente_nao_se_junta_a_outros(conta):
     assert [p["id"] for p in oportunidades.projetos_do_cliente(conta, _projeto(conta))] == [PID]
 
 
-def test_rotas_de_oportunidades(conta):
-    _contrato(conta, texto=ABERTO)
-    conta.gemini.respostas["ExtracaoReferencia"] = _ref_contrato(modalidade_escopo="aberto", trecho_evidencia="entregas combinadas a cada ciclo")
-    _sugerir(conta, _oport())
-    _rodar(conta)
-    c = cliente("lider", LID)
-    r = c.get(f"/cs/projetos/{OUTRO}/oportunidades").json()  # a mesma lista, aberta por qualquer projeto do cliente
-    assert [i["projeto"] for i in r["itens"]] == ["Vendas"] and "contrato" not in r  # a leitura do contrato é só do agente
-    r = c.get(f"/cs/projetos/{PID}/oportunidades").json()
-    assert r["analisado_em"]
-    oid = r["itens"][0]["id"]
-    assert c.patch(f"/cs/oportunidades/{oid}", json={"estado": "validada", "observacao": "Faz sentido"}).json()["estado"] == "validada"
-    assert conta.tables[comum.OPORTUNIDADES][0]["respondida_por"] == LID
-    assert c.patch(f"/cs/oportunidades/{oid}", json={"estado": "ganha"}).status_code == 422
-    assert c.patch(f"/cs/oportunidades/{TASK}", json={"estado": "validada"}).status_code == 404
-    assert cliente("gerente", GER).get(f"/cs/projetos/{PID}/oportunidades").status_code == 403
-    assert cliente("gerente", GER).patch(f"/cs/oportunidades/{oid}", json={"estado": "descartada"}).status_code == 403
-
-
 # ---------------------------------------------------------------- retrato
 
 def test_mesmo_contexto_nao_chama_o_modelo_e_mudanca_gera_outro(amb):

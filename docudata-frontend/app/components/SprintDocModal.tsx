@@ -4,6 +4,8 @@ import LinhaForm from "./LinhaForm";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ds } from "../lib/ds";
 import { Modal, buttonStyle } from "./ds";
+import Registrar from "./oportunidades/Registrar";
+import type { Oportunidades } from "./oportunidades/useOportunidades";
 import {
   submitPlanning,
   submitDaily,
@@ -25,6 +27,7 @@ interface Props {
   projetoId: string;
   sprintNumero: number;
   initialCarryOver?: string;
+  oportunidades?: Oportunidades;
   initialDescricao?: string;
   initialItens?: { item: string; responsavel: string; prazo: string; criterio: string }[];
 }
@@ -52,9 +55,13 @@ export default function SprintDocModal({
   projetoId,
   sprintNumero,
   initialCarryOver,
+  oportunidades,
   initialDescricao,
   initialItens,
 }: Props) {
+  // Registrar uma oportunidade por cima da Review, sem perder o que já foi escrito.
+  const [registrando, setRegistrando] = useState(false);
+  const perfil = oportunidades?.mapa?.perfil;
   // Enrichment step state
   const [step, setStep] = useState<"input" | "form">("input");
   const [enrichText, setEnrichText] = useState("");
@@ -388,7 +395,8 @@ export default function SprintDocModal({
   };
 
   return (
-    <Modal title={`${TITLES[tipo]} — Sprint ${sprintNumero}`} onClose={onClose} width={640}>
+    <>
+    <Modal title={`${TITLES[tipo]} — Sprint ${sprintNumero}`} onClose={registrando ? () => {} : onClose} width={640}>
       <div style={{ color: ds.text }}>
         {step === "form" && (
           <div style={{ fontSize: 12, color: ds.muted }}>Etapa 2 de 2 — Revise e confirme</div>
@@ -834,6 +842,12 @@ export default function SprintDocModal({
                   <input type="checkbox" checked={semPedidosForaEscopo} onChange={(e) => setSemPedidosForaEscopo(e.target.checked)} />
                   Nenhum pedido fora de escopo nesta sprint
                 </label>
+                {perfil?.registra && (
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 12, padding: "12px 14px", borderRadius: 10, border: `1px solid ${ds.greenLine}`, background: ds.greenSoft, fontSize: 13, color: ds.text }}>
+                    <span style={{ flex: "1 1 260px" }}><b>Percebeu alguma dor que o projeto não resolve?</b><br />Cada pedido da tabela vira uma sugestão para o gerente completar.</span>
+                    <button type="button" style={ghostBtn} onClick={() => setRegistrando(true)}>Registrar oportunidade</button>
+                  </div>
+                )}
 
                 <label style={labelStyle}>
                   Itens para a próxima sprint
@@ -938,5 +952,9 @@ export default function SprintDocModal({
         )}
       </div>
     </Modal>
+    {registrando && perfil && oportunidades && (
+      <Registrar projectId={projetoId} perfil={perfil} onRegistrada={oportunidades.mudou} onClose={() => setRegistrando(false)} />
+    )}
+    </>
   );
 }

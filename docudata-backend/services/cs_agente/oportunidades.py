@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from datetime import datetime
 from uuid import uuid4
 
 from core.observability import registrar_falha_interna
 from models.cs_agente import Fonte, OportunidadesGeradas
+from services import mapa_oportunidades
 from services.cs_agente import comum, contexto, drive, escopo, extracao, fase, modelo
 from services.cs_agente.comum import Delimitador, corte
 from services.cs_agente.contexto import Contexto, Item
@@ -23,9 +25,6 @@ MIN_DETALHE = 80  # caracteres de dor e de ganho: menos que isso costuma ser fra
 IMPACTO_ALTO = {"decisor", "empresa_toda"}
 SEMELHANCA = 0.7  # parte das palavras em comum a partir da qual dois títulos são a mesma oportunidade
 TEXTOS = ("interpretacao", "dor", "ganho", "oportunidade", "pergunta_ao_cliente")
-COLUNAS = ("id, project_id, titulo, origem, padrao, fatos, interpretacao, dor, ganho, oportunidade, pergunta_ao_cliente, confianca, "
-           "tipo_sugerido, impactados, quem_impacta, "
-           "estado, observacao, respondida_em, created_at")
 
 SISTEMA = """Você ajuda o CS do CITi a encontrar oportunidades que melhorem o negócio do cliente. Você levanta hipóteses. O gerente valida e o cliente confirma se a dor existe.
 
@@ -144,12 +143,19 @@ def _lacunas_do_projeto(ctx: Contexto, base: escopo.Base) -> list[str]:
 def montar(client, projetos: list[dict], agora: datetime) -> Contexto:
     """Um contexto só, com a mesma fatia de espaço para cada projeto: um projeto grande não esconde os outros."""
     junto, fatia = Contexto(projetos[0], ""), comum.MAX_CONTEXTO // len(projetos)
+    bases = {p["id"]: escopo.fontes_de_escopo(client, p) for p in projetos}
+    abertos = {p["id"]: p["name"].strip() for p in projetos if (c := bases[p["id"]].contrato) and c["modalidade_escopo"] == "aberto" and c["fonte_tipo"] != extracao.DESCRICAO}
     for p in projetos:
-        ctx, base = _do_projeto(client, p, agora), escopo.fontes_de_escopo(client, p)
+        ctx, base = _do_projeto(client, p, agora), bases[p["id"]]
         nome, usados, cortou = p["name"].strip(), 0, False
         # `_documentos` já traz o bloco do contrato quando há um; sem ele, a modalidade precisa aparecer do mesmo jeito.
+        proprio = bool(base.contrato) and base.contrato["fonte_tipo"] != extracao.DESCRICAO
         if not base.contrato:
             ctx.blocos.insert(0, ("contrato", [Item("Modalidade do escopo: não identificada.")]))
+        if not proprio and (de := [n for i, n in abertos.items() if i != p["id"]]):
+            # Conta de escopo aberto: cada iniciativa vira um projeto, e o contrato fica guardado em um deles.
+            ctx.blocos.insert(0, ("contrato do cliente", [Item(f"Este projeto não tem contrato próprio, e o cliente tem contrato de escopo aberto em {', '.join(de)}. "
+                                                               "Ele pode ser uma das iniciativas desse contrato: o que couber no período atual dele é demanda, não oportunidade.")]))
         for titulo, itens in ctx.blocos:
             cabem = []
             for i in itens:
@@ -157,7 +163,7 @@ def montar(client, projetos: list[dict], agora: datetime) -> Contexto:
                     cortou = True
                     continue
                 usados += len(i.texto)
-                cabem.append(Item(i.texto, {**i.fonte, "rotulo": f"{nome}: {i.fonte['rotulo']}"} if i.fonte else None, i.chave))
+                cabem.append(Item(i.texto, {**i.fonte, "rotulo": f"{nome}: {i.fonte['rotulo']}", "project_id": p["id"]} if i.fonte else None, i.chave))
             junto.bloco(f"projeto {nome} ({'entregue' if p.get('is_delivered') else 'em andamento'}): {titulo}", cabem)
         junto.lacunas += _lacunas_do_projeto(ctx, base)
         if cortou:
@@ -187,7 +193,7 @@ def conferir(gerado: OportunidadesGeradas, ctx: Contexto, texto: str, conhecidos
         fatos = []
         for f in o.fatos:
             codigos = dict.fromkeys(re.findall(r"F\d+", " ".join(f.fontes)))
-            fontes = [Fonte(**ctx.fontes[c]).model_dump() for c in codigos if c in ctx.fontes]
+            fontes = [{**Fonte(**ctx.fontes[c]).model_dump(), "project_id": ctx.fontes[c]["project_id"]} for c in codigos if c in ctx.fontes]
             if fontes and f.texto.strip():
                 fatos.append({"texto": _sem_codigo(f.texto), "fontes": fontes})
         impactados = list(dict.fromkeys(o.impactados))
@@ -200,7 +206,7 @@ def conferir(gerado: OportunidadesGeradas, ctx: Contexto, texto: str, conhecidos
         if not titulo or not fatos or not all(campos.values()) or set(re.findall(r"\d+", escritos)) - numeros or _repetida(titulo, conhecidos):
             continue
         conhecidos.append(titulo)
-        aceitas.append({"titulo": titulo, "origem": o.origem, "padrao": int(o.padrao), "fatos": fatos, **campos, "confianca": o.confianca,
+        aceitas.append({"titulo": titulo, "cliente_falou": o.origem == "pedido_do_cliente", "padrao": int(o.padrao), "fatos": fatos, **campos, "confianca": o.confianca,
                         "tipo_sugerido": o.tipo_sugerido, "impactados": impactados, "quem_impacta": _nos_registros(o.quem_impacta, base)})
     return aceitas[:MAX_SUGESTOES]
 
@@ -217,8 +223,18 @@ def _sem_codigo(texto: str) -> str:
 
 # ---------------------------------------------------------------- rodada
 
-def listar(client, ids: list[str]) -> list[dict]:
-    return client.table(comum.OPORTUNIDADES).select(COLUNAS).in_("project_id", ids).order("created_at", desc=True).execute().data or []
+def _dono(fatos: list[dict], projetos: list[dict]) -> tuple[str, list[str]]:
+    """(projeto com mais fatos, todos os que sustentam). O gerente do primeiro é quem valida; no empate, em andamento e mais recente."""
+    conta = Counter(pid for f in fatos for pid in {x["project_id"] for x in f["fontes"]})
+    por_id = {p["id"]: p for p in projetos}
+    ordem = sorted(conta, key=lambda i: str(por_id[i].get("created_at") or ""), reverse=True)
+    ordem.sort(key=lambda i: (-conta[i], bool(por_id[i].get("is_delivered"))))
+    return ordem[0], ordem
+
+
+def conhecidas_do_cliente(client, ids: list[str]) -> list[dict]:
+    """As de qualquer origem: agente, registro manual e Review, inclusive descartadas."""
+    return client.table(comum.OPORTUNIDADES).select("id, project_id, titulo, dor, oportunidade, estado, created_at").in_("project_id", ids).order("created_at", desc=True).execute().data or []
 
 
 def ultima_analise(client, ids: list[str]) -> dict | None:
@@ -233,29 +249,51 @@ def procurar(client, projeto: dict, agora: datetime, *, manual: bool) -> bool:
     anterior = ultima_analise(client, ids)
     if not manual and anterior and comum.dia_local(anterior["gerado_em"]) == comum.dia_local(agora):
         return False
-    _ler_entregues(client, projetos[1:], agora)
+    _ler_entregues(client, projetos, agora)
     ctx = montar(client, projetos, agora)
     hash_entrada = ctx.hash()
     if anterior and anterior["hash_entrada"] == hash_entrada:
         return False
-    conhecidas = listar(client, ids)
+    conhecidas = conhecidas_do_cliente(client, ids)
     cerca = Delimitador()
     registros = ctx.renderizar(cerca)
-    ja = "\n".join(f"- {o['titulo']} ({o['estado']}): {corte(o['oportunidade'], 300)}" for o in conhecidas) or "nenhuma"
+    ja = "\n".join(f"- {o['titulo']} ({o['estado']}): {corte(o.get('oportunidade') or o['dor'], 300)}" for o in conhecidas) or "nenhuma"
     conteudo = "\n\n".join([registros, cerca.cercar("faltas já conhecidas (não precisa repetir)", "\n".join(f"- {l}" for l in ctx.lacunas) or "nenhuma"),
                             cerca.cercar("oportunidades já conhecidas, inclusive descartadas: não repita", ja)])
     gerado, uso = modelo.chamar(client, projeto["id"], "oportunidades", OportunidadesGeradas, SISTEMA.format(cerca=cerca.regra()), conteudo, manual=manual)
     novas = conferir(gerado, ctx, registros, [o["titulo"] for o in conhecidas])
     if novas:
-        client.table(comum.OPORTUNIDADES).insert([{"id": str(uuid4()), "project_id": projeto["id"], **o, "estado": "sugerida", "created_at": agora.isoformat()} for o in novas]).execute()
+        linhas = []
+        for o in novas:
+            dono, base = _dono(o["fatos"], projetos)
+            linhas.append({**mapa_oportunidades.nova(dono, "agente", "sugerida", None, agora, **o, tipo=None), "projetos_base": base})
+        client.table(comum.OPORTUNIDADES).insert(linhas).execute()
     client.table(comum.ANALISES).insert({
         "id": str(uuid4()), "project_id": projeto["id"], "gerado_em": agora.isoformat(), "hash_entrada": hash_entrada,
         "lacunas": comum.sem_repetir([*ctx.lacunas, *(corte(l, 300) for l in gerado.lacunas[:6])]), **uso}).execute()
     return True
 
 
-def responder(client, oportunidade_id: str, estado: str, observacao: str | None, pessoa_id: str | None) -> dict | None:
-    salvo = client.table(comum.OPORTUNIDADES).update({
-        "estado": estado, "observacao": corte(observacao, 1000) or None, "respondida_por": pessoa_id, "respondida_em": comum.agora_utc().isoformat(),
-    }).eq("id", oportunidade_id).execute().data
-    return salvo[0] if salvo else None
+def rodada_mensal() -> None:
+    """Uma vez por mês: clientes que só têm projetos entregues, que a rodada diária não visita. Sem novidade, o modelo nem é chamado."""
+    from services.supabase_client import get_client
+
+    try:
+        client, agora = get_client(), comum.agora_utc()
+        client.table(comum.ANALISES).select("id").limit(1).execute()  # sem a v46, para aqui
+        projetos = [p for p in client.table("projects").select(comum.COLUNAS_PROJETO).execute().data or [] if p.get("subarea") != comum.PTA]
+    except Exception as exc:  # noqa: BLE001
+        if not comum.migracao_ausente(exc):
+            registrar_falha_interna("cs_agente.oportunidades_mensal", exc)
+        return
+    vistos: set[str] = set()
+    for p in sorted(projetos, key=lambda p: str(p.get("created_at") or ""), reverse=True):
+        if p["id"] in vistos or not _chave(p.get("client")):
+            continue
+        try:
+            conta = projetos_do_cliente(client, p)
+            vistos |= {c["id"] for c in conta}
+            if all(c.get("is_delivered") for c in conta):
+                procurar(client, p, agora, manual=False)
+        except Exception as exc:  # noqa: BLE001
+            registrar_falha_interna("cs_agente.oportunidades_mensal", exc)

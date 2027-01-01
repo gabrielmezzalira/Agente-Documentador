@@ -426,6 +426,8 @@ def onboarding_atual(client, project_id: str) -> dict | None:
 
 
 def _data_de(client, origem: str, doc_id: str) -> str | None:
-    tabela, coluna = {"ingestion": ("ingestions", "created_at"), drive.ORIGEM: (drive.TABELA, "modificado_em")}.get(origem, ("discovery_reunioes", "ocorrida_em"))
+    if origem == drive.ORIGEM and (a := comum.ler(lambda: client.table(drive.TABELA).select("id, nome, modificado_em").eq("id", doc_id))):
+        return drive.data_pelo_nome(a[0]["nome"], a[0].get("modificado_em")) or comum.dia_local(a[0].get("modificado_em"))
+    tabela, coluna = {"ingestion": ("ingestions", "created_at")}.get(origem, ("discovery_reunioes", "ocorrida_em"))
     linha = comum.ler(lambda: client.table(tabela).select(f"id, {coluna}").eq("id", doc_id))
     return comum.dia_local(linha[0].get(coluna)) if linha else None

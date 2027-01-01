@@ -3939,30 +3939,6 @@ export type CsItemCronologia = { data: string } & (
   | { tipo: "pergunta"; pergunta: CsPergunta }
 );
 
-export type CsEstadoOportunidade = "sugerida" | "validada" | "confirmada" | "descartada";
-export interface CsOportunidade {
-  id: string;
-  projeto: string | null;
-  titulo: string;
-  origem: "pedido_do_cliente" | "interpretacao";
-  padrao: 1 | 2 | 3 | 4;
-  fatos: { texto: string; fontes: CsFonte[] }[];
-  interpretacao: string;
-  dor: string;
-  ganho: string;
-  oportunidade: string;
-  pergunta_ao_cliente: string;
-  confianca: "alta" | "media" | "baixa";
-  tipo_sugerido: "projeto" | "aditivo" | "renovacao" | "retainer" | "a_definir";
-  impactados: ("equipe_operacional" | "departamento" | "decisor" | "empresa_toda")[];
-  quem_impacta: string | null;
-  estado: CsEstadoOportunidade;
-  observacao: string | null;
-  created_at: string;
-}
-/** `projetos`: todos os do cliente que entram na análise. */
-export interface CsOportunidades { projetos: string[]; analisado_em: string | null; lacunas: string[]; itens: CsOportunidade[] }
-
 async function csJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: unknown): Promise<T> {
   const res = await apiFetch(`${API}/cs${caminho}`, corpo === undefined
     ? { method: metodo }
@@ -3985,10 +3961,78 @@ export const csAgente = {
   perguntas: (id: string) => csJson<CsPergunta[]>(`/projetos/${id}/perguntas?estado=pendente`, "Erro ao buscar as perguntas do agente"),
   responder: (perguntaId: string, resposta: "confirmada" | "descartada", observacao: string) =>
     csJson<CsPergunta>(`/perguntas/${perguntaId}/responder`, "Não foi possível responder", "POST", { resposta, observacao: observacao || null }),
-  oportunidades: (id: string) => csJson<CsOportunidades>(`/projetos/${id}/oportunidades`, "Erro ao buscar as oportunidades"),
-  responderOportunidade: (id: string, estado: CsEstadoOportunidade) => csJson<CsOportunidade>(`/oportunidades/${id}`, "Não foi possível salvar", "PATCH", { estado }),
   extracoes: (id: string) => csJson<CsExtracaoResumo[]>(`/projetos/${id}/extracoes`, "Erro ao buscar a leitura dos documentos"),
   extracao: (docId: string) => csJson<CsExtracao>(`/documentos/${docId}/extracao`, "Erro ao buscar a leitura do documento"),
+};
+
+// Mapa de oportunidades. O servidor decide o que cada perfil vê e pode fazer em cada projeto.
+
+export type TipoOportunidade = "projeto" | "aditivo" | "renovacao" | "retainer";
+export type Impactado = "equipe_operacional" | "departamento" | "decisor" | "empresa_toda";
+export type EstadoOportunidade = "sugerida" | "validada" | "apresentada" | "qualificada" | "negociacao" | "descartada";
+export interface CamposOportunidade {
+  titulo: string;
+  dor: string;
+  ganho: string;
+  impactados: Impactado[];
+  quem_impacta: string | null;
+  cliente_falou: boolean;
+  /** "a_definir" é o "Ainda não sei" do operacional. */
+  tipo: TipoOportunidade | "a_definir" | null;
+}
+/** O operacional recebe só até `created_at`: o resto é da gestão. */
+export interface Oportunidade extends Omit<CamposOportunidade, "tipo"> {
+  id: string;
+  versao: number;
+  origem: "agente" | "manual" | "review";
+  projeto: string | null;
+  minha: boolean;
+  /** Definido pelo gerente ou pelo CS. O sugerido (agente ou operacional) fica separado. */
+  tipo: TipoOportunidade | null;
+  tipo_sugerido: TipoOportunidade | "a_definir" | null;
+  estado: EstadoOportunidade;
+  motivo_descarte: string | null;
+  pode_validar: boolean;
+  pode_conduzir: boolean;
+  pode_recuperar: boolean;
+  created_at: string;
+  padrao?: number | null;
+  interpretacao?: string | null;
+  oportunidade?: string | null;
+  pergunta_ao_cliente?: string | null;
+  confianca?: "alta" | "media" | "baixa" | null;
+  proximo_passo?: string | null;
+  prazo?: string | null;
+  valor_fechado?: number | null;
+  fatos?: { texto: string; fontes: { rotulo: string; data: string | null }[] }[];
+  projetos?: string[];
+  autor?: string | null;
+  historico?: { em: string; por: string | null; de: EstadoOportunidade | null; para: EstadoOportunidade }[];
+}
+export interface MapaOportunidades {
+  perfil: { registra: boolean; gerente: boolean; valida: boolean; cs: boolean; operacional: boolean; tem_gerente: boolean };
+  aguardando: { total: number; mais_antiga: string | null };
+  itens: Oportunidade[];
+}
+
+async function opJson<T>(caminho: string, erro: string, metodo = "GET", corpo?: unknown): Promise<T> {
+  const res = await apiFetch(`${API}${caminho}`, corpo === undefined
+    ? { method: metodo }
+    : { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!res.ok) throw await erroHttp(res, erro);
+  return res.json();
+}
+
+const NAO_SALVOU = "Não foi possível salvar a oportunidade";
+/** `versao` evita que uma tela velha sobrescreva a mudança de outra pessoa (409). */
+export const oportunidadesApi = {
+  listar: (projectId: string) => opJson<MapaOportunidades>(`/projects/${projectId}/oportunidades`, "Não foi possível buscar as oportunidades"),
+  registrar: (projectId: string, c: CamposOportunidade) => opJson<Oportunidade>(`/projects/${projectId}/oportunidades`, NAO_SALVOU, "POST", c),
+  validar: (o: Oportunidade, c: CamposOportunidade) => opJson<Oportunidade>(`/oportunidades/${o.id}/validar`, NAO_SALVOU, "POST", { ...c, versao: o.versao }),
+  descartar: (o: Oportunidade, motivo: string) => opJson<Oportunidade>(`/oportunidades/${o.id}/descartar`, NAO_SALVOU, "POST", { motivo, versao: o.versao }),
+  recuperar: (o: Oportunidade) => opJson<Oportunidade>(`/oportunidades/${o.id}/recuperar`, NAO_SALVOU, "POST", { versao: o.versao }),
+  conduzir: (o: Oportunidade, x: { estado: EstadoOportunidade; proximo_passo: string; prazo: string | null; valor_fechado?: number | null }) =>
+    opJson<Oportunidade>(`/oportunidades/${o.id}/andamento`, NAO_SALVOU, "PATCH", { ...x, versao: o.versao }),
 };
 
 export async function marcarHomologacao(sprintId: string, homologacao: boolean): Promise<void> {
