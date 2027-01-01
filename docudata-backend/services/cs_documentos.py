@@ -4,7 +4,7 @@ Separado da operação dos squads: tabela própria (`cs_documentos`), bucket pr�
 e rotas só para líder/owner. Nada aqui lê ou altera ingestões, sprints ou documentos gerados.
 
 O arquivo fica no Supabase Storage em `{project_id}/{id}.{ext}`; o download passa pelo backend,
-que confere o cargo. O conteúdo não vai ao Gemini por enquanto (o agente da cronologia vem depois).
+que confere o cargo. Quem lê o conteúdo é o agente da cronologia (services/cs_agente).
 """
 import logging
 import re
@@ -20,7 +20,7 @@ MAX_TITULO = 160
 CATEGORIAS = {"transcricao", "referencia"}
 TIPOS = {
     "transcricao": {"onboarding", "review_cliente", "homologacao", "feedback_cs", "outra"},
-    "referencia": {"contrato", "proposta", "outro"},
+    "referencia": {"contrato", "proposta", "prd", "outro"},
 }
 
 # extensão -> mime. O tipo é decidido pelo conteúdo, não pelo que o navegador declara.

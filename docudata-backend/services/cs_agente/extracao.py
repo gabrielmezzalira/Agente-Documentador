@@ -1,0 +1,279 @@
+"""Extração estruturada dos documentos, uma vez por documento.
+
+Lê o que o CS anexou, o contrato e o PRD da criação do projeto (pelo texto já guardado) e o onboarding que a Head de CS
+confirmou entre os arquivos do gerente ou do discovery. O resto dos arquivos já chega extraído e só é lido no contexto.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime
+from uuid import uuid4
+
+from models.cs_agente import ExtracaoOnboarding, ExtracaoReferencia, ExtracaoTranscricao
+from services import cs_documentos, projeto_contrato
+from services.cs_agente import comum, modelo, perguntas
+from services.cs_agente.comum import Delimitador
+from services.discovery_redacao import redigir_segredos
+from services.documentacao_inicial import MaterialInvalido, ler_arquivo
+from services.gemini_key import GeminiApiKeyNotConfigured
+
+logger = logging.getLogger(__name__)
+
+MAX_TENTATIVAS = 3
+MAX_TRECHOS, MAX_PALAVRAS = 5, 25
+COLUNAS = ("id, project_id, origem, documento_id, estado, texto_chars, truncado, extracao, extracao_onboarding, modelo, "
+           "input_tokens, output_tokens, cost_usd, tentativas, erro_codigo, extraido_em, aviso_sem_texto_em, "
+           "aviso_sem_texto_para, created_at")  # sem `texto`: conteúdo integral não circula
+
+
+class ExtracaoTranscricaoOnboarding(ExtracaoTranscricao):
+    """Uma chamada só para a transcrição de onboarding: ler o texto duas vezes dobraria o custo."""
+    onboarding: ExtracaoOnboarding
+
+
+class SemTexto(Exception):
+    """Não sai texto do documento (PDF escaneado, arquivo vazio ou ilegível)."""
+
+
+_BASE = """Você extrai dados de documentos de projetos do CITi, uma empresa júnior de tecnologia, para a área de Customer Success.
+Regras:
+- Use somente o que está no documento. Nunca invente, deduza números ou complete lacunas.
+- Sem informação: lista vazia ou null.
+- Escreva em português do Brasil, com frases curtas.
+- Citações em trechos_evidencia e trecho_evidencia são cópias literais do documento, com até 25 palavras cada.
+- {cerca}
+"""
+_TRANSCRICAO = """O documento é a transcrição de uma reunião com o cliente.
+- resumo: 3 a 5 frases, só fatos ditos na reunião.
+- sinal_satisfacao: a opção que melhor descreve o tom do cliente, ou null se não der para inferir.
+- compromissos: o que o CITi e o cliente prometeram fazer.
+- pedidos_do_cliente: marque parece_fora_do_escopo só quando o pedido claramente não está na lista de escopo enviada. Sem lista, use false.
+- trechos_evidencia: no máximo 5, os que sustentam o sinal de satisfação e os pedidos.
+"""
+_ONBOARDING = """É a reunião de onboarding. Preencha também:
+- definicao_sucesso: o que o CLIENTE considera sucesso, nas palavras dele, em até 3 frases. Se não ficou claro, null e confianca baixa.
+- como_medir: como o cliente vai saber que deu certo (indicador, prazo, comportamento), ou null.
+- cadencia_reunioes: a frequência e o formato combinados, ou null.
+- trechos_evidencia do onboarding: as falas que sustentam a definição de sucesso.
+"""
+_REFERENCIA = """O documento é um material de referência do projeto.
+- resumo: o que o documento é e o que diz de importante para o projeto.
+- tipo_inferido: decida pelo conteúdo, não pelo título.
+- itens_de_escopo: cada funcionalidade ou entregável prometido. Só para contrato, proposta ou PRD; nos outros, lista vazia.
+- prazos: marcos com data. Converta para AAAA-MM-DD só se o dia estiver escrito.
+- condicoes_relevantes: garantia, homologação, responsabilidades do cliente e o que mais afetar o acompanhamento.
+- pontos_de_atencao: use para os documentos do tipo outro.
+"""
+
+
+# ---------------------------------------------------------------- o que falta extrair
+
+def por_documento(client, project_id: str) -> dict[tuple[str, str], dict]:
+    linhas = client.table(comum.EXTRACOES).select(COLUNAS).eq("project_id", project_id).execute().data or []
+    return {(l["origem"], l["documento_id"]): l for l in linhas}
+
+
+def _alvos(client, projeto: dict) -> list[dict]:
+    """Referências primeiro: a lista de escopo ajuda a ler os pedidos das transcrições."""
+    pid = projeto["id"]
+    contratos = comum.ler(lambda: client.table(projeto_contrato.TABELA).select("id, tipo, nome_original, criado_por, texto, created_at")
+                          .eq("project_id", pid).eq("atual", True))
+    alvos = [{"origem": "contrato_projeto", "id": d["id"], "categoria": "referencia", "tipo": d["tipo"],
+              "titulo": f"{'PRD' if d['tipo'] == 'prd' else 'Contrato'} da criação do projeto", "pronto": d.get("texto") or ""} for d in contratos]
+    docs = (client.table("cs_documentos").select("id, categoria, tipo, titulo, extensao, criado_por, created_at, data_reuniao")
+            .eq("project_id", pid).execute().data or [])
+    alvos += [{"origem": "cs_documento", "id": d["id"], "categoria": d["categoria"], "tipo": d.get("tipo"), "titulo": d["titulo"],
+               "extensao": d["extensao"]} for d in sorted(docs, key=lambda d: d["categoria"] != "referencia")]
+    alvos += [{"origem": p["referencia_tipo"], "id": p["referencia_id"], "categoria": "onboarding", "tipo": "onboarding", "titulo": "Onboarding"}
+              for p in perguntas.confirmadas_como(client, pid, ("onboarding",)) if p["referencia_tipo"] in ("ingestion", "discovery_reuniao")]
+    return alvos
+
+
+def _falta(linha: dict | None) -> bool:
+    return linha is None or (linha["estado"] in ("processando", "falhou") and linha["tentativas"] < MAX_TENTATIVAS)
+
+
+def extrair_pendentes(client, projeto: dict, agora: datetime) -> str | None:
+    """Extrai o que falta. Uma falha não impede os outros documentos; devolve o código da última, se houve."""
+    erro, feitas = None, por_documento(client, projeto["id"])
+    for alvo in _alvos(client, projeto):
+        linha = feitas.get((alvo["origem"], alvo["id"]))
+        if not _falta(linha):
+            continue
+        codigo = _extrair(client, projeto, alvo, linha, agora)
+        if codigo == "sem_chave":  # sem a chave Gemini nenhum outro vai passar
+            return codigo
+        erro = codigo or erro
+    return erro
+
+
+# ---------------------------------------------------------------- um documento
+
+def _texto_do(client, projeto: dict, alvo: dict, linha: dict | None) -> str:
+    origem = alvo["origem"]
+    if origem == "contrato_projeto":  # a v43 já guardou o texto sem segredos; o arquivo nunca é baixado de novo
+        texto = alvo["pronto"]
+    elif origem == "cs_documento":
+        if linha:
+            salvo = client.table(comum.EXTRACOES).select("texto").eq("id", linha["id"]).execute().data
+            if salvo and salvo[0].get("texto"):
+                return salvo[0]["texto"]
+        dados = client.storage.from_(cs_documentos.BUCKET).download(cs_documentos.caminho(projeto["id"], alvo["id"], alvo["extensao"]))
+        try:
+            texto = ler_arquivo(f"documento.{alvo['extensao']}", cs_documentos.MIMES[alvo["extensao"]].split(";")[0], dados)
+        except MaterialInvalido as exc:
+            raise SemTexto from exc
+    elif origem == "ingestion":
+        achado = client.table("ingestions").select("extracted_content").eq("id", alvo["id"]).eq("project_id", projeto["id"]).execute().data
+        texto = conteudo_em_texto(achado[0].get("extracted_content") if achado else None)
+    else:
+        texto = texto_do_discovery(client, projeto["id"], alvo["id"], comum.agora_utc())
+    if not texto.strip():
+        raise SemTexto
+    return redigir_segredos(texto)[0]
+
+
+def conteudo_em_texto(conteudo: dict | None) -> str:
+    """Conteúdo já extraído, sem os metadados e os campos vazios."""
+    limpo = {k: v for k, v in (conteudo if isinstance(conteudo, dict) else {}).items() if not k.startswith("_") and v not in (None, "", [], {})}
+    return json.dumps(limpo, ensure_ascii=False, sort_keys=True) if limpo else ""
+
+
+def texto_do_discovery(client, project_id: str, reuniao_id: str, agora: datetime) -> str:
+    """A transcrição enquanto existir; expirada, vale o conteúdo estruturado."""
+    reuniao = comum.ler(lambda: client.table("discovery_reunioes").select("id, conteudo_estruturado").eq("id", reuniao_id).eq("project_id", project_id))
+    if not reuniao:
+        return ""
+    t = comum.ler(lambda: client.table("discovery_transcricoes").select("conteudo, expira_em").eq("reuniao_id", reuniao_id))
+    if t and t[0].get("conteudo") and not (t[0].get("expira_em") and comum.dt(t[0]["expira_em"]) <= agora):
+        return t[0]["conteudo"]
+    return conteudo_em_texto(reuniao[0].get("conteudo_estruturado"))
+
+
+def _pedido(client, projeto: dict, alvo: dict, texto: str) -> tuple[type, str, str]:
+    """(modelo de saída, prompt do sistema, conteúdo)."""
+    cerca = Delimitador()
+    sistema = _BASE.format(cerca=cerca.regra())
+    partes = [cerca.cercar("ficha", f"Projeto: {projeto.get('name')}\nCliente: {projeto.get('client')}\nTítulo do documento: {alvo['titulo']}")]
+    if alvo["categoria"] == "referencia":
+        saida, sistema = ExtracaoReferencia, sistema + _REFERENCIA
+    elif alvo["categoria"] == "onboarding":
+        saida, sistema = ExtracaoOnboarding, sistema + _ONBOARDING
+    else:
+        from services.cs_agente import escopo  # escopo lê as extrações daqui
+
+        onboarding = alvo["tipo"] == "onboarding"
+        saida = ExtracaoTranscricaoOnboarding if onboarding else ExtracaoTranscricao
+        sistema += _TRANSCRICAO + (_ONBOARDING if onboarding else "")
+        itens = escopo.fontes_de_escopo(client, projeto).itens[:80]
+        if itens:
+            partes.append(cerca.cercar("lista de escopo", "\n".join(f"- {comum.corte(i.descricao, 200)}" for i in itens)))
+    partes.append(cerca.cercar("documento", texto))
+    return saida, sistema, "\n\n".join(partes)
+
+
+def _conferir_trechos(trechos: list[str], texto_normalizado: str) -> list[str]:
+    """Só fica a citação que existe mesmo no documento."""
+    validos = [" ".join(t.split()[:MAX_PALAVRAS]) for t in trechos if t and t.strip()]
+    return [t for t in validos if comum.normalizar(t) and comum.normalizar(t) in texto_normalizado][:MAX_TRECHOS]
+
+
+def _conferir(extraido, texto: str) -> tuple[dict | None, dict | None]:
+    """(extração, extração do onboarding), com as citações conferidas."""
+    base = comum.normalizar(texto)
+    dados = extraido.model_dump()
+    onboarding = dados.pop("onboarding", None)
+    if isinstance(extraido, ExtracaoOnboarding):
+        dados, onboarding = None, dados
+    if onboarding:
+        onboarding["trechos_evidencia"] = _conferir_trechos(onboarding["trechos_evidencia"], base)
+        if not (onboarding.get("definicao_sucesso") or "").strip():
+            onboarding["definicao_sucesso"] = None
+        if not onboarding["definicao_sucesso"] or not onboarding["trechos_evidencia"]:
+            onboarding["confianca"] = "baixa"
+    if dados and "trechos_evidencia" in dados:
+        dados["trechos_evidencia"] = _conferir_trechos(dados["trechos_evidencia"], base)
+    for item in [*(dados or {}).get("itens_de_escopo", []), *(dados or {}).get("prazos", [])]:
+        item["trecho_evidencia"] = next(iter(_conferir_trechos([item["trecho_evidencia"]], base)), "")
+    return dados, onboarding
+
+
+def _extrair(client, projeto: dict, alvo: dict, linha: dict | None, agora: datetime) -> str | None:
+    tentativas = (linha["tentativas"] if linha else 0) + 1
+    extracao_id = linha["id"] if linha else str(uuid4())
+    if linha:
+        client.table(comum.EXTRACOES).update({"estado": "processando", "tentativas": tentativas, "erro_codigo": None}).eq("id", extracao_id).execute()
+    else:
+        client.table(comum.EXTRACOES).insert({
+            "id": extracao_id, "project_id": projeto["id"], "origem": alvo["origem"], "documento_id": alvo["id"],
+            "cs_documento_id": alvo["id"] if alvo["origem"] == "cs_documento" else None,
+            "contrato_documento_id": alvo["id"] if alvo["origem"] == "contrato_projeto" else None,
+            "estado": "processando", "tentativas": tentativas, "texto_chars": 0, "truncado": False, "aviso_sem_texto_em": None,
+            "created_at": agora.isoformat()}).execute()
+
+    def salvar(**campos) -> None:
+        client.table(comum.EXTRACOES).update(campos).eq("id", extracao_id).execute()
+
+    try:
+        texto = _texto_do(client, projeto, alvo, linha)
+        truncado = len(texto) > comum.MAX_CARACTERES
+        texto = texto[:comum.MAX_CARACTERES]
+        salvar(texto_chars=len(texto), truncado=truncado, **({"texto": texto} if alvo["origem"] == "cs_documento" else {}))
+        saida, sistema, conteudo = _pedido(client, projeto, alvo, texto)
+        extraido, uso = modelo.chamar(client, projeto["id"], "extracao", saida, sistema, conteudo)
+        dados, onboarding = _conferir(extraido, texto)
+    except SemTexto:
+        salvar(estado="sem_texto", erro_codigo=None, extraido_em=agora.isoformat())
+        return None
+    except Exception as exc:  # noqa: BLE001
+        codigo = codigo_do_erro(exc)
+        logger.warning("cs_agente: extração falhou codigo=%s exc=%s", codigo, type(exc).__name__)
+        # Falta de chave não é culpa do documento: não gasta uma das tentativas dele.
+        salvar(estado="falhou", erro_codigo=codigo, **({"tentativas": tentativas - 1} if codigo == "sem_chave" else {}))
+        return codigo
+    salvar(estado="pronto", extracao=dados, extracao_onboarding=onboarding, erro_codigo=None, extraido_em=agora.isoformat(), **uso)
+    if alvo["origem"] == "cs_documento" and alvo["categoria"] == "referencia":
+        _perguntar_tipo(client, projeto["id"], alvo, dados)
+    return None
+
+
+def codigo_do_erro(exc: Exception) -> str:
+    """Código fixo para a tela: nunca a mensagem da exceção."""
+    if isinstance(exc, GeminiApiKeyNotConfigured):
+        return "sem_chave"
+    return "resposta_invalida" if isinstance(exc, modelo.RespostaInvalida) else "falha_externa"
+
+
+def _perguntar_tipo(client, project_id: str, alvo: dict, dados: dict) -> None:
+    nomes = {"contrato": "contrato", "proposta": "proposta comercial", "prd": "PRD", "outro": "outro documento"}
+    inferido, escolhido = dados["tipo_inferido"], alvo["tipo"] or "outro"
+    if inferido == escolhido or inferido not in perguntas.TIPOS_DE_REFERENCIA or escolhido not in nomes or dados["confianca"] == "baixa":
+        return
+    perguntas.criar(client, project_id, tipo="outra", referencia_tipo="cs_documento", referencia_id=alvo["id"],
+                    pergunta=f"“{alvo['titulo']}” está guardado como {nomes[escolhido]}, mas parece ser {nomes[inferido]}. Quer mudar o tipo?",
+                    evidencia=dados["resumo"], proposta={"classificar_como": inferido})
+
+
+# ---------------------------------------------------------------- onboarding que vale
+
+def onboarding_atual(client, project_id: str) -> dict | None:
+    """O do CS quando existir; sem ele, o que ela confirmou entre os arquivos do gerente ou do discovery."""
+    prontas = {k: l for k, l in por_documento(client, project_id).items() if l["estado"] == "pronto" and l.get("extracao_onboarding")}
+    docs = client.table("cs_documentos").select("id, data_reuniao, created_at").eq("project_id", project_id).eq("tipo", "onboarding").execute().data or []
+    do_cs = [(comum.dia_local(d.get("data_reuniao") or d.get("created_at")) or "", d["id"]) for d in docs if ("cs_documento", d["id"]) in prontas]
+    if do_cs:
+        data, doc_id = max(do_cs)
+        linha = prontas[("cs_documento", doc_id)]
+        return {"extracao": linha["extracao_onboarding"], "extraido_em": linha["extraido_em"], "fonte": {"tipo": "cs_documento", "id": doc_id, "data": data or None}}
+    outras = sorted(((l["created_at"], k, l) for k, l in prontas.items() if k[0] in ("ingestion", "discovery_reuniao")), key=lambda x: str(x[0]))
+    if not outras:
+        return None
+    _, (origem, doc_id), linha = outras[-1]
+    return {"extracao": linha["extracao_onboarding"], "extraido_em": linha["extraido_em"], "fonte": {"tipo": origem, "id": doc_id, "data": _data_de(client, origem, doc_id)}}
+
+
+def _data_de(client, origem: str, doc_id: str) -> str | None:
+    tabela, coluna = ("ingestions", "created_at") if origem == "ingestion" else ("discovery_reunioes", "ocorrida_em")
+    linha = comum.ler(lambda: client.table(tabela).select(f"id, {coluna}").eq("id", doc_id))
+    return comum.dia_local(linha[0].get(coluna)) if linha else None

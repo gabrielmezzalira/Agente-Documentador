@@ -2541,3 +2541,159 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- DROP INDEX IF EXISTS uq_projects_codigo_agenda;
 -- ALTER TABLE projects DROP COLUMN IF EXISTS codigo_agenda;
 -- COMMIT;
+
+-- ===== v45 — Agente da cronologia do CS (2027-01-01) =====
+-- Rodar à mão no SQL Editor do Supabase, depois da v43 e da v44 e antes de publicar o código. Aditiva e idempotente.
+-- Guarda o que o agente produz por projeto: a extração de cada documento, os campos do onboarding, os retratos da
+-- situação (histórico: nunca editados nem apagados), as perguntas para a Head de CS, o custo de cada chamada ao Gemini
+-- e a fila de processamento. O agente só lê as tabelas da operação: nenhuma coluna delas muda.
+-- `cs_extracoes.texto` é o texto da transcrição sem segredos conhecidos; nunca sai nas rotas. O contrato e o PRD da
+-- criação já têm o texto na v43, então aqui fica nulo.
+-- Sem ela, tudo o que existe funciona: as rotas do agente respondem 503 e a tela de CS segue como era.
+--
+-- Preflight (somente leitura): a primeira deve voltar seis nulos; a segunda, os dois nomes (v43 e v44 aplicadas); a
+-- terceira mostra a regra atual de `tipo`; a quarta deve voltar zero linhas (tipos que a regra nova não aceitaria).
+-- SELECT to_regclass('public.cs_extracoes'), to_regclass('public.cs_projeto_campos'), to_regclass('public.cs_retratos'),
+--        to_regclass('public.cs_perguntas_agente'), to_regclass('public.cs_agente_chamadas'), to_regclass('public.cs_agente_estado');
+-- SELECT to_regclass('public.projeto_documentos_contrato'), to_regclass('public.projeto_ritos');
+-- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
+--     WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
+-- SELECT DISTINCT tipo FROM cs_documentos WHERE tipo IS NOT NULL AND tipo NOT IN
+--     ('onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','prd','csat','outro');
+--
+-- BEGIN;
+-- CREATE TABLE IF NOT EXISTS cs_extracoes (
+--     id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id             uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     origem                 text        NOT NULL CHECK (origem IN ('cs_documento','contrato_projeto','ingestion','discovery_reuniao')),
+--     documento_id           uuid        NOT NULL,
+--     -- Repetem documento_id só para o banco apagar a extração (e o texto) junto com o documento.
+--     cs_documento_id        uuid        REFERENCES cs_documentos(id) ON DELETE CASCADE,
+--     contrato_documento_id  uuid        REFERENCES projeto_documentos_contrato(id) ON DELETE CASCADE,
+--     estado                 text        NOT NULL DEFAULT 'processando' CHECK (estado IN ('processando','pronto','falhou','sem_texto')),
+--     texto                  text,
+--     texto_chars            integer     NOT NULL DEFAULT 0,
+--     truncado               boolean     NOT NULL DEFAULT false,
+--     extracao               jsonb,
+--     extracao_onboarding    jsonb,
+--     modelo                 text,
+--     input_tokens           integer     NOT NULL DEFAULT 0,
+--     output_tokens          integer     NOT NULL DEFAULT 0,
+--     cost_usd               numeric(12,6) NOT NULL DEFAULT 0,
+--     tentativas             smallint    NOT NULL DEFAULT 0,
+--     erro_codigo            text,
+--     extraido_em            timestamptz,
+--     aviso_sem_texto_em     timestamptz,
+--     aviso_sem_texto_para   text,
+--     created_at             timestamptz NOT NULL DEFAULT now(),
+--     UNIQUE (origem, documento_id)
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_extracoes_projeto ON cs_extracoes (project_id, created_at DESC);
+-- CREATE TABLE IF NOT EXISTS cs_projeto_campos (
+--     project_id      uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     campo           text        NOT NULL CHECK (campo IN ('definicao_sucesso','como_medir','cadencia_reunioes')),
+--     valor           text,
+--     origem          text        NOT NULL DEFAULT 'agente' CHECK (origem IN ('agente','cs')),
+--     fonte_tipo      text,
+--     fonte_id        uuid,
+--     fonte_data      date,
+--     atualizado_em   timestamptz NOT NULL DEFAULT now(),
+--     atualizado_por  uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     PRIMARY KEY (project_id, campo)
+-- );
+-- CREATE TABLE IF NOT EXISTS cs_retratos (
+--     id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     gatilho        text        NOT NULL,
+--     gerado_em      timestamptz NOT NULL DEFAULT now(),
+--     fase           text        NOT NULL,
+--     retrato        jsonb       NOT NULL,
+--     hash_entrada   text        NOT NULL,
+--     anterior_id    uuid,
+--     modelo         text        NOT NULL,
+--     input_tokens   integer     NOT NULL DEFAULT 0,
+--     output_tokens  integer     NOT NULL DEFAULT 0,
+--     cost_usd       numeric(12,6) NOT NULL DEFAULT 0
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_retratos_projeto ON cs_retratos (project_id, gerado_em DESC);
+-- -- Uma retentativa não duplica o retrato. Com `anterior_id`, um projeto que volta a uma situação antiga ganha o seu.
+-- CREATE UNIQUE INDEX IF NOT EXISTS uq_cs_retratos_automatico ON cs_retratos
+--     (project_id, hash_entrada, COALESCE(anterior_id, '00000000-0000-0000-0000-000000000000'::uuid)) WHERE gatilho <> 'manual';
+-- CREATE TABLE IF NOT EXISTS cs_perguntas_agente (
+--     id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id       uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     tipo             text        NOT NULL CHECK (tipo IN ('possivel_fora_escopo','revisar_definicao_sucesso','outra')),
+--     referencia_tipo  text        NOT NULL CHECK (referencia_tipo IN ('funcionalidade','task','cs_documento','ingestion','discovery_reuniao')),
+--     referencia_id    uuid        NOT NULL,
+--     pergunta         text        NOT NULL,
+--     evidencia        text        NOT NULL DEFAULT '',
+--     -- O que o "sim" faz: {"classificar_como": "contrato"} ou {"definicao_sucesso": "..."}.
+--     proposta         jsonb,
+--     estado           text        NOT NULL DEFAULT 'pendente' CHECK (estado IN ('pendente','confirmada','descartada')),
+--     respondida_por   uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     respondida_em    timestamptz,
+--     observacao       text,
+--     created_at       timestamptz NOT NULL DEFAULT now(),
+--     UNIQUE (project_id, tipo, referencia_id)
+-- );
+-- -- Uma linha por chamada ao Gemini: o custo por projeto e a conta do teto diário.
+-- CREATE TABLE IF NOT EXISTS cs_agente_chamadas (
+--     id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+--     project_id     uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     tipo           text        NOT NULL CHECK (tipo IN ('extracao','classificacao','escopo','retrato')),
+--     manual         boolean     NOT NULL DEFAULT false,
+--     ok             boolean     NOT NULL DEFAULT false,
+--     modelo         text        NOT NULL,
+--     input_tokens   integer     NOT NULL DEFAULT 0,
+--     output_tokens  integer     NOT NULL DEFAULT 0,
+--     cost_usd       numeric(12,6) NOT NULL DEFAULT 0,
+--     created_at     timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_agente_chamadas_projeto ON cs_agente_chamadas (project_id, created_at DESC);
+-- -- Fila e situação do processamento, uma linha por projeto. `agendado_para` nulo: nada a fazer.
+-- CREATE TABLE IF NOT EXISTS cs_agente_estado (
+--     project_id      uuid        PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+--     agendado_para   timestamptz,
+--     gatilho         text,
+--     iniciado_em     timestamptz,
+--     resultado       text        CHECK (resultado IS NULL OR resultado IN ('pronto','falhou')),
+--     tentativas      smallint    NOT NULL DEFAULT 0,
+--     erro_codigo     text,
+--     escopo_base     text,
+--     escopo_vistos   jsonb       NOT NULL DEFAULT '[]'::jsonb,
+--     updated_at      timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE INDEX IF NOT EXISTS idx_cs_agente_estado_fila ON cs_agente_estado (agendado_para) WHERE agendado_para IS NOT NULL;
+-- ALTER TABLE cs_extracoes ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cs_projeto_campos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cs_retratos ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cs_perguntas_agente ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cs_agente_chamadas ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE cs_agente_estado ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON TABLE cs_extracoes, cs_projeto_campos, cs_retratos, cs_perguntas_agente, cs_agente_chamadas, cs_agente_estado
+--     FROM PUBLIC, anon, authenticated;
+-- -- Troca da regra de `tipo` por uma mais larga: entra 'prd'. 'csat' já fica aceito para a Base de CS, que está em outra branch.
+-- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
+-- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
+--     'onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','prd','csat','outro'));
+-- NOTIFY pgrst, 'reload schema';
+-- COMMIT;
+--
+-- Conferir (seis linhas com true, e a regra com 'prd'):
+-- SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('cs_extracoes','cs_projeto_campos','cs_retratos',
+--     'cs_perguntas_agente','cs_agente_chamadas','cs_agente_estado') AND relkind = 'r';
+-- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'cs_documentos_tipo_check';
+--
+-- Rollback. ATENÇÃO: apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada pelo CS) e as respostas.
+-- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd' ou 'csat' guardado.
+-- BEGIN;
+-- DROP TABLE IF EXISTS cs_agente_estado;
+-- DROP TABLE IF EXISTS cs_agente_chamadas;
+-- DROP TABLE IF EXISTS cs_perguntas_agente;
+-- DROP TABLE IF EXISTS cs_retratos;
+-- DROP TABLE IF EXISTS cs_projeto_campos;
+-- DROP TABLE IF EXISTS cs_extracoes;
+-- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
+-- ALTER TABLE cs_documentos ADD CONSTRAINT cs_documentos_tipo_check CHECK (tipo IS NULL OR tipo IN (
+--     'onboarding','review_cliente','homologacao','feedback_cs','outra','contrato','proposta','outro'));
+-- COMMIT;
