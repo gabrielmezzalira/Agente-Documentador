@@ -29,6 +29,7 @@ from services.discovery_requisitos import RegraRequisitoErro
 from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, registrar_mudanca_de_area, validar_origem
 from services.email_service import email_modo_pull_ativado, send_email
 from services import projeto_contrato
+from services.cs_agente import gatilhos
 from services.paralelo import em_paralelo
 from services.perfil_projeto import perfil_da_subarea
 from services.supabase_client import get_client
@@ -148,6 +149,8 @@ def create_project_com_documentos(data: ProjectComDocumentosCreate, pessoa: dict
         if isinstance(exc, HTTPException):
             raise
         raise falha_externa("supabase.projects.criar", exc, "Não foi possível criar o projeto. Tente de novo.", status_code=503)
+    if docs:
+        gatilhos.agendar(client, projeto["id"], "contrato_prd")
     return _sanitize(projeto)
 
 

@@ -13,6 +13,7 @@ from graphs.requisitos_graph import (
 )
 from models.discovery import SaidaAnalise
 from services import discovery_store as store
+from services.cs_agente import gatilhos
 from services.discovery_fonte import fonte_da_reuniao, janelas_da_fonte  # noqa: F401 (fonte_da_reuniao é API pública)
 from services.discovery_redacao import limitar_trecho
 from services.discovery_saneamento import candidatos_duplicata, confianca_segura, speaker_limitado
@@ -206,6 +207,7 @@ async def analisar_reuniao(
         store.marcar_analise(client, reuniao_id, "falhou", _ERRO_GENERICO)
         return dict(_ZERO)
     store.marcar_analise(client, reuniao_id, "ok", _ERRO_PARCIAL if truncada else None)
+    gatilhos.agendar(client, reuniao["project_id"], "discovery")
     return contagens
 
 

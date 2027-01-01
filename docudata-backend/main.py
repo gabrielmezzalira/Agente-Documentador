@@ -32,6 +32,7 @@ from routers import salas
 from routers import projeto_contrato
 from routers import ritos
 from routers import relatorios
+from routers import cs_agente
 from services.gemini_key import (
     GeminiApiKeyInvalid,
     GeminiApiKeyNotConfigured,
@@ -39,6 +40,8 @@ from services.gemini_key import (
 )
 from services.notification_checker import check_and_send_notifications
 from services.ritos_avisos import verificar_ritos
+from services.cs_agente import fila as fila_cs
+from services.cs_agente.comum import FUSO
 from services.classificador_aprendizado import recalcular_diario
 from services.classificador_ciclo import reclassificar_provisorias
 from services.travamento_checker import check_travamento_automatico
@@ -60,6 +63,8 @@ async def lifespan(app: FastAPI):
     _scheduler.add_job(check_travamento_automatico, "interval", hours=24, id="task_travamento_check")
     _scheduler.add_job(reclassificar_provisorias, "interval", minutes=10, id="classificador_provisorias")
     _scheduler.add_job(recalcular_diario, "interval", hours=24, id="classificador_recalculo_diario")
+    _scheduler.add_job(fila_cs.processar_fila, "interval", minutes=1, id="cs_agente_fila")
+    _scheduler.add_job(fila_cs.rodada_diaria, "cron", hour=3, minute=17, timezone=FUSO, misfire_grace_time=3600, id="cs_agente_rodada_diaria")
     _scheduler.start()
     if _mcp is not None:
         async with _mcp.session_manager.run():
@@ -224,6 +229,7 @@ app.include_router(metas.router, dependencies=authenticated)
 app.include_router(acompanhamento.router, dependencies=authenticated)
 # Área de CS: só líder/owner (cada rota exige); tabelas e bucket próprios, separados da operação.
 app.include_router(cs.router, dependencies=authenticated)
+app.include_router(cs_agente.router, dependencies=authenticated)
 app.include_router(composer.router, dependencies=authenticated)
 app.include_router(boletins.router, dependencies=authenticated)
 app.include_router(sprint_funcionalidades.router, dependencies=authenticated)

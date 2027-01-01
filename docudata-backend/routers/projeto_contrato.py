@@ -9,6 +9,7 @@ from models.schemas import DocumentoContratoRascunho, DocumentoContratoResponse
 from services import projeto_contrato as contrato
 from services.acesso import GESTAO, exigir_acesso
 from services.auth import get_current_pessoa, require_leitura_gestao, require_not_operacional
+from services.cs_agente import gatilhos
 from services.cs_documentos import MIMES, nome_para_baixar
 from services.supabase_client import get_client
 
@@ -55,7 +56,9 @@ def anexar_documento(
     client = get_client()
     _projeto_com_acesso(client, pessoa, project_id)
     dados = _ler(arquivo)
-    return contrato.nova_versao(client, project_id, contrato.validar(tipo, dados, arquivo.filename), dados, pessoa["id"])
+    doc = contrato.nova_versao(client, project_id, contrato.validar(tipo, dados, arquivo.filename), dados, pessoa["id"])
+    gatilhos.agendar(client, project_id, "contrato_prd")
+    return doc
 
 
 @router.get("/{project_id}/documentos-contrato/{doc_id}/arquivo")

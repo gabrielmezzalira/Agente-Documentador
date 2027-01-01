@@ -14,6 +14,7 @@ from services import ritos
 from services.acesso import exigir_acesso, gerentes_por_projeto, visiveis_do_observador
 from services.agenda_leitura import FALHAS_GOOGLE
 from services.auth import require_leitura_gestao, require_lideranca_ou_operacoes, require_not_operacional
+from services.cs_agente import gatilhos
 from services.cs_documentos import MAX_BYTES, MIMES, DocumentoInvalido, detectar_formato
 from services.ritos_avisos import projetos_ativos
 from services.supabase_client import get_client
@@ -169,6 +170,7 @@ async def registrar(
         client.table(ritos.TABELA).update(linha).eq("id", rito_id).execute()
     except Exception as exc:  # noqa: BLE001
         raise ritos.traduzir(exc)
+    await run_in_threadpool(gatilhos.agendar, client, project_id, "rito_registrado")
     return {"documento_id": documento["id"] if documento else None}
 
 
