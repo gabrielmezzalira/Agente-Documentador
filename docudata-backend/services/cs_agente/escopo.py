@@ -117,6 +117,8 @@ def fontes_de_escopo(client, projeto: dict) -> Base:
         tipo = (linha.get("extracao") or {}).get("tipo_inferido")
         if tipo in ROTULOS and (drive.tipo_pelo_nome(a["nome"]) == tipo or a["id"] in do_drive):
             documento(drive.ORIGEM, a["id"], 3, f"{ROTULOS[tipo]} na pasta do Drive ({a['nome']})")
+    if not base.contrato and (c := extracao.contrato_da_descricao(client, projeto, extracoes)):
+        base.contrato = {**c, "rotulo": "descrição do projeto", "fonte_tipo": extracao.DESCRICAO, "fonte_id": pid}
     for i in arquivos_do_gerente(client, pid) if confirmados else []:
         if i["id"] in confirmados:
             conteudo = i.get("extracted_content") or {}

@@ -5,6 +5,7 @@ confirmou entre os arquivos do gerente ou do discovery. O resto dos arquivos já
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
@@ -13,7 +14,7 @@ import zipfile
 from datetime import date, datetime
 from uuid import uuid4
 
-from models.cs_agente import ExtracaoOnboarding, ExtracaoReferencia, ExtracaoTranscricao
+from models.cs_agente import DadosContrato, ExtracaoOnboarding, ExtracaoReferencia, ExtracaoTranscricao
 from services import cs_documentos, projeto_contrato
 from services.cs_agente import comum, drive, modelo, perguntas
 from services.cs_agente.comum import Delimitador
@@ -24,6 +25,8 @@ from services.gemini_key import GeminiApiKeyNotConfigured
 logger = logging.getLogger(__name__)
 
 MAX_TENTATIVAS = 3
+DESCRICAO = "descricao_projeto"
+MIN_DESCRICAO = 40  # menos que isso não diz como o escopo foi combinado
 MAX_TRECHOS, MAX_PALAVRAS = 5, 25
 COLUNAS = ("id, project_id, origem, documento_id, estado, texto_chars, truncado, extracao, extracao_onboarding, modelo, "
            "input_tokens, output_tokens, cost_usd, tentativas, erro_codigo, extraido_em, aviso_sem_texto_em, "
@@ -81,6 +84,14 @@ _REFERENCIA = """O documento é um material de referência do projeto.
 """
 
 
+_DESCRICAO_PROJETO = """O documento é a descrição de um projeto que não tem contrato guardado. Identifique como ela define o escopo.
+- modalidade_escopo: "fechado" quando há lista definida de entregas; "aberto" quando fala em período, equipe ou capacidade, e as entregas são combinadas ao longo do tempo; "nao_identificado" quando o texto não permite afirmar.
+- vigencia_inicio e vigencia_fim: o período do projeto, só se as datas estiverem escritas na descrição. Se faltar só o ano, use o das datas da ficha.
+- duracao_meses: só se estiver escrita na descrição.
+- trecho_evidencia: cópia literal do trecho da descrição que sustenta a modalidade. Sem trecho que comprove, use "nao_identificado".
+"""
+
+
 # ---------------------------------------------------------------- o que falta extrair
 
 def por_documento(client, project_id: str) -> dict[tuple[str, str], dict]:
@@ -105,10 +116,28 @@ def _alvos(client, projeto: dict) -> list[dict]:
             alvos.append({"origem": drive.ORIGEM, "id": a["id"], "categoria": categoria, "tipo": tipo, "titulo": a["nome"]})
     alvos += [{"origem": p["referencia_tipo"], "id": p["referencia_id"], "categoria": "onboarding", "tipo": "onboarding", "titulo": "Onboarding"}
               for p in perguntas.confirmadas_como(client, pid, ("onboarding",)) if p["referencia_tipo"] in ("ingestion", "discovery_reuniao")]
+    descricao = (projeto.get("description") or "").strip()
+    if len(descricao) >= MIN_DESCRICAO and not any(a["tipo"] == "contrato" for a in alvos):
+        alvos.append({"origem": DESCRICAO, "id": pid, "categoria": "descricao", "tipo": None, "titulo": "Descrição do projeto", "pronto": descricao, "versao": versao(descricao)})
     return alvos
 
 
-def _falta(linha: dict | None) -> bool:
+def versao(texto: str) -> str:
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
+
+
+def contrato_da_descricao(client, projeto: dict, extracoes: dict) -> dict | None:
+    """O escopo lido da descrição, só enquanto não houver contrato e se a descrição ainda for a mesma."""
+    linha = extracoes.get((DESCRICAO, projeto["id"]))
+    if not linha or linha["estado"] != "pronto":
+        return None
+    alvo = next((a for a in _alvos(client, projeto) if a["origem"] == DESCRICAO), None)
+    return linha["extracao"]["contrato"] if alvo and linha["extracao"]["versao"] == alvo["versao"] else None
+
+
+def _falta(linha: dict | None, alvo: dict) -> bool:
+    if linha and alvo["origem"] == DESCRICAO and linha["estado"] == "pronto":
+        return linha["extracao"]["versao"] != alvo["versao"]  # a descrição mudou
     return linha is None or (linha["estado"] in ("processando", "falhou") and linha["tentativas"] < MAX_TENTATIVAS)
 
 
@@ -117,7 +146,7 @@ def extrair_pendentes(client, projeto: dict, agora: datetime) -> str | None:
     erro, feitas, do_drive = None, por_documento(client, projeto["id"]), 0
     for alvo in _alvos(client, projeto):
         linha = feitas.get((alvo["origem"], alvo["id"]))
-        if not _falta(linha):
+        if not _falta(linha, alvo):
             continue
         if alvo["origem"] == drive.ORIGEM:
             do_drive += 1
@@ -132,14 +161,14 @@ def extrair_pendentes(client, projeto: dict, agora: datetime) -> str | None:
 
 def faltam_do_drive(client, projeto: dict) -> int:
     feitas = por_documento(client, projeto["id"])
-    return sum(a["origem"] == drive.ORIGEM and _falta(feitas.get((a["origem"], a["id"]))) for a in _alvos(client, projeto))
+    return sum(a["origem"] == drive.ORIGEM and _falta(feitas.get((a["origem"], a["id"])), a) for a in _alvos(client, projeto))
 
 
 # ---------------------------------------------------------------- um documento
 
 def _texto_do(client, projeto: dict, alvo: dict, linha: dict | None) -> str:
     origem = alvo["origem"]
-    if origem == "contrato_projeto":  # a v43 já guardou o texto sem segredos; o arquivo nunca é baixado de novo
+    if origem in ("contrato_projeto", DESCRICAO):  # a v43 já guardou o texto sem segredos; o arquivo nunca é baixado de novo
         texto = alvo["pronto"]
     elif origem == drive.ORIGEM:
         try:
@@ -188,7 +217,10 @@ def _pedido(client, projeto: dict, alvo: dict, texto: str) -> tuple[type, str, s
     cerca = Delimitador()
     sistema = _BASE.format(cerca=cerca.regra())
     partes = [cerca.cercar("ficha", f"Projeto: {projeto.get('name')}\nCliente: {projeto.get('client')}\nTítulo do documento: {alvo['titulo']}")]
-    if alvo["categoria"] == "referencia":
+    if alvo["categoria"] == "descricao":
+        saida, sistema = DadosContrato, sistema + _DESCRICAO_PROJETO
+        partes.append(cerca.cercar("datas da ficha", f"Início: {comum.data_br(projeto.get('data_inicio'), True)}. Fim: {comum.data_br(projeto.get('data_fim_contratada'), True)}."))
+    elif alvo["categoria"] == "referencia":
         saida, sistema = ExtracaoReferencia, sistema + _REFERENCIA
     elif alvo["categoria"] == "onboarding":
         saida, sistema = ExtracaoOnboarding, sistema + _ONBOARDING
@@ -263,8 +295,10 @@ def _conferir(extraido, texto: str) -> tuple[dict | None, dict | None]:
 _MESES = ("um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze")
 
 
-def _conferir_contrato(c: dict, texto_normalizado: str) -> dict:
-    """Modalidade sem trecho que exista no contrato vira "não identificado"; data e duração que não estão escritas saem."""
+def _conferir_contrato(c: dict, texto_normalizado: str, anos: frozenset[str] = frozenset()) -> dict:
+    """Modalidade sem trecho que exista no contrato vira "não identificado"; data e duração que não estão escritas saem.
+
+    `anos`: os da ficha do projeto, que valem quando a descrição traz dia e mês sem o ano."""
     c["trecho_evidencia"] = next(iter(_conferir_trechos([c["trecho_evidencia"]], texto_normalizado)), "")
     if not c["trecho_evidencia"]:
         c["modalidade_escopo"] = "nao_identificado"
@@ -272,7 +306,7 @@ def _conferir_contrato(c: dict, texto_normalizado: str) -> dict:
     for campo in ("vigencia_inicio", "vigencia_fim"):
         try:
             dia = date.fromisoformat(c[campo] or "")
-            escrita = str(dia.year) in palavras and bool({str(dia.day), f"{dia.day:02d}", f"{dia.day}º"} & palavras)
+            escrita = str(dia.year) in palavras | anos and bool({str(dia.day), f"{dia.day:02d}", f"{dia.day}º"} & palavras)
         except ValueError:
             escrita = False
         if not escrita:
@@ -307,10 +341,14 @@ def _extrair(client, projeto: dict, alvo: dict, linha: dict | None, agora: datet
         salvar(texto_chars=len(texto), truncado=truncado, **({"texto": texto} if alvo["origem"] in ("cs_documento", drive.ORIGEM) else {}))
         saida, sistema, conteudo = _pedido(client, projeto, alvo, texto)
         extraido, uso = modelo.chamar(client, projeto["id"], "extracao", saida, sistema, conteudo)
-        dados, onboarding = _conferir(extraido, texto)
+        if alvo["origem"] == DESCRICAO:
+            anos = frozenset(str(projeto[c])[:4] for c in ("data_inicio", "data_fim_contratada") if projeto.get(c))
+            dados, onboarding = {"contrato": _conferir_contrato(extraido.model_dump(), comum.normalizar(texto), anos), "versao": alvo["versao"]}, None
+        else:
+            dados, onboarding = _conferir(extraido, texto)
         if dados and alvo.get("extensao") == "docx" and (imagens := _imagens_do_docx(client, projeto["id"], alvo["id"])):
             dados["imagens_nao_lidas"] = imagens
-        if dados and (links := _links(client, projeto["id"], alvo, texto)):
+        if dados and alvo["origem"] != DESCRICAO and (links := _links(client, projeto["id"], alvo, texto)):
             dados["links_nao_abertos"] = links
     except SemTexto:
         salvar(estado="sem_texto", erro_codigo=None, extraido_em=agora.isoformat())

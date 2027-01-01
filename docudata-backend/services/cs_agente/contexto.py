@@ -327,9 +327,10 @@ def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -
 
     base = escopo.fontes_de_escopo(client, p)
     if base.contrato:
-        ctx.bloco("contrato", [Item(contrato_em_texto(base.contrato), _fonte(base.contrato["fonte_tipo"], base.contrato["fonte_id"], None, "Contrato"))])
+        pela_descricao = base.contrato["fonte_tipo"] == extracao.DESCRICAO
+        ctx.bloco("escopo lido da descrição, sem contrato" if pela_descricao else "contrato", [Item(contrato_em_texto(base.contrato), _fonte(base.contrato["fonte_tipo"], base.contrato["fonte_id"], None, "Descrição do projeto" if pela_descricao else "Contrato"))])
         if base.contrato["modalidade_escopo"] == "nao_identificado":
-            ctx.lacunas.append("O contrato não deixa claro se o escopo é aberto ou fechado.")
+            ctx.lacunas.append("Sem contrato, e a descrição do projeto não deixa claro se o escopo é aberto ou fechado." if pela_descricao else "O contrato não deixa claro se o escopo é aberto ou fechado.")
     ctx.lacunas += base.lacunas
     ctx.bloco("prazos prometidos", [Item(f"{x['marco']}: {x.get('data') or 'sem data'} (fonte: {x['rotulo']}).") for x in escopo.prazos(base)[:20]])
 

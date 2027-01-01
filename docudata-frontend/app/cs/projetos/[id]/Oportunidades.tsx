@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useSomenteLeitura } from "../../../components/AuthGuard";
 import { Button, Chip } from "../../../components/ds";
-import { csAgente, type CsContrato, type CsEstadoOportunidade, type CsOportunidade } from "../../../lib/api";
+import { csAgente, type CsEstadoOportunidade, type CsOportunidade } from "../../../lib/api";
 import { cardStyle, ds, type Tone } from "../../../lib/ds";
 import type { Agente } from "./useAgente";
 import { dataBr, momentoBr } from "./visaoCs";
@@ -11,28 +11,13 @@ import { dataBr, momentoBr } from "./visaoCs";
 const muted: CSSProperties = { fontSize: 13, color: ds.muted };
 const PADRAO: Record<number, string> = { 1: "Padrão entre projetos", 2: "Dor resolvida pela metade", 3: "Risco não percebido", 4: "Pedido do cliente" };
 const CONFIANCA = { alta: "Confiança alta", media: "Confiança média", baixa: "Confiança baixa" };
+const TIPO: Record<CsOportunidade["tipo_sugerido"], string> = {
+  projeto: "Projeto: nova frente", aditivo: "Aditivo: amplia o contrato atual", renovacao: "Renovação: estende por mais um período", retainer: "Retainer: acompanhamento contínuo", a_definir: "A definir",
+};
+const IMPACTADO: Record<CsOportunidade["impactados"][number], string> = { equipe_operacional: "Equipe operacional", departamento: "Departamento", decisor: "Decisor", empresa_toda: "Empresa toda" };
 const ESTADO: Record<CsEstadoOportunidade, [string, Tone]> = {
   sugerida: ["Hipótese do agente", "amber"], validada: ["Validada pelo gerente", "violet"], confirmada: ["Confirmada pelo cliente", "green"], descartada: ["Descartada", "neutral"],
 };
-const MODALIDADE: Record<CsContrato["modalidade_escopo"], string> = {
-  fechado: "Escopo fechado: há uma lista definida de entregas", aberto: "Escopo aberto: as entregas são combinadas ao longo do período", nao_identificado: "O contrato não deixa claro se o escopo é aberto ou fechado",
-};
-
-/** Como o contrato define o escopo, com o trecho que sustenta a leitura. */
-export function ContratoDoProjeto({ agente }: { agente: Agente }) {
-  const c = agente.dados?.oportunidades.contrato;
-  if (!c) return null;
-  const vigencia = c.vigencia_inicio || c.vigencia_fim
-    ? [c.vigencia_inicio && `de ${dataBr(c.vigencia_inicio)}`, c.vigencia_fim && `até ${dataBr(c.vigencia_fim)}`].filter(Boolean).join(" ") : null;
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontWeight: 600, color: ds.white }}>Contrato</span>
-      <span style={{ color: ds.text2 }}>{MODALIDADE[c.modalidade_escopo]}.</span>
-      {(vigencia || c.duracao_meses) && <span style={muted}>{[vigencia && `Vigência ${vigencia}`, c.duracao_meses && `${c.duracao_meses} ${c.duracao_meses === 1 ? "mês" : "meses"}`].filter(Boolean).join(" · ")}</span>}
-      {c.trecho_evidencia && <span style={muted}>“{c.trecho_evidencia}”</span>}
-    </div>
-  );
-}
 
 function Campo({ nome, children }: { nome: string; children: ReactNode }) {
   return <div style={{ fontSize: 14, color: ds.text }}><b style={{ color: ds.white }}>{nome}:</b> {children}</div>;
@@ -63,6 +48,8 @@ function Item({ o, agente }: { o: CsOportunidade; agente: Agente }) {
       </div>
       <span style={muted}>{[PADRAO[o.padrao], CONFIANCA[o.confianca], o.origem === "pedido_do_cliente" && o.padrao !== 4 && "Dito pelo cliente"].filter(Boolean).join(" · ")}</span>
       <span style={{ fontSize: 14, color: ds.text }}>{o.oportunidade}</span>
+      <Campo nome="Tipo sugerido">{TIPO[o.tipo_sugerido]}</Campo>
+      {o.impactados.length > 0 && <Campo nome="Impacta">{o.impactados.map((i) => IMPACTADO[i]).join(", ")}{o.quem_impacta ? ` (${o.quem_impacta})` : ""}</Campo>}
       <Campo nome="Perguntar ao cliente">{o.pergunta_ao_cliente}</Campo>
       {aberta && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 16, borderRadius: 12, background: ds.surface2 }}>

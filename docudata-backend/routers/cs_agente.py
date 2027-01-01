@@ -14,7 +14,7 @@ from core.rate_limit import GEMINI_RATE_LIMIT, limiter
 from services import ritos
 from services.acesso import exigir_acesso_observador
 from services.auth import require_role
-from services.cs_agente import campos, comum, contato, drive, escopo, extracao, fase, fila, gatilhos, modelo, oportunidades, perguntas, retrato
+from services.cs_agente import campos, comum, contato, drive, extracao, fase, fila, gatilhos, modelo, oportunidades, perguntas, retrato
 from services.supabase_client import get_client
 
 router = APIRouter(prefix="/cs", tags=["cs-agente"])
@@ -280,16 +280,16 @@ def responder_pergunta(pergunta_id: str, body: Resposta, pessoa: dict = Depends(
     return _pergunta_para_tela(salva)
 
 
-# ---------------------------------------------------------------- contrato e oportunidades
+# ---------------------------------------------------------------- oportunidades
 
 def _oportunidade_para_tela(o: dict, nomes: dict[str, str]) -> dict:
     return {**{k: o.get(k) for k in ("id", "titulo", "origem", "padrao", "fatos", "interpretacao", "dor", "ganho", "oportunidade", "pergunta_ao_cliente",
-                                     "confianca", "estado", "observacao", "respondida_em", "created_at")}, "projeto": nomes.get(o["project_id"])}
+                                     "confianca", "tipo_sugerido", "impactados", "quem_impacta", "estado", "observacao", "respondida_em", "created_at")}, "projeto": nomes.get(o["project_id"])}
 
 
 @router.get("/projetos/{project_id}/oportunidades")
 def ver_oportunidades(project_id: str, pessoa: dict = Depends(require_role("lider"))) -> dict:
-    """Como o contrato define o escopo e as oportunidades do cliente, somando todos os projetos dele."""
+    """As oportunidades do cliente, somando todos os projetos dele."""
     client = get_client()
     _projeto(client, pessoa, project_id)
     try:
@@ -297,12 +297,10 @@ def ver_oportunidades(project_id: str, pessoa: dict = Depends(require_role("lide
         projetos = oportunidades.projetos_do_cliente(client, projeto)
         nomes = {p["id"]: p["name"].strip() for p in projetos}
         analise = oportunidades.ultima_analise(client, list(nomes))
-        contrato = escopo.fontes_de_escopo(client, projeto).contrato
         itens = [_oportunidade_para_tela(o, nomes) for o in oportunidades.listar(client, list(nomes))]
     except Exception as exc:  # noqa: BLE001
         raise comum.traduzir(exc)
     return {
-        "contrato": {k: contrato.get(k) for k in ("modalidade_escopo", "vigencia_inicio", "vigencia_fim", "duracao_meses", "trecho_evidencia")} if contrato else None,
         "projetos": list(nomes.values()), "analisado_em": analise["gerado_em"] if analise else None, "lacunas": analise["lacunas"] if analise else [], "itens": itens}
 
 
