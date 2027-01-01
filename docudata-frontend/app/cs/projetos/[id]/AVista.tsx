@@ -87,7 +87,7 @@ function UltimoContato({ agente, projeto }: { agente: Agente; projeto: Project }
   const avisar = c.situacao !== "em_dia";
   const aviso = !avisar ? null
     : fim ? `${fim.faltam > 0 ? `O projeto termina em ${fim.faltam} ${fim.faltam === 1 ? "dia" : "dias"}` : fim.faltam === 0 ? "O projeto termina hoje" : "O prazo do projeto já terminou"}. Dá para fazer o contato na reunião de encerramento e já enviar o CSAT/NPS.`
-    : "Hora de fazer contato com o cliente.";
+    : "Contato com o cliente";
   const marcar = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`${fim ? "Reunião de encerramento" : "Contato do CS"} · ${projeto.name.trim()}`)}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 16, borderRadius: 12, background: ds.surface2, border: `1px solid ${ds.border}` }}>

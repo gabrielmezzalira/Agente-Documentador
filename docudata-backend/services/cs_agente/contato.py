@@ -1,7 +1,7 @@
 """Último contato do CS com o cliente e último registro do projeto. Só leitura, sem o agente e sem depender da v46."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from services.cs_agente import comum
 
@@ -13,12 +13,19 @@ _RITOS = {"planning": "Planning", "review": "Review", "retrospectiva": "Retrospe
 
 
 def encerramento(client, projeto: dict, hoje: date) -> dict | None:
-    """Projeto nos últimos dias, ou já encerrado, e ainda sem CSAT/NPS: dá para juntar tudo na reunião de encerramento."""
+    """Projeto nos últimos dias, ou já encerrado, e ainda sem a pesquisa final: dá para juntar tudo na reunião de encerramento.
+
+    Projeto longo tem uma pesquisa mais curta no meio. Ela conta como contato, mas não como a final."""
     fim = projeto.get("data_fim_contratada")
     if not fim:
         return None
-    faltam = (date.fromisoformat(str(fim)[:10]) - hoje).days
-    if faltam > DIAS_ENCERRAMENTO or client.table("cs_documentos").select("id").eq("project_id", projeto["id"]).eq("tipo", "csat").limit(1).execute().data:
+    ultimo_dia = date.fromisoformat(str(fim)[:10])
+    faltam = (ultimo_dia - hoje).days
+    if faltam > DIAS_ENCERRAMENTO:
+        return None
+    desde = (ultimo_dia - timedelta(days=DIAS_ENCERRAMENTO)).isoformat()
+    pesquisas = client.table("cs_documentos").select("data_reuniao, created_at").eq("project_id", projeto["id"]).eq("tipo", "csat").execute().data or []
+    if any(desde <= comum.dia_local(p.get("data_reuniao") or p["created_at"]) <= hoje.isoformat() for p in pesquisas):
         return None
     return {"fim": str(fim)[:10], "faltam": faltam}
 

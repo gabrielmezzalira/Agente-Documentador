@@ -482,7 +482,8 @@ Pendente, antes da produção:
   perguntas do agente, o que pede ação e as datas seguintes.
 - **Último registro e último contato do CS:** `GET /cs/projetos/{id}/ultimos`, sem depender da v46. Contato é call de feedback, o repasse dela
   (tipo novo `repasse_feedback`, com a data da call) ou CSAT/NPS; amarelo com 15 dias, vermelho com 30, aqui e na Carteira.
-  Nos últimos 15 dias do projeto, ou depois do prazo, e sem CSAT/NPS, sugere juntar o contato com a reunião de encerramento.
+  Nos últimos 15 dias do projeto, ou depois do prazo, e sem CSAT/NPS respondido nesse período, sugere juntar o contato com a
+  reunião de encerramento. A pesquisa do meio do projeto conta como contato, mas não como a final.
 - **Automático:** nenhum registro depende de clique. A página aberta se atualiza a cada minuto. "Atualizar agora" serve só para não esperar.
 - **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.
 - **Ordem:** migração v46, backend e, por último, frontend.

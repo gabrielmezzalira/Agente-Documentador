@@ -538,8 +538,10 @@ def test_perto_do_fim_sugere_juntar_com_o_encerramento(amb):
     assert contato.encerramento(amb, p, hoje) is None  # faltam 60 dias
     p["data_fim_contratada"] = (hoje + timedelta(days=10)).isoformat()
     assert contato.encerramento(amb, p, hoje)["faltam"] == 10
-    _doc(amb, categoria="referencia", tipo="csat")
-    assert contato.encerramento(amb, p, hoje) is None  # a pesquisa já foi respondida
+    _doc(amb, categoria="referencia", tipo="csat", data_reuniao=(hoje - timedelta(days=6)).isoformat())
+    assert contato.encerramento(amb, p, hoje)["faltam"] == 10  # pesquisa do meio do projeto
+    _doc(amb, categoria="referencia", tipo="csat", data_reuniao=(hoje - timedelta(days=5)).isoformat())
+    assert contato.encerramento(amb, p, hoje) is None  # a pesquisa final já foi respondida
 
 
 def test_titulo_e_conteudo_iguais_corrigem_o_tipo_sem_perguntar(amb):

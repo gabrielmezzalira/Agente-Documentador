@@ -61,7 +61,7 @@ const exportar = ler("[subarea]/projects/new/ExportarDeProduto.tsx");
 
 test("com 15 dias avisa para fazer contato e, no fim do projeto, sugere o encerramento com CSAT/NPS", () => {
   assert.match(ler("cs/contato.tsx"), /DIAS_ATENCAO = 15/);
-  assert.match(avista, /Hora de fazer contato com o cliente/);
+  assert.match(avista, /: "Contato com o cliente";/);
   assert.match(avista, /reunião de encerramento e já enviar o CSAT\/NPS/);
   assert.doesNotMatch(avista, /Marcar call de feedback/);
 });

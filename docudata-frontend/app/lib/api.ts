@@ -3911,7 +3911,7 @@ export interface CsDestaques { sinal_satisfacao: string | null; elogios: string[
 export interface CsUltimos {
   registro: { data: string; rotulo: string } | null;
   contato: { data: string | null; origem: string | null; dias: number | null; situacao: "em_dia" | "atencao" | "atrasado" | "sem_registro" };
-  /** Projeto perto do fim (ou já encerrado) e sem CSAT/NPS. `faltam` é negativo depois da data. */
+  /** Projeto perto do fim (ou já encerrado) e sem o CSAT/NPS final; o do meio do projeto não conta. `faltam` é negativo depois da data. */
   encerramento?: { fim: string; faltam: number } | null;
 }
 /** `cobertura`: "sem_codigo" quando o projeto de Tech ainda não tem o código que liga a agenda a ele. */
