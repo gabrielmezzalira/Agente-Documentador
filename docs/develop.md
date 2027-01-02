@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v44**.
+As migrações vão em ordem crescente. A próxima livre é a **v47**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -45,8 +45,10 @@ As migrações vão em ordem crescente. A próxima livre é a **v44**.
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
-| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | **pendente** |
-| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | pendente |
+| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | no ar: rotas de leitura conferidas em 2027-01-01 |
+| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | no ar: rotas de leitura conferidas em 2027-01-01 |
+| v45 | `cs_documentos.tipo` aceita `csat` | v29 | Anexar resposta de CSAT/NPS responde erro | Exige apagar ou retipar os anexos de CSAT/NPS antes | pendente | a conferir |
+| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas`, `cs_agente_estado`, `cs_drive_arquivos`, `projeto_origens`, `cs_oportunidades`, `cs_oportunidades_analises` e `projeto_documentos_dispensados`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43, v44 e v45 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) as respostas do CS, a leitura da pasta do Drive, todas as oportunidades e a ligação entre projetos de Produto e Tech (os arquivos do Drive ficam) | testada num Postgres descartável em 2027-01-01 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -449,6 +451,94 @@ Pendente, antes da produção:
 - **API:** `GET /projects/{id}/ritos?sincronizar=`, `PUT .../ritos/codigo`, `PATCH .../ritos/{rito}/tipo`,
   `POST .../ritos/{rito}/registro`, `GET` e `PUT /projects/{id}/sprints/{numero}/relatorio`, `GET /perfil/relatorios` e `GET /acompanhamento/ritos`.
 - **Limite:** reunião que só está na agenda de quem não permitiu o acesso não aparece; a tela diz de quem falta.
+
+### Agente da cronologia do CS (2027-01-01)
+
+- **Branch:** `feat/agente-cronologia-cs`. **Migração:** v46, depois da v45 (CSAT/NPS). Nenhuma variável nova.
+- **O que faz:** lê o que existe sobre o projeto, preenche a definição de sucesso pelo onboarding, guarda um retrato da
+  situação a cada mudança e pergunta à Head de CS o que parece fora do escopo. Só escreve nas tabelas da v46; a exceção é
+  `cs_documentos.tipo`, quando ela confirma que o tipo está errado.
+- **Decisões (2027-01-01):** PTA não é atendido, nem pelo botão; a fase é calculada só no backend (`GET /cs/projetos/{id}/fase`);
+  o texto das transcrições fica guardado sem segredos conhecidos; os dados de Produto entram no contexto; a agenda pessoal da Head de CS não é lida.
+- **Quando roda:** os gatilhos marcam o projeto em `cs_agente_estado` e uma rotina de um em um minuto processa. Registros próximos
+  (3 min) viram um retrato só. Anexo do CS e "Atualizar agora" rodam na hora. Às 3h17 passa por todos os projetos acompanhados.
+- **Sem mudança, sem custo:** o `hash_entrada` decide. Ele ignora o que muda sozinho com os dias: a porcentagem do prazo conta de 10 em 10.
+- **Limites por projeto e dia:** 10 chamadas automáticas (retrato e escopo) e 5 manuais. Transcrição: 300 mil caracteres.
+- **Custo:** uma linha por chamada em `cs_agente_chamadas`. O preço do modelo fica em `services/cs_agente/modelo.py` e muda junto com ele.
+- **O modelo não decide sozinho:** afirmação sem fonte válida é descartada; fase, faltas, próximas reuniões e divergência de saúde entram por código.
+  A avaliação do gerente só entra como média do squad, com 3 pessoas ou mais.
+- **Tasks paradas ou reabertas:** entram com descrição, orientação do gerente, checklist, funcionalidade e a leitura das imagens anexadas
+  (uma vez por imagem, até 10 por rodada). Parada sem motivo registrado vira lacuna.
+- **Documentos do tipo "outro" e reuniões internas:** repasse de feedback e passagem de gerência rendem o que o cliente elogiou, teme e pediu,
+  riscos, pendências e decisões. Entram no retrato e na cronologia, no dia do fato. Imagem dentro de DOCX não é lida e
+  link dentro de documento não é aberto; o retrato diz quantos ficaram de fora. Título e conteúdo de acordo corrigem o tipo "outro" sem perguntar.
+- **Pasta do Drive (Produto):** obrigatória para criar e para entregar o projeto. De hora em hora, e antes de cada retrato, o agente lista a pasta e as
+  subpastas (até 300 arquivos e 6 níveis) e lê o que entrou ou mudou: Google Docs, Slides, Planilhas (só a primeira aba), PDF, DOCX, TXT, MD, VTT e SRT,
+  até 20 MB e 15 arquivos por rodada; o retrato sai quando todos foram lidos. Vídeo, áudio e imagem viram lacuna. Usa a conta de `GOOGLE_REFRESH_TOKEN_DEV`, que precisa enxergar a pasta.
+- **Exportar de Produto:** ao criar um projeto de Tech, a gestão escolhe o de Produto e o PRD é copiado da pasta (`GET /produto/exportar`,
+  `GET /produto/exportar/{id}`, `POST /produto/exportar/{id}/prd`). Quem cria vê nome e cliente de todos os projetos de Produto e só os arquivos com PRD no nome.
+  O que já foi lido em Produto entra no projeto de Tech como história, nunca como situação atual (`projeto_origens`).
+- **À vista:** mostra a próxima reunião com o cliente (`GET /cs/projetos/{id}/reuniao`, sem depender da v46), o que perguntar nela, as
+  perguntas do agente, o que pede ação e as datas seguintes.
+- **Último registro e último contato do CS:** `GET /cs/projetos/{id}/ultimos`, sem depender da v46. Contato é call de feedback, o repasse dela
+  (tipo novo `repasse_feedback`, com a data da call) ou CSAT/NPS; amarelo com 15 dias, vermelho com 30, aqui e na Carteira.
+  Nos últimos 15 dias do projeto, ou depois do prazo, e sem CSAT/NPS respondido nesse período, sugere juntar o contato com a
+  reunião de encerramento. A pesquisa do meio do projeto conta como contato, mas não como a final.
+- **Leitura do contrato:** `extracao.contrato` guarda a modalidade do escopo (`fechado`, `aberto` ou `nao_identificado`), vigência, duração e o trecho.
+  O código confere: sem trecho que exista no contrato vira `nao_identificado`, e data ou duração que não está escrita sai. Com escopo aberto, o agente não pergunta
+  se item novo é mudança de escopo.
+  Sem contrato guardado, a modalidade e o período saem da descrição do projeto (`origem = descricao_projeto`), lida de novo só quando muda. Essa leitura é só
+  do agente: não aparece em tela nem sai nas rotas.
+- **Documentos do CS:** mostra também o contrato e o PRD em vigor anexados no projeto ("Anexado no projeto"), só para abrir e baixar, pelas mesmas rotas e permissões.
+  Não há cópia. O servidor continua respondendo como download; "Abrir" (PDF, TXT e MD) usa uma cópia temporária no navegador.
+- **Oportunidades:** ver "Mapa de oportunidades", abaixo.
+- **Data dos arquivos do Drive:** vale a que está no nome (`18-12-2026`, `2026-12-18`, `18.12`); sem ela, a da modificação.
+- **Automático:** nenhum registro depende de clique. A página aberta se atualiza a cada minuto. "Atualizar agora" serve só para não esperar.
+- **Código:** `docudata-backend/services/cs_agente/`, `routers/cs_agente.py`, `models/cs_agente.py` e `docudata-frontend/app/cs/projetos/[id]/`.
+- **Ordem:** migração v46, backend e, por último, frontend.
+
+### Mapa de oportunidades (2027-01-01)
+
+- **Branch:** `feat/mapa-oportunidades`. **Migração:** dentro da v46, que ainda não rodou em nenhum ambiente. Uma tabela só: `cs_oportunidades`.
+- **Objetivo:** gerar receita da base. O squad e o agente levantam dores do cliente, o gerente filtra e o CS conduz até a negociação.
+- **Quem faz o quê** (decidido em `services/mapa_oportunidades.py`; a tela só desenha o que o servidor permite):
+
+| Perfil | Vê | Faz |
+|---|---|---|
+| Operacional | só as que registrou, com status e motivo do descarte | registra; não edita depois |
+| Gerente vinculado | todas as do projeto | registra (já validada), completa e valida, descarta com motivo, recupera as que descartou |
+| CS (líder e owner) | as validadas e quantas aguardam o gerente | registra (já validada), muda status, próximo passo, prazo e valor fechado, descarta e recupera |
+| CTO e COO | o mesmo que o CS | nada |
+| Operações | nada: não acessa a área de CS | nada |
+
+- **Sem gerente vinculado** (ou só com vínculo de quem perdeu o cargo), a sugestão vai direto para o CS validar. Líder ou owner vinculado como gerente valida, só naquele projeto. PTA fica fora.
+- **Registro:** botão no cabeçalho do projeto (Tech e Produto) e na aba Oportunidades do CS. Dor e ganho pedem 80 caracteres, conferidos ao registrar e ao validar, na tela, no servidor e no banco.
+- **Tipo:** `tipo_sugerido` é do agente ou do operacional; `tipo` é o que o gerente ou o CS definiu.
+- **Status:** `sugerida` > `validada` > `apresentada` > `qualificada` > `negociacao`, ou `descartada` a qualquer momento. O CS pode voltar ou pular etapas. Sair de
+  `negociacao` apaga o valor fechado, para ele não somar na receita. Cada mudança fica em `historico` com data e responsável: é a base do Dashboard.
+- **Duas pessoas ao mesmo tempo:** `versao` impede que uma tela velha sobrescreva a mudança de outra pessoa (409).
+- **Review (só Tech; Produto não tem Review):** cada item da tabela "Pedidos fora do escopo" vira uma sugestão. O texto livre não conta. O que já estava numa Review anterior da
+  mesma sprint é ignorado, então reenviar não duplica nem importa Review antiga. Redação diferente conta como pedido novo. Vale também para a Review enviada pelo Claude (MCP).
+- **Vários projetos:** um registro só. `projetos_base` guarda todos os que a sustentam, e ela aparece em cada um depois de validada. `project_id` é o que tem mais fatos (no
+  empate, em andamento e mais recente), e o gerente dele valida. Cada fato mostra
+  a fonte com "Abrir documento" (`GET /oportunidades/{id}/fontes/{ref}`): vale para quem julga ou conduz a oportunidade, mesmo que o documento seja de outro projeto, só para os
+  documentos citados nela, e cada abertura fica na auditoria. CS, contrato e PRD abrem o arquivo; do Drive e dos registros sai o texto. O operacional não abre.
+- **Agente:** `services/cs_agente/oportunidades.py`. Cruza os projetos do cliente (mesma regra de nome da Carteira, mais o de Produto de origem; até 12), sugere até 3 e não repete nenhuma
+  conhecida, de qualquer origem. Roda depois do retrato, uma vez por dia por cliente e só com registro novo. No dia 1º, às 4h23, passa pelos clientes que só têm projetos entregues.
+  Projeto sem contrato de um cliente com contrato de escopo aberto em outro projeto é avisado como possível iniciativa dele.
+- **Conferências do agente:** sugestão sem fonte real, incompleta, com número fora dos registros ou parecida com uma conhecida é descartada. `decisor` e `empresa_toda` pedem um fato
+  que os sustente, e cargo fora dos registros sai.
+- **API:** `GET` e `POST /projects/{id}/oportunidades`; `POST /oportunidades/{id}/validar`, `/descartar` e `/recuperar`; `PATCH /oportunidades/{id}/andamento`.
+- **Fica para depois:** a visão de todas as contas, no Dashboard. A Carteira não muda.
+- **Ordem:** migração v46, backend e, por último, frontend. Sem a v46, os botões não aparecem e a Review segue como era.
+
+### Projeto sem contrato ou PRD (2027-01-01)
+
+- **Branch:** `feat/documento-dispensado-e-fontes`. **Migração:** dentro da v46 (`projeto_documentos_dispensados`).
+- A gestão marca "Este projeto não tem PRD" (ou contrato) no formulário de criação, no aviso do topo ou na aba Documentos. O aviso some e o agente para de registrar a falta.
+  "Voltar a cobrar" desfaz, e anexar depois continua possível.
+- **API:** `GET`, `PUT` e `DELETE /projects/{id}/documentos-dispensados/{tipo}`; `sem_contrato` e `sem_prd` em `POST /projects/com-documentos`.
+- Sem a v46, o aviso segue como era e marcar responde 503.
 
 ## Para depois
 

@@ -12,6 +12,7 @@ from services import ritos
 from services.acesso import gerentes_por_projeto
 from services.auth import get_current_pessoa, require_leitura_gestao, require_not_operacional
 from services.conquistas import _vinculos_como_operacional
+from services.cs_agente import gatilhos
 from services.elegibilidade import listar_vinculados_no_projeto
 from services.supabase_client import get_client
 
@@ -151,6 +152,7 @@ def salvar_relatorio(project_id: str, numero: int, data: RelatorioDaSprint, tare
         raise ritos.traduzir(exc)
     if destinos:
         tarefas.add_task(rel.avisar_lideranca if data.enviar == "lideranca" else rel.avisar_operacionais, destinos, projeto["name"], numero)
+    gatilhos.agendar(client, project_id, "relatorio_sprint")
     return {"avisados": len(destinos), "sem_email": sem_email}
 
 

@@ -3,12 +3,15 @@
 Escreve quem gerencia o projeto; leem também CTO, COO e Operações (CS). Operacional não acessa: o contrato
 pode ter valores. Rotas síncronas de propósito: ler PDF e DOCX roda no threadpool, fora do event loop.
 """
+from typing import Literal
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
 from models.schemas import DocumentoContratoRascunho, DocumentoContratoResponse
 from services import projeto_contrato as contrato
 from services.acesso import GESTAO, exigir_acesso
 from services.auth import get_current_pessoa, require_leitura_gestao, require_not_operacional
+from services.cs_agente import gatilhos
 from services.cs_documentos import MIMES, nome_para_baixar
 from services.supabase_client import get_client
 
@@ -55,7 +58,35 @@ def anexar_documento(
     client = get_client()
     _projeto_com_acesso(client, pessoa, project_id)
     dados = _ler(arquivo)
-    return contrato.nova_versao(client, project_id, contrato.validar(tipo, dados, arquivo.filename), dados, pessoa["id"])
+    doc = contrato.nova_versao(client, project_id, contrato.validar(tipo, dados, arquivo.filename), dados, pessoa["id"])
+    gatilhos.agendar(client, project_id, "contrato_prd")
+    return doc
+
+
+@router.get("/{project_id}/documentos-dispensados")
+def listar_dispensados(project_id: str, pessoa: dict = Depends(require_leitura_gestao)) -> list[str]:
+    client = get_client()
+    _projeto_com_acesso(client, pessoa, project_id)
+    return contrato.dispensados(client, project_id)
+
+
+@router.put("/{project_id}/documentos-dispensados/{tipo}")
+def dispensar_documento(project_id: str, tipo: Literal["contrato", "prd"], pessoa: dict = Depends(require_not_operacional)) -> list[str]:
+    """"Este projeto não tem PRD" (ou contrato): o aviso de pendência some."""
+    client = get_client()
+    _projeto_com_acesso(client, pessoa, project_id)
+    if tipo in contrato.documentos_atuais(client, project_id):
+        raise HTTPException(status_code=409, detail=f"Este projeto já tem o {contrato.ROTULOS[tipo]} anexado.")
+    contrato.dispensar(client, project_id, [tipo], pessoa["id"])
+    return contrato.dispensados(client, project_id)
+
+
+@router.delete("/{project_id}/documentos-dispensados/{tipo}")
+def cobrar_documento(project_id: str, tipo: Literal["contrato", "prd"], pessoa: dict = Depends(require_not_operacional)) -> list[str]:
+    client = get_client()
+    _projeto_com_acesso(client, pessoa, project_id)
+    contrato.voltar_a_cobrar(client, project_id, tipo)
+    return contrato.dispensados(client, project_id)
 
 
 @router.get("/{project_id}/documentos-contrato/{doc_id}/arquivo")

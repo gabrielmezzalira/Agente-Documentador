@@ -30,3 +30,13 @@ test("importação começa pelos anexos quando eles existem", () => {
   assert.match(escopo, /anexos\.length \? \["anexo", "arquivo", "texto"\] : \["arquivo", "texto"\]/);
   assert.match(escopo, /importarFuncionalidadesAnexo\(projectId\)/);
 });
+
+test("dá para dizer que o projeto não tem PRD ou contrato, na criação, no aviso e em Documentos", () => {
+  const leia = (p) => readFileSync(new URL(`../app/${p}`, import.meta.url), "utf8");
+  const novo = leia("[subarea]/projects/new/page.tsx"), secao = leia("components/ContratoPrd.tsx"), lib = leia("lib/contrato.ts");
+  assert.match(novo, /Este projeto não tem \{t === "prd" \? "PRD" : "contrato"\}/);
+  assert.match(novo, /sem_prd: !!semDocumento\.prd/);
+  assert.match(lib, /!dispensados\.includes\(t\) && !docs\.some/);
+  assert.equal(secao.match(/marcarDocumentoDispensado\(/g).length, 2);
+  assert.match(secao, /Voltar a cobrar/);
+});

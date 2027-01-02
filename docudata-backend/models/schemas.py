@@ -73,6 +73,12 @@ class ProjectComDocumentosCreate(ProjectCreate):
     """Os arquivos sobem antes (POST /projects/documentos-rascunho); aqui vão só os ids."""
     contrato_id: Optional[str] = None
     prd_id: Optional[str] = None
+    # "Este projeto não tem": o documento deixa de ser exigido, na criação e depois.
+    sem_contrato: bool = False
+    sem_prd: bool = False
+    # Produto: pasta do projeto no Drive, obrigatória. Tech: projeto de Produto de onde o PRD veio.
+    drive_link: Optional[str] = Field(default=None, max_length=2000)
+    origem_produto_id: Optional[str] = None
 
 
 class DocumentoContratoRascunho(BaseModel):

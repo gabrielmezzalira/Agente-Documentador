@@ -26,8 +26,8 @@ export function tamanhoArquivo(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
-/** Obrigatórios da área que o projeto ainda não tem. `docs` nulo = ainda carregando ou não ativado no servidor. */
-export function documentosPendentes(project: Project, docs: DocumentoContrato[] | null): TipoDocumentoContrato[] {
+/** Obrigatórios da área que faltam. O que a gestão marcou que o projeto não tem (`dispensados`) deixa de ser cobrado. `docs` nulo = ainda carregando ou não ativado no servidor. */
+export function documentosPendentes(project: Project, docs: DocumentoContrato[] | null, dispensados: TipoDocumentoContrato[] = []): TipoDocumentoContrato[] {
   if (!docs) return [];
-  return (project.perfil?.documentos_obrigatorios ?? []).filter((t) => !docs.some((d) => d.tipo === t && d.atual));
+  return (project.perfil?.documentos_obrigatorios ?? []).filter((t) => !dispensados.includes(t) && !docs.some((d) => d.tipo === t && d.atual));
 }

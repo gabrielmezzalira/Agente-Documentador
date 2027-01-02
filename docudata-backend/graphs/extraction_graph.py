@@ -14,6 +14,7 @@ from services.file_parser import (
     ProcessamentoDemorouDemais,
 )
 from services.supabase_client import get_client
+from services.cs_agente import gatilhos
 
 _LOG = logging.getLogger("docudata.extracao")
 
@@ -417,6 +418,7 @@ async def salvar(state: ExtractionState) -> dict:
     except Exception as exc:
         _LOG.warning("falha_ao_salvar_ingestao exc=%s", type(exc).__name__)
         return {"erro": "Não foi possível salvar a ingestão", "valido": False}
+    gatilhos.agendar(client, state["projeto_id"], "arquivo_sprint")
     return {"ingestion_id": response.data[0].get("id")}
 
 

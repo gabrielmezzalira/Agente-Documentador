@@ -18,6 +18,7 @@ import {
   listIngestions,
   listDocs,
   listDocumentosContrato,
+  listDocumentosDispensados,
   listSprints,
   createSprint,
   iniciarSprint,
@@ -52,6 +53,7 @@ import {
   updateOperacional,
   deleteOperacional,
   type DocumentoContrato,
+  type TipoDocumentoContrato,
   type Project,
   type Subarea,
   type Ingestion,
@@ -83,6 +85,8 @@ import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, 
 import Icon from "../../../components/shell/Icon";
 import { Button as DsButton, Chip, buttonClass, buttonStyle, EmptyState, ErrorNotice, Field as DsField, Select as DsSelect, TabSectionHead, Textarea as DsTextarea } from "../../../components/ds";
 import { cardStyle as dsCardStyle } from "../../../lib/ds";
+import OportunidadesNoProjeto from "../../../components/oportunidades/NoProjeto";
+import { useOportunidades } from "../../../components/oportunidades/useOportunidades";
 import { PapelNoProjeto, useAuth, useSomenteLeitura } from "../../../components/AuthGuard";
 import { ehObservador, podeGerir } from "../../../lib/cargos";
 import SprintCard from "../../../components/SprintCard";
@@ -1013,12 +1017,17 @@ export default function ProjectDashboard() {
   // Papel NESTE projeto: o gerente só age como gerente onde está vinculado.
   const cargo = project?.meu_papel ?? auth?.cargo ?? "lider";
   const somenteLeitura = ehObservador(cargo);
+  const oportunidades = useOportunidades(id, !!project && project.subarea !== "pta" && !somenteLeitura);
   // Contrato e PRD: operacional não busca (o servidor também recusa). Nulo = carregando ou não ativado.
   const [docsContrato, setDocsContrato] = useState<DocumentoContrato[] | null>(null);
+  const [dispensados, setDispensados] = useState<TipoDocumentoContrato[]>([]);
   const podeVerContrato = !!project && (podeGerir(cargo) || ehObservador(cargo));
   const recarregarContrato = useCallback(async () => {
     try {
-      setDocsContrato(await listDocumentosContrato(id));
+      // Juntos, para o aviso de pendência não piscar antes de saber o que o projeto não tem.
+      const [docs, naoTem] = await Promise.all([listDocumentosContrato(id), listDocumentosDispensados(id).catch(() => [])]);
+      setDispensados(naoTem);
+      setDocsContrato(docs);
     } catch (e) {
       // Falha passageira ao recarregar não some com a seção; 503 é a migração v43 pendente.
       if ((e as { status?: number }).status === 503) setDocsContrato(null);
@@ -1319,8 +1328,8 @@ export default function ProjectDashboard() {
     try {
       const updated = await toggleDelivered(id);
       setProject(updated);
-    } catch {
-      alert("Erro ao atualizar status do projeto.");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Erro ao atualizar status do projeto.");
     }
   }
 
@@ -1680,7 +1689,8 @@ export default function ProjectDashboard() {
               <p style={{ color: "var(--ds-muted)", fontSize: 14, lineHeight: 1.6, maxWidth: 640 }}>{project.description}</p>
             )}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <OportunidadesNoProjeto projectId={id} oportunidades={oportunidades} parte="botoes" />
             {/* A pílula "Como usar" da aba ativa é renderizada aqui (TutorialBanner usa portal). */}
             <div id={PROJECT_HELP_SLOT_ID} style={{ display: "flex", alignItems: "center", gap: 8 }} />
           </div>
@@ -1707,9 +1717,13 @@ export default function ProjectDashboard() {
         onChange={(t) => setActiveTab(t as TabId)}
       />
 
+      <OportunidadesNoProjeto projectId={id} oportunidades={oportunidades} parte="aviso" />
+
       {project && podeGerir(cargo) && (
         <AvisoContratoPendente
-          pendentes={documentosPendentes(project, docsContrato)}
+          projectId={project.id}
+          pendentes={documentosPendentes(project, docsContrato, dispensados)}
+          onMudou={recarregarContrato}
           onAnexar={() => setActiveTab(visaoProduto ? "p_documentos" : "documentos")}
         />
       )}
@@ -1719,6 +1733,7 @@ export default function ProjectDashboard() {
           projectId={project.id}
           documentos={docsContrato}
           obrigatorios={project.perfil?.documentos_obrigatorios ?? []}
+          dispensados={dispensados}
           podeAnexar={podeGerir(cargo)}
           onMudou={recarregarContrato}
         />
@@ -2319,8 +2334,10 @@ export default function ProjectDashboard() {
           projetoId={id}
           sprintNumero={modal?.sprintNumero ?? 1}
           initialCarryOver={carryOverPrefill}
+          oportunidades={oportunidades}
           onSubmitted={async () => {
             await refreshAll();
+            if (modal?.tipo === "review") void oportunidades.carregar(); // os pedidos fora do escopo viraram sugestões
             if (modal?.tipo === "review" && modal.sprintId) {
               setStatusModal({ sprintId: modal.sprintId, sprintNumero: modal.sprintNumero });
             }

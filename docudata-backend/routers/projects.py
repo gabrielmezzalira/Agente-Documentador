@@ -29,6 +29,9 @@ from services.discovery_requisitos import RegraRequisitoErro
 from services.encaminhamento import EncaminhamentoErro, executar_encaminhamento, registrar_mudanca_de_area, validar_origem
 from services.email_service import email_modo_pull_ativado, send_email
 from services import projeto_contrato
+from services.cs_agente import gatilhos
+from services.cs_agente.drive import pasta_cadastrada
+from services.produto import drive as drive_produto, escrita, exportar
 from services.paralelo import em_paralelo
 from services.perfil_projeto import perfil_da_subarea
 from services.supabase_client import get_client
@@ -132,9 +135,12 @@ def create_project_com_documentos(data: ProjectComDocumentosCreate, pessoa: dict
         raise HTTPException(status_code=403, detail="Operacional não cria projeto")
     client = get_client()
     ids = {"contrato": data.contrato_id, "prd": data.prd_id}
-    faltam = [projeto_contrato.ROTULOS[t] for t in perfil_da_subarea(data.subarea).documentos_obrigatorios if not ids[t]]
+    sem = [t for t, nao_tem in (("contrato", data.sem_contrato), ("prd", data.sem_prd)) if nao_tem and not ids[t]]
+    faltam = [projeto_contrato.ROTULOS[t] for t in perfil_da_subarea(data.subarea).documentos_obrigatorios if not ids[t] and t not in sem]
     if faltam:
-        raise HTTPException(status_code=422, detail=f"Anexe o {' e o '.join(faltam)} para criar o projeto.")
+        raise HTTPException(status_code=422, detail=f"Anexe o {' e o '.join(faltam)}, ou marque que o projeto não tem, para criar o projeto.")
+    pasta = _pasta_de_produto(data)
+    origem = exportar.projeto_de_origem(client, data.origem_produto_id) if data.origem_produto_id and data.subarea == "dados" else None
     gerente_id, squad = _validar_criacao(client, data, pessoa)
     docs = projeto_contrato.rascunhos_da_pessoa(client, ids, pessoa["id"])
 
@@ -143,12 +149,35 @@ def create_project_com_documentos(data: ProjectComDocumentosCreate, pessoa: dict
         _vincular_equipe(client, projeto["id"], gerente_id, squad, pessoa)
         if docs:
             projeto_contrato.vincular(client, projeto["id"], [d["id"] for d in docs], pessoa["id"])
+        projeto_contrato.dispensar(client, projeto["id"], sem, pessoa["id"])
+        if pasta:
+            escrita.upsert_um(client, "produto_projetos", "project_id", {"project_id": projeto["id"], "drive_pasta_id": pasta["id"],
+                              "drive_pasta_nome": pasta["nome"], "drive_conferida_em": escrita.agora()})
     except Exception as exc:
         _desfazer_criacao(client, projeto["id"], docs)
         if isinstance(exc, HTTPException):
             raise
         raise falha_externa("supabase.projects.criar", exc, "Não foi possível criar o projeto. Tente de novo.", status_code=503)
+    if origem:
+        exportar.ligar(client, projeto["id"], origem["id"], pessoa["id"])
+        gatilhos.agendar(client, origem["id"], "exportado")  # o que ainda não foi lido em Produto é lido agora
+    if docs:
+        gatilhos.agendar(client, projeto["id"], "contrato_prd")
     return _sanitize(projeto)
+
+
+def _pasta_de_produto(data: ProjectComDocumentosCreate) -> dict | None:
+    """Produto nasce com a pasta do Drive: é nela que ficam as transcrições e os entregáveis."""
+    if not perfil_da_subarea(data.subarea).pasta_drive_obrigatoria:
+        return None
+    if not (data.drive_link or "").strip():
+        raise HTTPException(status_code=422, detail="Informe a pasta do projeto no Google Drive.")
+    try:
+        return drive_produto.conferir_pasta(data.subarea, data.drive_link)
+    except drive_produto.PastaInvalida as exc:
+        raise HTTPException(status_code=422, detail=exc.mensagem)
+    except Exception as exc:  # noqa: BLE001
+        raise falha_externa("google.drive.produto", exc, "Não foi possível conferir a pasta no Google Drive. Tente de novo em instantes.")
 
 
 def _desfazer_criacao(client, project_id: str, docs: list[dict]) -> None:
@@ -269,10 +298,12 @@ def get_project(project_id: str, pessoa: dict = Depends(get_current_pessoa)):
 def toggle_delivered(project_id: str):
     """Toggle the delivered status of a project."""
     client = get_client()
-    check = client.table("projects").select("id, is_delivered").eq("id", project_id).execute()
+    check = client.table("projects").select("id, is_delivered, subarea").eq("id", project_id).execute()
     if not check.data:
         raise HTTPException(status_code=404, detail="Project not found")
     current = check.data[0].get("is_delivered", False)
+    if not current and perfil_da_subarea(check.data[0].get("subarea")).pasta_drive_obrigatoria and not pasta_cadastrada(client, project_id):
+        raise HTTPException(status_code=409, detail="Cadastre a pasta do projeto no Google Drive, na aba Documentos, antes de marcar como entregue.")
     response = (
         client.table("projects")
         .update({"is_delivered": not current})
