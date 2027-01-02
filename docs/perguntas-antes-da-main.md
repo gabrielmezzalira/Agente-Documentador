@@ -140,6 +140,12 @@ v42 instala a extensão `btree_gist`), e passa a permitir que CTO e COO gravem a
 `docs/develop.md`.
 Resposta: sim (2026-12-29, Antonio, por delegação). As migrações v41 e v42 já estão na produção.
 
+**23. Você aprova a configuração do projeto e a migração v46?**
+Contrato e PRD passam a aceitar até 50 MB. Projeto pode ser marcado como sem PRD. Projeto novo de Tech e PTA abre com um guia.
+Na Agenda de Tech, vincular uma reunião do Google Calendar a um rito convida a equipe do projeto, que recebe o e-mail do Google.
+Precisa da migração v46. Detalhes em `docs/develop.md`.
+Resposta: pendente.
+
 ## Publicação
 
 **17. Quando será publicado, e quem acompanha?**

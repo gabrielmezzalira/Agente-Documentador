@@ -43,3 +43,11 @@ test("relatório tem um botão para a liderança e outro para o operacional", ()
 test("painel de ritos no Acompanhamento só com Tech na tela", () => {
   assert.match(ler("../app/acompanhamento/page.tsx"), /v !== "ritos" \|\| subarea === "dados" \|\| subarea === "todos"/);
 });
+
+test("rito não marcado abre a janela de marcar ou vincular, só para quem gere", () => {
+  const modal = ler("../app/components/ritos/VincularRito.tsx");
+  assert.match(RITOS, /pode && i\.status === "nao_marcado" && <Button/);
+  assert.match(modal, /Já está no meu Google Calendar/);
+  assert.match(modal, /Só você vê esta lista/);
+  assert.match(modal, /criado\.current \?\?=/); // tentar de novo não cria outra reunião
+});

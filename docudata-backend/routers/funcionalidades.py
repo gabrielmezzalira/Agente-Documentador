@@ -20,7 +20,7 @@ from models.schemas import (
 from services.aprovacao_funcionalidade import aprovar, com_tem_tasks, desfazer_aprovacao, nomes_dos_aprovadores, revogar_se_aprovada
 from services.acesso import exigir_acesso, exigir_acesso_por
 from services.auth import get_current_pessoa, require_not_operacional
-from services import importacao_escopo, projeto_contrato
+from services import envio_em_partes, importacao_escopo, projeto_contrato
 from services.discovery_redacao import redigir_segredos
 from services.status_funcionalidade import concluir_pelo_gerente, reabrir_pelo_gerente, registrar_transicao_status, status_derivado, tasks_da_funcionalidade
 from services.sprints import planejar_sprints_do_escopo
@@ -83,26 +83,28 @@ async def importar_funcionalidades_arquivo(
     request: Request,
     response: Response,
     project_id: str = Form(...),
-    arquivo: UploadFile = File(...),
+    arquivo: UploadFile | None = File(None),
+    envio_id: str | None = Form(None),
+    partes: int | None = Form(None),
+    nome: str | None = Form(None),
     tipo: str = Form("contrato"),
     pessoa: dict = Depends(require_not_operacional),
 ):
     """Guarda o arquivo como nova versão do contrato (ou do PRD) e propõe funcionalidades a partir dele."""
     client = get_client()
     _exigir_projeto(client, pessoa, project_id)
-    # um byte a mais que o limite: arquivo maior é recusado sem carregar tudo na memória
-    dados = await arquivo.read(projeto_contrato.MAX_BYTES + 1)
 
     def _guardar() -> tuple[list, list[dict]]:
-        doc = projeto_contrato.validar(tipo, dados, arquivo.filename)
+        dados, nome_original = envio_em_partes.ler(client, pessoa["id"], arquivo, envio_id, partes, nome)
+        doc = projeto_contrato.validar(tipo, dados, nome_original)
         if projeto_contrato.ativado(client):
             salvo = projeto_contrato.nova_versao(client, project_id, doc, dados, pessoa["id"])
             return projeto_contrato.partes_para_importar(client, [salvo], {salvo["id"]: dados}), [salvo]
         # Antes da migração v43 a importação segue como era: lê e não guarda.
         return projeto_contrato.partes_para_importar(client, [{**doc, "id": "sem-registro"}], {"sem-registro": dados}), []
 
-    partes, docs = await run_in_threadpool(_guardar)
-    return await _propor(project_id, partes, docs, "Não foi possível extrair funcionalidades do arquivo")
+    trechos, docs = await run_in_threadpool(_guardar)
+    return await _propor(project_id, trechos, docs, "Não foi possível extrair funcionalidades do arquivo")
 
 
 @router.post("/importar/anexo", response_model=ImportPropostaResponse)

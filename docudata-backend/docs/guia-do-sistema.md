@@ -101,6 +101,18 @@ O ciclo de trabalho e os documentos que saem dele. É a aba que abre primeiro.
   notas de 0 a 5. Com todas respondidas, você fecha a sprint, e os números da
   semana ficam congelados. Só o Líder reabre um fechamento.
 
+### Configurar um projeto novo
+
+Ao abrir um projeto novo de Tech ou PTA, o card **Configure o projeto** mostra o
+que falta, passo a passo: datas, contrato e PRD, escopo, primeira sprint, Google
+Calendar, ritos e GitHub. Cada passo se marca sozinho. Dá para pular, fechar e
+abrir de novo.
+
+- **Projeto sem PRD**: marque **Este projeto não tem PRD** na criação ou no aviso
+  do topo, e ele deixa de ser cobrado.
+- **Ritos (Tech)**: na aba Agenda, clique em **Marcar ou vincular** no rito para
+  marcar na hora ou escolher uma reunião que você já criou no Google Calendar.
+
 ### Planejamento
 
 Onde vive o escopo contratado.
@@ -108,8 +120,9 @@ Onde vive o escopo contratado.
 - **Funcionalidades** são as entregas de alto nível para o cliente, como "Tela
   de Login" ou "Relatório mensal". Diferentes das tasks, que são o trabalho
   técnico por trás.
-- **Importar do contrato**: suba o PDF da proposta e a IA extrai as
-  funcionalidades. Você revisa antes de confirmar.
+- **Extrair do contrato**: com o contrato ou o PRD já anexado ao projeto, clique
+  em **Extrair funcionalidades com IA**. Também dá para subir outro arquivo (até
+  50 MB) ou colar o texto. Você revisa antes de confirmar.
 - **Prioridades MoSCoW**: Must é obrigatório para a entrega, Should é importante
   mas não bloqueia, Could é desejável se sobrar tempo, Won't está fora desta
   versão.

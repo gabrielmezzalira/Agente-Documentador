@@ -17,6 +17,7 @@ import {
   updateProjectSubarea,
   listIngestions,
   listDocs,
+  definirSemPrd,
   listDocumentosContrato,
   listSprints,
   createSprint,
@@ -77,6 +78,7 @@ import {
 import Tabs from "../../../components/Tabs";
 import PendenciasPlanejamento from "../../../components/PendenciasPlanejamento";
 import ContratoPrd, { AvisoContratoPendente } from "../../../components/ContratoPrd";
+import GuiaProjeto, { useGuiaProjeto } from "../../../components/GuiaProjeto";
 import { documentosPendentes } from "../../../lib/contrato";
 import BuscaPessoa from "../../../components/BuscaPessoa";
 import { ABAS_PRODUTO, ABAS_PRODUTO_OPERACIONAL, ehAbaProduto, perfilDoProjeto, temRepositorios, SLOT_PESSOAS, SLOT_SPRINT } from "../../../components/produto/perfil";
@@ -1025,6 +1027,14 @@ export default function ProjectDashboard() {
     }
   }, [id]);
   useEffect(() => { if (podeVerContrato) void recarregarContrato(); }, [podeVerContrato, recarregarContrato]);
+  // Fora de `project`: respostas de outras rotas não trazem a marca e a apagariam da tela.
+  const [semPrd, setSemPrd] = useState(false);
+  const marcarSemPrd = useCallback(async (sem: boolean) => {
+    await definirSemPrd(id, sem);
+    setSemPrd(sem);
+  }, [id]);
+  // Rito marcado na Agenda: o calendário logo abaixo relê o Google.
+  const [versaoAgenda, setVersaoAgenda] = useState(0);
   const [descOpen, setDescOpen] = useState(false);
   const [docSubTab, setDocSubTab] = useState<"cross_sprint" | "por_sprint">("por_sprint");
   const [docTypeSel, setDocTypeSel] = useState<DocTypeKey | null>(null);
@@ -1103,6 +1113,7 @@ export default function ProjectDashboard() {
     ])
       .then(([p, ings, d, s, fs, ops]) => {
         setProject(p);
+        setSemPrd(p.sem_prd ?? false);
         setSubareaDestino(p.subarea);
         setIngestions(ings);
         setDocs(d);
@@ -1189,6 +1200,17 @@ export default function ProjectDashboard() {
     return () => { active = false; };
   }, [id, project?.subarea, comRepositorios, cargo]);
 
+  const docsPendentes = project ? documentosPendentes(project, docsContrato, semPrd) : [];
+  const guia = useGuiaProjeto({
+    project, podeGerir: podeGerir(cargo), visaoProduto, releitura: `${activeTab}-${versaoAgenda}`, sprints, temFuncionalidades: funcionalidades.length > 0,
+    docsCarregados: docsContrato !== null, docsPendentes, github: githubVisible ? { conectado: githubRepositories.some((r) => r.active) } : null,
+  });
+  /** O guia fica acima da aba: rola até o conteúdo dela. */
+  const fimDoGuia = useRef<HTMLDivElement>(null);
+  function abrirDoGuia(aba: TabId) {
+    setActiveTab(aba);
+    setTimeout(() => fimDoGuia.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
 
   function refreshSprints() {
     listSprints(id).then(setSprints).catch(() => {});
@@ -1707,9 +1729,23 @@ export default function ProjectDashboard() {
         onChange={(t) => setActiveTab(t as TabId)}
       />
 
-      {project && podeGerir(cargo) && (
+      {project && (
+        <GuiaProjeto
+          guia={guia}
+          project={project}
+          voltar={`/${subarea}/projects/${project.id}?tab=agenda`}
+          prdPendente={docsPendentes.includes("prd")}
+          onSemPrd={() => marcarSemPrd(true)}
+          onAba={abrirDoGuia}
+          onProjectUpdated={setProject}
+        />
+      )}
+      <div ref={fimDoGuia} style={{ scrollMarginTop: 80 }} />
+
+      {project && !guia.ocupaOTopo && podeGerir(cargo) && (
         <AvisoContratoPendente
-          pendentes={documentosPendentes(project, docsContrato)}
+          pendentes={docsPendentes}
+          onSemPrd={() => marcarSemPrd(true)}
           onAnexar={() => setActiveTab(visaoProduto ? "p_documentos" : "documentos")}
         />
       )}
@@ -1721,6 +1757,8 @@ export default function ProjectDashboard() {
           obrigatorios={project.perfil?.documentos_obrigatorios ?? []}
           podeAnexar={podeGerir(cargo)}
           onMudou={recarregarContrato}
+          semPrd={semPrd}
+          onSemPrd={marcarSemPrd}
         />
       )}
 
@@ -1740,7 +1778,7 @@ export default function ProjectDashboard() {
         />
       )}
 
-      {project && !visaoProduto && podeGerir(cargo) && (
+      {project && !visaoProduto && !guia.ocupaOTopo && podeGerir(cargo) && (
         <PendenciasPlanejamento
           project={project}
           funcionalidades={funcionalidades}
@@ -1753,7 +1791,7 @@ export default function ProjectDashboard() {
         <AvisoRitos projectId={project.id} onVer={() => setActiveTab("agenda")} />
       )}
 
-      {!somenteLeitura && githubVisible && githubRepositories.every((repo) => !repo.active) && activeTab !== "config" && (
+      {!somenteLeitura && !guia.ocupaOTopo && githubVisible && githubRepositories.every((repo) => !repo.active) && activeTab !== "config" && (
         <div style={{
           display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16,
           padding: "13px 16px", margin: "-8px 0 18px", border: "1px solid rgb(var(--ds-violet-rgb) / 0.30)",
@@ -1925,8 +1963,8 @@ export default function ProjectDashboard() {
       {/* ABA: AGENDA (Tech e PTA; Produto tem a dele, em p_agenda) */}
       {activeTab === "agenda" && project && !visaoProduto && (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          {project.subarea === "dados" && (podeGerir(cargo) || somenteLeitura) && <RitosProjeto projectId={project.id} pode={podeGerir(cargo)} />}
-          <Agenda projectId={project.id} pedirSala={project.subarea === "dados" && !somenteLeitura} abrirNoProjeto={project.subarea === "dados"} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
+          {project.subarea === "dados" && (podeGerir(cargo) || somenteLeitura) && <RitosProjeto projectId={project.id} pode={podeGerir(cargo)} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} onMudou={() => setVersaoAgenda((v) => v + 1)} />}
+          <Agenda key={versaoAgenda} projectId={project.id} pedirSala={project.subarea === "dados" && !somenteLeitura} abrirNoProjeto={project.subarea === "dados"} voltar={`/${subarea}/projects/${project.id}?tab=agenda`} />
         </div>
       )}
 

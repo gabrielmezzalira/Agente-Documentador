@@ -6,6 +6,7 @@ import { cardStyle, ds, labelStyle } from "../../lib/ds";
 import { Button, Chip, ErrorNotice, Field, Input, Modal, Select } from "../ds";
 import RegistroModal from "./RegistroModal";
 import RelatorioModal from "./RelatorioModal";
+import VincularRito from "./VincularRito";
 import { STATUS_RITO, TIPOS_RITO, quandoFoi, ritosDesligados } from "./visual";
 
 const ANTERIORES = 10;
@@ -59,13 +60,20 @@ function CodigoModal({ projectId, atual, onClose, onSalvo }: { projectId: string
   );
 }
 
-export default function RitosProjeto({ projectId, pode }: { projectId: string; pode: boolean }) {
+export default function RitosProjeto({ projectId, pode, voltar, onMudou }: {
+  projectId: string; pode: boolean;
+  /** Para onde o Google devolve quem conectar a conta a partir daqui. */
+  voltar: string;
+  /** Um rito foi marcado ou vinculado: a agenda abaixo também muda. */
+  onMudou?: () => void;
+}) {
   const [dados, setDados] = useState<RitosDoProjeto | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [desligado, setDesligado] = useState(false);
   const [lendo, setLendo] = useState(true);
   const [aberto, setAberto] = useState<Rito | null>(null);
   const [codigo, setCodigo] = useState(false);
+  const [vincular, setVincular] = useState<TipoRito | null>(null);
   const [relatorio, setRelatorio] = useState<number | null>(null);
   const pedido = useRef(0);
 
@@ -113,6 +121,7 @@ export default function RitosProjeto({ projectId, pode }: { projectId: string; p
         <h2 id="ritos-titulo" style={{ margin: 0, fontSize: 16, fontWeight: 600, color: ds.white }}>Ritos do projeto{dados?.sprint ? ` · Sprint ${dados.sprint}` : ""}</h2>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {lendo && <span role="status" style={{ fontSize: 12.5, color: ds.muted }}>Lendo a agenda...</span>}
+          {pode && dados && <Button size="sm" variant="primary" onClick={() => setVincular((dados.itens.find((i) => i.status === "nao_marcado")?.tipo ?? "planning") as TipoRito)}>Marcar ou vincular rito</Button>}
           {pode && dados && <Button size="sm" onClick={() => setCodigo(true)}>{dados.codigo ? `Código: [${dados.codigo}]` : "Definir código"}</Button>}
           <Button size="sm" disabled={lendo} onClick={() => void carregar(true)}>Atualizar</Button>
         </div>
@@ -131,6 +140,7 @@ export default function RitosProjeto({ projectId, pode }: { projectId: string; p
               <span style={{ fontSize: 13.5, fontWeight: 600, color: ds.white }}>{i.nome}</span>
               <Chip tone={STATUS_RITO[i.status].tom}>{STATUS_RITO[i.status].nome}</Chip>
               {(i.detalhe || i.quando) && <span style={{ fontSize: 12.5, lineHeight: 1.45, color: ds.muted, overflowWrap: "anywhere" }}>{i.detalhe}{i.detalhe && i.quando ? " · " : ""}{i.quando ? quandoFoi({ inicio: i.quando }) : ""}</span>}
+              {pode && i.status === "nao_marcado" && <Button size="sm" aria-label={`Marcar ou vincular ${i.nome}`} onClick={() => setVincular(i.tipo as TipoRito)}>Marcar ou vincular</Button>}
               {(i.tipo === "relatorio" || i.tipo === "devolutiva") && (i.status === "feito" || pode) && <Button size="sm" onClick={() => setRelatorio(i.sprint!)}>{i.status !== "feito" && pode ? "Abrir relatório" : "Ver"}</Button>}
             </li>
           ))}
@@ -142,11 +152,13 @@ export default function RitosProjeto({ projectId, pode }: { projectId: string; p
       {dobra("Anteriores", anteriores)}
       {dados && !lendo && ritos.length === 0 && (
         <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: ds.muted }}>
-          Nenhuma reunião do projeto na agenda. Marque por aqui, abra um compromisso e escolha &quot;É deste projeto&quot;, ou use o código no título.
+          Nenhuma reunião do projeto na agenda. Use &quot;Marcar ou vincular rito&quot;, ou ponha o código do projeto no título da reunião.
         </p>
       )}
 
       {aberto && <RegistroModal projectId={projectId} rito={aberto} onClose={() => setAberto(null)} onRegistrado={() => { setAberto(null); void carregar(false); }} />}
+      {vincular && <VincularRito projectId={projectId} inicial={vincular} voltar={voltar} onClose={() => setVincular(null)}
+        onPronto={() => { setVincular(null); void carregar(true); onMudou?.(); }} />}
       {relatorio !== null && <RelatorioModal projectId={projectId} sprint={relatorio} onClose={() => setRelatorio(null)} onSalvo={() => void carregar(false)} />}
       {codigo && dados && <CodigoModal projectId={projectId} atual={dados.codigo} onClose={() => setCodigo(false)} onSalvo={() => { setCodigo(false); void carregar(true); }} />}
     </section>

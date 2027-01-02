@@ -208,6 +208,8 @@ export interface Project {
   gerente_nome?: string | null;
   /** Papel da pessoa neste projeto: gerente só onde está vinculado; onde é só da equipe, "operacional". */
   meu_papel?: Cargo | null;
+  /** Só ao abrir um projeto: marcado como projeto que não tem PRD. */
+  sem_prd?: boolean;
   /** O que a tela do projeto tem, decidido pelo servidor a partir da subárea guardada.
    * Ausente quando o backend publicado ainda é anterior à visão de Produto. */
   perfil?: PerfilProjeto;
@@ -721,22 +723,55 @@ export interface DocumentoContrato {
   created_at?: string | null;
 }
 
-function formDocumento(tipo: TipoDocumentoContrato, arquivo: File): FormData {
+const PARTE_BYTES = 4 * 1024 * 1024; // abaixo dos 4,5 MB que o proxy do Vercel aceita no corpo
+
+/** Porcentagem enviada. Só é chamado para arquivo que vai em partes. */
+export type AoEnviar = (pct: number) => void;
+
+/** Põe o arquivo no formulário: inteiro, se couber numa requisição; senão sobe em partes e manda só o número do envio. */
+async function anexarArquivo(form: FormData, arquivo: File, aoEnviar?: AoEnviar): Promise<void> {
+  if (arquivo.size <= PARTE_BYTES) { form.append("arquivo", arquivo); return; }
+  const envio = crypto.randomUUID();
+  const partes = Math.ceil(arquivo.size / PARTE_BYTES);
+  for (let n = 0; n < partes; n++) {
+    aoEnviar?.(Math.round((100 * n) / partes));
+    await enviarParte(envio, n, arquivo.slice(n * PARTE_BYTES, (n + 1) * PARTE_BYTES));
+  }
+  aoEnviar?.(100);
+  form.append("envio_id", envio);
+  form.append("partes", String(partes));
+  form.append("nome", arquivo.name);
+}
+
+/** Uma queda de rede no meio não perde o que já subiu: a parte é tentada mais duas vezes. */
+async function enviarParte(envio: string, n: number, parte: Blob): Promise<void> {
+  for (let tentativa = 1; ; tentativa++) {
+    const form = new FormData();
+    form.append("parte", parte, "parte");
+    const res = await apiFetch(`${API}/projects/documentos-partes/${envio}/${n}`, { method: "PUT", body: form }).catch((e: Error) => e);
+    if (res instanceof Response && res.ok) return;
+    const definitivo = res instanceof Response && res.status < 500;
+    if (definitivo || tentativa === 3) throw res instanceof Response ? await erroApi(res, "Não foi possível enviar o arquivo") : res;
+    await new Promise((ok) => setTimeout(ok, 800 * tentativa));
+  }
+}
+
+async function formDocumento(tipo: TipoDocumentoContrato, arquivo: File, aoEnviar?: AoEnviar): Promise<FormData> {
   const form = new FormData();
   form.append("tipo", tipo);
-  form.append("arquivo", arquivo);
+  await anexarArquivo(form, arquivo, aoEnviar);
   return form;
 }
 
 /** Sobe um arquivo antes de o projeto existir; o id devolvido vai em `createProjectComDocumentos`. */
-export async function enviarDocumentoRascunho(tipo: TipoDocumentoContrato, arquivo: File): Promise<{ id: string }> {
-  const res = await apiFetch(`${API}/projects/documentos-rascunho`, { method: "POST", body: formDocumento(tipo, arquivo) });
+export async function enviarDocumentoRascunho(tipo: TipoDocumentoContrato, arquivo: File, aoEnviar?: AoEnviar): Promise<{ id: string }> {
+  const res = await apiFetch(`${API}/projects/documentos-rascunho`, { method: "POST", body: await formDocumento(tipo, arquivo, aoEnviar) });
   if (!res.ok) throw await erroApi(res, "Não foi possível enviar o arquivo");
   return res.json();
 }
 
 export async function createProjectComDocumentos(
-  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string },
+  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string; sem_prd?: boolean },
 ): Promise<Project> {
   const res = await apiFetch(`${API}/projects/com-documentos`, {
     method: "POST",
@@ -747,6 +782,14 @@ export async function createProjectComDocumentos(
   return res.json();
 }
 
+/** Marca ou desmarca o projeto que não tem PRD. */
+export async function definirSemPrd(projectId: string, semPrd: boolean): Promise<void> {
+  const res = await apiFetch(`${API}/projects/${projectId}/sem-prd`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sem_prd: semPrd }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível salvar");
+}
+
 /** Versões atuais e anteriores, da mais nova para a mais antiga. */
 export async function listDocumentosContrato(projectId: string): Promise<DocumentoContrato[]> {
   const res = await apiFetch(`${API}/projects/${projectId}/documentos-contrato`);
@@ -754,8 +797,8 @@ export async function listDocumentosContrato(projectId: string): Promise<Documen
   return res.json();
 }
 
-export async function anexarDocumentoContrato(projectId: string, tipo: TipoDocumentoContrato, arquivo: File): Promise<DocumentoContrato> {
-  const res = await apiFetch(`${API}/projects/${projectId}/documentos-contrato`, { method: "POST", body: formDocumento(tipo, arquivo) });
+export async function anexarDocumentoContrato(projectId: string, tipo: TipoDocumentoContrato, arquivo: File, aoEnviar?: AoEnviar): Promise<DocumentoContrato> {
+  const res = await apiFetch(`${API}/projects/${projectId}/documentos-contrato`, { method: "POST", body: await formDocumento(tipo, arquivo, aoEnviar) });
   if (!res.ok) throw await erroApi(res, "Não foi possível anexar o documento");
   return res.json();
 }
@@ -1610,8 +1653,8 @@ export async function importarFuncionalidadesArquivo(
 ): Promise<ResultadoImportacao> {
   const form = new FormData();
   form.append("project_id", projectId);
-  form.append("arquivo", arquivo);
   form.append("tipo", tipo);
+  await anexarArquivo(form, arquivo);
   const res = await apiFetch(`${API}/funcionalidades/importar/arquivo`, { method: "POST", body: form });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -3761,7 +3804,7 @@ export const agendaApi = {
   desconectar: () => produtoEnviar("/google", "DELETE", undefined, "/agenda"),
   /** Com projeto, convida a equipe dele; sem, fica só na agenda da pessoa. */
   criar: (projectId: string | null, evento: AgendaNovo) =>
-    produtoEnviar(projectId ? projetoDaAgenda(projectId) : "/eventos", "POST", evento, "/agenda"),
+    produtoEnviar<{ id: string }>(projectId ? projetoDaAgenda(projectId) : "/eventos", "POST", evento, "/agenda"),
   editar: (id: string, mudanca: AgendaMudanca, escopo: AgendaEscopo) =>
     produtoEnviar(`/eventos/${encodeURIComponent(id)}`, "PATCH", { ...mudanca, escopo }, "/agenda"),
   apagar: (id: string, escopo: AgendaEscopo) =>
@@ -4100,6 +4143,31 @@ export async function definirCodigoRitos(projectId: string, codigo: string | nul
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo }),
   });
   if (!res.ok) throw await erroApi(res, "Use de 2 a 20 letras, números ou hífen");
+}
+
+export interface EventoParaVincular {
+  id: string;
+  titulo: string;
+  inicio: string;
+  fim: string;
+  dia_inteiro: boolean;
+  recorrente: boolean;
+  do_projeto: boolean;
+}
+export interface MeuCalendario { configurado: boolean; conta: ContaGoogle; eventos: EventoParaVincular[] }
+
+/** Reuniões que a própria pessoa criou e pode transformar em rito do projeto. */
+export async function getMeuCalendario(projectId: string): Promise<MeuCalendario> {
+  const res = await apiFetch(`${ritosDe(projectId)}/meu-calendario`);
+  if (!res.ok) throw await erroApi(res, "Não foi possível ler o seu calendário");
+  return res.json();
+}
+
+export async function vincularRito(projectId: string, eventoId: string, tipo: TipoRito): Promise<void> {
+  const res = await apiFetch(`${ritosDe(projectId)}/vincular`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: eventoId, tipo }),
+  });
+  if (!res.ok) throw await erroApi(res, "Não foi possível vincular a reunião");
 }
 
 export async function mudarTipoRito(projectId: string, ritoId: string, tipo: TipoRito): Promise<void> {

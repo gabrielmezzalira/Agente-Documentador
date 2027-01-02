@@ -2558,3 +2558,21 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- COMMIT;
 --
 -- Rollback (só sem nenhum documento 'csat' gravado): recriar a mesma regra sem 'csat'.
+
+-- ===== v46 — Projeto que não tem PRD (2027-01-02) =====
+-- Rodar à mão no SQL Editor do Supabase. Aditiva e idempotente: todo projeto começa como "tem PRD", que é como era.
+-- Sem ela, o resto funciona; marcar "Este projeto não tem PRD" responde 503.
+--
+-- Preflight (somente leitura): nenhuma linha quer dizer que ainda não rodou.
+-- SELECT column_name, data_type, column_default FROM information_schema.columns
+--  WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'sem_prd';
+--
+-- BEGIN;
+-- ALTER TABLE projects ADD COLUMN IF NOT EXISTS sem_prd boolean NOT NULL DEFAULT false;
+-- NOTIFY pgrst, 'reload schema';
+-- COMMIT;
+--
+-- Conferir: repetir o preflight; deve voltar uma linha (sem_prd, boolean, false).
+--
+-- Rollback. Apaga só a marca; os projetos voltam a cobrar o PRD. Volte o código antes.
+-- ALTER TABLE projects DROP COLUMN IF EXISTS sem_prd;

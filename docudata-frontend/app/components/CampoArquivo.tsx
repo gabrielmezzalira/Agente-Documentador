@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ds } from "../lib/ds";
-import { ARQUIVO_TIPOS, erroDoArquivo, tamanhoArquivo } from "../lib/contrato";
+import { ARQUIVO_MAX_MB, ARQUIVO_TIPOS, erroDoArquivo, tamanhoArquivo } from "../lib/contrato";
 
 /** Área de arrastar e soltar um documento (PDF, DOCX, TXT ou MD). Formato e tamanho são avisados antes do envio. */
 export default function CampoArquivo({ id, rotulo, arquivo, onArquivo, onErro, compacto = false, disabled = false }: {
@@ -55,7 +55,7 @@ export default function CampoArquivo({ id, rotulo, arquivo, onArquivo, onErro, c
       ) : (
         <>
           <span style={{ fontSize: 14, fontWeight: 600, color: ds.text2 }}>Arraste o arquivo aqui</span>
-          <span style={{ fontSize: 12.5, color: ds.muted }}>ou clique para selecionar · PDF, DOCX, TXT ou MD, até 4 MB</span>
+          <span style={{ fontSize: 12.5, color: ds.muted }}>ou clique para selecionar · PDF, DOCX, TXT ou MD, até {ARQUIVO_MAX_MB} MB</span>
         </>
       )}
     </label>

@@ -73,6 +73,13 @@ class ProjectComDocumentosCreate(ProjectCreate):
     """Os arquivos sobem antes (POST /projects/documentos-rascunho); aqui vão só os ids."""
     contrato_id: Optional[str] = None
     prd_id: Optional[str] = None
+    # Projeto que não tem PRD (os de grupo, por exemplo): o PRD deixa de ser exigido e cobrado.
+    sem_prd: bool = False
+
+
+class SemPrdUpdate(BaseModel):
+    """PUT /projects/{id}/sem-prd"""
+    sem_prd: bool
 
 
 class DocumentoContratoRascunho(BaseModel):
@@ -113,6 +120,8 @@ class ProjectResponse(BaseModel):
     pull_piso_pontos: float = 1
     pull_teto: float = 1.5
     wip_config: Optional[WipConfigResponse] = None
+    # Só ao abrir um projeto: marcado como projeto que não tem PRD (migração v46).
+    sem_prd: bool = False
     # Papel da pessoa logada neste projeto (só preenchido ao abrir um projeto).
     meu_papel: Optional[str] = None
     # Só na lista de projetos: sprint atual e gerente vinculado (gerente_nome não vai para operacional).

@@ -13,6 +13,7 @@ import graphs.import_graph as grafo
 import services.importacao_escopo as escopo
 import services.projeto_contrato as contrato
 from main import app
+from services import file_parser
 from tests.fake_supabase import FakeClient
 
 PID = "11111111-1111-1111-1111-111111111111"
@@ -25,12 +26,21 @@ TEXTO_PRD = b"PRD: tela de login com recuperacao de acesso por e-mail."
 class _Storage:
     def __init__(self):
         self.arquivos, self.buckets, self.falhar = {}, {}, False
+        self.criado_em = "2999-01-01T00:00:00Z"
 
     def list_buckets(self):
-        return [type("B", (), {"name": n})() for n in self.buckets]
+        return [type("B", (), {"name": n, "file_size_limit": (o or {}).get("file_size_limit")})() for n, o in self.buckets.items()]
 
     def create_bucket(self, nome, options=None):
         self.buckets[nome] = options
+
+    def update_bucket(self, nome, options):
+        self.buckets[nome] = options
+
+    def list(self, pasta):
+        """Como no Storage: um nível só, e a pasta vem sem data."""
+        nomes = {p[len(pasta) + 1:].split("/", 1)[0]: "/" in p[len(pasta) + 1:] for p in self.arquivos if p.startswith(pasta + "/")}
+        return [{"name": n, "created_at": None if eh_pasta else self.criado_em} for n, eh_pasta in nomes.items()]
 
     def from_(self, nome):
         assert nome == contrato.BUCKET
@@ -70,7 +80,7 @@ def api(monkeypatch, autenticar):
     fake = FakeClient({
         "pessoa": [{"id": ADM, "nome": "Bia", "email": "pessoa@citi.org.br", "cargo": "owner"},
                    {"id": "ger-1", "nome": "Ludmilla", "email": "l@citi.org.br", "cargo": "gerente"}],
-        "projects": [{"id": PID, "name": "Projeto Ação", "client": "X", "subarea": "dados"},
+        "projects": [{"id": PID, "name": "Projeto Ação", "client": "X", "subarea": "dados", "created_at": "2026-12-31T10:00:00Z"},
                      {"id": OUTRO, "name": "Outro", "client": "Y", "subarea": "dados"}],
         "operacionais": [], "projeto_gerentes": [], "funcionalidades": [], "sprints": [], contrato.TABELA: [],
     }, defaults={
@@ -177,13 +187,147 @@ def test_rota_antiga_continua_aceitando_sem_documentos(api):
 
 
 @pytest.mark.parametrize("dados,nome", [
-    (b"\x89PNG\r\n\x1a\n\x00", "contrato.pdf"), (b"", "vazio.txt"), (b"a" * (contrato.MAX_BYTES + 1), "grande.txt"),
+    (b"\x89PNG\r\n\x1a\n\x00", "contrato.pdf"), (b"", "vazio.txt"),
     (b"PK\x03\x04qualquer", "x.docx"), (b"%PDF-1.7 quebrado", "x.pdf"), (b"   \n", "x.txt"),
 ])
 def test_arquivo_invalido_recusado_antes_de_gravar(api, dados, nome):
     assert _rascunho(api, "contrato", dados, nome).status_code == 422
     assert _anexar(api, "contrato", dados, nome).status_code == 422
     assert api.docs == [] and api.arquivos == {}
+
+
+def test_arquivo_maior_que_o_limite_e_recusado(api, monkeypatch):
+    assert contrato.MAX_BYTES == 50 * 1024 * 1024
+    monkeypatch.setattr(contrato, "MAX_BYTES", 2 * 1024 * 1024)
+    r = _rascunho(api, "contrato", b"a" * (2 * 1024 * 1024 + 1), "grande.txt")
+    assert r.status_code == 422 and "passa de 2 MB" in r.json()["detail"]
+    assert api.docs == [] and api.arquivos == {}
+
+
+# ---------------------------------------------------------------- arquivo maior que uma requisição
+
+ENVIO = "33333333-3333-3333-3333-333333333333"
+
+
+def _partes(c, dados, tamanho=20, envio=ENVIO):
+    pedacos = [dados[i:i + tamanho] for i in range(0, len(dados), tamanho)]
+    for n, p in enumerate(pedacos):
+        r = c.put(f"/projects/documentos-partes/{envio}/{n}", files={"parte": ("parte", p)})
+        assert r.status_code == 204, r.text
+    return {"envio_id": envio, "partes": str(len(pedacos)), "nome": "Contrato grande.txt"}
+
+
+@pytest.mark.parametrize("url,campos", [
+    ("/projects/documentos-rascunho", {"tipo": "contrato"}),
+    (f"/projects/{PID}/documentos-contrato", {"tipo": "contrato"}),
+    ("/funcionalidades/importar/arquivo", {"project_id": PID, "tipo": "contrato"}),
+])
+def test_arquivo_em_partes_vira_um_documento_so(api, gemini, url, campos):
+    envio = _partes(api, TEXTO_CONTRATO)
+    assert int(envio["partes"]) == 3
+    r = api.post(url, data={**campos, **envio})
+    assert r.status_code in (200, 201), r.text
+    assert [(d["nome_original"], d["tamanho"]) for d in api.docs] == [("Contrato grande.txt", len(TEXTO_CONTRATO))]
+    assert list(api.arquivos.values()) == [TEXTO_CONTRATO]  # as partes saem do bucket
+    assert api.post(url, data={**campos, **envio}).status_code == 409  # e não servem duas vezes
+
+
+def test_parte_repetida_e_envio_incompleto(api):
+    envio = _partes(api, TEXTO_CONTRATO)
+    _partes(api, TEXTO_CONTRATO)  # rede caiu e a tela mandou de novo
+    assert len(api.arquivos) == 3
+    r = api.post("/projects/documentos-rascunho", data={"tipo": "contrato", **envio, "partes": "4"})
+    assert r.status_code == 409 and "Envie de novo" in r.json()["detail"]
+    assert api.docs == []
+
+
+def test_partes_invalidas(api):
+    enviar = lambda envio, n, dados=b"x": api.put(f"/projects/documentos-partes/{envio}/{n}", files={"parte": ("parte", dados)}).status_code
+    assert enviar("nao-e-uuid", 0) == 422
+    assert enviar(ENVIO, 13) == 422 and enviar(ENVIO, -1) == 422
+    assert enviar(ENVIO, 0, b"") == 422 and enviar(ENVIO, 0, b"x" * (4 * 1024 * 1024 + 1)) == 422
+    assert api.arquivos == {}
+    for dados in ({}, {"envio_id": "../x", "partes": "1"}, {"envio_id": ENVIO}, {"envio_id": ENVIO, "partes": "99"}):
+        assert api.post("/projects/documentos-rascunho", data={"tipo": "contrato", **dados}).status_code == 422
+
+
+def test_partes_sao_de_quem_enviou(api):
+    envio = _partes(api, TEXTO_CONTRATO)
+    for caminho in list(api.arquivos):
+        api.arquivos[caminho.replace(f"partes/{ADM}/", "partes/outra-pessoa/")] = api.arquivos.pop(caminho)
+    assert api.post("/projects/documentos-rascunho", data={"tipo": "contrato", **envio}).status_code == 409
+    assert api.como("operacional").put(f"/projects/documentos-partes/{ENVIO}/0", files={"parte": ("parte", b"x")}).status_code == 403
+
+
+def test_partes_abandonadas_saem_no_envio_seguinte(api):
+    _partes(api, TEXTO_CONTRATO, envio=OUTRO)
+    _partes(api, b"curto")
+    assert len(api.arquivos) == 4  # recentes ficam
+    api.fake.storage.criado_em = "2020-01-01T00:00:00.000Z"
+    _partes(api, b"curto")
+    assert list(api.arquivos) == [f"partes/{ADM}/{ENVIO}/000"]
+
+
+def test_bucket_antigo_passa_a_aceitar_o_limite_novo(api):
+    api.fake.storage.buckets[contrato.BUCKET] = {"public": False, "file_size_limit": 4 * 1024 * 1024}
+    _rascunho(api, "contrato")
+    assert api.fake.storage.buckets[contrato.BUCKET] == {"public": False, "file_size_limit": contrato.MAX_BYTES}
+
+
+# ---------------------------------------------------------------- projeto sem PRD
+
+def test_cria_sem_prd_quando_marcado(api):
+    ids = {"contrato_id": _rascunho(api, "contrato").json()["id"]}
+    assert _criar(api, **ids).status_code == 422
+    assert _criar(api, sem_prd=True).status_code == 422  # o contrato continua obrigatório
+    assert _criar(api, sem_prd=True, **ids).status_code == 201
+    assert _novos(api)[0]["sem_prd"] is True
+
+
+def test_prd_enviado_vale_mais_que_a_marca(api):
+    ids = {f"{t}_id": _rascunho(api, t).json()["id"] for t in ("contrato", "prd")}
+    assert _criar(api, sem_prd=True, **ids).status_code == 201
+    assert "sem_prd" not in _novos(api)[0]
+
+
+def test_marcar_e_desmarcar_sem_prd(api, vinculos_gerente):
+    marcar = lambda c, v, pid=PID: c.put(f"/projects/{pid}/sem-prd", json={"sem_prd": v}).status_code
+    ver = lambda: api.get(f"/projects/{PID}").json()["sem_prd"]
+    assert ver() is False
+    assert marcar(api, True) == 204 and ver() is True
+    assert marcar(api, False) == 204 and ver() is False
+    _anexar(api, "prd")
+    assert marcar(api, True) == 409 and ver() is False
+    assert marcar(api, False) == 204
+    for cargo in ("operacional", "cto", "coo"):
+        assert marcar(api.como(cargo), True) == 403
+    vinculos_gerente[ADM] = {OUTRO}
+    assert marcar(api.como("gerente"), True) == 403
+
+
+def test_sem_a_v46_o_projeto_abre_e_a_marca_avisa(api, monkeypatch):
+    real = FakeClient.table
+
+    def cai(*_a):
+        raise RuntimeError("PGRST204: Could not find the 'sem_prd' column of 'projects' in the schema cache")
+
+    def table(self, nome):
+        t = real(self, nome)
+        if nome != "projects":
+            return t
+        return type("T", (), {
+            "select": lambda _s, c="", *a: cai() if "sem_prd" in c else t.select(c),
+            "insert": lambda _s, p: cai() if "sem_prd" in p else t.insert(p),
+            "update": lambda _s, p: cai() if "sem_prd" in p else t.update(p),
+        })()
+    monkeypatch.setattr(FakeClient, "table", table)
+    assert api.get(f"/projects/{PID}").json()["sem_prd"] is False
+    r = api.put(f"/projects/{PID}/sem-prd", json={"sem_prd": True})
+    assert r.status_code == 503 and "v46" in r.json()["detail"]
+    ids = {"contrato_id": _rascunho(api, "contrato").json()["id"]}
+    assert _criar(api, sem_prd=True, **ids).status_code == 503
+    ids["prd_id"] = _rascunho(api, "prd").json()["id"]
+    assert _criar(api, **ids).status_code == 201
 
 
 def test_rascunho_de_outra_pessoa_ou_do_tipo_errado_nao_serve(api):
@@ -450,7 +594,15 @@ def _imagens(chamadas):
     return [sum(p["type"] == "image_url" for p in t) for t in _textos(chamadas) if isinstance(t, list)]
 
 
-def test_pdf_escaneado_tem_todas_as_paginas_lidas(api, modelo):
+@pytest.fixture
+def sem_poppler(monkeypatch):
+    """Uma imagem de mentira por página: o que se confere aqui é a divisão das páginas, não o conversor."""
+    def rasterizar(pdf, primeira, ultima, **_k):
+        return ["aW1n"] * len(file_parser.textos_das_paginas(pdf)[primeira - 1:ultima])
+    monkeypatch.setattr(file_parser, "_rasterizar", rasterizar)
+
+
+def test_pdf_escaneado_tem_todas_as_paginas_lidas(api, modelo, sem_poppler):
     doc = _anexar(api, "contrato", _pdf([None] * 10), "c.pdf").json()
     assert api.docs[0]["texto"] is None
     r = _importar(api)
@@ -459,7 +611,7 @@ def test_pdf_escaneado_tem_todas_as_paginas_lidas(api, modelo):
     assert r.json()["propostas"][0]["origem_documento_id"] == doc["id"]
 
 
-def test_pdf_misto_le_o_texto_e_as_paginas_escaneadas(api, modelo):
+def test_pdf_misto_le_o_texto_e_as_paginas_escaneadas(api, modelo, sem_poppler):
     _anexar(api, "contrato", _pdf(["O sistema deve ter login e relatorio", None, "Anexo com mais escopo", None, None]), "c.pdf")
     assert _importar(api).status_code == 200
     assert sorted(_imagens(modelo.chamadas)) == [1, 2]
@@ -572,3 +724,11 @@ def test_v43_comentada_com_preflight_e_rollback():
     assert all(l.startswith("--") for l in bloco.splitlines() if l.strip())
     assert "Preflight (somente leitura)" in bloco and "Rollback" in bloco
     assert "FROM PUBLIC, anon, authenticated" in bloco
+
+
+def test_v46_comentada_com_preflight_e_rollback():
+    schema = (Path(__file__).resolve().parent.parent / "supabase_schema.sql").read_text(encoding="utf-8")
+    bloco = schema[schema.index("-- ===== v46"):]
+    assert all(l.startswith("--") for l in bloco.splitlines() if l.strip())
+    assert "Preflight (somente leitura)" in bloco and "Rollback" in bloco
+    assert "ADD COLUMN IF NOT EXISTS sem_prd boolean NOT NULL DEFAULT false" in bloco

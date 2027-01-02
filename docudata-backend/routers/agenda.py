@@ -46,7 +46,7 @@ def _erro_banco(exc: Exception) -> HTTPException:
     return falha_externa("supabase.agenda", exc, "Não foi possível acessar a agenda", status_code=500)
 
 
-def _erro_google(exc: Exception) -> HTTPException:
+def erro_google(exc: Exception) -> HTTPException:
     if isinstance(exc, google.NaoConfigurado):
         return HTTPException(status_code=503, detail=MSG_NAO_CONFIGURADO)
     if isinstance(exc, google.ConexaoExpirada):
@@ -106,7 +106,7 @@ class Conectar(BaseModel):
         return v
 
 
-def _estado_da_conta(conexao: dict | None) -> str:
+def estado_da_conta(conexao: dict | None) -> str:
     if not conexao:
         return "sem_conexao"
     if conexao.get("expirada_em"):
@@ -124,7 +124,7 @@ def minha_conta(pessoa: dict = Depends(get_current_pessoa)) -> dict:
         if not _sem_v34(exc):
             raise _erro_banco(exc)
         configurado = False
-    return {"configurado": configurado, "conta": {"estado": _estado_da_conta(conexao), "email": (conexao or {}).get("google_email")}}
+    return {"configurado": configurado, "conta": {"estado": estado_da_conta(conexao), "email": (conexao or {}).get("google_email")}}
 
 
 @router.post("/google/conectar")
@@ -136,7 +136,7 @@ def conectar(data: Conectar, pessoa: dict = Depends(get_current_pessoa)) -> dict
     try:
         return {"url": google.url_de_autorizacao(pessoa, data.voltar, data.liberar)}
     except google.NaoConfigurado as exc:
-        raise _erro_google(exc)
+        raise erro_google(exc)
 
 
 @router.get("/google/callback")
@@ -240,7 +240,7 @@ def _montar_agenda(client, eu: dict, projetos: list[dict], de: date, ate: date, 
     calendarios, estados = _ler_calendarios(client, a_ler, de, ate)
 
     def estado(pid: str) -> str:
-        return estados.get(pid) or _estado_da_conta(conexoes.get(pid))
+        return estados.get(pid) or estado_da_conta(conexoes.get(pid))
 
     convites = {pid: _emails_de_convite(lista, conexoes) for pid, lista in equipes.items()}
     eventos += agenda.montar(calendarios, eu["id"], set(membros), convites, codigos_da_agenda(client, ids))
@@ -327,7 +327,7 @@ def _criar(conexao: dict, data: agenda.CompromissoNovo, project_id: str | None, 
     try:
         ev = google.criar(conexao, agenda.corpo_novo(data, project_id, conexao["google_email"], equipe))
     except _FALHAS_GOOGLE as exc:
-        raise _erro_google(exc)
+        raise erro_google(exc)
     return {"id": ev["id"]}
 
 
@@ -370,7 +370,7 @@ def editar_evento(evento_id: str, data: agenda.CompromissoUpdate, pessoa: dict =
     except agenda.SerieIncompativel as exc:
         raise HTTPException(status_code=422, detail=MSG_SERIE[exc.motivo])
     except _FALHAS_GOOGLE as exc:
-        raise _erro_google(exc)
+        raise erro_google(exc)
     return {"id": (serie or ev)["id"]}
 
 
@@ -382,14 +382,18 @@ def apagar_evento(evento_id: str, escopo: agenda.Escopo = "esta", pessoa: dict =
         _recusar_evento_de_projeto(pessoa, conexao, ev, escopo)
         google.apagar(conexao, (ev.get("recurringEventId") if escopo == "todas" else None) or ev["id"])
     except _FALHAS_GOOGLE as exc:
-        raise _erro_google(exc)
+        raise erro_google(exc)
 
 
 @router.post("/projetos/{project_id}/eventos/{evento_id}/projeto")
 def tornar_do_projeto(project_id: str, evento_id: str, pessoa: dict = Depends(require_project_access)) -> dict:
     """Marca como do projeto e convida quem falta. Serve também para quem entrou na equipe depois.
     Na série, vale para todas as ocorrências."""
-    client = get_client()
+    return {"id": marcar_do_projeto(get_client(), pessoa, project_id, evento_id)[1]}
+
+
+def marcar_do_projeto(client, pessoa: dict, project_id: str, evento_id: str) -> tuple[dict, str]:
+    """(o evento pedido, id do que recebeu a marca: ele mesmo ou a série). Também usado pelos ritos."""
     conexao = _minha_conexao(client, pessoa)
     try:
         equipe = _convites(client, project_id)
@@ -399,10 +403,13 @@ def tornar_do_projeto(project_id: str, evento_id: str, pessoa: dict = Depends(re
         raise _erro_banco(exc)
     try:
         ev = _meu_evento(conexao, evento_id)
-        ev = _serie(conexao, ev) or ev
-        if agenda.projeto_do(ev) not in (None, project_id):
+        alvo = _serie(conexao, ev) or ev
+        if agenda.projeto_do(alvo) not in (None, project_id):
             raise HTTPException(status_code=409, detail="Este compromisso já é de outro projeto.")
-        google.alterar(conexao, ev["id"], agenda.corpo_convite(ev, project_id, conexao["google_email"], equipe))
+        corpo = agenda.corpo_convite(alvo, project_id, conexao["google_email"], equipe)
+        # Recém-marcado pelo DocuData já tem a marca e a equipe: alterar de novo só mandaria outro e-mail.
+        if agenda.projeto_do(alvo) != project_id or len(corpo["attendees"]) != len(alvo.get("attendees") or []):
+            google.alterar(conexao, alvo["id"], corpo)
     except _FALHAS_GOOGLE as exc:
-        raise _erro_google(exc)
-    return {"id": ev["id"]}
+        raise erro_google(exc)
+    return ev, alvo["id"]
