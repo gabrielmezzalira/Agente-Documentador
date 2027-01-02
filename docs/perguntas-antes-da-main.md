@@ -144,7 +144,8 @@ Resposta: sim (2026-12-29, Antonio, por delegação). As migrações v41 e v42 j
 Contrato e PRD passam a aceitar até 50 MB. Projeto pode ser marcado como sem PRD. Projeto novo de Tech e PTA abre com um guia.
 Na Agenda de Tech, vincular uma reunião do Google Calendar a um rito convida a equipe do projeto, que recebe o e-mail do Google.
 Precisa da migração v46. Detalhes em `docs/develop.md`.
-Resposta: sim (2027-01-01, Gabriel). Falta rodar a v46 antes do merge.
+Resposta: sim (2027-01-01, Gabriel). As migrações v43 a v46 já estão na produção. Publicar antes das variáveis do
+Google (perguntas 6 a 8): até lá, marcar e vincular ritos não funcionam.
 
 ## Publicação
 
