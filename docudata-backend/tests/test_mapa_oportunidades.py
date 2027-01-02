@@ -329,11 +329,57 @@ def test_oportunidade_de_varios_projetos_e_um_registro_so(b):
     assert _lista(LID, P2)["itens"][0]["estado"] == "apresentada" and len(b.tables[T]) == 1
 
 
-def test_gerente_le_a_frase_de_outro_projeto_sem_o_documento(b):
-    _do_agente(b, P1, [P1, P2], [_fato("Vendas usa planilha.", P1), _fato("Estoque também.", P2)])
+def _f(tipo, doc_id, pid, rotulo="Estoque: Entrevista"):
+    return {"tipo": tipo, "id": doc_id, "data": "2026-12-01", "rotulo": rotulo, "project_id": pid}
+
+
+@pytest.fixture
+def com_fontes(b):
+    """Uma oportunidade do P1 com um fato por tipo de fonte, todas do P2, onde o gerente do P1 não está."""
+    arquivos = {f"{P2}/{OP}.pdf": b"%PDF do CS", "ct.docx": b"PK contrato"}
+    b.storage = SimpleNamespace(from_=lambda _b: SimpleNamespace(download=lambda c: arquivos[c]))
+    b.tables |= {
+        "cs_documentos": [{"id": OP, "project_id": P2, "extensao": "pdf"}],
+        "projeto_documentos_contrato": [{"id": OP2, "project_id": P2, "tipo": "contrato", "extensao": "docx", "caminho": "ct.docx"}],
+        comum.EXTRACOES: [{"id": "e", "origem": "drive_arquivo", "documento_id": LID, "project_id": P2, "texto": "Texto da entrevista"}],
+        "ingestions": [{"id": GER, "project_id": P2, "extracted_content": {"resumo": "Review boa", "decisoes": ["Usar planilha"], "_interno": "x", "itens": [{"item": "a", "prazo": ""}]}}],
+    }
+    fontes = [_f("cs_documento", OP, P2), _f("contrato_projeto", OP2, P2), _f("drive_arquivo", LID, P2), _f("registro", GER, P2), _f("funcionalidade", LID, P2), _f("cs_documento", LIDG, P2)]
+    return _do_agente(b, P1, [P1, P2], [{"texto": f"fato {i}", "fontes": [f]} for i, f in enumerate(fontes)])
+
+
+def _abrir(quem, o, ref):
+    return _como(quem).get(f"/oportunidades/{o['id']}/fontes/{ref}")
+
+
+def test_gerente_abre_o_documento_de_origem_mesmo_de_outro_projeto(b, com_fontes):
     fatos = _lista(GER)["itens"][0]["fatos"]
-    assert fatos[0]["fontes"] == [{"rotulo": "Vendas: Contrato secreto", "data": "2026-12-01"}]
-    assert fatos[1] == {"texto": "Estoque também.", "fontes": [{"rotulo": "Estoque", "data": None}]}
+    assert fatos[0]["fontes"][0] == {"rotulo": "Estoque: Entrevista", "data": "2026-12-01", "tipo": "documento do CS", "ref": "0-0"}
+    assert fatos[4]["fontes"][0]["ref"] is None and OP not in json.dumps(fatos)  # funcionalidade não tem documento; o id não sai
+    r = _abrir(GER, com_fontes, "0-0")
+    assert r.content == b"%PDF do CS" and r.headers["content-type"] == "application/pdf" and r.headers["content-disposition"].startswith("attachment")
+    assert _abrir(GER, com_fontes, "1-0").content == b"PK contrato" and _abrir(GER, com_fontes, "2-0").text == "Texto da entrevista"
+    assert _abrir(GER, com_fontes, "3-0").text == "Decisoes:\n  - Usar planilha\nItens:\n  -\n    Item: a\nResumo: Review boa"
+    assert _como(GER).get(f"/projects/{P2}/oportunidades").status_code == 403  # o resto do outro projeto continua fechado
+
+
+@pytest.mark.parametrize("ref", ["4-0", "5-0", "9-0", "0-9", "-1-0", "x", "0"])
+def test_fonte_que_nao_abre_responde_404(com_fontes, ref):
+    assert _abrir(GER, com_fontes, ref).status_code == 404
+
+
+def test_quem_nao_julga_nao_abre_o_documento(b, com_fontes):
+    for quem in (OP, GER2, LID, "operacoes"):  # o CS só depois que o gerente validar
+        assert _abrir(quem, com_fontes, "0-0").status_code in (403, 404)
+    b.tables[T][0]["autor_id"] = OP
+    assert _abrir(OP, com_fontes, "0-0").status_code == 403
+    _acao(GER, com_fontes, "validar", **CAMPOS)
+    assert _abrir(LID, com_fontes, "0-0").status_code == 200 and _abrir("cto", com_fontes, "0-0").status_code == 200
+
+
+def test_fonte_com_projeto_trocado_nao_abre(b, com_fontes):
+    b.tables[T][0]["fatos"][0]["fontes"][0]["project_id"] = P3
+    assert _abrir(GER, com_fontes, "0-0").status_code == 404
 
 
 @pytest.mark.parametrize("fatos,entregue,dono", [

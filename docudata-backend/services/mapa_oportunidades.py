@@ -9,6 +9,7 @@ Uma tabela só (`cs_oportunidades`, v46). Tudo o que cada perfil vê e faz é de
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -17,7 +18,9 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from core.observability import falha_externa
+from services import cs_documentos, projeto_contrato
 from services.acesso import DIRETORIA, GESTAO, OBSERVADORES, exigir_acesso
+from services.audit import registrar_auditoria
 from services.cs_agente import comum
 from services.cs_agente.comum import corte
 
@@ -109,15 +112,16 @@ def _nomes(client, tabela: str, coluna: str, ids) -> dict[str, str]:
     return {l["id"]: (l.get(coluna) or "").strip() for l in client.table(tabela).select(f"id, {coluna}").in_("id", ids).execute().data or []} if ids else {}
 
 
-def _fatos(o: dict, p: Perfil, projetos: dict[str, str]) -> list[dict]:
-    """Frase e de onde veio, sem o id do documento. De outro projeto, quem não é do CS vê só o nome do projeto."""
-    def fonte(f: dict) -> dict:
-        de = f.get("project_id")
-        if de and de != o["project_id"] and not (p.cs or p.observa):
-            return {"rotulo": projetos.get(de) or "Outro projeto do cliente", "data": None}
-        return {"rotulo": f.get("rotulo"), "data": f.get("data")}
+# Fontes que têm um documento para abrir, com o nome que a tela mostra. As outras (funcionalidade, ficha) são só o rótulo.
+DOCUMENTOS = {"cs_documento": "documento do CS", "contrato_projeto": "contrato ou PRD do projeto", "drive_arquivo": "arquivo da pasta do Drive", "registro": "registro do squad",
+              "arquivo": "arquivo do squad", "discovery_reuniao": "reunião do discovery", "documento": "documento gerado no DocuData"}
 
-    return [{"texto": f["texto"], "fontes": list({(x["rotulo"], x["data"]): x for x in map(fonte, f["fontes"])}.values())} for f in o.get("fatos") or []]
+
+def _fatos(o: dict) -> list[dict]:
+    """Cada fato com as suas fontes. `ref` abre o documento pela rota da oportunidade, sem expor o id dele."""
+    return [{"texto": f["texto"], "fontes": [
+        {"rotulo": x.get("rotulo"), "data": x.get("data"), "tipo": DOCUMENTOS.get(x["tipo"]), "ref": f"{i}-{j}" if x["tipo"] in DOCUMENTOS and x.get("id") and x.get("project_id") else None}
+        for j, x in enumerate(f["fontes"])]} for i, f in enumerate(o.get("fatos") or [])]
 
 
 def _para_tela(o: dict, p: Perfil, projetos: dict[str, str], pessoas: dict[str, str]) -> dict:
@@ -131,7 +135,7 @@ def _para_tela(o: dict, p: Perfil, projetos: dict[str, str], pessoas: dict[str, 
     if p.operacional:
         return saida
     saida |= {k: o.get(k) for k in ("padrao", "interpretacao", "oportunidade", "pergunta_ao_cliente", "confianca", "proximo_passo", "prazo", "valor_fechado")}
-    saida["fatos"] = _fatos(o, p, projetos)
+    saida["fatos"] = _fatos(o)
     saida["projetos"] = [projetos[i] for i in dict.fromkeys([o["project_id"], *(o.get("projetos_base") or [])]) if projetos.get(i)]
     saida["autor"] = pessoas.get(o.get("autor_id"))
     saida["historico"] = [{"em": h["em"], "por": pessoas.get(h.get("por")), "de": h.get("de"), "para": h["para"]} for h in o.get("historico") or [] if h.get("para")]
@@ -160,7 +164,7 @@ def listar(client, pessoa: dict, project_id: str) -> dict:
 
 def _uma(client, pessoa: dict, oportunidade_id: str) -> tuple[dict, Perfil]:
     """A oportunidade e o perfil no projeto dela. Quem não pode vê-la recebe 404, para não confirmar que existe."""
-    linhas = client.table(TABELA).select(COLUNAS).eq("id", oportunidade_id).execute().data if _eh_uuid(oportunidade_id) else None
+    linhas = client.table(TABELA).select(COLUNAS).eq("id", oportunidade_id).execute().data if projeto_contrato.eh_uuid(oportunidade_id) else None
     if not linhas:
         raise HTTPException(status_code=404, detail="Oportunidade não encontrada")
     p = perfil(client, pessoa, linhas[0]["project_id"])
@@ -169,10 +173,86 @@ def _uma(client, pessoa: dict, oportunidade_id: str) -> tuple[dict, Perfil]:
     return linhas[0], p
 
 
-def _eh_uuid(valor: str) -> bool:
-    from services.projeto_contrato import eh_uuid
+def fonte(client, pessoa: dict, oportunidade_id: str, ref: str) -> tuple[str, str, bytes]:
+    """(nome do arquivo, mime, conteúdo) do documento que sustenta um fato.
 
-    return eh_uuid(valor)
+    Decisão da Head de CS (2027-01-01): quem julga a oportunidade pode conferir a origem, mesmo que ela seja de outro projeto. O acesso vale só para
+    os documentos citados nela, e cada abertura fica na auditoria. O operacional não abre."""
+    o, p = _uma(client, pessoa, oportunidade_id)
+    if not (p.gerente or p.cs or p.observa):
+        raise _proibido("Só a gestão do projeto abre os documentos.")
+    try:
+        i, j = (int(x) for x in ref.split("-"))
+        f = o["fatos"][i]["fontes"][j] if i >= 0 and j >= 0 else None
+    except (ValueError, IndexError):
+        f = None
+    conteudo = _conteudo(client, f) if f and f.get("tipo") in DOCUMENTOS and f.get("id") and f.get("project_id") else None
+    if not conteudo:
+        raise HTTPException(status_code=404, detail="O documento de origem não está mais guardado no DocuData.")
+    registrar_auditoria(pessoa, f"/oportunidades/{o['id']}/fontes/{ref}", "abrir documento de origem de oportunidade")
+    return conteudo
+
+
+def _conteudo(client, f: dict) -> tuple[str, str, bytes] | None:
+    """O arquivo original quando o DocuData o guarda; senão, o texto que o agente leu. Confere sempre o projeto da fonte."""
+    from services.cs_agente import extracao
+
+    tipo, doc_id, pid, nome = f["tipo"], f["id"], f["project_id"], f.get("rotulo") or "documento"
+
+    def texto(t: str | None) -> tuple[str, str, bytes] | None:
+        return (cs_documentos.nome_para_baixar(nome, "txt"), "text/plain; charset=utf-8", t.encode("utf-8")) if (t or "").strip() else None
+
+    def linha(tabela: str, colunas: str) -> dict | None:
+        achado = client.table(tabela).select(colunas).eq("id", doc_id).eq("project_id", pid).execute().data
+        return achado[0] if achado else None
+
+    if tipo in ("cs_documento", "contrato_projeto"):
+        try:
+            if tipo == "contrato_projeto":
+                doc, dados = projeto_contrato.baixar(client, pid, doc_id)
+            else:
+                doc = linha("cs_documentos", "id, extensao")
+                if not doc:
+                    return None
+                dados = client.storage.from_(cs_documentos.BUCKET).download(cs_documentos.caminho(pid, doc_id, doc["extensao"]))
+        except HTTPException:
+            return None
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("oportunidades: arquivo de origem não lido exc=%s", type(exc).__name__)
+            return None
+        return cs_documentos.nome_para_baixar(nome, doc["extensao"]), cs_documentos.MIMES[doc["extensao"]], dados
+    if tipo == "drive_arquivo":  # o gerente pode não ter acesso à pasta: vale o texto lido, sem os segredos conhecidos
+        lido = client.table(comum.EXTRACOES).select("texto").eq("origem", tipo).eq("documento_id", doc_id).eq("project_id", pid).execute().data
+        return texto(lido[0].get("texto") if lido else None)
+    if tipo == "discovery_reuniao":
+        return texto(legivel(extracao.texto_do_discovery(client, pid, doc_id, comum.agora_utc())))
+    if tipo == "documento":
+        return texto((linha("generated_docs", "id, content") or {}).get("content"))
+    return texto(legivel(extracao.conteudo_em_texto((linha("ingestions", "id, extracted_content") or {}).get("extracted_content"))))
+
+
+def legivel(texto: str) -> str:
+    """O registro do squad é guardado como dados; aqui vira um texto com títulos. O que já é texto fica como está."""
+    try:
+        dados = json.loads(texto)
+    except ValueError:
+        return texto
+
+    def escrever(v, nivel: int) -> list[str]:
+        recuo = "  " * nivel
+        if isinstance(v, dict):
+            saida = []
+            for k, x in v.items():
+                if x in (None, "", [], {}):
+                    continue
+                nome = str(k).replace("_", " ").capitalize()
+                saida += [f"{recuo}{nome}: {x}"] if not isinstance(x, (dict, list)) else [f"{recuo}{nome}:", *escrever(x, nivel + 1)]
+            return saida
+        if isinstance(v, list):
+            return [l for x in v for l in ([f"{recuo}- {x}"] if not isinstance(x, (dict, list)) else [f"{recuo}-", *escrever(x, nivel + 1)])]
+        return [f"{recuo}{v}"]
+
+    return "\n".join(escrever(dados, 0)) if isinstance(dados, (dict, list)) else texto
 
 
 # ---------------------------------------------------------------- escrita

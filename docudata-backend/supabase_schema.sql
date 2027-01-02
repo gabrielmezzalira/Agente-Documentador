@@ -2568,12 +2568,12 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- criação já têm o texto na v43, então aqui fica nulo.
 -- Sem ela, tudo o que existe funciona: as rotas do agente respondem 503 e a tela de CS segue como era.
 --
--- Preflight (somente leitura): a primeira deve voltar dez nulos; a segunda, os dois nomes (v43 e v44 aplicadas); a
+-- Preflight (somente leitura): a primeira deve voltar onze nulos; a segunda, os dois nomes (v43 e v44 aplicadas); a
 -- terceira mostra a regra atual de `tipo`; a quarta deve voltar zero linhas (tipos que a regra nova não aceitaria).
 -- SELECT to_regclass('public.cs_extracoes'), to_regclass('public.cs_projeto_campos'), to_regclass('public.cs_retratos'),
 --        to_regclass('public.cs_perguntas_agente'), to_regclass('public.cs_agente_chamadas'), to_regclass('public.cs_agente_estado'),
 --        to_regclass('public.cs_drive_arquivos'), to_regclass('public.projeto_origens'),
---        to_regclass('public.cs_oportunidades'), to_regclass('public.cs_oportunidades_analises');
+--        to_regclass('public.cs_oportunidades'), to_regclass('public.cs_oportunidades_analises'), to_regclass('public.projeto_documentos_dispensados');
 -- SELECT to_regclass('public.projeto_documentos_contrato'), to_regclass('public.projeto_ritos');
 -- SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint
 --     WHERE conrelid = 'public.cs_documentos'::regclass AND contype = 'c';
@@ -2768,6 +2768,15 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- CREATE INDEX IF NOT EXISTS idx_cs_oportunidades_analises_projeto ON cs_oportunidades_analises (project_id, gerado_em DESC);
 -- ALTER TABLE cs_oportunidades ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_oportunidades_analises ENABLE ROW LEVEL SECURITY;
+-- -- "Este projeto não tem PRD" (ou contrato): a gestão marca e o aviso de pendência some.
+-- CREATE TABLE IF NOT EXISTS projeto_documentos_dispensados (
+--     project_id      uuid        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+--     tipo            text        NOT NULL CHECK (tipo IN ('contrato','prd')),
+--     dispensado_por  uuid        REFERENCES pessoa(id) ON DELETE SET NULL,
+--     dispensado_em   timestamptz NOT NULL DEFAULT now(),
+--     PRIMARY KEY (project_id, tipo)
+-- );
+-- ALTER TABLE projeto_documentos_dispensados ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_drive_arquivos ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE projeto_origens ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_extracoes ENABLE ROW LEVEL SECURITY;
@@ -2777,7 +2786,7 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- ALTER TABLE cs_agente_chamadas ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE cs_agente_estado ENABLE ROW LEVEL SECURITY;
 -- REVOKE ALL ON TABLE cs_extracoes, cs_projeto_campos, cs_retratos, cs_perguntas_agente, cs_agente_chamadas, cs_agente_estado,
---     cs_drive_arquivos, projeto_origens, cs_oportunidades, cs_oportunidades_analises
+--     cs_drive_arquivos, projeto_origens, cs_oportunidades, cs_oportunidades_analises, projeto_documentos_dispensados
 --     FROM PUBLIC, anon, authenticated;
 -- -- Troca da regra de `tipo` por uma mais larga: entram 'prd' e 'repasse_feedback'. O resto fica como na v45.
 -- ALTER TABLE cs_documentos DROP CONSTRAINT IF EXISTS cs_documentos_tipo_check;
@@ -2786,15 +2795,16 @@ CREATE INDEX IF NOT EXISTS idx_sprint_meta_eventos_sprint ON sprint_meta_eventos
 -- NOTIFY pgrst, 'reload schema';
 -- COMMIT;
 --
--- Conferir (dez linhas com true, e a regra com 'prd'):
+-- Conferir (onze linhas com true, e a regra com 'prd'):
 -- SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('cs_extracoes','cs_projeto_campos','cs_retratos',
 --     'cs_perguntas_agente','cs_agente_chamadas','cs_agente_estado','cs_drive_arquivos','projeto_origens',
---     'cs_oportunidades','cs_oportunidades_analises') AND relkind = 'r';
+--     'cs_oportunidades','cs_oportunidades_analises','projeto_documentos_dispensados') AND relkind = 'r';
 -- SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'cs_documentos_tipo_check';
 --
 -- Rollback. ATENÇÃO: apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada pelo CS) as respostas e as oportunidades.
 -- Volte o código antes. A regra antiga de `tipo` só volta se não houver documento 'prd' ou 'repasse_feedback' guardado.
 -- BEGIN;
+-- DROP TABLE IF EXISTS projeto_documentos_dispensados;
 -- DROP TABLE IF EXISTS cs_oportunidades_analises;
 -- DROP TABLE IF EXISTS cs_oportunidades;
 -- DROP TABLE IF EXISTS projeto_origens;

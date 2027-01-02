@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from models.cs_agente import ChecagemEscopo, ClassificacaoArquivos
+from services import projeto_contrato
 from services.cs_agente import comum, drive, extracao, modelo, perguntas
 from services.cs_agente.comum import Delimitador
 from services.discovery_redacao import redigir_segredos
@@ -136,7 +137,7 @@ def fontes_de_escopo(client, projeto: dict) -> Base:
         iniciais = (client.table("generated_docs").select("id, content, created_at").eq("project_id", pid).eq("doc_type", "documentacao_inicial")
                     .order("created_at", desc=True).limit(1).execute().data or [])
         base.itens += [ItemBase(comum.corte(d["content"], 12_000), 4, "documentação inicial", "documento", d["id"]) for d in iniciais]
-    if not base.tem_documento:
+    if not base.tem_documento and set(projeto_contrato.dispensados(client, pid)) != {"contrato", "prd"}:
         base.lacunas.append("Falta o contrato ou o PRD com texto: o escopo só pode ser comparado com o que já está no DocuData."
                             if base.itens else "Falta o contrato ou o PRD: não há com o que comparar o escopo.")
     return base

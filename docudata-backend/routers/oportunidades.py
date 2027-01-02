@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from services import mapa_oportunidades as mapa
@@ -68,6 +68,13 @@ def listar(project_id: str, pessoa: dict = Depends(get_current_pessoa)) -> dict:
 @router.post("/projects/{project_id}/oportunidades", status_code=201)
 def registrar(project_id: str, body: Campos, pessoa: dict = Depends(get_current_pessoa)) -> dict:
     return _fazer(mapa.registrar, pessoa, _projeto(project_id), body.model_dump())
+
+
+@router.get("/oportunidades/{oportunidade_id}/fontes/{ref}")
+def abrir_fonte(oportunidade_id: str, ref: str, pessoa: dict = Depends(get_current_pessoa)) -> Response:
+    """O documento de onde saiu um fato. Sempre como download: nada enviado por alguém é renderizado na origem do DocuData."""
+    nome, mime, dados = _fazer(mapa.fonte, pessoa, oportunidade_id, ref)
+    return Response(content=dados, media_type=mime, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": f'attachment; filename="{nome}"'})
 
 
 @router.post("/oportunidades/{oportunidade_id}/validar")

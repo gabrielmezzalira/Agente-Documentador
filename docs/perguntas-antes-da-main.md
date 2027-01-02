@@ -142,10 +142,11 @@ Resposta: sim (2026-12-29, Antonio, por delegação). As migrações v41 e v42 j
 
 ## Agente do CS e mapa de oportunidades
 
-**23. O gerente pode ler uma frase de um projeto em que não está?**
-Uma oportunidade pode vir de vários projetos do mesmo cliente, inclusive um de Tech e o de Produto que deu origem a ele. Para julgar, o
-gerente responsável lê a frase e o nome do outro projeto, sem o nome do documento e sem acesso a ele. Se não, ele valida só com os fatos do próprio projeto.
-Resposta:
+**23. O gerente pode abrir um documento de um projeto em que não está?**
+Uma oportunidade pode vir de vários projetos do mesmo cliente, inclusive um de Tech e o de Produto que deu origem a ele. Para julgar, o gerente responsável lê
+o fato e abre o documento citado, mesmo que seja do outro projeto (pode ser transcrição, documento do CS ou contrato, que pode ter valores). O resto do outro projeto continua fechado,
+e cada abertura fica na auditoria. Se não, ele valida só com a frase e o nome do projeto.
+Resposta: sim, para a Head de CS (Bia, 2027-01-01). Falta a confirmação de Gabriel ou Antonio.
 
 **24. Gerentes e líderes podem ver o nome e o cliente de todos os projetos de Produto?**
 É o que o "Exportar de Produto" mostra ao criar um projeto de Tech, junto com os arquivos da pasta que têm "PRD" no nome, para copiar o PRD. Se não, a
@@ -163,7 +164,7 @@ Resposta: sim, para a Head de CS (Bia, 2027-01-01). Falta a confirmação de Gab
 
 **27. Qual conta Google está em `GOOGLE_REFRESH_TOKEN_DEV`, e ela enxerga as pastas dos projetos de Produto?**
 O combinado é a produto@citi. Sem o acesso, criar projeto de Produto e ler a pasta dele não funcionam.
-Resposta:
+Resposta: a Head de CS pediu para testar com a primeira pasta que for cadastrada (2027-01-01). Até lá, não conferido.
 
 **28. O Poppler está instalado na Railway?**
 Ele lê contrato em PDF escaneado. O `nixpacks.toml` pede a instalação, mas versões novas da Railway podem ignorar esse arquivo. Para conferir, anexar um PDF escaneado num projeto de teste.

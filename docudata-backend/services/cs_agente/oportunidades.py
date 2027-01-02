@@ -68,6 +68,8 @@ REGRAS
 
 PARA CADA OPORTUNIDADE, DEVOLVA
 titulo (até 8 palavras), origem (pedido_do_cliente ou interpretacao), padrao (1 a 4, da lista O QUE PROCURAR), fatos com fontes, interpretacao, dor, ganho, oportunidade, pergunta_ao_cliente, confianca (alta, media ou baixa).
+- Em cada fato, conte com detalhe o que foi registrado: quem, quando, onde e quanto, sempre que isso estiver no registro. Uma ou duas frases completas, para quem não leu o documento entender.
+- Em interpretacao, explique a ligação entre os fatos, e não só a conclusão.
 - tipo_sugerido: projeto (nova frente), aditivo (amplia o contrato atual), renovacao (estende por mais um período), retainer (acompanhamento contínuo e recorrente) ou a_definir.
 - impactados: um ou mais entre equipe_operacional, departamento, decisor e empresa_toda.
 - quem_impacta: cargo ou área, com as palavras dos registros. Se não estiver neles, null.

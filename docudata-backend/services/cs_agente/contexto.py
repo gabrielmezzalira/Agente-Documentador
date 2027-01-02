@@ -11,7 +11,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from services import ritos
+from services import projeto_contrato, ritos
 from services.acesso import gerentes_por_projeto
 from services.acompanhamento import montar_detalhe
 from services.cs_agente import anexos, campos, comum, drive, escopo, extracao, fase, perguntas
@@ -290,11 +290,14 @@ def _documentos(ctx: Contexto, client, atas_usadas: set[str], agora: datetime) -
         return linha if linha and linha["estado"] == "pronto" else None
 
     atuais = {d["tipo"]: d for d in ler(lambda: client.table("projeto_documentos_contrato").select("id, tipo, created_at").eq("project_id", pid).eq("atual", True))}
+    nao_tem = projeto_contrato.dispensados(client, pid)
     for tipo, nome in (("contrato", "Contrato"), ("prd", "PRD")):
         if tipo in atuais:
             linha = estado("contrato_projeto", atuais[tipo], f"{nome} da criação do projeto")
             if linha:
                 itens.append(Item(f"{nome} da criação do projeto: {_extracao_em_texto(linha['extracao'])}", _fonte("contrato_projeto", atuais[tipo]["id"], atuais[tipo]["created_at"], nome)))
+        elif tipo in nao_tem:
+            itens.append(Item(f"A gestão registrou que este projeto não tem {nome if tipo == 'prd' else 'contrato'}.", _fonte("projeto", pid, p.get("created_at"), "Ficha do projeto")))
         elif tipo in perfil_do_projeto(p).documentos_obrigatorios:
             ctx.lacunas.append(f"Falta anexar o {nome[0].lower() + nome[1:] if tipo == 'contrato' else nome} na criação do projeto.")
 

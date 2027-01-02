@@ -48,7 +48,7 @@ As migrações vão em ordem crescente. A próxima livre é a **v47**.
 | v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | no ar: rotas de leitura conferidas em 2027-01-01 |
 | v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | no ar: rotas de leitura conferidas em 2027-01-01 |
 | v45 | `cs_documentos.tipo` aceita `csat` | v29 | Anexar resposta de CSAT/NPS responde erro | Exige apagar ou retipar os anexos de CSAT/NPS antes | pendente | a conferir |
-| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas`, `cs_agente_estado`, `cs_drive_arquivos`, `projeto_origens`, `cs_oportunidades` e `cs_oportunidades_analises`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43, v44 e v45 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) as respostas do CS, a leitura da pasta do Drive, todas as oportunidades e a ligação entre projetos de Produto e Tech (os arquivos do Drive ficam) | testada num Postgres descartável em 2027-01-01 | **pendente** |
+| v46 | Tabelas `cs_extracoes`, `cs_projeto_campos`, `cs_retratos`, `cs_perguntas_agente`, `cs_agente_chamadas`, `cs_agente_estado`, `cs_drive_arquivos`, `projeto_origens`, `cs_oportunidades`, `cs_oportunidades_analises` e `projeto_documentos_dispensados`; `cs_documentos.tipo` aceita `prd`, `repasse_feedback` e `csat` | v29, v43, v44 e v45 | Tudo o que existe funciona; as rotas do agente respondem 503, a tela de CS segue como era e anexar um PRD pelo CS falha | Apaga a cronologia, as extrações, a definição de sucesso (inclusive a editada) as respostas do CS, a leitura da pasta do Drive, todas as oportunidades e a ligação entre projetos de Produto e Tech (os arquivos do Drive ficam) | testada num Postgres descartável em 2027-01-01 | **pendente** |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -520,7 +520,9 @@ Pendente, antes da produção:
 - **Review (só Tech; Produto não tem Review):** cada item da tabela "Pedidos fora do escopo" vira uma sugestão. O texto livre não conta. O que já estava numa Review anterior da
   mesma sprint é ignorado, então reenviar não duplica nem importa Review antiga. Redação diferente conta como pedido novo. Vale também para a Review enviada pelo Claude (MCP).
 - **Vários projetos:** um registro só. `projetos_base` guarda todos os que a sustentam, e ela aparece em cada um depois de validada. `project_id` é o que tem mais fatos (no
-  empate, em andamento e mais recente), e o gerente dele valida. De outro projeto, o gerente lê a frase e o nome do projeto, sem o nome do documento.
+  empate, em andamento e mais recente), e o gerente dele valida. Cada fato mostra
+  a fonte com "Abrir documento" (`GET /oportunidades/{id}/fontes/{ref}`): vale para quem julga ou conduz a oportunidade, mesmo que o documento seja de outro projeto, só para os
+  documentos citados nela, e cada abertura fica na auditoria. CS, contrato e PRD abrem o arquivo; do Drive e dos registros sai o texto. O operacional não abre.
 - **Agente:** `services/cs_agente/oportunidades.py`. Cruza os projetos do cliente (mesma regra de nome da Carteira, mais o de Produto de origem; até 12), sugere até 3 e não repete nenhuma
   conhecida, de qualquer origem. Roda depois do retrato, uma vez por dia por cliente e só com registro novo. No dia 1º, às 4h23, passa pelos clientes que só têm projetos entregues.
   Projeto sem contrato de um cliente com contrato de escopo aberto em outro projeto é avisado como possível iniciativa dele.
@@ -529,6 +531,14 @@ Pendente, antes da produção:
 - **API:** `GET` e `POST /projects/{id}/oportunidades`; `POST /oportunidades/{id}/validar`, `/descartar` e `/recuperar`; `PATCH /oportunidades/{id}/andamento`.
 - **Fica para depois:** a visão de todas as contas, no Dashboard. A Carteira não muda.
 - **Ordem:** migração v46, backend e, por último, frontend. Sem a v46, os botões não aparecem e a Review segue como era.
+
+### Projeto sem contrato ou PRD (2027-01-01)
+
+- **Branch:** `feat/documento-dispensado-e-fontes`. **Migração:** dentro da v46 (`projeto_documentos_dispensados`).
+- A gestão marca "Este projeto não tem PRD" (ou contrato) no formulário de criação, no aviso do topo ou na aba Documentos. O aviso some e o agente para de registrar a falta.
+  "Voltar a cobrar" desfaz, e anexar depois continua possível.
+- **API:** `GET`, `PUT` e `DELETE /projects/{id}/documentos-dispensados/{tipo}`; `sem_contrato` e `sem_prd` em `POST /projects/com-documentos`.
+- Sem a v46, o aviso segue como era e marcar responde 503.
 
 ## Para depois
 
