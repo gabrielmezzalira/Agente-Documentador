@@ -744,6 +744,16 @@ def test_produto_nasce_e_termina_com_a_pasta(amb, pasta, monkeypatch):
     assert c.patch(f"/projects/{PROD}/delivered").status_code == 409
 
 
+def test_documento_que_o_projeto_nao_tem_deixa_de_ser_falta(amb):
+    assert any("anexar o PRD" in l for l in _ctx(amb).lacunas)
+    _t(amb, projeto_contrato.DISPENSADOS).append({"project_id": PID, "tipo": "prd"})
+    ctx = _ctx(amb)
+    assert not any("anexar o PRD" in l for l in ctx.lacunas) and any("anexar o contrato" in l for l in ctx.lacunas)
+    assert "não tem PRD" in _texto(ctx)
+    _t(amb, projeto_contrato.DISPENSADOS).append({"project_id": PID, "tipo": "contrato"})
+    assert not any("contrato ou o PRD" in l for l in _ctx(amb).lacunas)
+
+
 # ---------------------------------------------------------------- contrato: modalidade do escopo
 
 ABERTO = "contratação de equipe por doze (12) meses, de 05/01/2027 a 2027, com entregas combinadas a cada ciclo"

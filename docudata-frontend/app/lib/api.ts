@@ -736,7 +736,7 @@ export async function enviarDocumentoRascunho(tipo: TipoDocumentoContrato, arqui
 }
 
 export async function createProjectComDocumentos(
-  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string; drive_link?: string; origem_produto_id?: string },
+  data: Parameters<typeof createProject>[0] & { contrato_id?: string; prd_id?: string; drive_link?: string; origem_produto_id?: string; sem_contrato?: boolean; sem_prd?: boolean },
 ): Promise<Project> {
   const res = await apiFetch(`${API}/projects/com-documentos`, {
     method: "POST",
@@ -788,6 +788,19 @@ export async function anexarDocumentoContrato(projectId: string, tipo: TipoDocum
 
 export function documentoContratoUrl(projectId: string, docId: string): string {
   return `${API}/projects/${projectId}/documentos-contrato/${docId}/arquivo`;
+}
+
+/** O que a gestão marcou que este projeto não tem. */
+export async function listDocumentosDispensados(projectId: string): Promise<TipoDocumentoContrato[]> {
+  const res = await apiFetch(`${API}/projects/${projectId}/documentos-dispensados`);
+  if (!res.ok) throw await erroApi(res, "Erro ao buscar o contrato e o PRD");
+  return res.json();
+}
+
+/** "Este projeto não tem PRD" (ou contrato): o aviso de pendência some. `naoTem` falso volta a cobrar. */
+export async function marcarDocumentoDispensado(projectId: string, tipo: TipoDocumentoContrato, naoTem: boolean): Promise<void> {
+  const res = await apiFetch(`${API}/projects/${projectId}/documentos-dispensados/${tipo}`, { method: naoTem ? "PUT" : "DELETE" });
+  if (!res.ok) throw await erroApi(res, "Não foi possível salvar. Tente de novo.");
 }
 
 /** O servidor sempre responde como download; para abrir no navegador, o arquivo vem como dado e ganha um tipo que nunca executa nada. */
@@ -4004,7 +4017,8 @@ export interface Oportunidade extends Omit<CamposOportunidade, "tipo"> {
   proximo_passo?: string | null;
   prazo?: string | null;
   valor_fechado?: number | null;
-  fatos?: { texto: string; fontes: { rotulo: string; data: string | null }[] }[];
+  /** `ref` abre o documento de origem; nulo quando a fonte não tem documento. */
+  fatos?: { texto: string; fontes: { rotulo: string; data: string | null; tipo: string | null; ref: string | null }[] }[];
   projetos?: string[];
   autor?: string | null;
   historico?: { em: string; por: string | null; de: EstadoOportunidade | null; para: EstadoOportunidade }[];
@@ -4030,6 +4044,16 @@ export const oportunidadesApi = {
   registrar: (projectId: string, c: CamposOportunidade) => opJson<Oportunidade>(`/projects/${projectId}/oportunidades`, NAO_SALVOU, "POST", c),
   validar: (o: Oportunidade, c: CamposOportunidade) => opJson<Oportunidade>(`/oportunidades/${o.id}/validar`, NAO_SALVOU, "POST", { ...c, versao: o.versao }),
   descartar: (o: Oportunidade, motivo: string) => opJson<Oportunidade>(`/oportunidades/${o.id}/descartar`, NAO_SALVOU, "POST", { motivo, versao: o.versao }),
+  /** O documento de origem. PDF e texto abrem no navegador, com um tipo que nunca executa nada; o resto baixa. */
+  fonte: async (oportunidadeId: string, ref: string): Promise<{ blob: Blob; nome: string; abre: boolean }> => {
+    const res = await apiFetch(`${API}/oportunidades/${oportunidadeId}/fontes/${ref}`);
+    if (!res.ok) throw await erroHttp(res, "Não foi possível abrir o documento");
+    const mime = res.headers.get("content-type") ?? "", pdf = mime.startsWith("application/pdf"), texto = mime.startsWith("text/");
+    return {
+      blob: new Blob([await res.arrayBuffer()], { type: pdf ? "application/pdf" : texto ? "text/plain;charset=utf-8" : "application/octet-stream" }),
+      nome: /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "documento", abre: pdf || texto,
+    };
+  },
   recuperar: (o: Oportunidade) => opJson<Oportunidade>(`/oportunidades/${o.id}/recuperar`, NAO_SALVOU, "POST", { versao: o.versao }),
   conduzir: (o: Oportunidade, x: { estado: EstadoOportunidade; proximo_passo: string; prazo: string | null; valor_fechado?: number | null }) =>
     opJson<Oportunidade>(`/oportunidades/${o.id}/andamento`, NAO_SALVOU, "PATCH", { ...x, versao: o.versao }),

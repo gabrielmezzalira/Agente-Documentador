@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { anexarDocumentoContrato, documentoContratoUrl, type DocumentoContrato, type TipoDocumentoContrato } from "../lib/api";
+import { anexarDocumentoContrato, documentoContratoUrl, marcarDocumentoDispensado, type DocumentoContrato, type TipoDocumentoContrato } from "../lib/api";
 import { ARQUIVO_TIPOS, ROTULO_CONTRATO, TIPOS_CONTRATO, erroDoArquivo, tamanhoArquivo } from "../lib/contrato";
 import { cardStyle, ds } from "../lib/ds";
 import { Button } from "./ds";
+
+const nomeNaFrase = (t: TipoDocumentoContrato) => (t === "prd" ? "PRD" : "contrato");
 
 const detalhes = (d: DocumentoContrato) => [
   `${d.extensao.toUpperCase()} · ${tamanhoArquivo(d.tamanho)}`,
@@ -19,8 +21,8 @@ function Baixar({ projectId, doc }: { projectId: string; doc: DocumentoContrato 
   );
 }
 
-function Linha({ projectId, tipo, versoes, obrigatorio, podeAnexar, onMudou }: {
-  projectId: string; tipo: TipoDocumentoContrato; versoes: DocumentoContrato[]; obrigatorio: boolean;
+function Linha({ projectId, tipo, versoes, obrigatorio, dispensado, podeAnexar, onMudou }: {
+  projectId: string; tipo: TipoDocumentoContrato; versoes: DocumentoContrato[]; obrigatorio: boolean; dispensado: boolean;
   podeAnexar: boolean; onMudou: () => Promise<void>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +49,19 @@ function Linha({ projectId, tipo, versoes, obrigatorio, podeAnexar, onMudou }: {
     }
   }
 
+  async function dispensar(naoTem: boolean) {
+    setEnviando(true);
+    setErro("");
+    try {
+      await marcarDocumentoDispensado(projectId, tipo, naoTem);
+      await onMudou();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
     <li style={{ display: "flex", flexDirection: "column", gap: 10, padding: "14px 0", borderTop: `1px solid ${ds.border}` }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px" }}>
@@ -58,15 +73,18 @@ function Linha({ projectId, tipo, versoes, obrigatorio, podeAnexar, onMudou }: {
               <span style={{ fontSize: 12.5, color: ds.muted }}>{detalhes(atual)}</span>
             </>
           ) : (
-            <span style={{ fontSize: 14, color: obrigatorio ? ds.amber : ds.text2 }}>{obrigatorio ? "Pendente" : "Não anexado (opcional)"}</span>
+            <span style={{ fontSize: 14, color: obrigatorio && !dispensado ? ds.amber : ds.text2 }}>{dispensado ? `Este projeto não tem ${nomeNaFrase(tipo)}` : obrigatorio ? "Pendente" : "Não anexado (opcional)"}</span>
           )}
         </div>
         {atual && <Baixar projectId={projectId} doc={atual} />}
+        {podeAnexar && !atual && (obrigatorio || dispensado) && (
+          <Button size="sm" variant="ghost" disabled={enviando} onClick={() => dispensar(!dispensado)}>{dispensado ? "Voltar a cobrar" : `Não tem ${nomeNaFrase(tipo)}`}</Button>
+        )}
         {podeAnexar && (
           <>
             <input ref={inputRef} type="file" accept={ARQUIVO_TIPOS} hidden aria-label={`Arquivo do ${rotulo}`}
               onChange={(e) => { void enviar(e.target.files?.[0]); e.target.value = ""; }} />
-            <Button size="sm" variant={atual ? "secondary" : "primary"} disabled={enviando} onClick={() => inputRef.current?.click()}>
+            <Button size="sm" variant={atual || dispensado ? "secondary" : "primary"} disabled={enviando} onClick={() => inputRef.current?.click()}>
               {enviando ? "Enviando…" : atual ? "Trocar arquivo" : `Anexar ${rotulo}`}
             </Button>
           </>
@@ -98,8 +116,8 @@ function Linha({ projectId, tipo, versoes, obrigatorio, podeAnexar, onMudou }: {
 }
 
 /** Seção da aba Documentos. Quem é operacional não recebe os dados nem vê a seção. */
-export default function ContratoPrd({ projectId, documentos, obrigatorios, podeAnexar, onMudou }: {
-  projectId: string; documentos: DocumentoContrato[]; obrigatorios: TipoDocumentoContrato[];
+export default function ContratoPrd({ projectId, documentos, obrigatorios, dispensados, podeAnexar, onMudou }: {
+  projectId: string; documentos: DocumentoContrato[]; obrigatorios: TipoDocumentoContrato[]; dispensados: TipoDocumentoContrato[];
   podeAnexar: boolean; onMudou: () => Promise<void>;
 }) {
   return (
@@ -111,7 +129,7 @@ export default function ContratoPrd({ projectId, documentos, obrigatorios, podeA
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {TIPOS_CONTRATO.map((tipo) => (
           <Linha key={tipo} projectId={projectId} tipo={tipo} versoes={documentos.filter((d) => d.tipo === tipo)}
-            obrigatorio={obrigatorios.includes(tipo)} podeAnexar={podeAnexar} onMudou={onMudou} />
+            obrigatorio={obrigatorios.includes(tipo)} dispensado={dispensados.includes(tipo)} podeAnexar={podeAnexar} onMudou={onMudou} />
         ))}
       </ul>
     </section>
@@ -119,8 +137,24 @@ export default function ContratoPrd({ projectId, documentos, obrigatorios, podeA
 }
 
 /** Aviso no topo do projeto. Não bloqueia nada e some sozinho quando não faltar documento. */
-export function AvisoContratoPendente({ pendentes, onAnexar }: { pendentes: TipoDocumentoContrato[]; onAnexar: () => void }) {
+export function AvisoContratoPendente({ projectId, pendentes, onAnexar, onMudou }: { projectId: string; pendentes: TipoDocumentoContrato[]; onAnexar: () => void; onMudou: () => Promise<void> }) {
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
   if (pendentes.length === 0) return null;
+
+  async function naoTem(tipo: TipoDocumentoContrato) {
+    setSalvando(true);
+    setErro("");
+    try {
+      await marcarDocumentoDispensado(projectId, tipo, true);
+      await onMudou();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   return (
     <section role="status" aria-label="Contrato e PRD pendentes"
       style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, padding: "18px 20px", margin: "-8px 0 18px", borderRadius: 12, border: `1px solid ${ds.amberLine}`, background: ds.amberSoft }}>
@@ -129,10 +163,14 @@ export function AvisoContratoPendente({ pendentes, onAnexar }: { pendentes: Tipo
           {pendentes.map((t) => ROTULO_CONTRATO[t]).join(" e ")} {pendentes.length > 1 ? "pendentes" : "pendente"}
         </strong>
         <span style={{ fontSize: 13, lineHeight: 1.5, color: ds.text2 }}>
-          Anexe para guardar a fonte oficial do escopo e importar as funcionalidades sem subir o arquivo de novo.
+          Anexe para guardar a fonte oficial do escopo e importar as funcionalidades sem subir o arquivo de novo. Se o documento não existe, marque e o aviso some.
         </span>
+        {erro && <span role="alert" style={{ fontSize: 12.5, color: ds.red }}>{erro}</span>}
       </div>
-      <Button size="sm" variant="secondary" onClick={onAnexar}>Anexar</Button>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {pendentes.map((t) => <Button key={t} size="sm" variant="ghost" disabled={salvando} onClick={() => naoTem(t)}>Não tem {nomeNaFrase(t)}</Button>)}
+        <Button size="sm" variant="secondary" onClick={onAnexar}>Anexar</Button>
+      </div>
     </section>
   );
 }

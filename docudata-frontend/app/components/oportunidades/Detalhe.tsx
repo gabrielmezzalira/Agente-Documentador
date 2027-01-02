@@ -16,6 +16,40 @@ function Leitura({ nome, children }: { nome: string; children: ReactNode }) {
   );
 }
 
+/** "Abrir documento" ao lado da fonte. Só aparece quando a fonte tem um documento guardado. */
+function AbrirFonte({ oportunidadeId, referencia, rotulo }: { oportunidadeId: string; referencia: string; rotulo: string }) {
+  const [abrindo, setAbrindo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function abrir() {
+    setAbrindo(true);
+    setErro(null);
+    const aba = window.open("", "_blank"); // antes de buscar: depois, o navegador bloqueia a aba
+    try {
+      const { blob, nome, abre } = await oportunidadesApi.fonte(oportunidadeId, referencia);
+      const url = URL.createObjectURL(blob);
+      if (abre && aba) { aba.opener = null; aba.location.href = url; }
+      else {
+        aba?.close();
+        Object.assign(document.createElement("a"), { href: url, download: nome }).click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      aba?.close();
+      setErro((e as Error).message);
+    } finally {
+      setAbrindo(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" onClick={abrir} disabled={abrindo} aria-label={`Abrir documento: ${rotulo}`}
+        style={{ border: 0, background: "none", padding: "2px 0", font: "inherit", fontSize: 12.5, fontWeight: 600, color: ds.green, cursor: "pointer" }}>{abrindo ? "Abrindo…" : "Abrir documento"}</button>
+      {erro && <span role="alert" style={{ color: ds.red }}>{erro}</span>}
+    </>
+  );
+}
+
 function PorQue({ o }: { o: Oportunidade }) {
   if (!o.fatos?.length) return null;
   return (
@@ -24,7 +58,12 @@ function PorQue({ o }: { o: Oportunidade }) {
       {o.fatos.map((f, i) => (
         <div key={i} style={{ fontSize: 14, color: ds.text }}>
           {f.texto}
-          <div style={{ fontSize: 12.5, color: ds.text2 }}>Fonte: {f.fontes.map((x) => (x.data ? `${x.rotulo}, ${dataCurta(x.data)}` : x.rotulo)).join(" | ")}</div>
+          {f.fontes.map((x, j) => (
+            <div key={j} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px", fontSize: 12.5, color: ds.text2 }}>
+              <span>Fonte: {[x.rotulo, x.tipo, x.data && dataCurta(x.data)].filter(Boolean).join(" · ")}</span>
+              {x.ref && <AbrirFonte oportunidadeId={o.id} referencia={x.ref} rotulo={x.rotulo} />}
+            </div>
+          ))}
         </div>
       ))}
       {o.interpretacao && <div style={{ fontSize: 14, color: ds.text, paddingTop: 10, borderTop: `1px solid ${ds.violetLine}` }}><b>Interpretação:</b> {o.interpretacao}</div>}

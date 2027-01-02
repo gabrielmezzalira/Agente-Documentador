@@ -243,6 +243,47 @@ def nova_versao(client, project_id: str, doc: dict, dados: bytes, pessoa_id: str
     return {**linha, "project_id": project_id, "atual": True}
 
 
+# ---------------------------------------------------------------- "este projeto não tem"
+
+DISPENSADOS = "projeto_documentos_dispensados"
+SEM_DISPENSA = "Marcar que o projeto não tem contrato ou PRD ainda não foi ativado no servidor (migração v46 pendente)."
+
+
+def _dispensa_ausente(exc: Exception) -> bool:
+    return DISPENSADOS in str(exc) and any(m in str(exc) for m in ("PGRST205", "42P01", "does not exist"))
+
+
+def dispensados(client, project_id: str) -> list[str]:
+    """Tipos que alguém da gestão marcou como inexistentes neste projeto. Sem a v46, nenhum."""
+    try:
+        linhas = client.table(DISPENSADOS).select("tipo").eq("project_id", project_id).execute().data or []
+    except Exception as exc:
+        if _dispensa_ausente(exc):
+            return []
+        raise falha_externa("supabase.documentos_dispensados", exc, "Não foi possível consultar os documentos", status_code=503)
+    return sorted({l["tipo"] for l in linhas})
+
+
+def dispensar(client, project_id: str, tipos: list[str], pessoa_id: str) -> None:
+    """Para de cobrar o documento. Anexar depois continua possível, e o anexo vale mais que a marca."""
+    if not tipos:
+        return
+    linhas = [{"project_id": project_id, "tipo": t, "dispensado_por": pessoa_id, "dispensado_em": datetime.now(timezone.utc).isoformat()} for t in tipos]
+    try:
+        client.table(DISPENSADOS).upsert(linhas, on_conflict="project_id,tipo").execute()
+    except Exception as exc:
+        if _dispensa_ausente(exc):
+            raise HTTPException(status_code=503, detail=SEM_DISPENSA)
+        raise falha_externa("supabase.documentos_dispensados", exc, "Não foi possível salvar. Tente de novo.", status_code=503)
+
+
+def voltar_a_cobrar(client, project_id: str, tipo: str) -> None:
+    try:
+        client.table(DISPENSADOS).delete().eq("project_id", project_id).eq("tipo", tipo).execute()
+    except Exception as exc:
+        raise falha_externa("supabase.documentos_dispensados", exc, "Não foi possível salvar. Tente de novo.", status_code=503)
+
+
 # ---------------------------------------------------------------- leitura
 
 def listar(client, project_id: str) -> list[dict]:

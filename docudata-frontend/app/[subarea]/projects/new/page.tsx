@@ -36,6 +36,7 @@ export default function NewProject() {
   const [arquivos, setArquivos] = useState<Partial<Record<TipoDocumentoContrato, File>>>({});
   const [errosArquivo, setErrosArquivo] = useState<Partial<Record<TipoDocumentoContrato, string>>>({});
   const [origem, setOrigem] = useState<OrigemProduto | null>(null);
+  const [semDocumento, setSemDocumento] = useState<Partial<Record<TipoDocumentoContrato, boolean>>>({});
   const [pasta, setPasta] = useState("");
   const [etapa, setEtapa] = useState("");
   // Arquivo que já subiu: se a criação falhar, tentar de novo não reenvia.
@@ -74,7 +75,7 @@ export default function NewProject() {
 
   const faltaGerente = !gerente;
   const faltaSquad = squad.length === 0;
-  const faltaDocumento = (t: TipoDocumentoContrato) => obrigatorios.includes(t) && !arquivos[t] && !(t === "prd" && origem?.prd);
+  const faltaDocumento = (t: TipoDocumentoContrato) => obrigatorios.includes(t) && !semDocumento[t] && !arquivos[t] && !(t === "prd" && origem?.prd);
   const faltaPasta = pedePasta && !/^https:\/\/drive\.google\.com\//.test(pasta.trim());
 
   async function handleSubmit(e: React.FormEvent) {
@@ -91,7 +92,7 @@ export default function NewProject() {
         for (const t of TIPOS_CONTRATO) {
           const arquivo = arquivos[t];
           if (t === "prd" && origem?.prd) { ids.prd = origem.prd.id; continue; }
-          if (!arquivo) continue;
+          if (!arquivo || semDocumento[t]) continue;
           if (enviados.current[t]?.arquivo !== arquivo) {
             setEtapa(`Enviando ${t === "prd" ? "PRD" : "contrato"}…`);
             enviados.current[t] = { arquivo, id: (await enviarDocumentoRascunho(t, arquivo)).id };
@@ -101,7 +102,8 @@ export default function NewProject() {
       }
       setEtapa("Criando…");
       const project = pedeDocumentos
-        ? await createProjectComDocumentos({ ...dados, contrato_id: ids.contrato, prd_id: ids.prd, drive_link: pedePasta ? pasta.trim() : undefined, origem_produto_id: origem?.projeto.id })
+        ? await createProjectComDocumentos({ ...dados, contrato_id: ids.contrato, prd_id: ids.prd, drive_link: pedePasta ? pasta.trim() : undefined, origem_produto_id: origem?.projeto.id,
+            sem_contrato: !!semDocumento.contrato, sem_prd: !!semDocumento.prd && !ids.prd })
         : await createProject(dados);
       router.push(`/${subarea}/projects/${project.id}`);
     } catch (err) {
@@ -187,11 +189,18 @@ export default function NewProject() {
                   onMudar={(o) => { setOrigem(o); if (o && !client.trim()) setClient(o.projeto.cliente); }} />
               )}
               {TIPOS_CONTRATO.filter((t) => !(t === "prd" && origem?.prd)).map((t) => (
-                <Field key={t} label={obrigatorios.includes(t) ? ROTULO_CONTRATO[t] : `${ROTULO_CONTRATO[t]} (opcional)`} htmlFor={`np-${t}`} required={obrigatorios.includes(t)}
+                <Field key={t} label={obrigatorios.includes(t) ? ROTULO_CONTRATO[t] : `${ROTULO_CONTRATO[t]} (opcional)`} htmlFor={`np-${t}`} required={obrigatorios.includes(t) && !semDocumento[t]}
                   error={errosArquivo[t] || (tentou && faltaDocumento(t) ? `Anexe o ${t === "prd" ? "PRD" : "contrato"} do projeto.` : null)}>
-                  <CampoArquivo id={`np-${t}`} rotulo={ROTULO_CONTRATO[t]} compacto disabled={loading} arquivo={arquivos[t] ?? null}
+                  {!semDocumento[t] && <CampoArquivo id={`np-${t}`} rotulo={ROTULO_CONTRATO[t]} compacto disabled={loading} arquivo={arquivos[t] ?? null}
                     onArquivo={(f) => setArquivos((a) => ({ ...a, [t]: f }))}
-                    onErro={(m) => setErrosArquivo((e) => ({ ...e, [t]: m }))} />
+                    onErro={(m) => setErrosArquivo((e) => ({ ...e, [t]: m }))} />}
+                  {obrigatorios.includes(t) && (
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 32, fontSize: 13, color: ds.text2, cursor: "pointer" }}>
+                      <input type="checkbox" checked={!!semDocumento[t]} disabled={loading}
+                        onChange={(e) => { const sem = e.target.checked; setSemDocumento((s) => ({ ...s, [t]: sem })); setErrosArquivo((x) => ({ ...x, [t]: undefined })); }} />
+                      Este projeto não tem {t === "prd" ? "PRD" : "contrato"}
+                    </label>
+                  )}
                 </Field>
               ))}
             </fieldset>

@@ -135,9 +135,10 @@ def create_project_com_documentos(data: ProjectComDocumentosCreate, pessoa: dict
         raise HTTPException(status_code=403, detail="Operacional não cria projeto")
     client = get_client()
     ids = {"contrato": data.contrato_id, "prd": data.prd_id}
-    faltam = [projeto_contrato.ROTULOS[t] for t in perfil_da_subarea(data.subarea).documentos_obrigatorios if not ids[t]]
+    sem = [t for t, nao_tem in (("contrato", data.sem_contrato), ("prd", data.sem_prd)) if nao_tem and not ids[t]]
+    faltam = [projeto_contrato.ROTULOS[t] for t in perfil_da_subarea(data.subarea).documentos_obrigatorios if not ids[t] and t not in sem]
     if faltam:
-        raise HTTPException(status_code=422, detail=f"Anexe o {' e o '.join(faltam)} para criar o projeto.")
+        raise HTTPException(status_code=422, detail=f"Anexe o {' e o '.join(faltam)}, ou marque que o projeto não tem, para criar o projeto.")
     pasta = _pasta_de_produto(data)
     origem = exportar.projeto_de_origem(client, data.origem_produto_id) if data.origem_produto_id and data.subarea == "dados" else None
     gerente_id, squad = _validar_criacao(client, data, pessoa)
@@ -148,6 +149,7 @@ def create_project_com_documentos(data: ProjectComDocumentosCreate, pessoa: dict
         _vincular_equipe(client, projeto["id"], gerente_id, squad, pessoa)
         if docs:
             projeto_contrato.vincular(client, projeto["id"], [d["id"] for d in docs], pessoa["id"])
+        projeto_contrato.dispensar(client, projeto["id"], sem, pessoa["id"])
         if pasta:
             escrita.upsert_um(client, "produto_projetos", "project_id", {"project_id": projeto["id"], "drive_pasta_id": pasta["id"],
                               "drive_pasta_nome": pasta["nome"], "drive_conferida_em": escrita.agora()})

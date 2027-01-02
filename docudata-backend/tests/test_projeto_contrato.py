@@ -173,6 +173,31 @@ def test_obrigatoriedade_por_subarea(api, subarea, enviar, status, monkeypatch):
     assert len(_novos(api)) == (1 if status == 201 else 0)
 
 
+@pytest.mark.parametrize("subarea,enviar,sem,status", [
+    ("dados", ("contrato",), {"sem_prd": True}, 201), ("dados", ("prd",), {"sem_contrato": True}, 201), ("dados", (), {"sem_contrato": True, "sem_prd": True}, 201),
+    ("dados", (), {"sem_prd": True}, 422), ("dev", (), {"sem_contrato": True}, 201),
+])
+def test_projeto_que_nao_tem_o_documento(api, subarea, enviar, sem, status, monkeypatch):
+    monkeypatch.setattr("routers.projects.drive_produto.conferir_pasta", lambda *_: {"id": "pasta-do-projeto", "nome": "Pasta"})
+    ids = {f"{t}_id": _rascunho(api, t).json()["id"] for t in enviar}
+    r = _criar(api, subarea, drive_link="https://drive.google.com/drive/folders/pasta-do-projeto", **ids, **sem)
+    assert r.status_code == status, r.text
+    marcados = {d["tipo"] for d in api.fake.tables.get(contrato.DISPENSADOS, [])}
+    assert marcados == ({k[4:] for k in sem} if status == 201 else set())
+
+
+def test_marca_que_nao_tem_e_desfaz(api):
+    pid = "0000000a-0000-4000-8000-000000000000"
+    api.fake.tables["projects"].append({"id": pid, "name": "ARA", "subarea": "dados"})
+    api.fake.tables[contrato.TABELA].append({"id": "x", "project_id": pid, "tipo": "prd", "atual": True})
+    url = f"/projects/{pid}/documentos-dispensados"
+    assert api.put(f"{url}/prd").status_code == 409  # já tem o arquivo
+    api.fake.tables[contrato.TABELA] = [d for d in api.fake.tables[contrato.TABELA] if d["tipo"] != "prd"]
+    assert api.put(f"{url}/prd").json() == ["prd"] and api.put(f"{url}/prd").json() == ["prd"] and api.get(url).json() == ["prd"]
+    assert len(api.fake.tables[contrato.DISPENSADOS]) == 1 and api.put(f"{url}/outro").status_code == 422
+    assert api.delete(f"{url}/prd").json() == []
+
+
 def test_rota_antiga_continua_aceitando_sem_documentos(api):
     assert api.post("/projects", json={"name": "Novo", "client": "X", "subarea": "dados"}).status_code == 201
 

@@ -18,6 +18,7 @@ import {
   listIngestions,
   listDocs,
   listDocumentosContrato,
+  listDocumentosDispensados,
   listSprints,
   createSprint,
   iniciarSprint,
@@ -52,6 +53,7 @@ import {
   updateOperacional,
   deleteOperacional,
   type DocumentoContrato,
+  type TipoDocumentoContrato,
   type Project,
   type Subarea,
   type Ingestion,
@@ -1018,10 +1020,14 @@ export default function ProjectDashboard() {
   const oportunidades = useOportunidades(id, !!project && project.subarea !== "pta" && !somenteLeitura);
   // Contrato e PRD: operacional não busca (o servidor também recusa). Nulo = carregando ou não ativado.
   const [docsContrato, setDocsContrato] = useState<DocumentoContrato[] | null>(null);
+  const [dispensados, setDispensados] = useState<TipoDocumentoContrato[]>([]);
   const podeVerContrato = !!project && (podeGerir(cargo) || ehObservador(cargo));
   const recarregarContrato = useCallback(async () => {
     try {
-      setDocsContrato(await listDocumentosContrato(id));
+      // Juntos, para o aviso de pendência não piscar antes de saber o que o projeto não tem.
+      const [docs, naoTem] = await Promise.all([listDocumentosContrato(id), listDocumentosDispensados(id).catch(() => [])]);
+      setDispensados(naoTem);
+      setDocsContrato(docs);
     } catch (e) {
       // Falha passageira ao recarregar não some com a seção; 503 é a migração v43 pendente.
       if ((e as { status?: number }).status === 503) setDocsContrato(null);
@@ -1715,7 +1721,9 @@ export default function ProjectDashboard() {
 
       {project && podeGerir(cargo) && (
         <AvisoContratoPendente
-          pendentes={documentosPendentes(project, docsContrato)}
+          projectId={project.id}
+          pendentes={documentosPendentes(project, docsContrato, dispensados)}
+          onMudou={recarregarContrato}
           onAnexar={() => setActiveTab(visaoProduto ? "p_documentos" : "documentos")}
         />
       )}
@@ -1725,6 +1733,7 @@ export default function ProjectDashboard() {
           projectId={project.id}
           documentos={docsContrato}
           obrigatorios={project.perfil?.documentos_obrigatorios ?? []}
+          dispensados={dispensados}
           podeAnexar={podeGerir(cargo)}
           onMudou={recarregarContrato}
         />

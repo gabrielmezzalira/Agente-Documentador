@@ -53,3 +53,9 @@ test("valor em reais", async () => {
   const lerValor = new Function(fonte)();
   for (const [t, v] of [["12.500,50", 12500.5], ["12500.5", 12500.5], ["12.500", 12500], ["R$ 1.000.000,00", 1000000], ["800", 800], ["", null], ["abc", undefined], ["1,234", undefined]]) assert.equal(lerValor(t), v, t);
 });
+
+test("a fonte do fato abre o documento, e o arquivo nunca executa nada", () => {
+  const api = ler("lib/api.ts");
+  assert.match(detalhe, /x\.ref && <AbrirFonte/);
+  assert.match(api, /pdf \? "application\/pdf" : texto \? "text\/plain;charset=utf-8" : "application\/octet-stream"/);
+});
