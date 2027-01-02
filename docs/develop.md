@@ -30,7 +30,7 @@ sozinho**. Para levar à produção, com o aval de Gabriel, no SQL Editor do Sup
 3. rodar a conferência;
 4. só depois publicar o código e marcar a tabela abaixo.
 
-As migrações vão em ordem crescente. A próxima livre é a **v44**.
+As migrações vão em ordem crescente. A próxima livre é a **v47**.
 
 | Migração | O que muda | Requer | Sem ela | Rollback | Local | Produção |
 |---|---|---|---|---|---|---|
@@ -45,8 +45,10 @@ As migrações vão em ordem crescente. A próxima livre é a **v44**.
 | v40 | `pessoa.cargo` aceita `cto`, `coo` e `operacoes`; tabela `operacoes_projetos` | — | Tudo o que existe funciona; a aba Operações e a troca para cargo novo respondem 503 | Quem está nos cargos novos volta a operacional; apaga os projetos liberados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v41 | Tabela `pedidos_sala` | — | Tudo o que existe funciona; a tela Salas responde 503 | Apaga todos os pedidos e reservas | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
 | v42 | Em `pedidos_sala`: projeto opcional, situação `cancelado`, colunas `cancelado_em`, `evento_id` e `sala_chave`, e uma reserva aprovada por sala e horário (extensão `btree_gist`) | v41 | A tela Salas responde 503; o resto funciona | Apaga os pedidos sem projeto e os cancelados | aplicada em 2026-12-27 | aplicada em 2026-12-29 |
-| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | **pendente** |
-| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | pendente |
+| v43 | Tabela `projeto_documentos_contrato`, função `vincular_documentos_contrato` e colunas `origem` e `origem_documento_id` em `funcionalidades` | — | Tudo o que existe funciona; anexar contrato e PRD e criar projeto de Tech ou Produto pelo formulário novo respondem 503 | Apaga o registro e o texto dos contratos e PRDs e a origem das funcionalidades; os arquivos ficam no bucket | **pendente** | aplicada (conferida em 2027-01-01) |
+| v44 | Tabelas `projeto_ritos` e `sprint_relatorios` e coluna `projects.codigo_agenda` (ritos dos projetos de Tech) | v34 e v35 para ler a agenda | As telas de ritos não aparecem e as rotas respondem 503; o resto funciona | Apaga o registro de todas as reuniões, os relatórios das sprints e os códigos; as atas e os eventos do Google ficam | pendente | aplicada (conferida em 2027-01-01) |
+| v45 | `cs_documentos` aceita o tipo `csat` (resposta de CSAT/NPS) | — | Tudo o que existe funciona; anexar "Resposta de CSAT/NPS" responde erro | Recriar a regra sem `csat`, só sem nenhum documento desse tipo | **pendente** | aplicada em 2027-01-01 |
+| v46 | Coluna `projects.sem_prd` (`boolean`, padrão `false`) | — | Tudo o que existe funciona; marcar "Este projeto não tem PRD" responde 503 | Remove a coluna; os projetos voltam a cobrar o PRD | **pendente** | aplicada em 2027-01-01 |
 
 Esta tabela começa na v32. Ela não diz se as anteriores estão em produção: confira com o
 preflight de cada bloco.
@@ -404,7 +406,7 @@ Pendente, antes da produção:
   histórico de versões. "Importar do contrato" lê os anexos, e as funcionalidades guardam a origem.
 - **Obrigatório para criar (decisão de Gabriel):** Tech, os dois; Produto, só o contrato; PTA, nada. A regra fica em
   `documentos_obrigatorios`, em `services/perfil_projeto.py`. Projetos antigos só recebem um aviso.
-- **Envio:** cada arquivo (até 4 MB) sobe antes, como rascunho, e o projeto é criado por último. Rascunho abandonado é apagado
+- **Envio:** cada arquivo (até 4 MB nesta entrega; 50 MB desde a v46) sobe antes, como rascunho, e o projeto é criado por último. Rascunho abandonado é apagado
   no primeiro envio da mesma pessoa depois de 24 h.
 - **Texto extraído:** fica no banco (`texto`), sem segredos conhecidos, e nunca sai nas listagens. PDF escaneado não tem texto;
   em PDF misto, a página escaneada fica marcada no texto.
@@ -449,6 +451,26 @@ Pendente, antes da produção:
 - **API:** `GET /projects/{id}/ritos?sincronizar=`, `PUT .../ritos/codigo`, `PATCH .../ritos/{rito}/tipo`,
   `POST .../ritos/{rito}/registro`, `GET` e `PUT /projects/{id}/sprints/{numero}/relatorio`, `GET /perfil/relatorios` e `GET /acompanhamento/ritos`.
 - **Limite:** reunião que só está na agenda de quem não permitiu o acesso não aparece; a tela diz de quem falta.
+
+### Configuração do projeto (2027-01-02)
+
+- **Branch:** `feat/configuracao-do-projeto`. **Migração:** v46.
+- **50 MB em contrato e PRD:** é o teto por arquivo do plano gratuito do Supabase (o espaço total dele é de 1 GB). O proxy do
+  Vercel aceita ~4,5 MB por requisição, então a tela manda partes de 4 MB para
+  `PUT /projects/documentos-partes/{envio}/{n}` e o pedido final leva só `envio_id`, `partes` e `nome`, no lugar de `arquivo`
+  (`services/envio_em_partes.py`). As partes ficam no mesmo bucket, em `partes/{pessoa}/{envio}/`, e saem quando o arquivo é
+  montado; as abandonadas saem no envio seguinte da pessoa, depois de 24 h. O bucket criado com limite de 4 MB é ajustado
+  sozinho no primeiro envio. CS, anexos de task e transcrição de rito continuam em 4 MB.
+- **Projeto sem PRD:** `projects.sem_prd`, na criação (`POST /projects/com-documentos`) ou em `PUT /projects/{id}/sem-prd`.
+  Recusado (409) se já houver PRD anexado. A coluna só é lida ao abrir o projeto e, antes da v46, vale `false`.
+- **Aba Escopo:** mostra os documentos anexados e extrai direto deles enquanto não há funcionalidade.
+- **Ritos:** `GET /projects/{id}/ritos/meu-calendario` lê só o que a própria pessoa criou e não guarda nada;
+  `POST /projects/{id}/ritos/vincular` marca o evento, convida a equipe e grava o rito com o tipo escolhido.
+- **Guia:** `GuiaProjeto.tsx`, só em Tech e PTA, para quem gere, nos primeiros 30 dias. Não tem tabela: os passos vêm do estado
+  do projeto, e fechar ou pular fica no `localStorage`.
+- **Testes:** os dois de PDF escaneado não dependem mais do Poppler instalado, que faltava no CI.
+- **A conferir na produção:** baixar um contrato de mais de 4,5 MB, porque a resposta também passa pelo proxy do Vercel.
+- **Ordem:** migração v46, backend e, por último, frontend.
 
 ## Para depois
 

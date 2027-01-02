@@ -15,7 +15,7 @@ from fastapi import HTTPException
 
 from core.observability import falha_externa
 from services.cs_documentos import (
-    MAX_BYTES, MIMES, DocumentoInvalido, caminho, criar_bucket_privado, detectar_formato, novo_id,
+    MIMES, DocumentoInvalido, caminho, criar_bucket_privado, detectar_formato, novo_id,
 )
 from services.discovery_redacao import redigir_segredos
 from services.file_parser import ArquivoInvalido, ProcessamentoDemorouDemais, paginas_para_base64, parse_docx_completo, parse_txt, textos_das_paginas
@@ -27,6 +27,9 @@ BUCKET = "projeto-contratos"
 TABELA = "projeto_documentos_contrato"
 FUNCAO_VINCULAR = "vincular_documentos_contrato"
 TIPOS = ("contrato", "prd")
+# Teto por arquivo do plano gratuito do Supabase. O que passa de 4 MB chega em partes (services/envio_em_partes.py).
+MAX_MB = 50
+MAX_BYTES = MAX_MB * 1024 * 1024
 ROTULOS = {"contrato": "contrato", "prd": "PRD"}
 MAX_TEXTO = 1_000_000
 _PAGINA_IMAGEM = re.compile(r"^\[Página (\d{1,5}) sem texto: lida como imagem\]$", re.M)
@@ -121,7 +124,7 @@ def validar(tipo: str, dados: bytes, nome: str | None) -> dict:
     if tipo not in TIPOS:
         raise HTTPException(status_code=422, detail="Tipo inválido: use contrato ou prd.")
     try:
-        extensao = detectar_formato(dados, nome)
+        extensao = detectar_formato(dados, nome, MAX_BYTES)
         texto = _extrair_texto(dados, extensao)
     except DocumentoInvalido as exc:
         raise HTTPException(status_code=422, detail=f"{'PRD' if tipo == 'prd' else 'Contrato'}: {exc.mensagem}")
@@ -131,7 +134,7 @@ def validar(tipo: str, dados: bytes, nome: str | None) -> dict:
     }
 
 
-def _garantir_bucket(client) -> None:
+def garantir_bucket(client) -> None:
     global _bucket_garantido
     if not _bucket_garantido:
         criar_bucket_privado(client, BUCKET, MAX_BYTES)
@@ -166,7 +169,7 @@ def guardar_rascunho(client, doc: dict, dados: bytes, pessoa_id: str, pasta: str
     doc_id = novo_id()
     path = caminho(pasta, doc_id, doc["extensao"])
     try:
-        _garantir_bucket(client)
+        garantir_bucket(client)
         client.storage.from_(BUCKET).upload(path, dados, {"content-type": MIMES[doc["extensao"]]})
     except Exception as exc:
         raise falha_externa("supabase.storage.upload", exc, "Não foi possível salvar o arquivo", status_code=503)

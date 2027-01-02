@@ -9,7 +9,9 @@ from pydantic import BaseModel, Field
 
 from core.observability import registrar_falha_externa
 from core.rate_limit import GEMINI_RATE_LIMIT, limiter
+from routers.agenda import erro_google, estado_da_conta, marcar_do_projeto
 from routers.sprint_docs import gerar_ata
+from services import google_agenda as google
 from services import ritos
 from services.acesso import exigir_acesso, gerentes_por_projeto, visiveis_do_observador
 from services.agenda_leitura import FALHAS_GOOGLE
@@ -100,8 +102,49 @@ def definir_codigo(project_id: str, data: CodigoAgenda, pessoa: dict = Depends(r
     return {"codigo": codigo}
 
 
+TipoRito = Literal["planning", "review", "working_day", "cliente", "daily", "outro"]
+
+
 class TipoDoRito(BaseModel):
-    tipo: Literal["planning", "review", "working_day", "cliente", "daily", "outro"]
+    tipo: TipoRito
+
+
+@router.get("/projects/{project_id}/ritos/meu-calendario")
+def meu_calendario(project_id: str, pessoa: dict = Depends(require_not_operacional)) -> dict:
+    """Reuniões que a própria pessoa criou e pode vincular ao projeto. Só ela vê, e nada é guardado."""
+    client = get_client()
+    projeto = _projeto(client, pessoa, project_id)
+    try:
+        conexao = google.conexoes(client, [pessoa["id"]]).get(pessoa["id"]) if google.configurado() else None
+    except Exception as exc:  # noqa: BLE001
+        raise ritos.traduzir(exc)
+    saida = {"configurado": google.configurado(), "conta": {"estado": estado_da_conta(conexao), "email": (conexao or {}).get("google_email")}, "eventos": []}
+    if saida["conta"]["estado"] != "conectado":
+        return saida
+    try:
+        return {**saida, "eventos": ritos.para_vincular(conexao, projeto, datetime.now(timezone.utc))}
+    except google.ConexaoExpirada:
+        google.marcar_expirada(client, pessoa["id"])
+        return {**saida, "conta": {**saida["conta"], "estado": "expirada"}}
+    except FALHAS_GOOGLE as exc:
+        raise erro_google(exc)
+
+
+class VincularRito(BaseModel):
+    evento_id: str = Field(..., min_length=1, max_length=1024)
+    tipo: TipoRito
+
+
+@router.post("/projects/{project_id}/ritos/vincular", status_code=204)
+def vincular(project_id: str, data: VincularRito, pessoa: dict = Depends(require_not_operacional)) -> None:
+    """Uma reunião do calendário de quem está logado vira rito do projeto, do tipo escolhido. Na série, todas."""
+    client = get_client()
+    _projeto(client, pessoa, project_id)
+    ev, _ = marcar_do_projeto(client, pessoa, project_id, data.evento_id)
+    try:
+        ritos.registrar_vinculo(client, project_id, ev, data.tipo, datetime.now(timezone.utc))
+    except Exception as exc:  # noqa: BLE001
+        raise ritos.traduzir(exc)
 
 
 @router.patch("/projects/{project_id}/ritos/{rito_id}/tipo", status_code=204)
@@ -110,9 +153,8 @@ def mudar_tipo(project_id: str, rito_id: str, data: TipoDoRito, pessoa: dict = D
     client = get_client()
     _projeto(client, pessoa, project_id)
     rito = _rito(client, project_id, rito_id)
-    q = client.table(ritos.TABELA).update({"tipo": data.tipo, "tipo_manual": True}).eq("project_id", project_id)
     try:
-        (q.eq("serie", rito["serie"]) if rito.get("serie") else q.eq("id", rito_id)).execute()
+        ritos.definir_tipo(client, rito, data.tipo)
     except Exception as exc:  # noqa: BLE001
         raise ritos.traduzir(exc)
 

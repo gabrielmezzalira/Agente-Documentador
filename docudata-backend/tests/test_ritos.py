@@ -227,6 +227,89 @@ def test_futuro_nao_pode_ter_acontecido(amb):
     assert c.post(u, data={"situacao": "nao_aconteceu", "registro": "Remarcada"}).status_code == 201
 
 
+# ---------------------------------------------------------------- vincular a partir do rito
+
+def _meu(c, pid=TECH):
+    return c.get(f"/projects/{pid}/ritos/meu-calendario")
+
+
+def _vincular(c, ev, tipo="review", pid=TECH):
+    return c.post(f"/projects/{pid}/ritos/vincular", json={"evento_id": ev, "tipo": tipo})
+
+
+def test_meu_calendario_so_tem_o_que_eu_criei_e_esta_livre(amb):
+    g, q = amb.google, _quando(timedelta(days=1))
+    g.por(GER, summary="Papo com o cliente", **q)
+    g.por(GER, summary="Já do projeto", **_marca(TECH), **q)
+    g.por(GER, summary="[VENDAS] Com código", **q)
+    g.por(GER, summary="De outro projeto", **_marca(OUTRO), **q)
+    g.por(OP, summary="Da colega", attendees=[{"email": GER}], **q)
+    g.por(GER, summary="Longe", **_quando(timedelta(days=60)))
+    g.por(GER, summary="Semanal", recurrence=["RRULE:FREQ=WEEKLY"], **_quando(timedelta(days=-6)))
+    d = _meu(cliente("gerente", email=GER)).json()
+    assert d["configurado"] is True and d["conta"] == {"estado": "conectado", "email": GER}
+    assert sorted((e["titulo"], e["do_projeto"], e["recorrente"]) for e in d["eventos"]) == [
+        ("Já do projeto", True, False), ("Papo com o cliente", False, False), ("Semanal", False, True), ("[VENDAS] Com código", True, False)]
+    assert amb.escritas == []  # só leitura: nada do calendário é guardado
+
+
+def test_meu_calendario_sem_conexao_ou_expirado(amb):
+    conexoes = amb.tabelas[google.TABELA]
+    conexoes[0]["agenda_liberada_em"] = None
+    c = cliente("gerente", email=GER)
+    assert _meu(c).json()["conta"]["estado"] == "sem_permissao"
+    conexoes[0]["agenda_liberada_em"] = "2026-12-01"
+    amb.google.falhas[GER] = google.ConexaoExpirada()
+    d = _meu(c).json()
+    assert d["conta"]["estado"] == "expirada" and d["eventos"] == [] and conexoes[0]["expirada_em"]
+    conexoes.clear()
+    assert _meu(c).json()["conta"]["estado"] == "sem_conexao"
+    assert _vincular(c, "ev1").status_code == 409
+
+
+def test_vincular_marca_no_google_convida_e_ja_aparece_com_o_tipo(amb):
+    ev = amb.google.por(GER, summary="Papo com a turma", **_quando(timedelta(days=1)))
+    c = cliente("gerente", email=GER)
+    assert _vincular(c, ev["id"], "planning").status_code == 204
+    assert ev["extendedProperties"]["shared"]["docudata_projeto"] == TECH
+    assert {a["email"] for a in ev["attendees"]} == {GER, OP}
+    _sinc(amb)  # a leitura seguinte não repete nem troca o tipo escolhido
+    assert [(r["titulo"], r["tipo"], r["tipo_manual"]) for r in _ritos(amb)] == [("Papo com a turma", "planning", True)]
+    d = c.get(f"/projects/{TECH}/ritos").json()
+    assert next(i["status"] for i in d["itens"] if i["tipo"] == "planning") == "marcado"
+    mudancas = sum(m == "PATCH" for _, m, *_ in amb.google.chamadas)
+    assert _vincular(c, ev["id"], "review").status_code == 204  # de novo: troca o tipo sem reenviar convite
+    assert sum(m == "PATCH" for _, m, *_ in amb.google.chamadas) == mudancas and _ritos(amb)[0]["tipo"] == "review"
+
+
+def test_vincular_serie_vale_para_todas(amb):
+    mae = amb.google.por(GER, summary="Encontro", recurrence=["RRULE:FREQ=WEEKLY"], **_quando(timedelta(days=1)))
+    c = cliente("gerente", email=GER)
+    ocorrencia = _meu(c).json()["eventos"][0]["id"]
+    assert ocorrencia != mae["id"] and _vincular(c, ocorrencia, "working_day").status_code == 204
+    assert mae["extendedProperties"]["shared"]["docudata_projeto"] == TECH
+    _sinc(amb)
+    assert len(_ritos(amb)) > 2 and {r["tipo"] for r in _ritos(amb)} == {"working_day"}
+
+
+def test_vincular_recusa_o_que_nao_pode(amb):
+    q = _quando(timedelta(days=1))
+    alheio = amb.google.por(OP, summary="Da colega", attendees=[{"email": GER}], **q)["id"]
+    de_outro = amb.google.por(GER, summary="Outro", **_marca(OUTRO), **q)["id"]
+    meu = amb.google.por(GER, summary="Meu", **q)["id"]
+    c = cliente("gerente", email=GER)
+    assert _vincular(c, alheio).status_code == 403
+    assert _vincular(c, de_outro).status_code == 409
+    assert _vincular(c, "nao-existe").status_code == 404
+    assert _vincular(c, meu, "retro").status_code == 422
+    assert _vincular(c, meu, pid=OUTRO).status_code == 403
+    assert _vincular(c, meu, pid=PROD).status_code == 409
+    for outro in (cliente("operacional", "id-op", OP), cliente("cto")):
+        assert _vincular(outro, meu).status_code == 403
+    assert _meu(cliente("operacional", "id-op", OP)).status_code == 403
+    assert _ritos(amb) == [] and not any(m == "PATCH" for _, m, *_ in amb.google.chamadas)
+
+
 # ---------------------------------------------------------------- quem pode e o que falta
 
 def test_acesso(amb):

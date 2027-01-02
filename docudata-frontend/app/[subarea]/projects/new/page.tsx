@@ -34,6 +34,7 @@ export default function NewProject() {
   const [tentou, setTentou] = useState(false);
   const [arquivos, setArquivos] = useState<Partial<Record<TipoDocumentoContrato, File>>>({});
   const [errosArquivo, setErrosArquivo] = useState<Partial<Record<TipoDocumentoContrato, string>>>({});
+  const [semPrd, setSemPrd] = useState(false);
   const [etapa, setEtapa] = useState("");
   // Arquivo que já subiu: se a criação falhar, tentar de novo não reenvia.
   const enviados = useRef<Partial<Record<TipoDocumentoContrato, { arquivo: File; id: string }>>>({});
@@ -69,7 +70,7 @@ export default function NewProject() {
 
   const faltaGerente = !gerente;
   const faltaSquad = squad.length === 0;
-  const faltaDocumento = (t: TipoDocumentoContrato) => obrigatorios.includes(t) && !arquivos[t];
+  const faltaDocumento = (t: TipoDocumentoContrato) => obrigatorios.includes(t) && !arquivos[t] && !(semPrd && t === "prd");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -84,17 +85,18 @@ export default function NewProject() {
         // Um por vez: os dois juntos podem passar do limite do proxy.
         for (const t of TIPOS_CONTRATO) {
           const arquivo = arquivos[t];
-          if (!arquivo) continue;
+          if (!arquivo || (semPrd && t === "prd")) continue;
           if (enviados.current[t]?.arquivo !== arquivo) {
-            setEtapa(`Enviando ${t === "prd" ? "PRD" : "contrato"}…`);
-            enviados.current[t] = { arquivo, id: (await enviarDocumentoRascunho(t, arquivo)).id };
+            const enviando = `Enviando ${t === "prd" ? "PRD" : "contrato"}…`;
+            setEtapa(enviando);
+            enviados.current[t] = { arquivo, id: (await enviarDocumentoRascunho(t, arquivo, (pct) => setEtapa(`${enviando} ${pct}%`))).id };
           }
           ids[t] = enviados.current[t]!.id;
         }
       }
       setEtapa("Criando…");
       const project = pedeDocumentos
-        ? await createProjectComDocumentos({ ...dados, contrato_id: ids.contrato, prd_id: ids.prd })
+        ? await createProjectComDocumentos({ ...dados, contrato_id: ids.contrato, prd_id: ids.prd, sem_prd: semPrd })
         : await createProject(dados);
       router.push(`/${subarea}/projects/${project.id}`);
     } catch (err) {
@@ -176,11 +178,20 @@ export default function NewProject() {
                 Ficam guardados no projeto e servem para importar as funcionalidades. Operacionais não têm acesso.
               </p>
               {TIPOS_CONTRATO.map((t) => (
-                <Field key={t} label={obrigatorios.includes(t) ? ROTULO_CONTRATO[t] : `${ROTULO_CONTRATO[t]} (opcional)`} htmlFor={`np-${t}`} required={obrigatorios.includes(t)}
+                <Field key={t} label={obrigatorios.includes(t) ? ROTULO_CONTRATO[t] : `${ROTULO_CONTRATO[t]} (opcional)`} htmlFor={`np-${t}`} required={obrigatorios.includes(t) && !(semPrd && t === "prd")}
                   error={errosArquivo[t] || (tentou && faltaDocumento(t) ? `Anexe o ${t === "prd" ? "PRD" : "contrato"} do projeto.` : null)}>
-                  <CampoArquivo id={`np-${t}`} rotulo={ROTULO_CONTRATO[t]} compacto disabled={loading} arquivo={arquivos[t] ?? null}
-                    onArquivo={(f) => setArquivos((a) => ({ ...a, [t]: f }))}
-                    onErro={(m) => setErrosArquivo((e) => ({ ...e, [t]: m }))} />
+                  {!(semPrd && t === "prd") && (
+                    <CampoArquivo id={`np-${t}`} rotulo={ROTULO_CONTRATO[t]} compacto disabled={loading} arquivo={arquivos[t] ?? null}
+                      onArquivo={(f) => setArquivos((a) => ({ ...a, [t]: f }))}
+                      onErro={(m) => setErrosArquivo((e) => ({ ...e, [t]: m }))} />
+                  )}
+                  {t === "prd" && obrigatorios.includes(t) && (
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: ds.text2, cursor: "pointer" }}>
+                      <input type="checkbox" checked={semPrd} disabled={loading}
+                        onChange={(e) => { setSemPrd(e.target.checked); setErrosArquivo((er) => ({ ...er, prd: undefined })); }} />
+                      Este projeto não tem PRD
+                    </label>
+                  )}
                 </Field>
               ))}
             </fieldset>

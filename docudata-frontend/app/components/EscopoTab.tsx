@@ -206,14 +206,15 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
     }
   }
 
-  async function handleAnalisar() {
+  async function handleAnalisar(modo: InputMode = inputMode) {
+    setInputMode(modo);
     setErro("");
     setStep("loading");
     try {
       let resultado: ResultadoImportacao;
-      if (inputMode === "anexo") {
+      if (modo === "anexo") {
         resultado = await importarFuncionalidadesAnexo(projectId);
-      } else if (inputMode === "arquivo") {
+      } else if (modo === "arquivo") {
         if (!arquivo) { setErro("Selecione um arquivo antes de continuar."); setStep("input"); return; }
         resultado = await importarFuncionalidadesArquivo(projectId, arquivo, tipoArquivo);
       } else {
@@ -230,7 +231,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
       setStep("input");
     } finally {
       // Mesmo com falha na análise, o arquivo enviado já ficou guardado.
-      if (inputMode === "arquivo" && arquivo) onDocsContratoMudou?.();
+      if (modo === "arquivo" && arquivo) onDocsContratoMudou?.();
     }
   }
 
@@ -331,6 +332,24 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
         ) : undefined}
       />
 
+      {/* O que já foi anexado aparece aqui, para ninguém achar que o contrato se perdeu. */}
+      {step === "idle" && !somenteLeitura && funcList.length === 0 && anexos.length > 0 && (
+        <section aria-label="Documentos do projeto" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 12, border: `1px solid ${ds.border}`, background: ds.surface2 }}>
+          <div style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+            <strong style={{ fontSize: 13.5, color: ds.white }}>
+              {anexos.length > 1 ? "O contrato e o PRD já estão no projeto. Falta extrair as funcionalidades deles."
+                : `O ${anexos[0].tipo === "prd" ? "PRD" : "contrato"} já está no projeto. Falta extrair as funcionalidades dele.`}
+            </strong>
+            {anexos.map((d) => (
+              <span key={d.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: ds.text2, minWidth: 0 }}>
+                <Chip tone="green">{ROTULO_CONTRATO[d.tipo]}</Chip><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{d.nome_original}</span>
+              </span>
+            ))}
+          </div>
+          <Button variant="primary" onClick={() => void handleAnalisar("anexo")}>Extrair funcionalidades com IA</Button>
+        </section>
+      )}
+
       {/* Fluxo de importação */}
       {step === "input" && (
         <Card>
@@ -406,7 +425,7 @@ export default function EscopoTab({ projectId, funcionalidades, onImported, onDe
 
             {erro && <ErrorNotice>{erro}</ErrorNotice>}
             <div style={{ display: "flex", gap: 10 }}>
-              <Button variant="primary" onClick={handleAnalisar}>Analisar com IA</Button>
+              <Button variant="primary" onClick={() => void handleAnalisar()}>Analisar com IA</Button>
               <Button variant="ghost" onClick={handleCancelar}>Cancelar</Button>
             </div>
           </div>

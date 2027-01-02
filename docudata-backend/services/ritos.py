@@ -175,6 +175,47 @@ def _gravar(client, project_id: str, achados: dict[str, dict], agora: datetime, 
             client.table(TABELA).update({"cancelado": True, "updated_at": momento}).eq("id", r["id"]).execute()
 
 
+def definir_tipo(client, rito: dict, tipo: str) -> None:
+    """Escolha da pessoa: a leitura do título não troca mais. Em reunião que se repete, vale para todas."""
+    q = client.table(TABELA).update({"tipo": tipo, "tipo_manual": True}).eq("project_id", rito["project_id"])
+    (q.eq("serie", rito["serie"]) if rito.get("serie") else q.eq("id", rito["id"])).execute()
+
+
+def registrar_vinculo(client, project_id: str, ev: dict, tipo: str, agora: datetime) -> None:
+    """Grava na hora a reunião escolhida; as outras da série chegam na próxima leitura, já com o tipo."""
+    chave = _chave(ev)
+    _gravar(client, project_id, {chave: _do_evento(ev)}, agora, completo=False)
+    rito = client.table(TABELA).select("id, project_id, serie").eq("project_id", project_id).eq("chave", chave).execute().data[0]
+    definir_tipo(client, rito, tipo)
+
+
+def para_vincular(conexao: dict, projeto: dict, agora: datetime) -> list[dict]:
+    """O que a pessoa criou e não é de outro projeto. Série aparece uma vez, na data mais próxima de hoje."""
+    hoje = agora.astimezone(agenda.FUSO).date()
+    eventos = google.listar(conexao, *agenda.limites(hoje - timedelta(days=DIAS_ATRAS), hoje + timedelta(days=DIAS_A_FRENTE)))
+    codigo = projeto.get("codigo_agenda")
+    codigos = {codigo.upper(): projeto["id"]} if codigo else {}
+    escolhidos: dict[str, dict] = {}
+    for ev in eventos:
+        if ev.get("status") == "cancelled" or not ev.get("start") or not ev.get("end") or not agenda.sou_dono(ev):
+            continue
+        if agenda.projeto_do(ev) not in (None, projeto["id"]):
+            continue
+        chave = ev.get("recurringEventId") or ev["id"]
+        antes = escolhidos.get(chave)
+        if not antes or abs(_ponto(ev["start"]) - agora) < abs(_ponto(antes["start"]) - agora):
+            escolhidos[chave] = ev
+    saida = []
+    for ev in escolhidos.values():
+        inicio, fim, inteiro = agenda._periodo(ev)
+        saida.append({
+            "id": ev["id"], "titulo": ev.get("summary") or agenda.SEM_TITULO, "dia_inteiro": inteiro,
+            "inicio": inicio.isoformat(timespec="minutes"), "fim": fim.isoformat(timespec="minutes"),
+            "recorrente": bool(ev.get("recurringEventId")), "do_projeto": agenda.projeto_do(ev, codigos) == projeto["id"],
+        })
+    return sorted(saida, key=lambda e: (e["inicio"], e["titulo"]))
+
+
 # ---------------------------------------------------------------- situação de cada rito
 
 DOCS_DO_RITO = {"planning": "planning", "review": "review", "sprint_review": "review"}

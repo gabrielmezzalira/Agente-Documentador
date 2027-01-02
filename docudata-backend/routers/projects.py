@@ -10,6 +10,7 @@ from models.schemas import (
     GerenteEmailUpdate,
     DescricaoUpdate,
     ProjectSubareaUpdate,
+    SemPrdUpdate,
     ProjectEncaminharRequest,
     Subarea,
     ModosProjetoUpdate,
@@ -52,6 +53,14 @@ _CAMPOS_PROJETO = (
 )
 
 
+SEM_PRD_NAO_ATIVADO = "Projeto sem PRD ainda não foi ativado no servidor (migração v46 pendente)."
+
+
+def _sem_coluna_prd(exc: Exception) -> bool:
+    texto = str(exc)
+    return "sem_prd" in texto and any(m in texto for m in ("PGRST204", "42703", "does not exist"))
+
+
 def _sanitize(row: dict) -> dict:
     """Remove segredos legados e mantém apenas o status da integração de aceite."""
     has_github_config = bool(row.get("github_token")) and bool(row.get("github_repo"))
@@ -86,7 +95,7 @@ def _validar_criacao(client, data: ProjectCreate, pessoa: dict) -> tuple[str, li
     return gerente_id, squad
 
 
-def _inserir_projeto(client, data: ProjectCreate, squad: list[dict]) -> dict:
+def _inserir_projeto(client, data: ProjectCreate, squad: list[dict], sem_prd: bool = False) -> dict:
     payload = {
         "name": data.name,
         "client": data.client,
@@ -94,7 +103,14 @@ def _inserir_projeto(client, data: ProjectCreate, squad: list[dict]) -> dict:
         "description": data.description,
         "squad": ", ".join(o["nome"] for o in squad) if squad else data.squad,
     }
-    response = client.table("projects").insert(payload).execute()
+    if sem_prd:  # só quando marcado: o resto da criação não depende da v46
+        payload["sem_prd"] = True
+    try:
+        response = client.table("projects").insert(payload).execute()
+    except Exception as exc:
+        if _sem_coluna_prd(exc):
+            raise HTTPException(status_code=503, detail=SEM_PRD_NAO_ATIVADO)
+        raise
     if not response.data:
         raise HTTPException(status_code=500, detail="Failed to create project")
     return response.data[0]
@@ -132,13 +148,15 @@ def create_project_com_documentos(data: ProjectComDocumentosCreate, pessoa: dict
         raise HTTPException(status_code=403, detail="Operacional não cria projeto")
     client = get_client()
     ids = {"contrato": data.contrato_id, "prd": data.prd_id}
-    faltam = [projeto_contrato.ROTULOS[t] for t in perfil_da_subarea(data.subarea).documentos_obrigatorios if not ids[t]]
+    sem_prd = data.sem_prd and not data.prd_id
+    exigidos = [t for t in perfil_da_subarea(data.subarea).documentos_obrigatorios if not (sem_prd and t == "prd")]
+    faltam = [projeto_contrato.ROTULOS[t] for t in exigidos if not ids[t]]
     if faltam:
         raise HTTPException(status_code=422, detail=f"Anexe o {' e o '.join(faltam)} para criar o projeto.")
     gerente_id, squad = _validar_criacao(client, data, pessoa)
     docs = projeto_contrato.rascunhos_da_pessoa(client, ids, pessoa["id"])
 
-    projeto = _inserir_projeto(client, data, squad)
+    projeto = _inserir_projeto(client, data, squad, sem_prd)
     try:
         _vincular_equipe(client, projeto["id"], gerente_id, squad, pessoa)
         if docs:
@@ -259,10 +277,32 @@ def get_project(project_id: str, pessoa: dict = Depends(get_current_pessoa)):
     operacional não estiver vinculado a este projeto. `meu_papel` é o papel
     da pessoa NESTE projeto (gerente só onde está vinculado)."""
     client = get_client()
-    response = client.table("projects").select(_CAMPOS_PROJETO).eq("id", project_id).execute()
+    try:
+        response = client.table("projects").select(f"{_CAMPOS_PROJETO}, sem_prd").eq("id", project_id).execute()
+    except Exception as exc:
+        if not _sem_coluna_prd(exc):
+            raise
+        # Antes da v46 o projeto abre igual, só sem essa marca.
+        response = client.table("projects").select(_CAMPOS_PROJETO).eq("id", project_id).execute()
     if not response.data:
         raise HTTPException(status_code=404, detail="Project not found")
     return {**_sanitize(response.data[0]), "meu_papel": papel_no_projeto(client, pessoa, project_id)}
+
+
+@router.put("/{project_id}/sem-prd", status_code=204, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])
+def definir_sem_prd(project_id: str, data: SemPrdUpdate):
+    """Marca ou desmarca o projeto que não tem PRD. Com um PRD anexado, a marca não faz sentido."""
+    client = get_client()
+    if data.sem_prd and projeto_contrato.ativado(client) and "prd" in projeto_contrato.documentos_atuais(client, project_id):
+        raise HTTPException(status_code=409, detail="Este projeto já tem um PRD anexado.")
+    try:
+        resposta = client.table("projects").update({"sem_prd": data.sem_prd}).eq("id", project_id).execute()
+    except Exception as exc:
+        if _sem_coluna_prd(exc):
+            raise HTTPException(status_code=503, detail=SEM_PRD_NAO_ATIVADO)
+        raise falha_externa("supabase.projects.sem_prd", exc, "Não foi possível salvar", status_code=503)
+    if not resposta.data:
+        raise HTTPException(status_code=404, detail="Project not found")
 
 
 @router.patch("/{project_id}/delivered", response_model=ProjectResponse, dependencies=[Depends(require_not_operacional), Depends(require_project_access)])

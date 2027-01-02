@@ -46,12 +46,12 @@ def _extensao_declarada(nome: str | None) -> str:
     return (nome or "").rsplit(".", 1)[-1].lower() if "." in (nome or "") else ""
 
 
-def detectar_formato(dados: bytes, nome_original: str | None) -> str:
+def detectar_formato(dados: bytes, nome_original: str | None, max_bytes: int = MAX_BYTES) -> str:
     """Extensão a guardar, a partir dos primeiros bytes. Texto puro vira .md ou .txt conforme o nome."""
     if not dados:
         raise DocumentoInvalido("O arquivo está vazio.")
-    if len(dados) > MAX_BYTES:
-        raise DocumentoInvalido(f"O arquivo passa de {MAX_BYTES // (1024 * 1024)} MB.")
+    if len(dados) > max_bytes:
+        raise DocumentoInvalido(f"O arquivo passa de {max_bytes // (1024 * 1024)} MB.")
     if dados.startswith(b"%PDF-"):
         return "pdf"
     if dados.startswith(b"PK\x03\x04"):
@@ -94,8 +94,12 @@ def validar_campos(categoria: str, tipo: str | None, titulo: str) -> tuple[str, 
 def criar_bucket_privado(client, nome: str, max_bytes: int) -> None:
     """Idempotente. Também usado pelo contrato e PRD do projeto (services/projeto_contrato.py)."""
     try:
-        if nome not in {b.name for b in client.storage.list_buckets()}:
+        existente = next((b for b in client.storage.list_buckets() if b.name == nome), None)
+        if existente is None:
             client.storage.create_bucket(nome, options={"public": False, "file_size_limit": max_bytes})
+        elif (getattr(existente, "file_size_limit", None) or max_bytes) < max_bytes:
+            # Bucket criado quando o limite era menor: sem isto o Storage recusa o arquivo maior.
+            client.storage.update_bucket(nome, {"public": False, "file_size_limit": max_bytes})
     except Exception as exc:
         # duas instâncias subindo juntas: quem perdeu a corrida recebe "já existe"
         if "exist" not in str(exc).lower():

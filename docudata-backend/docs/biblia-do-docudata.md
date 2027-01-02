@@ -328,12 +328,33 @@ O formulário de novo projeto pede:
 |---|---|---|
 | **Nome do projeto** | sim | |
 | **Cliente** | sim | |
-| **Squad** | não | Texto livre com os nomes da equipe. Aparece nos documentos exportados (se vazio, mostra um traço) |
+| **Gerente do projeto** | sim | Escolhido pela busca, entre quem tem conta de Gerente, Líder ou Owner. Quem cria já vem sugerido |
+| **Operacionais do squad** | sim | Pelo menos uma pessoa. Quem é escolhido entra na equipe do projeto e já pode receber tasks |
+| **Contrato** | Tech e Produto | PDF, DOCX, TXT ou MD, até 50 MB |
+| **PRD** | Tech | Mesmos formatos. Opcional em Produto. Se o projeto não tem PRD, marque **Este projeto não tem PRD** |
 | **Descrição** | não | Escopo em texto livre |
 
-A subárea vem da tela em que a pessoa está (Dados, Dev ou PTA). Quem cria o projeto fica vinculado a ele como gerente. Depois de criar, o sistema abre o dashboard do projeto.
+O PTA não pede contrato nem PRD. A subárea vem da tela em que a pessoa está (Tech, Produto ou PTA). Se um Gerente cria o projeto e escolhe outra pessoa como gerente, os dois ficam vinculados. Depois de criar, o sistema abre o dashboard do projeto.
+
+Arquivo grande é enviado em partes, e o botão mostra a porcentagem. Se a criação falhar, tentar de novo não reenvia o que já subiu.
 
 O projeto já nasce com configurações padrão: modo de trabalho Atribuição, tolerância de desvio de 20 pontos percentuais, garantia de 30 dias, tipo de projeto padrão e não entregue.
+
+#### Guia de configuração
+
+Projeto novo de Tech ou PTA abre com o card **Configure o projeto** no topo, para Gerente, Líder e Owner, durante os primeiros 30 dias. Ele leva a pessoa por tudo o que falta, um passo de cada vez:
+
+| Passo | Fica pronto quando |
+|---|---|
+| **Datas do projeto** | Início e fim contratado estão salvos. Dá para preencher no próprio guia |
+| **Contrato e PRD** (só Tech) | Os dois estão anexados, ou o projeto está marcado como sem PRD e tem o contrato |
+| **Escopo** | Existe ao menos uma funcionalidade |
+| **Planejamento da primeira sprint** | Uma sprint foi iniciada e tem planning |
+| **Google Calendar** | A conta de quem está vendo o guia está conectada e com o acesso permitido |
+| **Ritos da sprint** (só Tech) | Planning, review e working day da sprint estão marcados |
+| **GitHub** | Há um repositório ativo. Só aparece se a integração estiver ligada para a área |
+
+Os passos se marcam sozinhos. Dá para abrir qualquer um clicando no nome, **Pular por enquanto** ou **Fechar guia**; depois de fechar, **Continuar a configuração** abre de novo. Fechar e pular valem só para aquela pessoa, naquele navegador. Com o guia aberto, os avisos de contrato pendente, de planejamento incompleto e de repositório não aparecem, porque pedem as mesmas coisas. Quando tudo fica pronto, o guia some.
 
 #### As abas do projeto
 
@@ -343,7 +364,7 @@ O dashboard tem dez abas. A aba que abre primeiro é **Sprints**.
 |---|---|
 | Sprints | sim |
 | Onboarding (links e contexto do projeto) | sim |
-| Planejamento (escopo e funcionalidades) | não |
+| Escopo (funcionalidades; o título da tela é Planejamento) | não |
 | Painel | não |
 | Tasks (Kanban) | sim |
 | Agenda (eventos da semana) | sim |
@@ -371,6 +392,8 @@ Existe nos projetos de Tech e PTA e espelha o Google Calendar da equipe, em dia,
 
 - **O que conta:** planning, review e um working day presencial a cada sprint, e ata de cada reunião com cliente. No fim da sprint, em até 24 horas: avaliação semanal, relatório para a liderança e ata da sprint para o cliente (o Repasse Semanal). O relatório para o operacional tem 7 dias. O que faltou na sprint anterior continua aparecendo. A **daily é opcional**: se estiver na agenda, dá para registrar; se não teve, nada é cobrado.
 - **Quais reuniões entram:** as marcadas como do projeto e as que têm o código do projeto no começo do título, como `[VENDAS] Review`. O gerente define o código em **Definir código**. As demais não entram nem são guardadas.
+- **Marcar ou vincular:** o botão **Marcar ou vincular rito**, ou o mesmo botão em um rito não marcado, abre uma janela com dois caminhos. **Já está no meu Google Calendar** lista as reuniões que a própria pessoa criou (da última semana aos próximos 30 dias) e **Vincular** transforma uma delas no rito escolhido. **Marcar agora** cria a reunião. Nos dois casos a equipe do projeto é convidada, e em reunião que se repete vale para todas. Só quem criou a reunião consegue vincular, só ela vê a lista, e nada da lista é guardado.
+- **Três jeitos de a reunião entrar:** marcar pelo DocuData, pôr o código do projeto no título ou vincular depois.
 - **Tipo da reunião:** vem do título e pode ser trocado; em reunião que se repete, a troca vale para todas.
 - **Registrar, em até 24 horas:** se foi **online**, anexe a transcrição e o DocuData gera a ata; se foi **presencial**, escreva o que foi decidido ou anexe as anotações; se **não aconteceu**, escreva o motivo.
 - **Relatório da sprint:** o gerente escreve o boletim da sprint e, de cada pessoa, o que foi bem, o que melhorar, a próxima ação e, se quiser, um recado só para a liderança. **Enviar para a liderança** manda antes da call de ondas; **Enviar para o operacional**, depois. Dá para editar e enviar de novo. Não muda nota nem ranking.
@@ -419,9 +442,19 @@ Existem três formas de tirar alguém da equipe, e a diferença importa:
 
 A conta de login de um operacional é ligada aos projetos pelo e-mail: o que faz o projeto aparecer para ela é o e-mail da conta ser igual ao e-mail do cadastro de operacional.
 
-#### O contrato do projeto
+#### Contrato e PRD: os arquivos
 
-O contrato não fica na aba Configurações, e sim no card **Tempo x Escopo** da aba Painel, pelo botão **Configurar datas** (ou **Editar**).
+Ficam na aba **Documentos**, na seção **Contrato e PRD**. Anexam Gerente, Líder e Owner; CTO, COO e Operações só leem; operacional não vê a seção, porque o contrato pode ter valores.
+
+- **Formatos e tamanho:** PDF, DOCX, TXT ou MD, até 50 MB por arquivo.
+- **Trocar o arquivo** guarda a versão anterior em **Ver versões anteriores**. Enviar o mesmo arquivo de novo não cria versão.
+- **Pendência:** em Tech os dois são obrigatórios; em Produto, só o contrato; no PTA, nenhum. O que falta aparece em um aviso no topo do projeto, que não bloqueia nada.
+- **Projeto sem PRD:** quando o projeto não tem PRD (os de grupo, por exemplo), marque **Este projeto não tem PRD** na criação, no aviso do topo ou no guia, ou **Não tem PRD** na aba Documentos. O PRD deixa de ser cobrado. **Agora tem PRD** desfaz.
+- **Para que servem:** a aba Escopo lê a versão atual para propor as funcionalidades (seção 2.2.4).
+
+#### As datas do contrato
+
+As datas não ficam na aba Configurações, e sim no card **Tempo x Escopo** da aba Painel, pelo botão **Configurar datas** (ou **Editar**).
 
 | Campo | Padrão | Significado |
 |---|---|---|
@@ -594,7 +627,7 @@ Os pontos que o usuário precisa conhecer:
 - **Senhas:** guardadas de forma protegida; nunca ficam legíveis para ninguém, nem para o Owner.
 - **Chave de IA:** guardada criptografada e nunca exibida por inteiro.
 - **Limites de tentativa:** login, cadastro, recuperação de senha e recursos de IA têm limites por endereço de rede, para evitar abuso.
-- **Tamanho de arquivo:** o envio de arquivos tem um teto de 20 MB por requisição.
+- **Tamanho de arquivo:** contrato e PRD vão até 50 MB cada, enviados em partes. Os demais envios têm um teto de 20 MB por requisição, e alguns têm limite menor, avisado na tela (4 MB nos documentos do CS e na transcrição de um rito).
 - **Auditoria:** o sistema registra quem fez o quê em três situações: acesso à tela de Performance, mudança de cargo de uma pessoa e encaminhamento de projeto de Produto.
 - **Erros:** quando algo dá errado de forma inesperada, a tela mostra uma mensagem genérica com um código de referência. Esse código permite que quem mantém o sistema localize o problema; se precisar de ajuda, informe o código.
 - **Dados:** tudo o que o sistema extrai e gera fica guardado por projeto e sprint, e some junto com o projeto se ele for excluído.
@@ -676,9 +709,12 @@ O botão **+ Adicionar manualmente** abre um formulário com ID funcional, títu
 
 #### 2.2.4 Criar com ajuda da IA: importar do contrato
 
-O botão **+ Importar do contrato** lê um contrato (ou qualquer documento de escopo) e propõe uma lista de funcionalidades. Há duas formas de entrada:
+Se o projeto já tem contrato ou PRD anexado e ainda não tem funcionalidades, a aba mostra os arquivos e o botão **Extrair funcionalidades com IA**, que lê o que está guardado, sem enviar de novo.
 
-- **Enviar arquivo**: PDF (com ou sem texto selecionável, inclusive escaneado), DOCX, TXT ou Markdown (.md), arrastando ou escolhendo o arquivo.
+O botão **+ Importar do contrato** faz o mesmo a qualquer momento e propõe uma lista de funcionalidades. Há três formas de entrada:
+
+- **Usar contrato e PRD anexados**: a primeira opção quando eles existem.
+- **Enviar arquivo**: PDF (com ou sem texto selecionável, inclusive escaneado), DOCX, TXT ou Markdown (.md), até 50 MB, arrastando ou escolhendo o arquivo. Ele fica guardado como a versão atual do contrato ou do PRD.
 - **Colar texto**: o mínimo é de 20 caracteres.
 
 O fluxo tem três passos:
@@ -691,9 +727,10 @@ A IA age como um especialista em levantamento de requisitos. Para cada funcional
 
 Limites e comportamentos a conhecer:
 
-- Textos muito longos são aproveitados só até um limite (cerca de 50 mil caracteres).
-- Em PDF escaneado, o sistema usa a primeira página como imagem.
-- A IA tenta duas vezes antes de desistir; se não conseguir extrair nada aproveitável, o sistema avisa que não foi possível montar a lista.
+- O documento é lido inteiro, em partes, com o PRD primeiro. Se for muito longo e algum trecho não terminar a tempo (cerca de um minuto e meio), a revisão avisa qual ficou de fora.
+- Em PDF escaneado, cada página sem texto é lida como imagem.
+- Funcionalidade que aparece no contrato e no PRD é juntada, e cada uma guarda de qual documento saiu.
+- Se a IA não conseguir extrair nada aproveitável, o sistema avisa que não foi possível montar a lista.
 - Propostas que não vêm completas são descartadas sem aviso, e só o que é válido chega à revisão. Na revisão, cada funcionalidade precisa ter sprint alvo.
 - Há um limite de chamadas de IA por minuto para proteger o custo; ao estourar, é só esperar um pouco.
 
