@@ -151,7 +151,7 @@ Resposta: sim, para a Head de CS (Bia, 2027-01-01). Falta a confirmação de Gab
 **24. Gerentes e líderes podem ver o nome e o cliente de todos os projetos de Produto?**
 É o que o "Exportar de Produto" mostra ao criar um projeto de Tech, junto com os arquivos da pasta que têm "PRD" no nome, para copiar o PRD. Se não, a
 lista precisa se limitar aos projetos em que a pessoa está.
-Resposta:
+Resposta: sim, para a Head de CS (Bia, 2027-01-01). Falta a confirmação de Gabriel ou Antonio.
 
 **25. O gerente do projeto, a CTO e a COO podem ver o valor fechado de uma oportunidade?**
 O CS preenche o valor quando a oportunidade vira negociação. O operacional e Operações não veem. Se não, ele fica só para líder e owner.
